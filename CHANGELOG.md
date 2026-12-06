@@ -12,6 +12,8 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ### Added
 
+- A user with no `answers.yml` has an empty answer bank instead of an error on the Answers page, and the
+  first answer they save creates the file.
 - A run refused for want of upload rules says so, in the dashboard and the terminal: uploading a PDF only
   keeps it, and the rules, one for the CV and one for the cover letter among them, say what is sent. The
   Documents and Live run pages show this and link to each other.
