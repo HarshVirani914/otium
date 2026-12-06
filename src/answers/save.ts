@@ -1,9 +1,9 @@
 // Saves the user's own answer to a screening question into their answer bank, answers.yml.
 // Owns that one edit of the file; it never writes an answer the user did not give.
 
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { isMap, isSeq, parseDocument } from "yaml";
 
 import { errorMessage } from "../util/error.ts";
@@ -31,7 +31,8 @@ export interface SaveAnswerInput {
  * Saves the user's answer to a flagged question into answers.yml: as a new variant of an
  * existing entry (the entry's answer is kept) or as a new entry. Comments and the other
  * entries stay as they are; the result must load as a valid answer bank, or nothing is
- * written. The file is rewritten in place, so links and permissions on it stay as they are.
+ * written. The file is rewritten in place, so links and permissions on it stay as they are; the
+ * first answer creates it.
  */
 export function saveAnswer(answersPath: string, input: SaveAnswerInput): { id: string; created: boolean } {
   const question = input.question.trim();
@@ -41,7 +42,7 @@ export function saveAnswer(answersPath: string, input: SaveAnswerInput): { id: s
   if (lookupAnswer(entries, question, true).status === "answered") {
     throw new SaveError(409, `answers.yml already answers "${question}".`);
   }
-  const doc = parseDocument(readFileSync(answersPath, "utf8"));
+  const doc = parseDocument(existsSync(answersPath) ? readFileSync(answersPath, "utf8") : "answers: []\n");
   const list = doc.get("answers", true);
   if (!isSeq(list)) throw new SaveError(409, `${answersPath} needs an answers list.`);
   let id = input.id?.trim() ?? "";
@@ -69,6 +70,7 @@ export function saveAnswer(answersPath: string, input: SaveAnswerInput): { id: s
   } finally {
     rmSync(check, { recursive: true, force: true });
   }
+  mkdirSync(dirname(answersPath), { recursive: true });
   writeFileSync(answersPath, text);
   return { id, created };
 }

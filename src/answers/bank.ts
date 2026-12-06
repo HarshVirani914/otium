@@ -4,7 +4,7 @@
 //
 // The file is read on every lookup, so a saved answer applies without a restart.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 import { parse } from "yaml";
 import { errorMessage } from "../util/error.ts";
@@ -45,8 +45,9 @@ export type Lookup =
 export const UNKNOWN_REASON =
   "No entry in answers.yml has this wording. Write the answer yourself from the user's facts (an answers.yml entry that asks the same in other words or another language, the personal fields, the staged letter text) and record it with source written; flag the job only when the question is required and nothing you were given answers it.";
 
-/** Reads and validates answers.yml; throws AnswersError on a bad file, a repeated id or ambiguous wordings. */
+/** Reads and validates answers.yml; throws AnswersError on a bad file, a repeated id or ambiguous wordings. A file that does not exist is an empty bank: a user starts with none. */
 export function loadAnswers(path: string): AnswerEntry[] {
+  if (!existsSync(path)) return [];
   let doc: unknown;
   try {
     doc = parse(readFileSync(path, "utf8"));
