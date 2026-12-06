@@ -12,6 +12,9 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ### Added
 
+- A run refused for want of upload rules says so, in the dashboard and the terminal: uploading a PDF only
+  keeps it, and the rules, one for the CV and one for the cover letter among them, say what is sent. The
+  Documents and Live run pages show this and link to each other.
 - A job that waits for a job board (stopped, or at its application cap) says why and until
   when, on the workflow board and in the answer to `next_task`.
 

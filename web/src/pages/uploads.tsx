@@ -100,6 +100,15 @@ export function UploadsPage() {
       </div>
       <NoticeAlert notice={notice ?? (list.error ? { tone: "error", title: "Could not load your documents", text: list.error } : null)} />
       {!data && !list.error ? <Skeleton className="h-96" /> : null}
+      {data && data.rules.length === 0 ? (
+        <Alert variant="destructive">
+          <AlertTitle>{data.imported ? "No run starts until you add upload rules" : "Uploading a PDF keeps it; it does not send it"}</AlertTitle>
+          <AlertDescription>
+            {data.imported ? "There is no rule yet." : "Nothing is imported and no rule exists here."} A rule says which file goes with a job, so add one for your CV and one for your cover letter, both
+            &ldquo;built for each job&rdquo;, and one for each PDF you uploaded.{data.imported ? "" : " Or import a documents.yml from your data folder."}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {data && data.missing.length > 0 ? (
         <Alert variant="destructive">
           <AlertTitle>No run starts until every rule has its document</AlertTitle>
@@ -127,7 +136,7 @@ export function UploadsPage() {
             />
           ) : null}
           {data.rules.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{data.imported ? "No rule yet." : "Until you import, runs follow documents.yml and the documents folder."}</p>
+            <p className="text-sm text-muted-foreground">{data.imported ? "No rule yet." : "No rule yet. Until you import, a run follows a documents.yml in your data folder, if there is one."}</p>
           ) : (
             <div className="overflow-x-auto rounded-lg border">
               <Table>
