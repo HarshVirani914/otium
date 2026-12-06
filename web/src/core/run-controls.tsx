@@ -12,6 +12,15 @@ import { core, type Preflight, type Run } from "@/core/api"
 import { stageWords } from "@/core/words"
 import { usePoll } from "@/lib/use-poll"
 
+const DOCUMENT_CHECKS = ["documents config", "curated documents"]
+
+/** Where the documents checks are fixed. */
+const DocumentsLink = () => (
+  <a href="#uploads" className="mt-1 inline-block text-xs font-medium text-foreground underline underline-offset-2">
+    Open the Documents page
+  </a>
+)
+
 export function RunControls({ run, onChanged }: { run: Run | null; onChanged: () => Promise<void> }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [notice, setNotice] = useState<Notice>(null)
@@ -70,6 +79,7 @@ export function RunControls({ run, onChanged }: { run: Run | null; onChanged: ()
         ) : null}
       </div>
       <NoticeAlert notice={notice} />
+      {notice?.tone === "error" && DOCUMENT_CHECKS.some((name) => notice.text.includes(name)) ? <DocumentsLink /> : null}
       {!open ? <Checklist /> : null}
     </div>
   )
@@ -90,6 +100,7 @@ function Checklist() {
             <span className="min-w-0">
               {stageWords(c.name)}
               {c.ok ? null : <span className="block break-words text-xs text-muted-foreground">{c.detail} {c.fix}</span>}
+              {!c.ok && DOCUMENT_CHECKS.includes(c.name) ? <DocumentsLink /> : null}
             </span>
           </li>
         ))}

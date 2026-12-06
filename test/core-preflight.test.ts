@@ -31,14 +31,15 @@ function ready(t: TestContext, env: Record<string, string> = {}) {
 
 const failed = (report: Record<string, any>): string[] => report["checks"].filter((c: any) => !c.ok).map((c: any) => c.name);
 
-test("a run with no documents config is refused, naming the file and how to fix it", async (t) => {
+test("a run with no upload rules is refused, saying so and where to add them", async (t) => {
   const { data, give } = ready(t);
   unlinkSync(join(data, "documents.yml"));
   await assert.rejects(() => give("start_run"), (error: Error) => {
     assert.equal(error.name, "Refusal");
     assert.match(error.message, /^Preflight failed, so no run was started\./);
+    assert.match(error.message, /documents config: There are no upload rules yet/);
     assert.ok(error.message.includes(join(data, "documents.yml")), error.message);
-    assert.match(error.message, /Fix: .*documents\.yml/);
+    assert.match(error.message, /Fix: Add upload rules on the Documents page: one for your CV and one for your cover letter, both built for each job, and one for each PDF you send/);
     return true;
   });
   assert.equal((await give("get_status"))["run"], null);
