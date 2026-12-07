@@ -5,7 +5,9 @@
 // and flagged; a sentence that only promises an invite ("if we think you fit, we will
 // invite you") is not an invite.
 
-import type { ReplyClass } from "../pipeline/store.ts";
+/** What a reply can be read as. */
+export const REPLY_CLASSES = ["confirmation", "rejection", "interview-invite", "other"] as const;
+export type ReplyClass = (typeof REPLY_CLASSES)[number];
 
 export interface Classified {
   class: ReplyClass;
@@ -67,6 +69,20 @@ const CONFIRMATION = [
   /wir haben (ihre|deine) (bewerbung|unterlagen|bewerbungsunterlagen) (gut |erfolgreich )?(erhalten|bekommen)/,
   /bewerbung (abgeschlossen|übermittelt|versendet)/,
 ];
+
+/** Subjects of the mails a portal account sends about itself. */
+const ACCOUNT_MAIL = [
+  /(verify|confirm|activate) (your |the )?(new )?(e-?mail( address)?|account|candidate account)/,
+  /verification (code|link)/,
+  /(reset|set) (your )?password|password reset/,
+  /(bestätigen|verifizieren|aktivieren) sie (ihre|ihr|dein|deine) (e-?mail|konto)/,
+  /(e-?mail(-adresse)?|konto) (bestätigen|verifizieren|aktivieren)/,
+  /bestätigungs(code|link)/,
+  /passwort (zurücksetzen|vergessen|festlegen)/,
+];
+
+/** Whether a mail is about a portal account and so answers no application; decided by the subject alone. */
+export const isAccountMail = (subject: string): boolean => ACCOUNT_MAIL.some((p) => p.test(subject.toLowerCase()));
 
 export function classifyReply(subject: string, text: string): Classified {
   const sentences = `${subject}\n${text}`

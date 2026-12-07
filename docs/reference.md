@@ -140,6 +140,7 @@ Defaults are those of a store with nothing set. Topics are the dashboard's.
 | `search.job_boards.keywords` | (none) | Searches. What to search for on each board, one search per entry. Empty reads no board. |
 | `search.job_boards.location` | Deutschland | Place. Where the boards search. |
 | `search.job_boards.posted_within_days` | 7 | Posted within (days). How old a posting may be on the boards. |
+| `search.job_boards.searches` | [] | Saved searches. The searches read on each portal: a list of { site, keywords, location, on }. Until set, every search above on every board. Edit them on the Sources page. |
 | `search.route_board_jobs` | false | Follow board jobs to the employer. Selection follows each top board job to its application form first, so only jobs that can be applied to are tailored. |
 
 ### Company boards
@@ -162,6 +163,12 @@ Defaults are those of a store with nothing set. Topics are the dashboard's.
 | --- | --- | --- |
 | `search.batch_size` | 15 | Jobs a run. How many jobs a run selects, tailors and applies to. |
 | `search.early_select_score` | none | Choose early at score. A job scoring at least this is selected as soon as it is scored, while discovery still reads. Empty selects only at the end. |
+| `search.shares.portals` | 70 | Share of the batch: Job portals. Each kind of source fills its share of the batch with its best jobs first; slots it cannot fill go to the next best jobs. Only the kinds a run reads count. |
+| `search.budgets.portals` | none | Budget a run: Job portals. The most fresh postings a run takes from this kind. Empty has no limit. |
+| `search.shares.agency` | 20 | Share of the batch: Agentur für Arbeit. Each kind of source fills its share of the batch with its best jobs first; slots it cannot fill go to the next best jobs. Only the kinds a run reads count. |
+| `search.budgets.agency` | none | Budget a run: Agentur für Arbeit. The most fresh postings a run takes from this kind. Empty has no limit. |
+| `search.shares.company_boards` | 10 | Share of the batch: Company boards. Each kind of source fills its share of the batch with its best jobs first; slots it cannot fill go to the next best jobs. Only the kinds a run reads count. |
+| `search.budgets.company_boards` | none | Budget a run: Company boards. The most fresh postings a run takes from this kind. Empty has no limit. |
 | `search.scoring.weights.must_haves` | 0.5 | Weight: must-haves. The four weights must add up to 1. |
 | `search.scoring.weights.role_type` | 0.25 | Weight: kind of role. The four weights must add up to 1. |
 | `search.scoring.weights.freshness` | 0.15 | Weight: freshness. The four weights must add up to 1. |
@@ -174,6 +181,33 @@ Defaults are those of a store with nothing set. Topics are the dashboard's.
 | `search.scoring.angles.full_at` | 6 | Angle matches for a full score |
 | `search.scoring.angles.keywords` | {} | Angles. A map from an angle's name to the words that show it. |
 | `search.dedupe.title_similarity` | 0.75 | Title similarity for duplicates. Two postings of one company with titles at least this alike are one job. |
+
+### Dealbreakers and match
+
+| Setting | Default | What it does |
+|---|---|---|
+| `search.dealbreakers.work_permit` | on | Dealbreaker: work permit. Reject a posting tied to a country outside the search area. |
+| `search.dealbreakers.location` | on | Dealbreaker: place or relocation. Reject a posting your profile's work mode or willingness to relocate rules out. |
+| `search.dealbreakers.german` | on | Dealbreaker: German level. Reject a posting that clearly asks for more German than your highest level. |
+| `search.dealbreakers.enrolment` | on | Dealbreaker: enrolment. Reject a student role that would run past the end of your enrolment. |
+| `search.dealbreakers.max_hours` | empty | Dealbreaker: most weekly hours. Reject a posting that asks for more hours a week than this. Empty rejects none for its hours. |
+| `search.match.apply_from` | 80 | Apply from this match (%). A tailored job matching at least this goes on without asking. |
+| `search.match.ask_from` | 60 | Ask from this match (%). A job from here up to the apply band waits for your yes. |
+| `search.match.gap_tolerance` | 2 | Must-haves a job may miss. A job missing more than this is never applied to without asking. |
+
+Outside what you search for (titles, excluded words,
+freshness), only a dealbreaker rejects a posting there; a start date rejects nothing.
+
+A tailored job's match is its must-have coverage (a partially covered one counts half), the
+kind of role and the angle, weighted by `search.scoring.weights` without freshness. The gate
+decides by it:
+
+- At or above `apply_from` and within the gap tolerance: the job goes on, unless a check or a
+  new sentence holds it.
+- Below `ask_from` and missing more must-haves than tolerated: the job is skipped.
+- Anything else waits for you.
+- A fit check that says skip ends the job only when it names one of your dealbreakers;
+  otherwise you are asked.
 
 ### Discovery limits
 
@@ -194,7 +228,29 @@ Defaults are those of a store with nothing set. Topics are the dashboard's.
 | Key | Default | What it does |
 | --- | --- | --- |
 | `pipeline.max_rounds` | 4 | Search rounds. Discovery rounds a run may have: once applying drains a round, the next reads the boards again. |
+| `pipeline.tracker.follow_up_days` | 14 | Follow up after (days). An application with no reply and no follow-up date asks for one after this many days. |
 | `pipeline.timezone` | Europe/Berlin | Time zone. The time zone clock times (a daily start, quiet hours) are read in. |
+
+### Gate
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `pipeline.approval.new_system` | ask | First time through an application system. The first application through a system Otium has not applied through before. |
+| `pipeline.approval.ask_band` | ask | Match in the ask band. A job whose match is below the apply band. |
+| `pipeline.approval.new_text` | apply | Letter with new text. A cover letter using a sentence proposed for this application. |
+| `pipeline.approval.watch_list` | ask | Company on the watch list. A job at one of the companies you watch. |
+| `pipeline.approval.watched_companies` | none | Watch list. Companies you want a say about. Legal forms such as GmbH are ignored. |
+| `pipeline.approval.company_system` | apply | Route: application system. A job applied for through an application system Otium has a runbook for. |
+| `pipeline.approval.company_page` | apply | Route: company's own page. A job applied for on a page no runbook covers. |
+| `pipeline.approval.always` | off | Ask before every application. |
+
+The gate's switches. Each case is `apply` (the job goes on), `ask` (it waits for your yes)
+or `never` (Otium never applies; the job is yours to apply by hand, or to drop). The strictest
+matching switch wins and the job says which case it was. A new system is asked about once the
+documents are staged; the other cases right after tailoring. A change also holds jobs already
+staged. Only you can change these: agents read settings. Jobs on job boards are always applied
+to by hand. `pipeline.approval.new_system` was an on/off setting: on reads as
+`ask`, off as `apply`.
 
 ### Caps and pacing
 
@@ -260,6 +316,10 @@ Defaults are those of a store with nothing set. Topics are the dashboard's.
 
 
 ## Pipeline MCP server
+
+> The sections from here to "Hermes adapter" describe the first pipeline, which has been
+> removed. Today's commands are in [The core's commands](#the-cores-commands); these
+> sections are due for a rewrite.
 
 A TypeScript (strict) MCP server that owns the run state. Agents drive a run only
 through its tools:
@@ -512,7 +572,7 @@ runs directly through Node's type stripping, with no build step.
 ```bash
 nvm use
 npm install
-npm run pipeline      # MCP server on stdio (AUTOPILOT_PIPELINE_LISTEN: Streamable HTTP, below)
+npm run service       # the pipeline service over HTTP (needs AUTOPILOT_PIPELINE_TOKEN)
 npm run collect -- collect --out out/collected.json.gz   # one collection, as the workflow runs it
 npm run typecheck     # tsc --noEmit
 npm test              # node --test, driving the server as an MCP client
@@ -574,17 +634,11 @@ Skipping a queued job in the morning review sets its tracker row to `Skipped` th
 ### Document staging
 
 `stage_documents` prepares a released job's uploads (also while it is `applying` or
-`needs-you`, for a refill). `documents.yml` (`AUTOPILOT_DOCUMENTS_CONFIG`)
-lists each document with its file, its upload name, and when it goes: the CV and cover
-letter come from the job's application folder (the letter only when the job takes one),
-the rest are curated copies in `documents/` (`AUTOPILOT_DOCUMENTS`):
-the transcript, the enrollment certificate for Werkstudent and internship roles, the
-dean's list certificate and the TechStaunch experience letter. The Oracle and Anthropic
-certificates are not listed, since they are on the CV. Each curated document is one
-file (bilingual or English only), sent whatever the posting's language; the upload names
-follow the job's CV language, which follows the posting. (`documents.yml` also takes a
-file per language, `{ en: …, de: … }`; when the job's language has none, the first one
-listed is used.)
+`needs-you`, for a refill). The user's document settings say what goes: the CV and cover
+letter come from the job's application folder (the letter only when the job takes one), and
+each PDF the user uploaded goes under the name set for it, to every application or only to
+those of one language or of some role types. The upload names of the CV, the letter and the merged PDF
+may differ per language and follow the job's CV language, which follows the posting.
 
 The documents are copied under their upload names into `{AUTOPILOT_STAGING}/{job id}/`
 (default `runs/staging`), with `staging.json` recording what was staged. A path that leaves
@@ -607,8 +661,8 @@ build rendered, so it is the same approved text as the PDF.
 
 ### Answers and provenance
 
-`lookup_answer` answers a screening question only from `answers.yml`
-(`AUTOPILOT_ANSWERS`), the user's approved answers, each entry with the question variants
+`lookup_answer` answers a screening question only from the answer bank
+(kept in the database; an `answers.yml` of an earlier version, or the one `AUTOPILOT_ANSWERS` names, is carried in once when the core opens), the user's approved answers, each entry with the question variants
 it covers. A question equal to a variant is an exact match (confidence 1); one equal
 once case, accents and umlauts, ß, punctuation, spacing and `*` / `(optional)` markers
 are ignored is a normalised match (0.9), spaces and hyphens inside words included.
@@ -826,8 +880,8 @@ The review UI's other views are the morning review (issue #25):
   the next live (not dry) run, or the apply-only run Apply now starts: `next_application`
   releases it into that run as soon as it is asked, with its draft. A dry run never takes it. A LinkedIn-only job is approved
   like any other and applied to through Easy Apply (#71).
-- **Answers.** The screening questions flagged jobs asked that `answers.yml` does not
-  answer. An answer is saved into `answers.yml` (as a new entry, or as another wording of
+- **Answers.** The screening questions flagged jobs asked that the answer bank does not
+  answer. An answer is saved into the bank (as a new entry, or as another wording of
   an entry) and the next lookup uses it; the file is checked to load before it is written.
 - **Vault.** The review server has no vault key: the view shows
   `scripts/otium.sh vault`, which decrypts the vault on the Mac with the Keychain key
@@ -1335,6 +1389,512 @@ same way:
   The token is kept in the Keychain (`otium.pipeline-token`); a plain
   `up` makes a new one each time.
 
+## The core's commands
+
+The pipeline has one command list, and each surface is generated from it, with the same
+inputs, results and refusal messages.
+
+| Surface | Commands | Giving one |
+|---|---|---|
+| Agent tools | `tools/list` on `http://127.0.0.1:8930/mcp` (the pipeline's bearer token; HTTP only) | `tools/call` |
+| Dashboard API | `GET /api/commands` | `POST /api/commands/<name>` with the input as a JSON body; a refusal answers 409 |
+| Terminal | `otium commands` | `otium <name> --dry-run --reason "..."`; text on a terminal, JSON in a pipe or with `--json`; a refusal on stderr with exit 1 |
+
+### The terminal session
+
+Plain `otium` on a terminal, once the user data directory exists, opens a session: the services,
+the newest run, how far its jobs are, which agent works on which, and the jobs that need you,
+numbered. In a pipe, or before setup, it prints the first steps instead.
+
+| Typed | Effect |
+|---|---|
+| `a 1`, `s 1`, `h 1`, `o 1` (or `/approve`, `/skip`, `/back`, `/open`) | Approve, skip, hand back or open the posting of the job listed as 1; a job id works too, and words after it are kept as the reason |
+| Enter, `/status` | Draws the screen again |
+| `/run dry`, `/run live`, `/stop`, `/resume` | Starts, stops or resumes a run |
+| `/start`, `/down`, `/doctor`, `/login`, `/init` | The same as `otium start`, `stop`, `doctor`, `login`, `init` |
+| `/<command> [--input value]` | Any command below |
+| `/dashboard`, `/help`, `/quit` | Opens the dashboard, lists what can be typed, leaves (the services keep running) |
+
+Tab completes slash commands. While the session is open, a run that changes state, a job that
+comes to need you and a submitted application are said above the prompt.
+
+| Command | Input | Effect |
+|---|---|---|
+| `start_run` | `dry_run`, `reason` | Starts a run, which carries over unfinished jobs and then sources by itself; refused while one is running or stopped, or when preflight fails |
+| `preflight` | none | The checklist a run must pass before it starts |
+| `stop_run` | `run_id`, `reason` | Stops the running run |
+| `resume_run` | `run_id`, `reason` | Resumes a stopped run, and tries failed sourcing again; a closed run is never resumed |
+| `close_run` | `run_id`, `reason` | Closes a stopped run for good |
+| `get_status` | none | The newest run, how far its sourcing is, and its events |
+| `list_postings` | `run_id`, `outcome` | Every posting a run sourced and what became of it, with the reason and the score |
+| `list_sources` | | Every source a run may read: its state, when it was last read, what it gave and what failed |
+| `set_source` (yours only) | `source`, `on` | Switches a source on or off; switching on also ends a pause |
+| `preview_board` (yours only) | `url` | Recognises the application system behind an address and reads the board once; saves nothing |
+| `add_board` (yours only) | `url`, `company` | Lists the board so that runs read it; refused when already listed |
+| `remove_board` (yours only) | `source` | Takes a listed board out of the settings |
+| `list_searches` | | The searches saved per job portal |
+| `add_search` (yours only) | `site`, `keywords`, `location` | Saves a search on a portal |
+| `set_search`, `remove_search` (yours only) | `search`, `on` | Switches or removes a saved search |
+| `open_portal_page` (agents) | `task_id`, `action` | Counts a portal page against its caps and pacing before it is opened |
+| `check_portal_listings` (agents) | `task_id`, `cards` | Which of a results page's job pages are worth opening |
+| `record_portal_postings` (agents) | `task_id`, `postings` | Takes in postings read on a portal as any source's |
+| `report_portal` (agents) | `task_id`, `outcome`, `block`, `reason` | Closes a portal task, read or blocked |
+| `set_shares` (yours only) | `preset`, `shares`, `budgets` | Sets the share of the batch and the budget of each kind of source, or takes a country's shares |
+| `import_ledger` | `reason` | Takes the tracker and the history of earlier runs into the ledger |
+| `list_ledger` | `job_id` | Every entry of the ledger and where the import stands; with `job_id`, that entry and its events |
+| `get_board` | none | The newest run as one picture: what each source gave, the jobs at each stage and who is working on which |
+| `list_needs_you` | none | Every job that waits for you, where it stopped and why |
+| `list_applications` | none | The tracker: every application with its status, contacts, notes, follow-up date, deadline and why it is due |
+| `update_application` | `job_id`, `status`, `contacts`, `notes`, `follow_up`, `deadline`, `reason` | Records what happened after applying; only what is given changes |
+| `read_replies` | `reason` | Asks the service to read the mailbox for replies now |
+| `list_replies` | none | The replies read, the application each answers, those to place, and when the mailbox was last read |
+| `settle_reply` | `reply_id`, `job_id`, `reason` | Yours only: places a reply on an application, or on none without `job_id` |
+| `get_letter` | `job_id` | The paragraphs of a job's cover letter, and whether it may be edited |
+| `edit_letter` | `job_id`, `paragraphs`, `approve`, `reason` | Yours only: rewrites the letter of a job that waits for approval, rebuilds and checks it |
+| `add_application` | `company`, `role`, `url`, `status`, `reason` | Adds an application you made yourself; refused when the ledger has the role |
+| `run_retention` (yours only) | none | Deletes the artefacts that are due, and says which |
+| `export_data` | `folder` | Writes the ledger, the events and the tracker to a folder as JSON and CSV |
+| `list_facts` | none | The approved version of the profile and of every story card, and whether your file now says something else |
+| `get_fact` | `path`, `version` | One version's text, what it changed and every version before it |
+| `import_facts` (yours only) | none | Seeds an empty database with the profile and every story card from your data folder; refused once any is kept |
+| `save_fact` (yours only) | `path`, `content`, `based_on`, `note` | Approves a new text as the next version |
+| `restore_fact` (yours only) | `path`, `version` | Approves an earlier version's text again |
+| `export_facts` (yours only) | `folder` | Writes the approved versions into a folder, by default over your files |
+| `list_documents` | none | The settings of the documents (the names the employer sees, the order of the merged PDF) and every kept PDF with every version |
+| `import_documents` (yours only) | `folder` | Seeds an empty database from a folder of PDFs and the `documents.json` an export wrote beside them; refused once documents are kept |
+| `upload_document` (yours only) | `file`, `content`, `path` | Keeps a PDF as the next version: its content as base64, or a path on this computer |
+| `get_document`, `restore_document` (yours only) | `file`, `version` | Opens one version, or takes an earlier one into use again |
+| `set_document` (yours only) | `file`, `name`, `language`, `role_types` | Changes the name the employer sees for one PDF, the language and the role types that get it |
+| `set_built_names` (yours only) | `cv`, `letter`, `merged` | Changes the names of the built CV, the built cover letter and the merged PDF |
+| `set_document_order` (yours only) | `order` | Orders the documents in the merged PDF |
+| `remove_document` (yours only) | `file` | Stops sending a PDF; its versions are kept |
+| `export_documents` (yours only) | `folder` | Writes the kept PDFs and a `documents.json` into a folder, by default `backup/documents` in the data folder, to seed another database from |
+| `install_plugin` (yours only) | `harness` | Installs Otium's plugin into `claude`, `codex` or `opencode`, see Plugins |
+| `remove_plugin` (yours only) | `harness` | Takes that plugin out again |
+| `list_harnesses` (yours only) | none | Claude Code, Codex, OpenCode and Hermes: found on this Mac, plugin installed, last command from events, own browser tools |
+| `check_harness` (yours only) | `harness` | Asks Claude Code whether the plugin connects; Codex cannot be asked |
+| `get_schedule` (yours only) | none | The schedule that starts a harness headless, and how the last start ended with its log |
+| `start_agent` (yours only) | `harness`, `dry_run` | Starts Claude Code or Codex headless, or Hermes through the launcher, to work a run now; the dashboard's Start buttons call it after opening the run when an agent is picked |
+| `set_schedule` (yours only) | `harness`, `days`, `time`, `dry_run` | Sets that schedule, see Schedule |
+| `remove_schedule` (yours only) | none | Removes it |
+| `get_job` | `job_id` | One job's record: its ledger entry, where it stands, every stage it passed and its events |
+| `approve_job` | `job_id`, `reason` | Says yes to a job that waits for your approval |
+| `skip_job` | `job_id`, `reason` | Passes on a job for good |
+| `retry_job` | `job_id`, `reason` | Sends a retrying job on from the stage where it stopped, as if it had never failed |
+| `hand_back_job` | `job_id`, `reason` | Gives a job that needed you back, at the stage where it stopped; the reason is your note |
+| `list_answers` | none | The answer bank, and the required questions nothing answered with the jobs that wait for each |
+| `save_answer` (yours only) | `question`, `answer`, `id` | Adds an answer to the bank, as a new entry or as another wording of `id`; refused when one already answers the question |
+| `edit_answer`, `remove_answer` (yours only) | `id`, `answer`, `questions` | Changes or removes an entry |
+| `import_answers` (yours only) | `path` | Seeds an empty bank from an `answers.yml` or an `answers.json`; refused once the bank has entries |
+| `export_answers` (yours only) | `folder` | Writes `answers.json`, a backup to seed another bank from |
+| `drop_job` | `job_id`, `reason`, `cause` | Ends a job for a reason |
+| `next_task` | `worker` | Agents only: claims the next task, or returns the one held; `waiting` lists the jobs a job board's stop or cap holds back, and until when |
+| `wait` | `seconds` | Agents only: answers after 1 to 60 seconds, for when `next_task` has nothing yet |
+| `renew_task` | `task_id`, `worker` | Agents only: renews the lease |
+| `open_board_page` | `task_id`, `url`, `worker` | Agents only, on a route or apply task: counts a job board page against the board's cap and pacing before it is opened |
+| `record_route` | `task_id`, `outcome`, `detail`, `block`, `worker` | Agents only: says where a board job is applied to: `page`, `found`, `none` or `blocked` |
+| `report_board_block` | `task_id`, `block`, `detail`, `worker` | Agents only: a board checked or blocked an application: it is left alone for 24 hours and the job goes to you |
+| `record_job_posting` | `task_id`, `front_matter`, `cover_letter`, `worker` | Agents only: writes `job_posting.md` |
+| `run_cv` | `task_id`, `command`, `worker` | Agents only: runs one CV command on the application folder |
+| `record_fit` | `task_id`, `judgements`, `verdict`, `reason`, `fix_first`, `worker` | Agents only: writes the fit rows and verdict |
+| `build_application` | `task_id`, `worker` | Agents only: `select`, `check-truth`, `build` and `ats-check`, stopping at the first failure |
+| `propose_provisional` | `task_id`, `item`, `critical`, `worker` | Agents only: adds a sentence for this application to the library |
+| `count_step` | `task_id`, `url`, `worker` | Agents only: counts a page of the application against the runbook's step cap |
+| `resolve_questions` | `task_id`, `questions`, `worker` | Agents only: answers screening questions from the answer bank |
+| `record_form_value` | `task_id`, `field`, `value`, `required`, `source`, `profile_field`, `lang`, `role_type`, `ref`, `confidence`, `worker` | Agents only: records a value written into the form, with where it came from |
+| `ready_to_submit` | `task_id`, `worker` | Agents only: the one clearance to click Submit |
+| `record_submission` | `task_id`, `worker` | Agents only: takes the proof from the confirmation page |
+| `report_task` | `task_id`, `outcome`, `reason`, `worker` | Agents only: closes the task: `done`, `failed` (retrying, see Failures), `needs_you` or `closed` (the posting is gone) |
+
+Every input is optional, except `company` and `role` of `add_application`, `job_id` of `update_application`, `job_id` of the job
+commands, `reason` of `drop_job`, what a fact or document command works on and what a task command works on. A command that changes
+something appends an event for each change to `otium.db`:
+who gave it (`dashboard`, `cli` or `agent:<client name>`), what changed, why and when. The
+database refuses to edit or delete an event.
+
+### Running it
+
+`scripts/otium.sh run dry` (or `live`), after `up`, starts a run: it has Hermes, in the `otium`
+profile, follow the `otium-run` skill (`hermes/skills/otium-run`).
+
+The pipeline service posts its news to your notification channels, under silent mode:
+a job that starts to need you, jobs that wait for your approval, a run that stops (with its
+counts) and a model that stops answering, each once, also across a restart.
+
+A run that stops or closes writes `<run>.md` and `<run>.json` into `core` under
+`AUTOPILOT_SUMMARY_DIR` (default `runs/summaries`): what was applied with proof, what waits for
+you and why, what was set aside or dropped, and the minutes it took.
+
+Retention runs by itself when the pipeline starts, when a run starts and when a job ends, and
+with `run_retention` (yours only). A finished job's staged uploads and step screenshots go at
+once. Agent logs (`AUTOPILOT_LOGS`, default `runs/logs`), the drafts of skipped and closed jobs
+you did not apply to and the unselected postings go after 15 days. Sent CVs and letters, the
+confirmation screenshot and page, and the uploads of a job still open are never deleted. Each
+sweep that deletes something is logged as an event.
+
+On a company portal that needs an account the applying agent makes it with the
+account address (`pipeline.accounts.address`), has the vaulted password typed and reads the
+verification link or code, on the job's own site only (`get_account`, `fill_password`,
+`account_outcome`, `use_reserve_address`, `get_verification`). No command returns a password.
+
+A job found on a job board or by the Agentur für Arbeit gets a route task before it is
+tailored: an agent follows it in the browser to where it is applied to, and the employer's own
+description replaces the listing's. Every board page is counted against that board's cap and
+pacing (`open_board_page`). With no way to apply the job is dropped (`no_way_to_apply`), and a
+job whose application page another job already has is dropped as `duplicate`; both free their
+place in the batch. A login wall, a CAPTCHA or any check stops that board for 24 hours and the
+job goes to you; following a job also goes to you after 8 recorded pages. A board's own form
+and LinkedIn's Easy Apply are applied to with their runbooks, one application task at a time and
+not during a portal read, under the board's application cap. On Easy Apply `ready_to_submit`
+first reads the review step and is refused unless it shows the job's own CV, and the browser
+lets an agent act on that posting and upload that job's files alone.
+
+Every value an agent writes into a form is recorded with its source (`record_form_value`):
+bank, profile and rule values are looked up again, and one written by the agent names what it
+rests on. A diversity question is answered only by your answer bank or the "Prefer not to say"
+rule; a required one the bank lacks waits for you. `get_job` shows the answers and the proof.
+
+Where no confirmation page comes, the employer's confirmation mail since the Submit click is the
+proof: `record_submission` takes it, and a mail that arrives later records a job that was
+waiting for you as applied.
+
+### Preflight
+
+`start_run` first runs preflight, and `preflight` runs the same checks without starting anything.
+Each check answers with its name, whether it is required, whether it passed and, when it did not,
+what is wrong and what to do.
+
+| Check | Passes when |
+|---|---|
+| `profile` | the profile has its logistics and skills |
+| `tracker` | the tracker opens |
+| `model` | `model.api` and `model.models` are set; the endpoint is not called |
+| `pipeline token` | the token is in the Keychain (`otium.pipeline-token`) or handed over in the environment |
+| `portal <name>` | for each job board in the settings: `otium login` saw it signed in within the last 48 hours |
+
+A failed required check refuses the run start, with each failure and its fix in the refusal. A
+failed portal check refuses nothing: the run starts and lists that portal in `leftOut`. Portal
+sessions are read from `AUTOPILOT_BOARD_SESSIONS` (default `runs/board-sessions.json`). Resuming a
+run does not run preflight again.
+
+### Sourcing and selection
+
+A running run is sourced by the pipeline server itself; no agent asks for it, whichever surface
+started the run (the server looks every `AUTOPILOT_CORE_TICK_MS`, default 1000). It first
+repeats `import_ledger`, then reads its sources: the company boards in the search settings and
+the companies list, the Agentur für Arbeit searches, and every board of the collected set
+(`AUTOPILOT_COLLECTED`). A board the set read completely, at most 12 hours earlier, is taken
+from it; every other one is read now. The portals are not read yet, and the core keeps no
+registry of boards it discovers from postings.
+
+Each posting is checked in turn: one with the same company, title and city as another of the
+run is `merged`; a role the ledger has is `known`, with a reason naming the entry; one a hard
+filter rejects is `filtered`; the rest are scored. A posting scoring at least
+`search.early_select_score` is `selected` at once, while sources are still being read. Sourcing
+ends when every source is read, when early selection has filled `search.batch_size`, or after
+`search.discovery_budget_minutes`; the best of the scored postings then fill the batch and the
+others are `left_out`. Only a selected posting enters the ledger, as a job at the stage
+`selected`.
+
+`get_status` shows the sourcing: its state (`sourcing`, `done`, `batch_full`, `out_of_time` or
+`failed` with the error), the sources read, those that failed and the postings by outcome.
+Stopping the run halts it; resuming goes on with the sources not read yet.
+
+### Tasks and leases
+
+Every selected job gets a tailoring task once its posting is known to be open, also one selected early. `next_task` hands the best-scored
+waiting task to an agent, which holds it under a lease of 30 minutes that every command on the
+task renews. A holder is the agent, plus `worker` where one agent runs several. A lease that runs out
+closes the task and queues a new one for the job, which goes on in the same application folder
+with what was recorded. A task command is refused when the task is another holder's, expired,
+cancelled or finished, or its run is not running. Skipping, dropping or parking a job cancels its
+task, and so does closing the run. Leases do not run out while the run is stopped. While a CV
+command runs, other commands on its task are refused, except `renew_task`. A job retried or handed
+back while no run is open gets its task when the next run carries it over. The CV commands run `src/cv` (`AUTOPILOT_CV_SCRIPT` names
+another script), each stopped after 5 minutes.
+
+### Failures and model outages
+
+A stage that fails (a task reported `failed`, a task that cannot be handed out, the open check,
+the gate or staging) parks the job as `retrying` with the cause, and the pipeline server tries it
+again after 1, 5 and 15 minutes. The fourth failure at the same stage leaves it parked until you
+give `retry_job`. When a preflight check on the documents config, the curated documents or the
+profile no longer passes, the job waits for that instead (`waiting for: documents config`), and
+every job waiting for it goes on once the check passes. No failure of one job stops the run or
+another job. Every park and retry is an event on the job with its cause.
+
+Only an unreachable model pauses a run. The pipeline server asks the model when a run starts or
+is resumed, and its model proxy sees every call made through it. While the model is down the run
+stays `running` with `paused` saying why, `next_task` hands out nothing, no lease runs out and
+a task reported `failed` counts against nothing: its job waits for the model. Sourcing and staging,
+which use no model, go on. The run goes on when the model answers again. `run_paused` and
+`run_unpaused` are events on the run. A model reached without the proxy is only checked when a run
+starts or is resumed.
+
+### The ledger
+
+The ledger keeps one entry per role you have been in touch with, in `otium.db`. A role is the
+same by its posting's web address, or by company and role as discovery matches them, so a board
+that spells a company differently does not make a second entry.
+
+`import_ledger` reads the tracker (every row, archived ones too) and, from the first pipeline's
+state database (`AUTOPILOT_STATE_DB`), the jobs a live run submitted, handed to you or released,
+and every job whose Submit was clicked. It reports the rows read and stored per store. A store is
+marked as replaced only when it was found and every row read is in the ledger; otherwise the
+report names the rows left out and why. Repeating the import adds no duplicates, and takes over
+statuses the tracker changed since. Neither store is changed.
+
+`add_application` also writes the application to the tracker, which stays your full record.
+
+### Live run
+
+The dashboard's home, **Live run**, draws the newest run as a graph: the sources on
+the left, then each stage with the number of postings (sourced, scored) or jobs standing there, and
+the side states under them. Each line between stages shows how many jobs of the batch have come
+along it. While an agent works for a stage, a light runs round it, a dot travels the line into it
+and the agent's name stands on it; above the graph each agent is named with the job it holds. It
+reads the board again every 2 seconds. Open a stage for its jobs or postings, and a job for its
+path (with what each stage took in and produced), its history, and the decisions on it: approve,
+hand back or retry, skip, and drop with a cause. **Columns** shows the same jobs as one column per
+stage.
+
+The page starts a dry or a live run (a live one asks first), stops, resumes and closes it, and,
+while no run is open, shows the preflight checklist. All of it goes through the core's commands.
+
+**Sources** shows, for the newest run, how many sources were read, what each gave and took of the
+batch, and the boards that could not be read. Which sources are read is set under Settings.
+
+### Needs you and Applications
+
+The dashboard's **Needs you** page lists the jobs that wait for you, each with Approve or Hand back (with a note) and Skip: the commands
+`approve_job`, `hand_back_job` and `skip_job`.
+
+**Applications** is the tracker view of the ledger: every entry that is `Submitted`, `Applied`,
+`Replied`, `Interviewing`, `Offer`, `Rejected`, `Ghosted` or `Withdrawn`, yours and Otium's.
+`update_application` sets a status (all of these but `Submitted`), contacts, notes, a follow-up
+date and a deadline; each thing that changes is an event, and the status and note are written to the tracker too.
+Read the tracker (`import_ledger`) takes in what was written into the tracker since. The list is
+searched and filtered by status and by who applied. An application is due, and listed under
+**Due now**, when its follow-up date has come (`follow_up`), when its deadline is within 3 days or
+past (`deadline`), or when it is still `Submitted` or `Applied`, has no follow-up date and
+`pipeline.tracker.follow_up_days` days have passed since it went out (`no_reply`). A rejected,
+ghosted or withdrawn application is never due. **Export** writes everything to a folder (`export_data`).
+
+### Source switches and health
+
+A run reads every source that is `on`. The sources are the company boards of the settings, the
+Agentur für Arbeit searches and the boards of the collected set; `list_sources` names each as
+`system:board`. You switch one off or on with `set_source` or on the **Sources** page. A source
+that gives nothing but an error in three runs in a row is `paused` with the reason, and stays so
+until you switch it on, which also forgets the failures. A read that gave some postings counts as
+no failure. A resumed run does not read a source again, so a run counts once.
+
+### Job portals
+
+An agent reads the portals, in Otium's browser, signed in as you (`otium login`). A **saved
+search** is a portal, keywords and a place; until you first change them they are every keyword of
+the job board settings on every board named there. When a run starts sourcing, each portal with a
+search switched on becomes a task, handed out by `next_task` before the jobs' tasks, one at a time
+and never while an application is in the browser. The agent counts every page with
+`open_portal_page` (the caps and pacing of `pipeline.caps`), asks `check_portal_listings` which
+cards to open and hands the postings to `record_portal_postings`, where they meet the ledger,
+filters, scoring and shares like any source's, early selection included. Sourcing ends once the
+portals are reported, the batch is full or `search.discovery_budget_minutes` have passed; an
+agent that never takes the task therefore delays the batch by that long.
+
+A portal that is not signed in is left out of the run, which names it. A login wall, CAPTCHA or
+warning reported with `report_portal` blocked stops that portal for 24 hours and no other; three
+blocked runs in a row pause it until you switch it on. An application that has to go through a
+portal's own form still waits for you.
+
+### Your own boards
+
+Paste a career page or the address of a company's board on the **Sources** page, or give it to
+`preview_board`. An address of a known applicant tracking system is recognised as it is; any other
+`http` or `https` page is opened once and searched for a link to, or an embed of, such a board
+(the first one found counts). The board is read once and its postings shown; nothing is saved until
+`add_board`, which lists it with your companies. A board already listed there or among the search
+sources is refused. `remove_board` takes a listed board out again; a board that only the collected
+set has cannot be removed, only switched off.
+
+### Shares and budgets
+
+A batch is divided between three kinds of source: job portals, the Agentur für Arbeit and company
+boards (your own, those of the settings and the collected set). Selection first fills each kind's
+share with its best fresh jobs, then gives the slots a kind could not fill to the next best jobs of
+any kind. Only the kinds a run reads divide the batch, in proportion: while a run reads no
+portal, the other two split it. Early selection stays within a kind's share, so a kind read fast
+cannot take another's slots. A **budget** is the most fresh postings (those that pass the ledger
+and the filters) a run takes from a kind; once spent, the kind's other sources are not read and
+further postings are filtered with that reason. A slot a closed posting frees goes to the next best
+job of any kind.
+
+The starting shares are Germany's: portals 70, Agentur für Arbeit 20, company boards 10. Change
+them on the **Sources** page, under Settings or with `set_shares`; `--preset=germany` puts them
+back and removes the budgets.
+
+### Employer replies
+
+The service that has the mailbox (the pipeline server, with the settings of
+[mail](setup/mail.md)) reads it every 30 minutes, and at once after `read_replies`. It opens only
+mail to the account address, the reserve or your profile's email, from a sender that can be an
+employer of an application of the last 90 days, and each mail once. A mail whose subject is about a
+portal account (verifying an address, a code, a password reset) answers no application. A rejection moves the
+application to `Rejected`, an interview invite to `Interviewing`, another reply from the employer
+to `Replied`; a confirmation changes nothing, and so does a mail that would move an application
+backwards or that is older than one already applied. An offer is not read from mail: set it
+yourself. A mail that reads two ways or fits several applications is listed on the Applications
+page until you place it. The event of a change names the mail; its text is not stored.
+
+### Editing a letter
+
+While a job waits for your approval, `edit_letter` rewrites paragraphs of its cover letter
+(`paragraphs`: the `index` from `get_letter` and the new `text`; an empty text takes the paragraph
+out) and runs `check-truth`, `build` and `ats-check` again. The facts rule holds your wording too:
+words may be cut and listed synonyms swapped, a new claim is refused with what the check said, and
+the application folder is left as it was. The job cannot be approved while an edit runs. With
+`approve` the job is approved once the edit passes. Screening answers are chosen while the form is
+filled in, after the approval, so there is nothing of them to edit here.
+
+### Export
+
+`export_data` writes `ledger`, `events` and `tracker`, each as `.json` and `.csv`, with every entry,
+event and tracker row, archived ones too. `folder` is an absolute path to a new or empty folder, so
+that nothing is overwritten; without it a new folder under `exports/` in the user data directory is
+used. The files are readable by you only, and hold nothing of the settings or the Keychain. In the
+CSV a value that a spreadsheet would run as a formula starts with `'`; the JSON has it as it is.
+
+### Profile and stories
+
+`import_facts` seeds an empty database with `profile/personal_profile.yml` and every
+`stories/*.yml` of the user data directory, as approved versions; it is refused once any is kept
+and changes no file. A run reads only the approved versions: its checks, sourcing, tailoring and
+answers never fall back to your files, and a run is refused until a profile is kept. For CV
+commands they are laid out under `.approved/` in the user data directory, with the rest of the
+directory linked beside them.
+
+Only you change a fact, on the **Profile and stories** page or with `save_fact` and
+`restore_fact`. A text that cannot be read, or one edited from a version that has moved on, is
+refused. An agent can read the facts and propose a sentence for one application
+(`propose_provisional`); it cannot write a fact. `export_facts` writes the approved versions back;
+a file it replaces is copied beside it as `<name>.before-export-<time>`. Editing a file by hand
+changes nothing: the database is the only place the facts live.
+
+### Documents
+
+The database is the only place the documents live. Upload them on the **Documents** page, then
+set, for each PDF, the name the employer sees, the language of the applications that get it and
+the role types that get it; also the names of the CV, the cover letter and the merged PDF, and the
+order of the merged PDF. Only a PDF of at most 10 MB that can be merged is taken. A replaced
+document keeps its earlier versions, each of which can be opened and taken into use again, and a
+removed one stops being sent but keeps its history. No file of the user data directory is read
+for the documents, and no rule has to be written: a user who uploads a PDF sends it to every
+application, and the CV and cover letter are built for each job under plain names.
+
+`export_documents` writes the PDFs and a `documents.json` into a folder, and `import_documents`
+reads such a folder into an empty database, to move to another computer or to start from files;
+nothing is read from it afterwards. A database that kept upload rules before settings existed
+carries them over once: each rule becomes settings, a rule with a file per language becomes one
+file for each language, and every PDF already uploaded stays listed.
+
+### Plugins
+
+`install_plugin` puts the same skills (`otium-run` and `apply`, byte for byte those in
+`hermes/skills`) and the address of the service and of the browser into Claude Code or Codex, with
+the harness's own commands. Installing again replaces the earlier install; `remove_plugin` takes
+it out. No model is chosen and the pipeline token is written nowhere.
+
+- **Claude Code**: a marketplace in `.plugins/claude` in the user data directory, added and
+  installed for your user as the plugin `otium`, with the servers `otium` and `browser`.
+  Each time Claude Code connects, the plugin reads the token from the Keychain item
+  `otium.pipeline-token` (macOS may ask once to allow it).
+- **Codex**: the skills are copied to `~/.agents/skills` and the servers `otium` and
+  `otium-browser` added with `codex mcp add`. Codex reads the token from
+  `AUTOPILOT_PIPELINE_TOKEN`, which must be set when it starts. A skill of the same name that is
+  not Otium's is not overwritten.
+
+The **Agents** page lists Claude Code, Codex, OpenCode and Hermes that are found on the Mac, with
+whether the plugin is installed (from the install event and the files it put there), when the
+agent last gave a command (from the events, by the client name it connected with), a warning
+when it has a browser tool of its own (read from its config, never written) and a button to
+install, check the connection or remove, each after a confirmation. Hermes is listed
+but set up by `scripts/otium.sh up`.
+
+- **OpenCode**: the same skills in `~/.agents/skills`, which it shares with Codex (removing one
+  keeps them for the other). Otium shows the entry for your `opencode.json` and never writes
+  that file. OpenCode cannot be scheduled.
+
+The server's address comes from
+`AUTOPILOT_PIPELINE_MCP_URL` (default `http://127.0.0.1:8930/mcp`, of which `/mcp` is used)
+and the browser's from `PLAYWRIGHT_MCP_URL` (default `http://127.0.0.1:8932/mcp`).
+
+### Schedule
+
+`set_schedule`, or the Agents page, has launchd start Claude Code or Codex headless on the chosen
+days at a time (this Mac's time) to work a run: a dry run unless `dry_run` is false. It is the
+launchd job `dev.otium.core-run`; a Hermes schedule set with `otium schedule`
+(`dev.otium.nightly`) is separate and not read or changed. Install the plugin into the harness first. No model is chosen: the harness uses its own.
+
+launchd runs a small script in `.schedule` in the user data directory, which reads the pipeline
+token from the Keychain, starts the harness and records how it ended. The output goes to
+`.schedule/run.log`; a start that failed is shown with the end of that log. The Mac must be awake
+at the time, and the service must answer when the harness connects (the on-demand start does that).
+
+### Job stages
+
+A job in the pipeline moves through `sourced`, `scored`, `selected`, `checked_open`,
+`tailored`, `gated`, `staged`, `applying` and `applied`; its state is the last stage it reached.
+It may leave them as `needs_you`, `retrying` (with what it waits for), `closed` (the posting is
+gone) or `skipped`. A job that waits goes back only to the stage where it stopped. `applied`,
+`closed` and `skipped` are final. Any other move is refused, with the same message on every
+surface. Sourcing takes a job to `checked_open`, a tailoring task to `tailored`, the gate and staging
+to `staged`, and an applying task to `applied`.
+
+### Gate, staging and approval
+
+The pipeline server gates every tailored job of the running run itself. A job is released when its
+fit verdict is `apply` with no must-have missing, its truth and ATS checks passed and it needed no
+critical new text; any other is `gated` and then `needs_you`, with the reasons. A released job is
+staged: the CV, the letter and the curated documents are copied into
+`{AUTOPILOT_STAGING}/{job id}/` as `documents.yml` says, and the job is `staged`. A job whose
+staging fails goes on from staging when it is retried (see Failures); it is not tailored again.
+
+Before a submit you are asked in the cases the `pipeline.approval.*` settings switch on: by
+default only the first application through an application system Otium has not used before (the
+runbook that covers the posting, else its job board or host). A job that waits for your approval,
+held by the gate or before its submit, goes on with `approve_job` or ends with `skip_job`;
+`hand_back_job` is refused for it. An approved job is not asked about again.
+
+### Open check and carry-over
+
+A posting read in this run, or at most 6 hours earlier, goes to `checked_open` as it is selected.
+An older one is asked for first, by the closed-posting rules of its runbook; the same happens to a
+job that has waited that long for tailoring. A closed posting is dropped as `closed`, and once the
+run has sourced, the best job selection left out takes its slot. At apply time the application page
+is the check: the agent reports the task `closed`.
+
+A new run first carries over every job that is not applied, closed or skipped: it keeps its stage,
+and counts against `search.batch_size`, so sourcing fills only the free slots.
+
+### Applying
+
+A staged job gets an applying task; only one is held at a time, since there is one browser.
+`next_task` hands the runbook, the apply URL, the staged documents and the personal fields.
+On a job you handed back it also hands your note.
+`ready_to_submit` clears the single click on Submit; in a dry run it says not to click, and the
+reported job stays `staged`. `record_submission` takes the proof through the browser proxy: the
+page must be the runbook's confirmation on the job's own site. Only then does `done` take the job to
+`applied`, which writes the tracker row as Submitted. Once Submit was cleared, the job is never
+cleared again, and a task that fails goes to `needs_you` rather than being retried. Proofs are saved
+in `{AUTOPILOT_PROOF}/core/{run}/{job}/`.
+
+Not yet in the core: applying on job boards (such a job waits in needs you to be applied to by
+hand), portal accounts and verification mail, and a confirmation mail as proof.
+
+The causes of `drop_job` are `other` (the default), `already_applied` (the ledger and the
+tracker then have the role as Applied), `posting_closed` (the job is closed), `no_way_to_apply`
+and `duplicate`.
+
 ## Mock application site
 
 `npm run mock-site` serves Greenhouse-, Workday- and Personio-style application flows
@@ -1378,7 +1938,7 @@ the repository root (gitignored; [`examples/autopilot.env`](../examples/autopilo
 the format), which the launcher reads for whatever the environment leaves unset, so an
 on-demand start by launchd gets them too.
 
-The Mac is kept awake, at any hour, for as long as a run runs (`up --until HH:MM` holds it longer): the pipeline holds `caffeinate` (`AUTOPILOT_KEEP_AWAKE`, `src/pipeline/awake.ts`)
+The Mac is kept awake, at any hour, for as long as a run of either pipeline runs (`up --until HH:MM` holds it longer): the pipeline holds `caffeinate` (`AUTOPILOT_KEEP_AWAKE`, `src/pipeline/awake.ts`)
 from the run's start or resume until it finishes or is stopped, or the stack goes down.
 A run that hangs while running keeps the Mac awake until it is stopped. This works on
 power only, and does not stop the sleep that closing the lid causes.
@@ -1433,12 +1993,6 @@ pipeline, the model proxy and the browser proxy refuse any request from a web pa
 as in DNS rebinding), so no site open in a browser on the Mac can use them. What Docker added and this setup does not have: a network
 allowlist for the pipeline and a Chrome that cannot see the Mac's files.
 
-### Keep going (a loop in the day)
-
-The review UI's **Keep going** runs live again and again with random pauses until you stop it,
-for a computer that stays on while you are out: [`docs/setup/keep-going.md`](setup/keep-going.md).
-A run started from the dashboard reads the newest collected set first.
-
 ## Acceptance run
 
 `scripts/otium.sh acceptance [--live]` runs Hermes against the mock application site
@@ -1456,11 +2010,13 @@ that too. See [`docs/acceptance.md`](acceptance.md).
 
 Settings that the sections above do not cover. Defaults are in the code that reads them; the file header of each module only points here.
 
+- `AUTOPILOT_CLAUDE_COMMAND`, `AUTOPILOT_CODEX_COMMAND`, `AUTOPILOT_OPENCODE_COMMAND` (defaults `claude`, `codex`, `opencode`): the harness `install_plugin` runs and the Agents page looks for; Hermes is `AUTOPILOT_HERMES_COMMAND`.
+- `AUTOPILOT_LAUNCH_AGENTS` (default `~/Library/LaunchAgents`) and `AUTOPILOT_LAUNCHCTL` (default `launchctl`): where a schedule's launchd job is written and what loads it.
 - `AUTOPILOT_MODEL_TIME_SCALE` (default `1`): runs the controller's clock faster, for tests.
 - `AUTOPILOT_LINKEDIN_BOARDS`, `AUTOPILOT_XING_BOARDS`, `AUTOPILOT_STEPSTONE_BOARDS`, `AUTOPILOT_INDEED_BOARDS`: replace a job board's origin in its search pages (the mock site's `/boards/{site}`).
 - `AUTOPILOT_MAIL` (`imap`, `mailflare`, `none`): chooses the mailbox when both are set (`src/accounts/mail.ts`).
 - `AUTOPILOT_NOVNC_URL` (default: no noVNC link, since Chrome runs on the Mac) and `AUTOPILOT_REVIEW_URL` (default `http://127.0.0.1:6090/`): the links the message carries. While the user holds a tab (review UI Resolve) or after the run was stopped, the browser proxy refuses every call.
-- `AUTOPILOT_KEEP_AWAKE=1` (set by the launcher): while the latest run is running, the pipeline holds `caffeinate` (`src/pipeline/awake.ts`), whatever the hour, and lets go when the run finishes or is stopped. `-w` ties it to the pipeline, so `down` or a crash lets the Mac sleep too. `-s` holds only on AC power.
+- `AUTOPILOT_KEEP_AWAKE=1` (set by the launcher): while the latest run of either pipeline is running, the pipeline server holds `caffeinate` (`src/pipeline/awake.ts`), whatever the hour, and lets go when the run finishes or is stopped. `-w` ties it to the pipeline, so `down` or a crash lets the Mac sleep too. `-s` holds only on AC power.
 - `AUTOPILOT_ACTIVITY_FILE`: touched by every request a local server answers (at most every 30 seconds per process), so the stack counts as in use.
 - `AUTOPILOT_KEEP_FOCUS=1` (set by the launcher on the Mac): gives the focus back to the app the user was in whenever an agent browser call brought Chrome to the front.
 - `AUTOPILOT_CLOSE_TABS=0`: keeps every browser tab when a run ends. By default the tabs no job needs any more are closed (the needs-you and applying ones stay), to keep Chrome's memory down.
@@ -1469,7 +2025,7 @@ Settings that the sections above do not cover. Defaults are in the code that rea
 - `AUTOPILOT_GUARD_KEY`: no default. The key of the collection leak check (src/collect/guard.ts). At least 32 characters; in GitHub Actions it is the secret `COLLECTION_GUARD_KEY`, given only to the leak check step. `collect check` and `collect guard` hash personal terms with it and fail without it.
 - `PLAYWRIGHT_MCP_URL`: required, no default. Playwright MCP as the pipeline's browser proxy serves it. Refused unless it is `AUTOPILOT_BROWSER_PROXY`, and refused over HTTP unless it is on the pipeline's host.
 - `AUTOPILOT_MODEL_URL`: the model base URL in full; used instead of `AUTOPILOT_MODEL_PROXY`.
-- `AUTOPILOT_PIPELINE_MCP_URL`: the pipeline server over HTTP, with the bearer token in `AUTOPILOT_PIPELINE_TOKEN`, which must then be set (the launcher's way). Unset: Hermes starts the pipeline as a stdio subprocess (development).
+- `AUTOPILOT_PIPELINE_MCP_URL`: the pipeline server over HTTP, with the bearer token in `AUTOPILOT_PIPELINE_TOKEN`, which must then be set (the launcher's way). The installer refuses without it.
 - Hermes adapter: `AUTOPILOT_APP`: default this checkout. Where this repository is installed; the pipeline server and the orchestration skill are there.
 - Hermes adapter: `AUTOPILOT_RUN_SKILLS`: default `hermes/skills` in the app. The skills folder with the orchestration and apply skills; the launcher passes a read-only copy, `runs/hermes-skills/run`.
 - Review UI: `AUTOPILOT_REVIEW_LISTEN`: default `127.0.0.1:6090`. Where it listens, `host:port`; port 0 picks a free one.
@@ -1495,10 +2051,10 @@ Settings that the sections above do not cover. Defaults are in the code that rea
 - `MOCK_MAILFLARE_MAILBOXES` (required): comma-separated addresses the key may read.
 - `AUTOPILOT_LISA_<name>`: the earlier names of the model settings, from when the author's university model was the only endpoint. Still read when the `AUTOPILOT_MODEL_<name>` one is not set.
 - `AUTOPILOT_BOARD_SESSIONS`: default `runs/board-sessions.json`. The login preflight's result; start_run stops the boards it says are signed out.
-- `acceptance-check` options (`node src/acceptance/check-main.ts`, run by `scripts/otium.sh acceptance-check`): `--site URL`; `--state PATH`; `--pipeline PATH` the acceptance pipeline.yml, for the LinkedIn cap (default `runs/acceptance/config/pipeline.yml`; the default config's cap when missing); `--review URL` the review UI, for the dashboard criterion (default `http://127.0.0.1:6091`); `--stage night|morning` (default night; morning is after `morning.ts` acted and the agent resumed); `--morning PATH` what morning.ts wrote (default `runs/acceptance/morning.json`); `--result PATH` where to write the result record, the stage's criteria merged into it; `--agent`, `--agent-version`, `--model`, `--effort`, `--commit`, `--started` what the record says ran it; `--keep-dir DIR` a folder the record is also copied to, named by date, agent and model, with the agent's final answer (`--answer FILE`) beside it. Prints one line per criterion; exits 1 when any fails.
+- `acceptance-check` options (`node src/acceptance/check-main.ts`, run by `scripts/otium.sh acceptance-check`): `--site URL`; `--data DIR` the user data directory the run wrote (default `AUTOPILOT_DATA`, else `runs/acceptance/data`); `--pipeline PATH` the acceptance pipeline.yml, for the LinkedIn cap (default `runs/acceptance/config/pipeline.yml`; the default config's cap when missing); `--review URL` the review UI, for the dashboard criterion (default `http://127.0.0.1:6091`); `--stage night|morning` (default night; morning is after `morning.ts` acted and the agent resumed); `--morning PATH` what morning.ts wrote (default `runs/acceptance/morning.json`); `--result PATH` where to write the result record, the stage's criteria merged into it; `--agent`, `--agent-version`, `--model`, `--effort`, `--commit`, `--started` what the record says ran it; `--keep-dir DIR` a folder the record is also copied to, named by date, agent and model, with the agent's final answer (`--answer FILE`) beside it. Prints one line per criterion; exits 1 when any fails.
 - `AUTOPILOT_ACCEPTANCE_DIR` (acceptance pipeline): where `src/acceptance/pipeline.ts` writes the acceptance configs; default `runs/acceptance/config`. It then points `AUTOPILOT_SEARCH`, `AUTOPILOT_PIPELINE` and `AUTOPILOT_COMPANIES` at the files it wrote and starts the pipeline server as usual. The inputs are fixed ones from the repository (the frozen `src/acceptance/fixtures/search.yml` and `examples/user-data/pipeline.yml`); the user's own search.yml and pipeline.yml are never read.
 - `launch.ts` usage: `node src/acceptance/launch.ts --agent claude --model opus --effort high --dir <folder> --message <text>`; `--check` only checks the choice. Exit codes: 0 the agent finished, 2 the choice cannot be run, 3 the agent cannot be started unattended (the instructions are printed so the user starts the night in their own agent).
-- `morning.ts` usage: `node src/acceptance/morning.ts [--review URL] [--site URL] [--state PATH] [--wait MINUTES]`. Writes its steps to `runs/acceptance/morning.json`; exits 1 when a step failed.
+- `morning.ts` usage: `node src/acceptance/morning.ts [--review URL] [--site URL] [--data DIR] [--out PATH]`. Writes its steps to `runs/acceptance/morning.json`; exits 1 when a step failed.
 - `HERMES_HOME`: Hermes home directory. Default `~/.hermes`; `otium.sh up` writes the otium profile into `profiles/otium` there.
 - `AUTOPILOT_CLOCK`: `HH:MM:SS`. Fixes "now" for the seconds-until-HH:MM calculation in `scripts/otium.sh`, for tests.
 - `AUTOPILOT_ACCEPTANCE_KEEP`: set to `1` to keep an acceptance run's scratch state, Chrome profile, service logs and Hermes profile sessions even when the run passed (a failed run keeps them anyway).

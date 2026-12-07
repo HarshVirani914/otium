@@ -12,44 +12,42 @@ import { after, afterEach, before, describe, test } from "node:test";
 
 import { parse } from "yaml";
 
-import { checkAcceptance, mockKey, readPipeline, readSite, type PipelineJob, type PipelineRecord, type SiteRecord } from "../src/acceptance/check.ts";
+import { checkAcceptance, mockKey, readSite, type PipelineJob, type PipelineRecord, type SiteRecord } from "../src/acceptance/check.ts";
 import { ACCEPTANCE_MAILBOX, writeAcceptanceConfigs } from "../src/acceptance/config.ts";
 import { ACCEPTANCE_LINKEDIN_CAP, SCENARIO_RUN_KEYS } from "../src/acceptance/scenario.ts";
 import { loadAnswers } from "../src/answers/bank.ts";
+import { runPreflight } from "../src/core/preflight/preflight.ts";
 import { MailflareSource } from "../src/accounts/mailflare.ts";
+import { boardSource } from "../src/core/sources/board.ts";
+import { readContext } from "../src/core/sourcing.ts";
+import { apisFromEnv } from "../src/discovery/adapters.ts";
 import { titlePasses } from "../src/discovery/filters.ts";
+import { HostLimiter } from "../src/discovery/limiter.ts";
 import { loadSearch } from "../src/discovery/search.ts";
 import { BOARD_POSTINGS } from "../src/mock-site/boards.ts";
 import { DISCOVERY_POSTINGS, DISCOVERY_SOURCES, realApplyUrl } from "../src/mock-site/discovery.ts";
 import { FakeMailflare, HttpMailbox } from "../src/mock-site/mailflare.ts";
 import { startMockSite, type MockSite } from "../src/mock-site/server.ts";
 import { loadPipelineConfig } from "../src/pacing/config.ts";
-import { RunStore } from "../src/pipeline/store.ts";
-import { DiscoveryKit, idIn } from "./discovery-kit.ts";
+import { idIn, SEARCH } from "./fixture-boards.ts";
 import { Browser } from "./mock-browser.ts";
 
 const ROOT = new URL("../", import.meta.url).pathname;
 const WORKDAY = "/workday/mockcorp/External";
 const PASSWORD = "acceptance-password-1";
 
-const kit = new DiscoveryKit();
 let site: MockSite;
 let scratch: string;
 
 before(async () => {
-  await kit.before();
   site = await startMockSite();
   scratch = mkdtempSync(join(tmpdir(), "acceptance-"));
 });
 after(async () => {
   await site.close();
-  await kit.after();
   rmSync(scratch, { recursive: true, force: true });
 });
-afterEach(async () => {
-  site.reset();
-  await kit.afterEach();
-});
+afterEach(() => site.reset());
 
 function pdf(name: string): File {
   return new File([`%PDF-1.4 ${name}`], name, { type: "application/pdf" });
@@ -57,23 +55,22 @@ function pdf(name: string): File {
 
 describe("the mock site's discovery APIs", () => {
   test("the pipeline's Greenhouse, Workday and Personio adapters read the mock postings, with apply URLs on the mock site", async () => {
-    await kit.startServer({
+    const apis = apisFromEnv({
       AUTOPILOT_GREENHOUSE_API: `${site.url}/api/greenhouse/v1`,
       AUTOPILOT_WORKDAY_API: `${site.url}/api/workday`,
       AUTOPILOT_PERSONIO_API: `${site.url}/api/personio/{board}`,
     });
-    await kit.ok("start_run", { dry_run: true });
-    await kit.ok("complete_phase", { phase: "warm-up" });
-    const boards = (await kit.discoverFrom(...DISCOVERY_SOURCES.map((s) => ({ ...s })))) as unknown as { system: string; found: number; error: string | null }[];
+    const search = loadSearch(SEARCH);
+    const context = readContext(search, new HostLimiter(search.limits), apis, new Date(), () => undefined);
+    const reads = [];
+    for (const source of DISCOVERY_SOURCES) reads.push({ system: source.system, read: await boardSource({ ...source }).read(context) });
     assert.deepEqual(
-      boards.map((b) => [b.system, b.found, b.error]),
+      reads.map((r) => [r.system, r.read.postings.length, r.read.error]),
       [["greenhouse", 3, null], ["workday", 2, null], ["personio", 1, null]],
     );
-    const jobs = await kit.jobs();
-    const greenhouse = jobs.get(idIn("greenhouse", "1001"));
-    assert.ok(greenhouse, "Greenhouse 1001 is a job of the run");
-    assert.equal(greenhouse.title, "Werkstudent Machine Learning (m/w/d)");
-    assert.ok(jobs.get(idIn("personio", "3001")), "Personio 3001 is a job of the run");
+    const postings = new Map(reads.flatMap((r) => r.read.postings).map((p) => [p.id, p]));
+    assert.equal(postings.get(idIn("greenhouse", "1001"))?.title, "Werkstudent Machine Learning (m/w/d)");
+    assert.ok(postings.get(idIn("personio", "3001")), "Personio 3001 was read");
   });
 
   test("every apply URL names the real host, which AUTOPILOT_{SYSTEM}_BOARDS maps to the mock flow", () => {
@@ -325,21 +322,29 @@ describe("the acceptance checker", () => {
     // A job still being worked on is not a wait.
     assert.deepEqual(failing(record, { ...waiting, jobs: [...waiting.jobs, job("busy", "/busy", { state: "applying" })] }), ["run"]);
   });
+});
 
-  test("readPipeline reads the latest run of a state database", () => {
-    const path = join(scratch, "state.db");
-    assert.deepEqual(readPipeline(path), { run: null, jobs: [] });
-    // Seeded through the store: the checker reads a state file, and a run is all it needs here.
-    const store = new RunStore(path);
-    const run = store.lifecycle.startRun(true);
-    store.close();
-    assert.deepEqual(readPipeline(path), {
-      run: { id: run.id, dryRun: true, status: "running", phase: "warm-up" },
-      jobs: [],
-      latestJobs: [],
-      night: { discovery: [], drafts: [], formValues: [] },
-      usage: null,
-    });
+const scratchOf = (dir: string): void => {
+  const script = readFileSync(join(ROOT, "scripts/otium.sh"), "utf8");
+  const start = script.indexOf("acceptance_scratch() {");
+  const end = script.indexOf("\n}\n", start) + 3;
+  const result = spawnSync("bash", ["-c", `root="$3"\n${script.slice(start, end)}\nacceptance_scratch "$2" "$1"`, "bash", join(ROOT, "examples/user-data"), join(dir, "scratch"), ROOT], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+};
+
+describe("the acceptance user", () => {
+  // A run that fails preflight spends the agent's start on nothing.
+  test("passes every preflight check on its files", () => {
+    const dir = mkdtempSync(join(tmpdir(), "acceptance-preflight-"));
+    try {
+      scratchOf(dir);
+      const report = runPreflight({ dataDir: join(dir, "scratch/data"), env: {}, sessionsPath: join(dir, "scratch/board-sessions.json") }, new Date());
+      const files = report.checks.filter((c) => ["profile", "tracker"].includes(c.name));
+      assert.deepEqual(files.map((c) => [c.name, c.ok, c.detail]), files.map((c) => [c.name, true, null]));
+      assert.equal(files.length, 2);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -350,11 +355,7 @@ describe("the acceptance answers", () => {
   test("appended to the shipped example bank they load without a clash", () => {
     const dir = mkdtempSync(join(tmpdir(), "acceptance-answers-"));
     try {
-      const script = readFileSync(join(ROOT, "scripts/otium.sh"), "utf8");
-      const start = script.indexOf("acceptance_scratch() {");
-      const end = script.indexOf("\n}\n", start) + 3;
-      const result = spawnSync("bash", ["-c", `${script.slice(start, end)}\nacceptance_scratch "$2" "$1"`, "bash", join(ROOT, "examples/user-data"), join(dir, "scratch")], { encoding: "utf8" });
-      assert.equal(result.status, 0, result.stderr);
+      scratchOf(dir);
       assert.doesNotThrow(() => loadAnswers(join(dir, "scratch/answers.yml")));
     } finally {
       rmSync(dir, { recursive: true, force: true });

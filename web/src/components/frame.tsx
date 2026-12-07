@@ -53,7 +53,7 @@ export function NoticeAlert({ notice }: { notice: Notice }) {
     <Alert className="notice-enter" variant={notice.tone === "error" ? "destructive" : "default"} role={notice.tone === "error" ? "alert" : "status"}>
       {notice.tone === "error" ? <OctagonXIcon /> : <CircleCheckIcon />}
       <AlertTitle>{notice.title}</AlertTitle>
-      <AlertDescription>{notice.text}</AlertDescription>
+      <AlertDescription className="whitespace-pre-line">{notice.text}</AlertDescription>
     </Alert>
   )
 }

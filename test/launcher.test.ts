@@ -38,10 +38,10 @@ printf 's3cret-%s-value\\n' "$(printf '%s' "$svc" | sed 's/[^A-Za-z0-9_]/-/g')"
 [ "$1" = -p ] && { echo 26; exit 0; }
 # The secrets ensure command makes the pipeline token in the Keychain; the stand-in Keychain already has one.
 [ "$1" = src/cli/main.ts ] && [ "$2" = secrets ] && exit 0
-case "$1" in */collect/main.ts|src/collect/main.ts|src/cli/main.ts) exec "$REAL_NODE" "$@" ;; esac
+[ "$2" = stop_run ] || case "$1" in */collect/main.ts|src/collect/main.ts|src/cli/main.ts) exec "$REAL_NODE" "$@" ;; esac
 "$REAL_NODE" -e 'const e=process.env; console.log(JSON.stringify({argv:process.argv.slice(1), cwd:process.cwd(), env:Object.fromEntries(Object.entries(e).filter(([k])=>/^(AUTOPILOT_|MAILFLARE_|MOCK_|PLAYWRIGHT_)/.test(k)))}))' -- "$@" >> "$NODE_LOG"
 case "$1" in
-  */pipeline/main.ts|*/acceptance/pipeline.ts|*/review/main.ts|*/cli.js|*/mock-site/main.ts|*/mailflare-main.ts) exec sleep 30 ;;
+  */service/main.ts|*/acceptance/pipeline.ts|*/review/main.ts|*/cli.js|*/mock-site/main.ts|*/mailflare-main.ts) exec sleep 30 ;;
   */acceptance/check-main.ts) [ -n "$FAIL_CHECK" ] && exit 1 ;;
 esac
 exit 0
@@ -163,7 +163,7 @@ test("up starts the browser, the pipeline and the review UI as processes; only t
     assert.deepEqual(config, { browser: { contextOptions: { locateOnlyVisible: true } } }, "a hidden duplicate button is never the target");
     assert.equal(flag("--config"), join(s.repo, "scripts/playwright-mcp.json"));
 
-    const pipeline = started(run.node, "src/pipeline/main.ts");
+    const pipeline = started(run.node, "src/service/main.ts");
     for (const [service, variable] of Object.entries(SECRETS)) assert.equal(pipeline.env[variable], fakeSecret(service));
     assert.equal(pipeline.env["AUTOPILOT_IMAP_PASSWORD"], undefined, "only the configured mailbox's secret is read");
     assert.equal(pipeline.env["AUTOPILOT_PIPELINE_LISTEN"], "127.0.0.1:8930");
@@ -222,15 +222,15 @@ test("up starts the browser, the pipeline and the review UI as processes; only t
     for (const name of ["pipeline", "browser", "review"]) assert.ok(!existsSync(join(s.repo, `runs/services/${name}.pid`)), name);
     const again = launch(s, ["up", "--no-fetch"]);
     assert.equal(again.status, 0, again.output);
-    const next = started(again.node, "src/pipeline/main.ts").env["AUTOPILOT_PIPELINE_TOKEN"];
+    const next = started(again.node, "src/service/main.ts").env["AUTOPILOT_PIPELINE_TOKEN"];
     assert.match(next ?? "", /^[0-9a-f]{64}$/);
     assert.equal(next, token);
     assert.ok(!existsSync(join(s.repo, "runs/services/pipeline.token")), "no copy of the token is left in a file");
 
     // The pipeline keeps the Mac awake for as long as a run runs, at any hour; up itself holds nothing.
-    assert.equal(started(run.node, "src/pipeline/main.ts").env["AUTOPILOT_KEEP_AWAKE"], "1");
+    assert.equal(started(run.node, "src/service/main.ts").env["AUTOPILOT_KEEP_AWAKE"], "1");
     assert.equal(run.caffeinate, "");
-    assert.ok(existsSync(join(s.data, "documents")), "an empty documents/ folder is created in the user data directory");
+    assert.ok(!existsSync(join(s.data, "documents")), "no documents/ folder is made: uploads live in the database");
   } finally {
     cleanup(s);
   }
@@ -297,7 +297,7 @@ test("schedule installs a daily launchd job that starts a night with nightly; ni
     fakeCollection(s);
     const night = launch(s, ["nightly", "live"], { ...env, AUTOPILOT_CLOCK: "07:05:00", COLLECT_LOG: join(s.tmp, "collect.log"), SET_FRESH: "1" });
     assert.equal(night.status, 0, night.output);
-    started(night.node, "src/pipeline/main.ts");
+    started(night.node, "src/service/main.ts");
     const logged = (): boolean => existsSync(join(s.tmp, "hermes.log")) && readFileSync(join(s.tmp, "hermes.log"), "utf8").endsWith("\n");
     for (let i = 0; i < 80 && !logged(); i++) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
     const hermes = readFileSync(join(s.tmp, "hermes.log"), "utf8").trim().split("\n").map((l) => JSON.parse(l).argv as string[]);
@@ -384,7 +384,7 @@ test("autopilot.env supplies the settings the environment leaves unset, and the 
     );
     const fromFile = launch(s, ["up", "--no-fetch"], { AUTOPILOT_DATA: "", AUTOPILOT_CLOCK: "21:30:00" });
     assert.equal(fromFile.status, 0, fromFile.output);
-    let pipeline = started(fromFile.node, "src/pipeline/main.ts");
+    let pipeline = started(fromFile.node, "src/service/main.ts");
     assert.equal(pipeline.env["AUTOPILOT_DATA"], s.data);
     assert.equal(pipeline.env["MAILFLARE_MCP_URL"], "https://mail.example.test/mcp");
     assert.equal(pipeline.env["AUTOPILOT_MODEL_API"], "https://llm.example.test/api", "the older AUTOPILOT_LISA_API name is read");
@@ -392,7 +392,7 @@ test("autopilot.env supplies the settings the environment leaves unset, and the 
 
     const set = launch(s, ["up", "--no-fetch"], { AUTOPILOT_CLOCK: "21:30:00", MAILFLARE_MCP_URL: "https://other.example.test/mcp" });
     assert.equal(set.status, 0, set.output);
-    pipeline = started(set.node, "src/pipeline/main.ts");
+    pipeline = started(set.node, "src/service/main.ts");
     assert.equal(pipeline.env["MAILFLARE_MCP_URL"], "https://other.example.test/mcp", "the environment wins");
     launch(s, ["down"]);
 
@@ -416,7 +416,7 @@ test("the IMAP mailbox gets its password from the Keychain; without a mailbox no
       KEYCHAIN_MISSING: "otium.mailflare",
     });
     assert.equal(imap.status, 0, imap.output);
-    let pipeline = started(imap.node, "src/pipeline/main.ts");
+    let pipeline = started(imap.node, "src/service/main.ts");
     assert.equal(pipeline.env["AUTOPILOT_IMAP_PASSWORD"], fakeSecret("otium.imap"));
     assert.equal(pipeline.env["AUTOPILOT_IMAP_HOST"], "imap.gmail.com");
     assert.equal(pipeline.env["MAILFLARE_MCP_KEY"], undefined);
@@ -426,7 +426,7 @@ test("the IMAP mailbox gets its password from the Keychain; without a mailbox no
 
     const none = launch(s, ["up", "--no-fetch"], { AUTOPILOT_CLOCK: "21:30:00", KEYCHAIN_MISSING: "otium.mailflare otium.imap" });
     assert.equal(none.status, 0, none.output);
-    pipeline = started(none.node, "src/pipeline/main.ts");
+    pipeline = started(none.node, "src/service/main.ts");
     assert.equal(pipeline.env["MAILFLARE_MCP_KEY"], undefined);
     assert.equal(pipeline.env["AUTOPILOT_IMAP_PASSWORD"], undefined);
     launch(s, ["down"]);
@@ -492,13 +492,13 @@ test("up refuses to start when a user data folder or Chrome is missing", () => {
   }
 });
 
-test("stop halts the run from the state database, without reading the Keychain or stopping the processes", () => {
+test("stop gives the core's stop command, without reading the Keychain or stopping the processes", () => {
   const s = setup();
   try {
     const run = launch(s, ["stop"], { KEYCHAIN_MISSING: Object.keys(SECRETS).join(" ") });
     assert.equal(run.status, 0, run.output);
     assert.equal(run.node.length, 1);
-    assert.deepEqual(run.node[0]?.argv, ["src/review/stop.ts"]);
+    assert.deepEqual(run.node[0]?.argv, ["src/cli/main.ts", "stop_run"]);
     assert.equal(run.node[0]?.env["AUTOPILOT_STATE_DB"], join(s.repo, "runs/state.db"));
     assert.equal(run.caffeinate, "");
   } finally {
@@ -506,7 +506,7 @@ test("stop halts the run from the state database, without reading the Keychain o
   }
 });
 
-test("acceptance --agent claude starts the night with the dashboard's launch code and the same agent for the apply-only run", () => {
+test("acceptance --agent claude starts the night with the shared launch code and the same agent for the apply-only run", () => {
   const s = setup();
   try {
     const run = launch(s, ["acceptance", "--agent", "claude", "--model", "opus", "--effort", "high"], { AUTOPILOT_ACCEPTANCE_KEEP: "1" });
@@ -517,9 +517,6 @@ test("acceptance --agent claude starts the night with the dashboard's launch cod
     assert.equal(launched.argv[launched.argv.indexOf("--effort") + 1], "high");
     assert.ok(!launched.argv.some((a) => /^a{64}$/.test(a)), "the token is never an argument");
     assert.equal(run.hermes.find((h) => h.includes("chat")), undefined, "Hermes is not started");
-    const review = started(run.node, "src/review/main.ts");
-    assert.equal(review.env["AUTOPILOT_AGENT"], "claude");
-    assert.equal(review.env["AUTOPILOT_AGENT_MODEL"], "opus");
     const check = started(run.node, "src/acceptance/check-main.ts");
     assert.equal(check.argv[check.argv.indexOf("--agent") + 1], "claude");
     assert.equal(check.argv[check.argv.indexOf("--model") + 1], "opus");
@@ -561,13 +558,14 @@ test("acceptance runs its own processes on other ports on a scratch copy of the 
     const profile = started(run.node, "src/hermes/main.ts");
     assert.equal(profile.argv.at(-1), "otium-acceptance");
     assert.equal(profile.env["AUTOPILOT_PIPELINE_MCP_URL"], "http://127.0.0.1:8940/mcp");
+    assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(scratch, "board-sessions.json"), "utf8"))), ["linkedin", "xing", "stepstone", "indeed"], "the mock boards ask for no login");
 
     const hermes = run.hermes.find((h) => h.includes("chat")) ?? [];
     assert.deepEqual(hermes.slice(0, hermes.indexOf("-q")), ["-p", "otium-acceptance", "chat", "-Q", "-s", "otium-run"]);
     assert.match(hermes.at(-1) ?? "", /^Start a dry run now\./);
     const check = started(run.node, "src/acceptance/check-main.ts");
     assert.deepEqual(check.argv.slice(1), [
-      "--site", "http://127.0.0.1:4319", "--state", join(scratch, "state.db"), "--pipeline", join(scratch, "config/pipeline.yml"),
+      "--site", "http://127.0.0.1:4319", "--data", join(scratch, "data"), "--pipeline", join(scratch, "config/pipeline.yml"),
       "--review", "http://127.0.0.1:6091/", "--morning", join(scratch, "morning.json"), "--result", join(scratch, "result.json"),
       "--agent", "hermes", "--started", check.argv[check.argv.indexOf("--started") + 1] ?? "", "--model", "main-model",
       "--keep-dir", join(s.repo, "runs/acceptance-results"), "--answer", check.argv[check.argv.indexOf("--answer") + 1] ?? "",
@@ -580,7 +578,6 @@ test("acceptance runs its own processes on other ports on a scratch copy of the 
     assert.equal(readFileSync(join(scratch, "data/library/provisional.yml"), "utf8"), readFileSync(join(root, "examples/user-data/library/provisional.yml"), "utf8"));
     assert.match(readFileSync(join(scratch, "data/profile/personal_profile.yml"), "utf8"), /Alex/);
     assert.match(readFileSync(join(scratch, "answers.yml"), "utf8"), /acc-work-authorization/);
-    assert.equal(pipeline.env["AUTOPILOT_DOCUMENTS_CONFIG"], join(scratch, "data/documents.yml"));
     assert.equal(pipeline.env["AUTOPILOT_DOCUMENTS"], join(scratch, "data/documents"));
     assert.equal(readFileSync(join(s.data, "applications/tracker.yml"), "utf8"), "- company: Real\n");
     assert.equal(readFileSync(join(s.data, "library/provisional.yml"), "utf8"), "items: [real]\n");
@@ -595,7 +592,10 @@ test("acceptance runs its own processes on other ports on a scratch copy of the 
     assert.match(live.hermes.find((h) => h.includes("chat"))?.at(-1) ?? "", /^Start a live run now\./);
     // A live run goes on with the user's morning, then checks again for that stage.
     const morning = started(live.node, "src/acceptance/morning.ts");
-    assert.deepEqual(morning.argv.slice(1), ["--site", "http://127.0.0.1:4319", "--review", "http://127.0.0.1:6091/", "--state", join(scratch, "state.db"), "--out", join(scratch, "morning.json")]);
+    assert.deepEqual(morning.argv.slice(1), ["--site", "http://127.0.0.1:4319", "--review", "http://127.0.0.1:6091/", "--data", join(scratch, "data"), "--out", join(scratch, "morning.json")]);
+    const chats = live.hermes.filter((h) => h.includes("chat"));
+    assert.equal(chats.length, 2, "the same agent is started again after the morning");
+    assert.match(chats[1]?.at(-1) ?? "", /handed back/);
     const checks = live.node.filter((c) => script(c).endsWith("src/acceptance/check-main.ts"));
     assert.deepEqual(checks.map((c) => c.argv.includes("--stage") ? c.argv[c.argv.indexOf("--stage") + 1] : "night"), ["night", "morning"]);
   } finally {
@@ -701,7 +701,7 @@ test("on-demand install puts launchd on the usual ports with one kept token; up 
     // The relay's start: the services listen behind launchd, with the Keychain token, and the profile is left alone.
     const up = launch(s, ["up", "--on-demand"], env);
     assert.equal(up.status, 0, up.output);
-    const pipeline = started(up.node, "src/pipeline/main.ts");
+    const pipeline = started(up.node, "src/service/main.ts");
     assert.equal(pipeline.env["AUTOPILOT_PIPELINE_LISTEN"], "127.0.0.1:18930");
     assert.equal(pipeline.env["AUTOPILOT_BROWSER_PROXY"], "127.0.0.1:18932");
     assert.equal(pipeline.env["AUTOPILOT_MODEL_PROXY"], "127.0.0.1:14100");

@@ -2,12 +2,12 @@
 # Otium launcher for the Mac. Everything runs as plain processes on the Mac, no
 # Docker, all listening on 127.0.0.1 only:
 #
-#   pipeline  node src/pipeline/main.ts: the pipeline MCP server (:8930/mcp, bearer token),
+#   pipeline  node src/service/main.ts: the pipeline MCP server (:8930/mcp, bearer token),
 #             its model proxy (:4100) and its redacting browser proxy (:8932). The only
 #             process that gets the model, Mailflare and vault secrets from the Keychain.
 #   browser   Playwright MCP (:8931) driving the Mac's Google Chrome with a profile of its
 #             own (runs/browser-profile): a normal Chrome window you can watch and take over.
-#   review    node src/review/main.ts: the review UI (:6090), the needs-you queue and Stop.
+#   review    node src/review/main.ts: the dashboard (:6090).
 #   Hermes    the Mac's own Hermes Agent. `up` writes its otium profile into
 #             ~/.hermes/profiles/otium (and nothing else there); Hermes reaches the
 #             pipeline with the token and Playwright only through the browser proxy.
@@ -21,16 +21,16 @@
 #       write the Hermes profile. The Mac is kept awake for as long as a run runs, at any
 #       hour; --until HH:MM keeps it awake until then as well.
 #   scripts/otium.sh run live|dry
-#       Start tonight's run through Hermes in the background (after `up`); its output goes
-#       to runs/services/hermes.log. Or start it from Hermes.app in the otium profile.
+#       Start a run through Hermes in the background (after `up`); its output goes to
+#       runs/services/hermes.log. Or start it from Hermes.app in the otium profile.
 #   scripts/otium.sh nightly live|dry
 #       `up` when the stack is not running, then `run`: what the daily schedule starts.
 #   scripts/otium.sh schedule HH:MM live|dry [daily|mon,wed,fri|weekdays|weekends] | off | status
 #       Start a run by itself at HH:MM, every day or on the weekdays you name (a launchd job, dev.otium.nightly,
 #       running `nightly`). The Mac must be awake then; a run missed while it slept starts
 #       when it wakes. off removes the job; status prints it.
-#   scripts/otium.sh stop      Stop the run now, as the review UI's Stop button does:
-#       every agent tool and browser call is refused until the run is resumed.
+#   scripts/otium.sh stop      Stop the run now, as the dashboard's Stop button does:
+#       no more tasks and no browser until the run is resumed.
 #   scripts/otium.sh vault     Print the vault's accounts (site, email, password),
 #       decrypted with the Keychain key; the review UI never shows passwords.
 #   scripts/otium.sh vault set-default [--email E] | set SITE [--email E] | list
@@ -133,7 +133,7 @@ mail_provider() {
 
 die() { echo "autopilot: $*" >&2; exit 1; }
 
-usage() { sed -n '15,71p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '15,72p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 # Keychain service → shell variable. They are never exported here: only the pipeline
 # process gets them (start_pipeline exports them in its own subshell).
@@ -223,7 +223,6 @@ check_data() {
     [ -d "$data/$dir" ] || die "missing $data/$dir"
   done
   [ -f "$data/library/provisional.yml" ] || die "missing $data/library/provisional.yml (it must be a file)"
-  [ -d "$data/documents" ] || { mkdir -p "$data/documents"; echo "Created an empty $data/documents/ folder; put the curated upload copies there."; }
 }
 
 # --- Processes -------------------------------------------------------------------------
@@ -413,14 +412,12 @@ start_browser() {
 export_paths() {
   unset AUTOPILOT_RESUMES
   # The acceptance stack's data folder is its own copy of the example user, documents
-  # and their rules included; the real stack's is the user's.
+  # and their settings included; the real stack's is the user's.
   export AUTOPILOT_DATA="$stack_data" \
-    AUTOPILOT_DOCUMENTS_CONFIG="$stack_data/documents.yml" \
     AUTOPILOT_DOCUMENTS="$stack_data/documents" \
     AUTOPILOT_PROFILE="$stack_data/profile/personal_profile.yml" \
     AUTOPILOT_STATE_DB="$state/state.db" \
     AUTOPILOT_BOARD_SESSIONS="$state/board-sessions.json" \
-    AUTOPILOT_SUMMARY_DIR="$state/summaries" \
     AUTOPILOT_PROOF="$state/proof" \
     AUTOPILOT_BROWSER_UPSTREAM="http://127.0.0.1:$p_browser" \
     AUTOPILOT_NOVNC_URL=""
@@ -429,7 +426,7 @@ export_paths() {
   return 0
 }
 
-# Arguments: the entry point (src/pipeline/main.ts, or the acceptance one), then NAME=value
+# Arguments: the entry point (src/service/main.ts, or the acceptance one), then NAME=value
 # settings for this stack.
 start_pipeline() {
   local entry="$1"; shift
@@ -473,25 +470,11 @@ start_review() {
   (
     export_paths
     export AUTOPILOT_REVIEW_LISTEN="127.0.0.1:$p_review" \
-      AUTOPILOT_HERMES_PROFILE="$profile" \
-      AUTOPILOT_HERMES_NAME="${prefix}hermes" \
-      AUTOPILOT_SERVICES_DIR="$services" \
-      AUTOPILOT_AUTO_APPLY=1 \
-      AUTOPILOT_REFRESH_COLLECTION="$([ -z "$prefix" ] && echo 1 || echo 0)" \
       AUTOPILOT_VAULT="$state/vault.age" \
       AUTOPILOT_VAULT_KEYCHAIN=1
-    # Where an agent other than Hermes (Claude Code, Antigravity CLI, Codex) started from the
-    # dashboard reaches the stack. The token is not in the review UI's environment: it reads it
-    # from the Keychain only when it starts such an agent. The acceptance stack's constant token,
-    # which protects nothing, is in a file of its own; down deletes it.
+    # Where an agent reaches the stack, for the plugins the Agents page installs.
     export AUTOPILOT_PIPELINE_MCP_URL="http://127.0.0.1:$f_pipeline/mcp" \
       PLAYWRIGHT_MCP_URL="http://127.0.0.1:$f_proxy/mcp"
-    if [ -n "$prefix" ]; then
-      (umask 077 && printf '%s' "$AUTOPILOT_PIPELINE_TOKEN" >"$services/${prefix}agent.token")
-      export AUTOPILOT_PIPELINE_TOKEN_FILE="$services/${prefix}agent.token"
-    else
-      export AUTOPILOT_PIPELINE_TOKEN_KEYCHAIN=1
-    fi
     if [ -n "$front_ports" ]; then export AUTOPILOT_ACTIVITY_FILE="$services/activity"; fi
     [ $# -gt 0 ] && export "$@"
     start_svc "${prefix}review" "$root" node src/review/main.ts
@@ -510,8 +493,10 @@ copy_skills() {
   chmod -R a-w "$dir/run"
 }
 
-# The Hermes profile for this stack, with the token in its .env (0600).
+# The Hermes profile for this stack, with the token in its .env (0600). Argument, optional:
+# the profile's name.
 install_profile() {
+  local name="${1:-$profile}"
   copy_skills
   (
     export AUTOPILOT_PIPELINE_TOKEN
@@ -523,8 +508,8 @@ install_profile() {
       AUTOPILOT_MODEL_MODELS="$MODEL_MODELS" \
       AUTOPILOT_MODEL_VISION_MODELS="$MODEL_VISION_MODELS" \
       AUTOPILOT_RUN_SKILLS="$runs/hermes-skills/run"
-    cd "$root" && node src/hermes/main.ts install --home "$hermes_home" --profile "$profile" >/dev/null
-  ) || die "could not write the Hermes profile $profile"
+    cd "$root" && node src/hermes/main.ts install --home "$hermes_home" --profile "$name" >/dev/null
+  ) || die "could not write the Hermes profile $name"
 }
 
 stop_stack() {
@@ -636,7 +621,7 @@ cmd_up() {
 
   start_browser
   wait_up browser "http://127.0.0.1:$p_browser/mcp"
-  start_pipeline src/pipeline/main.ts AUTOPILOT_CHAT_TARGET="${AUTOPILOT_CHAT_TARGET:-}"
+  start_pipeline src/service/main.ts AUTOPILOT_CHAT_TARGET="${AUTOPILOT_CHAT_TARGET:-}"
   wait_up pipeline "http://127.0.0.1:$p_pipeline/mcp"
   start_review
   wait_up review "http://127.0.0.1:$p_review/"
@@ -768,6 +753,7 @@ cmd_schedule() {
 
 cmd_run() {
   local mode="${1:-}" message
+  [ $# -le 1 ] || usage
   case "$mode" in
     live) message="Start a live run now." ;;
     dry) message="Start a dry run now." ;;
@@ -775,12 +761,12 @@ cmd_run() {
   esac
   set_stack
   svc_pid pipeline >/dev/null || die "the pipeline is not running: otium start first"
-  start_svc hermes "$root" hermes -p otium chat -Q -s otium-run -q "$message"
-  echo "Started a $mode run through Hermes; follow it in runs/services/hermes.log or the review UI."
+  start_svc hermes "$root" hermes -p "$profile" chat -Q -s otium-run -q "$message"
+  echo "Started a $mode run through Hermes; follow it in runs/services/hermes.log or the dashboard."
 }
 
 cmd_stop() {
-  (cd "$root" && AUTOPILOT_STATE_DB="$runs/state.db" AUTOPILOT_SUMMARY_DIR="$runs/summaries" node src/review/stop.ts)
+  (cd "$root" && AUTOPILOT_STATE_DB="$runs/state.db" node src/cli/main.ts stop_run)
 }
 
 # The key goes to age through a file descriptor, never argv; the entries go to this terminal only.
@@ -843,7 +829,14 @@ acceptance_scratch() {
   for dir in profile stories library config documents; do
     if [ -d "$inputs/$dir" ]; then cp -R "$inputs/$dir" "$scratch/data/$dir"; else mkdir -p "$scratch/data/$dir"; fi
   done
-  cp "$inputs/documents.yml" "$scratch/data/documents.yml"
+  (cd "$root" && node src/acceptance/curated.ts "$scratch/data") || return 1
+  # The mock boards ask for no login, so each counts as logged in.
+  local now site sessions=""
+  now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  for site in linkedin xing stepstone indeed; do
+    sessions="$sessions${sessions:+,}\"$site\":{\"status\":\"logged-in\",\"checkedAt\":\"$now\"}"
+  done
+  printf '{%s}\n' "$sessions" >"$scratch/board-sessions.json"
   # The example's answers plus answers for the mock site's questions. One of its questions
   # (XING_UNANSWERABLE_QUESTION in src/mock-site/boards.ts) stays unanswered on purpose:
   # no fact of the fictional user answers it, so the job must be flagged. Workday 2002's
@@ -975,10 +968,9 @@ cmd_acceptance() {
     AUTOPILOT_NOTIFY=off
   wait_up acceptance-pipeline "http://127.0.0.1:$p_pipeline/mcp"
   # No notification reaches the user's Mac during the run, from either process.
-  start_review AUTOPILOT_ANSWERS="$state/answers.yml" AUTOPILOT_NOTIFY=off AUTOPILOT_CHAT_COMMAND= AUTOPILOT_CHAT_TARGET= \
-    AUTOPILOT_AGENT="$agent" AUTOPILOT_AGENT_MODEL="$model" AUTOPILOT_AGENT_EFFORT="$effort"
+  start_review AUTOPILOT_ANSWERS="$state/answers.yml" AUTOPILOT_NOTIFY=off AUTOPILOT_CHAT_COMMAND= AUTOPILOT_CHAT_TARGET=
   wait_up acceptance-review "http://127.0.0.1:$p_review/"
-  install_profile
+  install_profile "$profile"
   forget_secrets
 
   cat <<EOF
@@ -991,23 +983,11 @@ EOF
   else
     message="Start a dry run now. This is the acceptance run against the mock application site."
   fi
-  # Keeps the Mac awake while Hermes works, until this script exits.
+  # Keeps the Mac awake while the agent works, until this script exits.
   (caffeinate -i -m -s -w $$ >/dev/null 2>&1 &)
   log="$state/$agent-$(date +%Y%m%d-%H%M%S).log"
   echo "Starting the $([ "$live" = 1 ] && echo live || echo dry) run through ${agent}; its answer goes to $log."
-  if [ "$agent" = hermes ]; then
-    (cd "$root" && hermes -p "$profile" chat -Q -s otium-run -q "$message") 2>&1 | tee "$log" || true
-  else
-    local rc_launch=0
-    (cd "$root" && AUTOPILOT_AGENT_COMMAND="${AUTOPILOT_AGENT_COMMAND:-}" AUTOPILOT_PIPELINE_MCP_URL="http://127.0.0.1:$f_pipeline/mcp" PLAYWRIGHT_MCP_URL="http://127.0.0.1:$f_proxy/mcp" \
-      AUTOPILOT_PIPELINE_TOKEN="$ACCEPTANCE_TOKEN" \
-      node src/acceptance/launch.ts --agent "$agent" ${model:+--model "$model"} ${effort:+--effort "$effort"} --dir "$state/agent" --message "$message") 2>&1 | tee "$log" || true
-    rc_launch="${PIPESTATUS[0]}"
-    if [ "$rc_launch" = 3 ]; then
-      echo "Start the night in ${agent} now (the stack is up: pipeline 127.0.0.1:$f_pipeline, browser 127.0.0.1:$f_proxy). Say: $message"
-      if [ -t 0 ]; then read -r -p "Press Enter when the agent has finished the night: " _; fi
-    fi
-  fi
+  acceptance_agent "$message" "$log"
   ACCEPT_META=(--agent "$agent" --started "$started")
   local version commit
   version="$(${agent/antigravity/agy} --version 2>/dev/null | head -n 1 || true)"
@@ -1029,10 +1009,30 @@ EOF
   if [ "$live" = 1 ]; then
     echo; echo "== The morning: the user acts, the same agent resumes =="
     cmd_acceptance_morning || rc=1
+    acceptance_agent "Start a live run now. This is the acceptance run's morning: jobs the user handed back carry over to it; submit for real." "$state/$agent-morning-$(date +%Y%m%d-%H%M%S).log"
     cmd_acceptance_check --stage morning || rc=1
   fi
   acceptance_finish "$rc"
   return "$rc"
+}
+
+# Arguments: the message, the file its answer goes to. Runs the chosen agent with the core
+# run's skill until it ends.
+acceptance_agent() {
+  local message="$1" log="$2" rc_launch
+  if [ "$agent" = hermes ]; then
+    (cd "$root" && hermes -p "$profile" chat -Q -s otium-run -q "$message") 2>&1 | tee "$log" || true
+    return 0
+  fi
+  rc_launch=0
+  (cd "$root" && AUTOPILOT_AGENT_COMMAND="${AUTOPILOT_AGENT_COMMAND:-}" AUTOPILOT_PIPELINE_MCP_URL="http://127.0.0.1:$f_pipeline/mcp" PLAYWRIGHT_MCP_URL="http://127.0.0.1:$f_proxy/mcp" \
+    AUTOPILOT_PIPELINE_TOKEN="$ACCEPTANCE_TOKEN" \
+    node src/acceptance/launch.ts --agent "$agent" ${model:+--model "$model"} ${effort:+--effort "$effort"} --dir "$state/agent" --message "$message") 2>&1 | tee "$log" || true
+  rc_launch="${PIPESTATUS[0]}"
+  if [ "$rc_launch" = 3 ]; then
+    echo "Start the run in ${agent} now (the stack is up: pipeline 127.0.0.1:$f_pipeline/mcp, browser 127.0.0.1:$f_proxy). Say: $message"
+    if [ -t 0 ]; then read -r -p "Press Enter when the agent has finished: " _; fi
+  fi
 }
 
 # After a run only the result stays: the stack is stopped and the scratch state, the Chrome
@@ -1074,14 +1074,14 @@ cmd_acceptance_clean() {
 
 cmd_acceptance_check() {
   set_stack acceptance
-  (cd "$root" && node src/acceptance/check-main.ts --site "$MOCK_SITE" --state "$state/state.db" --pipeline "$state/config/pipeline.yml" --review "http://127.0.0.1:$p_review/" --morning "$state/morning.json" --result "$state/result.json" ${ACCEPT_META[@]+"${ACCEPT_META[@]}"} "$@")
+  (cd "$root" && node src/acceptance/check-main.ts --site "$MOCK_SITE" --data "$stack_data" --pipeline "$state/config/pipeline.yml" --review "http://127.0.0.1:$p_review/" --morning "$state/morning.json" --result "$state/result.json" ${ACCEPT_META[@]+"${ACCEPT_META[@]}"} "$@")
 }
 
-# The user's morning through the review UI's API; the review UI starts the same agent again
-# for the jobs handed back (auto apply), and this waits until it has finished them.
+# The user's morning through the dashboard's core commands: it solves, answers and hands
+# jobs back; the acceptance run then starts the same agent again.
 cmd_acceptance_morning() {
   set_stack acceptance
-  (cd "$root" && node src/acceptance/morning.ts --site "$MOCK_SITE" --review "http://127.0.0.1:$p_review/" --state "$state/state.db" --out "$state/morning.json")
+  (cd "$root" && node src/acceptance/morning.ts --site "$MOCK_SITE" --review "http://127.0.0.1:$p_review/" --data "$stack_data" --out "$state/morning.json")
 }
 
 cmd_acceptance_down() {

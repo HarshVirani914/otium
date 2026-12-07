@@ -50,6 +50,8 @@ export async function stepData(w: Wizard): Promise<void> {
     cpSync(join(ctx.root, EXAMPLE_DIR), dir, { recursive: true });
     rmSync(join(dir, EXAMPLE_APPLICATION), { recursive: true, force: true });
     rmSync(join(dir, "applications", "tracker.yml"), { force: true });
+    // The core takes this file into the answer bank, which must only hold the user's own words.
+    rmSync(join(dir, "answers.yml"), { force: true });
     Tracker.use(dir, () => undefined);
     p.log("success", `Made ${shown(w, dir)} from the example. The next steps replace the example person with you.`);
   }

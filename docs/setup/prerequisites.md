@@ -33,7 +33,7 @@ unchanged, so check each one:
 - Date of birth: `YYYY-MM-DD`. It is entered only when a form requires it.
 
 `examples/user-data/README.md` explains the other files: stories, the approved library,
-the selection config, `answers.yml`, `documents.yml` with `documents/`, and
+the selection config, `answers.yml` (taken into the answer bank once), and
 `pipeline.yml` (its values, and those of `search.yml`, are imported into the settings at the first start).
 
 ## 2. Account mailbox on Mailflare

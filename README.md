@@ -64,7 +64,6 @@ about you. Otium is built around that rule:
 | **Needs you** | CAPTCHAs, logins, unknown questions and critical new text pause that job and appear in the dashboard, with a one-click hand-off into the browser tab. |
 | **Dashboard** | Run, Needs you, Pipeline, Library and answers, past runs and one Settings page for everything you can change (kept by Otium itself, checked before it is saved, with a diff, a reset to default and a history; keys and passwords only as stored or missing), at `http://127.0.0.1:6090`: start, stop or schedule a run, read the morning summary, approve held jobs, answer questions. |
 | **Pacing** | Per-board caps over 24 hours, a run at any hour you choose, random gaps between actions, board stops after a warning, and rotation across boards, so a board does not see a bot. |
-| **Keep going** | Optionally loops live runs with random pauses while the computer stays on, until you stop it. |
 | **Accounts and mail** | Dedicated portal accounts with passwords in an encrypted vault; verification mails read over IMAP or Mailflare; employer replies move applications to Rejected or Interviewing. |
 | **Acceptance run** | A whole night, and the user's morning, against a built-in mock application site, with a pass or fail per criterion. It is how an agent and model get *verified*. |
 
@@ -244,6 +243,11 @@ Report vulnerabilities privately, as [SECURITY.md](SECURITY.md) says.
   Meta Platforms, Inc. and affiliates), [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss)
   and `@tailwindcss/vite` (MIT License, Copyright (c) Tailwind Labs, Inc.),
   [tw-animate-css](https://github.com/Wombosvideo/tw-animate-css) (MIT License),
+  the graph's node and line pieces in `web/src/components/flow/`, adapted from
+  [React Flow UI](https://reactflow.dev/ui) (MIT License, Copyright (c) webkid GmbH),
+  with [React Flow](https://github.com/xyflow/xyflow) (MIT License) drawing the graph, the
+  timeline in `web/src/components/reui/` from [ReUI](https://github.com/keenthemes/reui)
+  (MIT License, Copyright (c) 2025 Keenthemes Inc),
   [class-variance-authority](https://github.com/joe-bell/cva) (Apache License 2.0),
   [cn](https://www.npmjs.com/package/cn) (MIT License),
   [Lucide](https://github.com/lucide-icons/lucide) icons (ISC License), the agent logos

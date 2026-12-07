@@ -67,6 +67,9 @@ export function selectAll(db: DatabaseSync, options: { all?: boolean } = {}): Tr
   return (db.prepare(`SELECT * FROM applications ${where} ORDER BY date_added, id`).all() as Row[]).map(fromRow);
 }
 
+/** Every row, archived ones too, read on the caller's connection; the tracker's table must exist. */
+export const trackerEntries = (db: DatabaseSync): TrackerEntry[] => selectAll(db, { all: true });
+
 export function selectOne(db: DatabaseSync, company: string, role: string): TrackerEntry | undefined {
   const row = db.prepare("SELECT * FROM applications WHERE key = ?").get(keyOf(company, role)) as Row | undefined;
   return row ? fromRow(row) : undefined;
@@ -87,6 +90,35 @@ export function writeRow(db: DatabaseSync, e: TrackerEntry, keep = false): void 
   db.prepare(
     "INSERT INTO applications (company, role, folder, source_url, status, verdict, date_added, date_status_changed, archived, channel, notes, key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
   ).run(...values, key);
+}
+
+/** Writes the row of an application the autopilot submitted, on the caller's connection and in its transaction. */
+export function recordSubmitted(db: DatabaseSync, application: { company: string; role: string; url: string; folder: string; verdict: string | null; note: string }): void {
+  const { company, role, url, folder, verdict, note } = application;
+  const prior = selectOne(db, company, role);
+  writeRow(db, normalize({ ...(prior ?? { company, role }), status: "Submitted", folder, notes: note, source_url: url || (prior?.source_url ?? ""), channel: "autopilot", date_status_changed: today(), ...(verdict ? { verdict } : {}) }));
+}
+
+/** Statuses that say nothing was sent yet, so the user's own word replaces them. */
+const UNSENT = ["Evaluated", "Skipped", "Drafting", "Queued", "NeedsYou"];
+
+/**
+ * Writes an application the user made themselves, on the caller's connection and in its
+ * transaction. A row that already records something sent is left as it is.
+ */
+export function recordByHand(db: DatabaseSync, application: { company: string; role: string; url: string; status: string }): void {
+  const { company, role, url, status } = application;
+  const prior = selectOne(db, company, role);
+  if (prior && !UNSENT.includes(prior.status)) return;
+  writeRow(db, normalize({ ...(prior ?? { company, role }), status, source_url: url || (prior?.source_url ?? ""), channel: "manual", date_status_changed: today() }));
+}
+
+/** Writes the status and note the user set on an application they follow, on the caller's connection and in its transaction. */
+export function recordFollowed(db: DatabaseSync, application: { company: string; role: string; url: string; status: string; notes: string; channel: string }): void {
+  const { company, role, url, status, notes, channel } = application;
+  const prior = selectOne(db, company, role);
+  const changed = prior?.status === status ? prior.date_status_changed : today();
+  writeRow(db, normalize({ ...(prior ?? { company, role, source_url: url, channel }), status, notes, date_status_changed: changed }));
 }
 
 export function markArchived(db: DatabaseSync, e: TrackerEntry, folder: string): void {

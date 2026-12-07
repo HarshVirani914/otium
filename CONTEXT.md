@@ -37,6 +37,21 @@ A structured record of one project, job or course of study, the source every cla
 about it must trace back to.
 _Avoid_: project summary
 
+**Fact version**:
+One approved text of the profile or of a story card, as the core keeps it. Only the user
+approves one; none is edited or removed, and tailoring reads the newest.
+_Avoid_: revision, draft
+
+**Plugin**:
+What a harness needs to work a run: the skills and the address of the service and of the
+browser. It holds no secret and chooses no model.
+_Avoid_: package, extension
+
+**Upload rule**:
+Which document goes with an application, under which file name the employer sees, and for
+which jobs. A rule names an uploaded document or a file built for the job.
+_Avoid_: mapping, attachment config
+
 **Library**:
 The approved sentences (bullets, summaries, letter blocks) a CV or letter may be built
 from, each in English and German.
@@ -95,8 +110,47 @@ One step a job passes through: sourced, scored, selected, checked open, tailored
 applying, applied. A job resumes at the stage where it stopped.
 _Avoid_: phase (for a job), step
 
+**Skip**:
+The user passing on a job, for good.
+
+**Drop**:
+Ending a job for a stated reason, such as a closed posting or an application already made.
+
+**Retry**:
+Sending a retrying job on from the stage where it stopped.
+
+**Export**:
+The ledger, the events and the tracker written to a folder of the user's as plain files.
+
+**Cause**:
+Something outside a job that its stage failed for, such as a missing documents config; every job
+waiting for it goes on once it is fixed.
+
+**Pause**:
+A running run handing out no work because the model is unreachable.
+_Avoid_: stop (only the user stops a run)
+
+**Hand back**:
+Giving a job that needs you back to the pipeline after the user did their part, to go on from the
+stage where it stopped.
+
+**Gate**:
+The rules a tailored job passes before it may be applied to without asking; a job that fails
+them waits for the user.
+
+**Staging**:
+Putting one application's uploads into the job's upload folder, the only files the browser
+receives.
+
+**Approval**:
+The user's yes to a job the pipeline may not take further without it: one the gate held, or one
+about to be submitted in a case they chose to be asked about.
+
 **Open check**:
 Confirming that a posting still takes applications before the run spends effort on it.
+
+**Carry-over**:
+The jobs a run left unfinished joining the next run's batch at the stage where they stopped.
 
 **Dealbreaker**:
 A condition the user sets (work permit, place, language level, enrolment, hours) that rejects a
@@ -129,6 +183,12 @@ _Avoid_: drafting (the job state is `drafting`; the activity is tailoring)
 **Command**:
 One action on a run, a job, a source or a setting, the same whether the dashboard, the CLI or an
 agent gives it.
+
+**Task**:
+Work on one job that needs an agent, created by the pipeline and held by one worker at a time.
+
+**Lease**:
+The time a worker holds a task without a word before the task goes back to the queue.
 
 **Worker**:
 An agent doing one task the pipeline hands it: follow a job to its form, tailor a job, fill a form.

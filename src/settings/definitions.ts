@@ -7,7 +7,7 @@ import { MODEL_OPTIONS, modelProblem, type ModelAgent } from "../agents/models.t
 import { SITES } from "../boards/sites.ts";
 import { DEFAULT_LIMITS } from "../discovery/limiter.ts";
 import { GERMAN_LEVELS } from "../discovery/search.ts";
-import { DEFAULT_PIPELINE_CONFIG } from "../pacing/config.ts";
+import { DEFAULT_PIPELINE_CONFIG, SWITCHES } from "../pacing/config.ts";
 import { AGENT_KINDS } from "../review/agents.ts";
 import type { DocumentName } from "./source.ts";
 
@@ -29,8 +29,10 @@ export const TOPICS = [
   "Job boards",
   "Company boards",
   "Scoring and selection",
+  "Dealbreakers and match",
   "Discovery limits",
   "A run",
+  "Gate",
   "Caps and pacing",
   "Notifications",
   "Portal accounts",
@@ -60,6 +62,8 @@ export interface SettingDef {
   absentWhenNull?: boolean;
   /** Only the terminal changes it: the dashboard's generic routes refuse it (it names a program to run). */
   cliOnly?: boolean;
+  /** Reads a value kept or given in an earlier form of this setting as one of today's. */
+  upgrade?: (value: unknown) => unknown;
   /** The Keychain secret bound to this value: a new value means the secret was saved for another server and is forgotten. */
   secretOf?: "model-key" | "imap-password" | "mailflare-key";
   /** A problem with the value, given what is set around it; null when fine. Runs after the kind's own check. */
@@ -92,6 +96,9 @@ const env = (key: string, envName: string, kind: Kind, topic: Topic, label: stri
   ...more,
 });
 
+const gate = (name: string, label: string, help: string, def: string, more: Partial<SettingDef> = {}): SettingDef =>
+  doc("pipeline", `approval.${name}`, { type: "choice", options: SWITCHES }, "Gate", label, `${help} apply: goes on; ask: waits for your yes; never: Otium never applies, it is yours.`, def, more);
+
 const capHelp = (what: string, site: string): string => `The most ${what} on ${site} in any 24 hours. Empty means no cap.`;
 const capLabels = { views: ["job pages", "Job pages"], searches: ["search pages", "Search pages"], applications: ["applications", "Applications"] } as const;
 
@@ -118,6 +125,7 @@ export const DEFINITIONS: readonly SettingDef[] = [
   doc("search", "job_boards.keywords", { type: "terms" }, "Job boards", "Searches", "What to search for on each board, one search per entry. Empty reads no board.", []),
   doc("search", "job_boards.location", { type: "text", placeholder: "Deutschland" }, "Job boards", "Place", "Where the boards search.", "Deutschland"),
   doc("search", "job_boards.posted_within_days", { type: "int", min: 1, max: 30 }, "Job boards", "Posted within (days)", "How old a posting may be on the boards.", 7),
+  doc("search", "job_boards.searches", { type: "json" }, "Job boards", "Saved searches", "The searches read on each portal: a list of { site, keywords, location, on }. Until set, every search above on every board. Edit them on the Sources page.", []),
   doc("search", "route_board_jobs", { type: "bool" }, "Job boards", "Follow board jobs to the employer", "Selection follows each top board job to its application form first, so only jobs that can be applied to are tailored.", false),
 
   doc("search", "sources", { type: "json" }, "Company boards", "Company boards", "The boards read when discovery is not given any: a list of { system, board, company? }.", []),
@@ -127,11 +135,34 @@ export const DEFINITIONS: readonly SettingDef[] = [
   doc("search", "bundesagentur.germany_wide", { type: "bool" }, "Company boards", "Bundesagentur: all of Germany", "Also run each search across Germany.", false),
   doc("search", "bundesagentur.max_pages", { type: "int", min: 1, max: 1000 }, "Company boards", "Bundesagentur pages per search", "Result pages read per search at most.", 2),
   doc("search", "registry.prune_after", { type: "int", min: 1, max: 3650 }, "Company boards", "Prune a board after (days)", "Separate days a registry board must be not found in a row before it is dropped.", 3),
-  doc("search", "registry.validate_limit", { type: "int", min: 1, max: 100000 }, "Company boards", "Boards validated per call", "Registry boards validate_registry reads per call when it is given no limit.", 50),
+  doc("search", "registry.validate_limit", { type: "int", min: 1, max: 100000 }, "Company boards", "Boards validated per call", "Kept so that an older search.yml loads; nothing reads it.", 50),
   doc("companies", "companies", { type: "json" }, "Company boards", "Companies added by hand", "A list of { system, board, company?, note? } read like any registry board.", []),
+
+  ...(
+    [
+      ["work_permit", "work permit", "Reject a posting tied to a country outside the search area."],
+      ["location", "place or relocation", "Reject a posting your profile's work mode or willingness to relocate rules out."],
+      ["german", "German level", "Reject a posting that clearly asks for more German than your highest level."],
+      ["enrolment", "enrolment", "Reject a student role that would run past the end of your enrolment."],
+    ] as const
+  ).map(([name, label, help]) => doc("search", `dealbreakers.${name}`, { type: "bool" }, "Dealbreakers and match", `Dealbreaker: ${label}`, help, true)),
+  doc("search", "dealbreakers.max_hours", { type: "int", min: 1, max: 80, nullable: true }, "Dealbreakers and match", "Dealbreaker: most weekly hours", "Reject a posting that asks for more hours a week than this. Empty rejects none for its hours.", null, { absentWhenNull: true }),
+  doc("search", "match.apply_from", { type: "int", min: 0, max: 100 }, "Dealbreakers and match", "Apply from this match (%)", "A tailored job matching at least this goes on without asking.", 80),
+  doc("search", "match.ask_from", { type: "int", min: 0, max: 100 }, "Dealbreakers and match", "Ask from this match (%)", "A job from here up to the apply band waits for your yes; below it, a job missing more must-haves than you tolerate is skipped.", 60),
+  doc("search", "match.gap_tolerance", { type: "int", min: 0, max: 100 }, "Dealbreakers and match", "Must-haves a job may miss", "A job missing more than this is never applied to without asking.", 2),
 
   doc("search", "batch_size", { type: "int", min: 1, max: 1000 }, "Scoring and selection", "Jobs a run", "How many jobs a run selects, tailors and applies to.", 15),
   doc("search", "early_select_score", { type: "number", min: 0, max: 1, nullable: true }, "Scoring and selection", "Choose early at score", "A job scoring at least this is selected as soon as it is scored, while discovery still reads. Empty selects only at the end.", null, { absentWhenNull: true }),
+  ...(
+    [
+      ["portals", "Job portals", 70],
+      ["agency", "Agentur für Arbeit", 20],
+      ["company_boards", "Company boards", 10],
+    ] as const
+  ).flatMap(([kind, label, share]) => [
+    doc("search", `shares.${kind}`, { type: "int", min: 0, max: 100 }, "Scoring and selection", `Share of the batch: ${label}`, "Each kind of source fills its share of the batch with its best jobs first; slots it cannot fill go to the next best jobs. Only the kinds a run reads count.", share),
+    doc("search", `budgets.${kind}`, { type: "int", min: 1, max: 100000, nullable: true }, "Scoring and selection", `Budget a run: ${label}`, "The most fresh postings a run takes from this kind. Empty has no limit.", null, { absentWhenNull: true }),
+  ]),
   doc("search", "scoring.weights.must_haves", { type: "number", min: 0, max: 1 }, "Scoring and selection", "Weight: must-haves", "The four weights must add up to 1.", 0.5),
   doc("search", "scoring.weights.role_type", { type: "number", min: 0, max: 1 }, "Scoring and selection", "Weight: kind of role", "The four weights must add up to 1.", 0.25),
   doc("search", "scoring.weights.freshness", { type: "number", min: 0, max: 1 }, "Scoring and selection", "Weight: freshness", "The four weights must add up to 1.", 0.15),
@@ -158,6 +189,17 @@ export const DEFINITIONS: readonly SettingDef[] = [
   doc("pipeline", "max_rounds", { type: "int", min: 1, max: 1000 }, "A run", "Search rounds", "Discovery rounds a run may have: once applying drains a round, the next reads the boards again.", DEFAULT_PIPELINE_CONFIG.maxRounds),
   doc("pipeline", "timezone", { type: "text", placeholder: "Europe/Berlin" }, "A run", "Time zone", "The time zone clock times (a daily start, quiet hours) are read in.", DEFAULT_PIPELINE_CONFIG.timezone),
 
+  gate("new_system", "First time through an application system", "The first application through a system Otium has not applied through before.", DEFAULT_PIPELINE_CONFIG.approval.newSystem, { upgrade: (v) => (v === true ? "ask" : v === false ? "apply" : v) }),
+  gate("ask_band", "Match in the ask band", "A job whose match is below the apply band.", DEFAULT_PIPELINE_CONFIG.approval.askBand),
+  gate("new_text", "Letter with new text", "A cover letter using a sentence proposed for this application.", DEFAULT_PIPELINE_CONFIG.approval.newText),
+  gate("watch_list", "Company on the watch list", "A job at one of the companies you watch.", DEFAULT_PIPELINE_CONFIG.approval.watchList),
+  doc("pipeline", "approval.watched_companies", { type: "terms" }, "Gate", "Watch list", "Companies you want a say about. Legal forms such as GmbH are ignored.", []),
+  gate("company_system", "Route: application system", "A job applied for through an application system Otium has a runbook for.", DEFAULT_PIPELINE_CONFIG.approval.companySystem),
+  gate("company_page", "Route: company's own page", "A job applied for on a page no runbook covers. Jobs on job boards are always yours to apply by hand.", DEFAULT_PIPELINE_CONFIG.approval.companyPage),
+  doc("pipeline", "approval.always", { type: "bool" }, "Gate", "Ask before every application", "Ask before submitting any application.", DEFAULT_PIPELINE_CONFIG.approval.always),
+
+  doc("pipeline", "tracker.follow_up_days", { type: "int", min: 1, max: 365 }, "A run", "Follow up after (days)", "An application with no reply and no follow-up date asks for one after this many days.", DEFAULT_PIPELINE_CONFIG.followUpDays),
+
   ...caps,
   doc("pipeline", "pacing.min_gap_seconds", { type: "int", min: 0, max: 3600 }, "Caps and pacing", "Shortest pause (seconds)", "After an action on a site the next waits a random gap between the shortest and the longest.", DEFAULT_PIPELINE_CONFIG.minGapSeconds),
   doc("pipeline", "pacing.max_gap_seconds", { type: "int", min: 0, max: 3600 }, "Caps and pacing", "Longest pause (seconds)", "Not less than the shortest.", DEFAULT_PIPELINE_CONFIG.maxGapSeconds),
@@ -170,7 +212,7 @@ export const DEFINITIONS: readonly SettingDef[] = [
   doc("pipeline", "accounts.address", { type: "email" }, "Portal accounts", "Address for portal accounts", "In the mailbox the pipeline reads, for example you+jobs@gmail.com. Empty makes no accounts.", ""),
   doc("pipeline", "accounts.reserve", { type: "email", nullable: true }, "Portal accounts", "Reserve address", "For a portal that blocks the first. Empty has none.", null),
 
-  env("agent.kind", "AUTOPILOT_AGENT", { type: "choice", options: AGENT_KINDS }, "Agent", "Agent", "The agent Start, Resume and Apply now run in.", "hermes", { restart: false }),
+  env("agent.kind", "AUTOPILOT_AGENT", { type: "choice", options: AGENT_KINDS }, "Agent", "Agent", "The agent `otium init` set up and `otium doctor` checks.", "hermes", { restart: false }),
   env("agent.model", "AUTOPILOT_AGENT_MODEL", { type: "text" }, "Agent", "Agent model", "For Claude Code or Codex; empty is the agent's own default.", "", {
     restart: false,
     check: (value, get) => (isModelAgent(get("agent.kind")) ? modelProblem(get("agent.kind") as ModelAgent, String(value), "") : null),

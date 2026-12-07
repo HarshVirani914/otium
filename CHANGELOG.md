@@ -6,6 +6,99 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-07
+
+The first tagged release since 0.5.0: it also brings what 0.6.0, 0.6.1 and 0.7.0 below list. After updating,
+restart Otium. Your documents, rules and an `answers.yml` are carried into the database.
+
+### Removed
+
+- **The first pipeline.** The core is now the only pipeline: its commands are `otium <command>`, agents reach it at `/mcp`, and the run skill is `otium-run`. Gone with it: Apply now, Keep going, taking over a browser tab and needs-you screenshots from the dashboard, the run history pages, the Get ready checklist (preflight replaces it), model token usage, closing idle tabs after a run, the limit on parallel model calls, and the growth of the company registry.
+
+### Changed
+
+- **Documents live in the database, and their rules became settings on each file.** There is no `documents.yml`
+  and no rule to write: upload a PDF and it goes with every application; change the name the employer sees,
+  the language and the role types that get it on the Documents page, with the names of the CV, the cover
+  letter and the merged PDF and the order of the merged PDF. A rule you kept before is carried over once, and
+  every PDF you uploaded stays. `import_documents` now only seeds an empty database from a folder, and
+  `export_documents` writes a backup of the PDFs and a `documents.json`. The `documents config` and
+  `curated documents` preflight checks are gone, since the settings cannot be missing. The commands
+  `set_document_rule`, `remove_document_rule` and `set_attachments` became `set_document`,
+  `set_built_names`, `set_document_order` and `remove_document`.
+
+- **Screening answers live in the database too.** The Answers page lists every saved answer to edit, give
+  another wording, remove or back up; nothing reads `answers.yml` while a run works. An `answers.yml` you
+  kept before is carried into the database once, when the core opens. `import_answers` only seeds an empty
+  bank, and `export_answers` writes an `answers.json` backup.
+
+- **The profile and stories are kept in the database only.** No run falls back to the files of your data
+  folder: before a profile is kept, a run is refused and says so. `import_facts` seeds an empty database from
+  those files once and is refused afterwards; you change your profile on the Profile page and `export_facts`
+  writes a backup. The "File differs" badge is gone, since the files no longer matter.
+
+- **Setup follows.** `otium init cv` keeps your profile and stories once they are your own, a new data folder
+  no longer gets the example person's `answers.yml`, and no empty `documents/` folder is made. Upgrading with
+  a `documents.yml` and no uploaded document refuses a run until you upload your PDFs or remove the file.
+
+### Added
+
+- The Start buttons on the Run page launch the agent picked next to them (Claude Code, Codex or Hermes), or
+  none; before, they only opened the run and nothing worked it. A run that no agent has worked on for a
+  while says so, with a button to start the picked agent. The command is `start_agent`.
+- The status of an application is changed in its row on the Applications page, with no sheet to open first.
+- A PDF you uploaded can be removed on the Documents page; its versions stay in the history.
+- A job that takes no cover letter stages without one even when the user's rule for the built cover letter is
+  set to every job; before, it failed at staging and was set aside. The run summary also counts the jobs set
+  aside to try again.
+- A user with no `answers.yml` has an empty answer bank instead of an error on the Answers page, and the
+  first answer they save creates the file.
+- A run refused for want of upload rules says so, in the dashboard and the terminal: uploading a PDF only
+  keeps it, and the rules, one for the CV and one for the cover letter among them, say what is sent. The
+  Documents and Live run pages show this and link to each other.
+- A job that waits for a job board (stopped, or at its application cap) says why and until
+  when, on the workflow board and in the answer to `next_task`.
+
+- **A terminal session.** Plain `otium` on a terminal now shows the run and the jobs that need you, and takes `a 1`, `s 1`, `h 1`, `o 1` and slash commands with Tab completion. `otium <command>` prints text on a terminal and JSON in a pipe or with `--json`, and a mistyped command is answered with the nearest name.
+- **Fixes from the first live acceptance run of the new core.** A job board posting that leads to a page another job already applies on is dropped as a repeat, also when that job came straight from the company's board, so one posting is applied to once. A portal's account mail (verification, password reset) no longer moves an application to `Replied`. The Workday instructions say to press Upload before filling the page.
+- **First fixes from a real run of the new core.** The applying agent can open a job board page (`open_board_page`), which LinkedIn Easy Apply needs; the instructions say to upload before filling anything on a page.
+- **The acceptance run works the new core.** `scripts/otium.sh acceptance` gives the agent the `otium-core` skill, the checker judges the core's runs and jobs, and the morning acts through the dashboard's commands. `list_answers` and `save_answer` list and answer the questions a job waits for, and a handed-back job gives the agent your note.
+- **Confirmation mail as proof and the answers record (new core).** Every value written into a form is kept with its source and shown on the job. With no confirmation page the employer's confirmation mail proves the application, also when it arrives after the job went to you. Diversity questions are never answered in the agent's own words.
+- **Applying through job boards (new core).** A job from a job board or the Agentur für Arbeit is followed to where it is applied to before it is tailored, with the employer's own description; one with no way to apply makes room for the next. A board's own form and LinkedIn Easy Apply are submitted under the board's caps and pacing, Easy Apply only with the job's own CV on the review step, and a login wall or CAPTCHA stops that board for 24 hours.
+- **Portal accounts (new core).** On a company portal that needs an account, the applying agent registers or signs in with your account address, has the vaulted password typed without seeing it and reads the verification link or code, on that job's site only. A job board's login is still yours.
+- **Run summary and retention (new core).** A run that stops or closes writes what was applied with proof, what waits for you, what was dropped and how long it took (`runs/summaries/core`). What a finished job left on the way goes at once, and agent logs, unsent drafts and unselected postings after 15 days; sent documents and proof stay (`run_retention`, yours; the pipeline also does it by itself).
+- **Notifications and keep-awake (new core).** A job that starts to need you, jobs waiting for your approval, a stopped run with its counts and a model that stops answering are told once each, on your chosen channel and under silent mode; the Mac is kept awake while a run of the new core runs.
+- **OpenCode too (new core).** `install_plugin` copies the same skills for OpenCode and shows the entry for its `opencode.json`, which is not written.
+- **A schedule for the new core.** Pick Claude Code or Codex, days and a time on the Agents page or with `set_schedule`; launchd starts it headless to work a run, a dry run unless you say otherwise, and a failed start is shown with its log. `remove_schedule` takes it away. The current pipeline's schedule is left alone.
+- **An Agents page (new core).** The dashboard lists Claude Code, Codex, OpenCode and Hermes found on the Mac with whether the plugin is installed, when each last worked, a warning when it has a browser tool of its own, and one-click install, connection check and removal after a confirmation. No model is chosen there (`list_harnesses`, `check_harness`, yours only). Confirmation dialogs now close when you say yes.
+- **Plugins for Claude Code and Codex (new core).** `install_plugin` puts the same skills and the service's address into either harness with the harness's own commands, and `remove_plugin` takes them out. The pipeline token is written nowhere and the current pipeline's plugin is left alone.
+- **Documents uploaded and assigned in the dashboard (new core).** PDFs of at most 10 MB are uploaded on the Documents page and assigned to rules there; `documents.yml` is imported once, a replaced document keeps its earlier versions, preflight names a rule without its document, and jobs are staged from what is kept (`import_documents`, `list_documents`, `upload_document`, `get_document`, `restore_document`, `set_document_rule`, `remove_document_rule`, `set_attachments`, `export_documents`). The page that lists the CVs and letters written for jobs is now called Written for jobs.
+- **Profile and stories in the new core.** Import them once, edit them on the Profile and stories page, see what each approved version changed, restore any of them and export them back; a replaced file is kept beside the new one. Only you change a fact, agents can read and propose, and the new core tailors from the approved versions (`import_facts`, `list_facts`, `get_fact`, `save_fact`, `restore_fact`, `export_facts`). Numbers given as flags to `otium core` are now taken as numbers.
+- **shadcn controls throughout the dashboard.** Dropdowns, suggestion boxes, dates, times, the agent choice and every "are you sure" question are shadcn components instead of the browser's own, so their arrows line up and they follow the theme.
+- **A switch per case at the gate (new core).** A new application system, the ask band, a letter with newly proposed text, a company on your watch list and the application route are each `apply`, `ask` or `never`, under Settings, Gate. The strictest matching one wins and the job says which; with `never`, Otium does not apply and the job is yours. `pipeline.approval.new_system` is now such a switch; an earlier on or off still reads as `ask` or `apply`.
+- **Dealbreakers, match percentage and bands in the new core.** Only your dealbreakers (work permit, place or relocation, German level, enrolment, weekly hours) reject a posting; a start date no longer does. A tailored job gets a match percentage with must-haves weighted most: it goes on from 80%, waits for you from 60%, and below that is skipped when it misses more than 2 must-haves (all three are settings). A fit check can skip a job on its own only by naming a dealbreaker; its other skips are put to you. A job's sheet shows the breakdown. The current pipeline is unchanged.
+- **Job portals in the new core.** An agent reads LinkedIn, XING, StepStone and Indeed as a task, under the existing caps and pacing, and the postings are checked, filtered, scored and shared like any source's. Searches are saved per portal on the Sources page; a login wall or CAPTCHA stops only that portal. `otium core commands` no longer cuts off a long answer when piped.
+- **Your own company boards.** Paste a career page or board address on the Sources page: the application system is recognised, the board is read once and shown, and it is saved only when you add it. Listed boards can be removed (`preview_board`, `add_board`, `remove_board`, yours only).
+- **Shares and budgets per kind of source.** A batch is divided between job portals, the Agentur für Arbeit and company boards (Germany: 70, 20, 10); slots a kind cannot fill go to the next best jobs, and a budget caps how many fresh postings a run takes from a kind. Set them on the Sources page or with `set_shares` (yours only).
+- **Switching sources and their health.** The Sources page lists every source with when it was last read, what it gave and a switch. A source that cannot be read in three runs in a row pauses itself and says why (`list_sources`; `set_source`, yours only).
+- **Editing the letter before approving.** A job that waits for approval shows its cover letter on Needs you: reword, cut or take out paragraphs, then save, or save and approve. The documents are rebuilt and truth-checked; a wording that adds to your facts is refused and nothing changes (`get_letter`, `edit_letter`, yours only).
+- **Employer replies in the new core.** The Otium service reads the mailbox every 30 minutes, or when `read_replies` asks, and moves applications to `Replied`, `Interviewing` or `Rejected`, never backwards. A mail that fits several applications, or reads two ways, waits until you place it (`settle_reply`, yours only). No mail text is stored.
+- **Deadlines and follow-up reminders.** An application carries a deadline. `list_applications` says why each one is due: its follow-up date has come, its deadline is within 3 days or past, or nothing came back for `pipeline.tracker.follow_up_days` days (14) after it went out.
+- **The dashboard as the rework describes it.** Live run (the home) counts the jobs along every line, lights the stage an agent works at and names what each agent holds; it starts, stops, resumes and closes a run, shows the preflight checklist, and a job's sheet shows what each stage took in and produced and takes your decision. New Sources page. Applications is searched and filtered, marks follow-ups that are due and exports. The sidebar is Live run, Needs you, Sources, Applications, Profile and documents, Agent and Settings, with the current pipeline's pages folded together.
+- **A launcher switch to the new core.** `scripts/otium.sh run dry|live --core` runs Hermes on the new core, in a profile of its own with the new `otium-core` skill; without `--core` nothing changes. Agents get a `wait` command, and a run one pipeline left stopped no longer keeps the other's agent out of the browser.
+- **The workflow graph.** The dashboard's home draws the new core's run live (React Flow): sources, stages with counts, the agent at work, and each job's path and history, with a stage-column view beside it (`get_board`). The current pipeline's run is on Run.
+- **Needs you and Applications for the new core in the dashboard.** Waiting jobs are approved, handed back with a note or skipped in one click. Applications is the tracker view of the ledger, with the new statuses Replied and Ghosted, contacts, notes and a follow-up date (`list_needs_you`, `list_applications`, `update_application`).
+- **Export in the new core.** `export_data` writes every ledger entry, event and tracker row to a folder of yours as JSON and CSV, from an agent, the dashboard API or `otium core`.
+- **Retries and model outages in the new core.** A failed stage is tried again after 1, 5 and 15 minutes and then waits with its cause; a fixed cause sends every job waiting for it on. Only an unreachable model pauses a run, and it goes on when the model answers again. One job that cannot be worked on no longer holds up the others.
+- **Applying, open checks and carry-over in the new core.** A staged job becomes an applying task: the agent gets the runbook, the staged documents and the personal fields, is cleared to click Submit once, and the proof from the confirmation page takes the job to applied in the ledger and the tracker. A posting read more than 6 hours earlier is checked before tailoring, a closed one is dropped and the next best job takes its slot, and a new run carries over every unfinished job and sources only for the free slots. `report_task` also takes `needs_you` and `closed`.
+- **Gate, staging and approval in the new core.** A tailored job that passes the gate's rules gets its documents staged into its upload folder; one that does not waits in needs you with the reasons. A job whose staging fails for a missing documents config, curated document or profile waits for it and goes on from staging once it is there. Before a submit, `pipeline.approval.new_system` (on) and `pipeline.approval.always` (off) decide whether you are asked; `approve_job` is your yes.
+- **Tailoring through tasks in the new core.** Each selected job becomes a task: an agent asks for it with `next_task`, holds it under a lease of 30 minutes, tailors it with the CV and letter commands and reports the outcome with `report_task`, which takes the job to `tailored`. Two agents never hold the same job, a lease that runs out returns the job to the queue, and a report on a task that is no longer the agent's is refused.
+- **Sourcing and selection in the new core.** A started run reads its sources fresh by itself (the collected set, company boards and the Agentur für Arbeit searches; not yet the job boards), skips every role the ledger already has with a reason naming the entry, filters and scores the rest and selects the batch. A job scoring at least the early-select bar is selected while sourcing still runs. `get_status` shows how far it is, and `list_postings` what became of every posting.
+- **Preflight in the new core.** `start_run` is refused, with a checklist of what is missing and how to fix it, when the documents config or a document it names, the profile, the tracker, the model settings or the pipeline token is missing. A job board that `otium login` has not seen signed in lately is only left out of the run. `preflight` shows the same checklist without starting a run.
+- **Job stages in the new core.** Each job moves through its stages by one table of allowed moves. `get_job` shows its record (every stage, what it took in and produced, and every event), and `skip_job`, `retry_job`, `hand_back_job` and `drop_job` (with a reason) work the same from an agent, the dashboard API and `otium core`.
+- **The ledger.** `import_ledger` takes the tracker and the history of earlier runs into one record of every job, one entry per role even where a board spells the company differently, and marks a store as replaced only when every row read is stored. Importing again adds no duplicates. `list_ledger` shows it, and `add_application` adds an application you made yourself, which later runs skip. Every ledger change is an event.
+- **The first piece of the new core, beside the current pipeline.** It keeps its own runs in `otium.db`, with the commands `start_run`, `stop_run`, `resume_run`, `close_run` and `get_status` given the same way by an agent (`/core/mcp` on the pipeline server), the dashboard (`/api/core`) and `otium core`. A stopped run is resumed or closed for good, and every change is an event saying who made it, what changed, why and when. `otium run` and the dashboard still drive the current pipeline. At the end of the rework, `otium core` is merged into the main CLI commands.
+
 ### Removed
 
 - **The CI workflow.** It ran the whole suite on every pull request and used up the Actions quota. Run `npm run typecheck` and the test files a change touches before a pull request. Collect, Release and Publish create-otium stay.
@@ -199,7 +292,10 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 - A completed fake CAPTCHA no longer blocks the browser proxy, so an agent can submit once you solved the check.
 - Acceptance: the checker reads every run, the dashboard criterion compares the latest run, a deferred job needs no hand-back.
 
-[Unreleased]: https://github.com/HarshVirani914/otium/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/HarshVirani914/otium/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/HarshVirani914/otium/compare/v0.5.0...v0.8.0
+[0.5.0]: https://github.com/HarshVirani914/otium/compare/v0.4.1...v0.5.0
+[0.4.1]: https://github.com/HarshVirani914/otium/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/HarshVirani914/otium/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/HarshVirani914/otium/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/HarshVirani914/otium/compare/v0.2.0...v0.3.0
