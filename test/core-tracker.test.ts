@@ -2,7 +2,7 @@
 // is kept on an application after applying, with an event for each change.
 
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -12,8 +12,12 @@ import { Settings } from "../src/settings/store.ts";
 import { Tracker } from "../src/tracker/tracker.ts";
 import { tailoringCore } from "./core-tasks-kit.ts";
 
-function core(t: TestContext) {
+function core(t: TestContext, tracker?: string) {
   const data = mkdtempSync(join(tmpdir(), "otium-tracker-"));
+  if (tracker) {
+    mkdirSync(join(data, "applications"));
+    writeFileSync(join(data, "applications", "tracker.yml"), tracker);
+  }
   const opened = openCore(data, () => new Date("2026-12-02T10:00:00.000Z"), { stateDb: join(data, "none.db") });
   t.after(() => {
     opened.close();
@@ -47,13 +51,11 @@ test("a status, contact, note and follow-up date changed on an application each 
 });
 
 test("applications made by hand are listed next to Otium's, with the tracker's notes", async (t) => {
-  const { give, data } = core(t);
-  Tracker.use(data, (tracker) => {
-    tracker.upsert({ company: "Beta", role: "Data Student", status: "Submitted", channel: "autopilot", notes: "sent overnight" });
-    tracker.upsert({ company: "Gamma", role: "AI Intern", status: "Ghosted" });
-    tracker.upsert({ company: "Delta", role: "Research Intern", status: "Drafting" });
-  });
-  await give("import_ledger");
+  const { give } = core(t, [
+    "- { company: Beta, role: Data Student, status: Submitted, channel: autopilot, notes: sent overnight }",
+    "- { company: Gamma, role: AI Intern, status: Ghosted }",
+    "- { company: Delta, role: Research Intern, status: Drafting }",
+  ].join("\n"));
   await give("add_application", { company: "Acme", role: "ML Intern" });
   const listed = (await give("list_applications"))["applications"];
   assert.deepEqual(

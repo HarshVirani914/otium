@@ -31,7 +31,7 @@ import { HEADLESS_HARNESSES, installPlugin, PLUGIN_HARNESSES, removePlugin, targ
 import { remindersFor } from "./reminders.ts";
 import { askForMail, mailShape, mailState, replies, replyShape, settleReply } from "./replies.ts";
 import { environmentOf, preflightShape, refusalOf, runPreflight } from "./preflight/preflight.ts";
-import { readRunHistory, readTracker, withTracker, type Reading } from "./old-stores.ts";
+import { readRunHistory, withTracker, type Reading } from "./old-stores.ts";
 import { Refusal } from "./refusal.ts";
 import { approveJob, DROP_CAUSES, dropJob, handBackJob, jobRecord, jobsWaiting, recordShape, retryJob, skipJob, waitingShape } from "./stages.ts";
 import { shareShape, sharesEdit, sharesInput, sharesOf } from "./shares.ts";
@@ -354,11 +354,11 @@ export const COMMANDS: readonly Command[] = [
     name: "import_ledger",
     title: "Import into the ledger",
     description:
-      "Take the tracker's rows and the history of earlier runs into the ledger, one entry per role. Safe to repeat. Reports the rows read and stored per store, and marks a store as replaced only when every row is stored.",
+      "Take the history of earlier runs into the ledger, one entry per role. Safe to repeat. Reports the rows read and stored per store, and marks a store as replaced only when every row is stored.",
     givenBy: "both",
     input: z.strictObject({ reason }),
     output: z.strictObject({ sources: z.array(reportShape) }),
-    before: (places): Reading[] => [readTracker(places.dataDir), readRunHistory(places.stateDb)],
+    before: (places): Reading[] => [readRunHistory(places.stateDb)],
     handle: (change, _input, readings) => ({ sources: importOldStores(change, readings) }),
   }),
   reading({

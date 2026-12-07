@@ -1,12 +1,12 @@
-// Reading the two stores the ledger takes over from: the tracker's rows and what the runs
-// of the removed pipeline left behind. Read only, and outside the core's transaction, since the
-// tracker opens the database itself. The run history is read straight from its file, so the
-// core does not depend on the code that wrote it.
+// Reading what the runs of the removed pipeline left behind, for the ledger to take in. Read
+// only, and outside the core's transaction. The run history is read straight from its file, so
+// the core does not depend on the code that wrote it. `withTracker` opens the old tracker for
+// the writes that still go to it.
 
 import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
-import { keyOf, Tracker, TrackerError, type Channel, type TrackerStatus } from "../tracker/tracker.ts";
+import { Tracker, TrackerError, type Channel, type TrackerStatus } from "../tracker/tracker.ts";
 import { Refusal } from "./refusal.ts";
 
 export const OLD_STORES = ["tracker", "run_history"] as const;
@@ -44,17 +44,6 @@ export function withTracker<T>(dataDir: string, work: (tracker: Tracker) => T): 
     if (error instanceof TrackerError) throw new Refusal(error.message);
     throw error;
   }
-}
-
-/** Every row of the tracker, archived ones too. */
-export function readTracker(dataDir: string): Reading {
-  const reading: Reading = { source: "tracker", found: true, rows: [], unstored: [] };
-  for (const e of withTracker(dataDir, (t) => t.list({ all: true }))) {
-    const ref = keyOf(e.company, e.role);
-    if (e.company.trim() === "" || e.role.trim() === "") reading.unstored.push({ ref, why: NAMELESS });
-    else reading.rows.push({ ref, company: e.company, role: e.role, url: e.source_url, status: e.status, changed: e.date_status_changed, channel: e.channel, notes: e.notes });
-  }
-  return reading;
 }
 
 type HistoryRow = { run_id: string; job_id: string; state: string; updated_at: string; company: string | null; title: string | null; apply_url: string | null };
