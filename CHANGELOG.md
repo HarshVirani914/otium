@@ -32,6 +32,10 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
   those files once and is refused afterwards; you change your profile on the Profile page and `export_facts`
   writes a backup. The "File differs" badge is gone, since the files no longer matter.
 
+- **Setup follows.** `otium init cv` keeps your profile and stories once they are your own, a new data folder
+  no longer gets the example person's `answers.yml`, and no empty `documents/` folder is made. Upgrading with
+  a `documents.yml` and no uploaded document refuses a run until you upload your PDFs or remove the file.
+
 ### Added
 
 - The Start buttons on the Run page launch the agent picked next to them (Claude Code, Codex or Hermes), or
