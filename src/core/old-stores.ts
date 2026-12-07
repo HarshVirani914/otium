@@ -1,13 +1,12 @@
 // Reading what the runs of the removed pipeline left behind, for the ledger to take in. Read
 // only, and outside the core's transaction. The run history is read straight from its file, so
-// the core does not depend on the code that wrote it. `withTracker` opens the old tracker for
-// the writes that still go to it.
+// the core does not depend on the code that wrote it.
 
 import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
-import { Tracker, TrackerError, type Channel, type TrackerStatus } from "../tracker/tracker.ts";
 import { Refusal } from "./refusal.ts";
+import type { Channel, TrackerStatus } from "./statuses.ts";
 
 export const OLD_STORES = ["tracker", "run_history"] as const;
 export type OldStore = (typeof OLD_STORES)[number];
@@ -35,16 +34,6 @@ export interface Reading {
 }
 
 const NAMELESS = "it has no company or role";
-
-/** Runs `work` on the tracker; a tracker that cannot be read is a refusal. */
-export function withTracker<T>(dataDir: string, work: (tracker: Tracker) => T): T {
-  try {
-    return Tracker.use(dataDir, work);
-  } catch (error) {
-    if (error instanceof TrackerError) throw new Refusal(error.message);
-    throw error;
-  }
-}
 
 type HistoryRow = { run_id: string; job_id: string; state: string; updated_at: string; company: string | null; title: string | null; apply_url: string | null };
 

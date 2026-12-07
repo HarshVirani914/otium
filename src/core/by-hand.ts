@@ -7,7 +7,7 @@ import type { DatabaseSync } from "node:sqlite";
 
 import { archiveFolder, removeFolder, type FolderFailure } from "./application-folders.ts";
 import { openCoreDatabase, transaction } from "./db.ts";
-import { addKept, APPLICATION_STATUSES, findInLedger, keepFiles, keepNotes, keepUrl, ledgerJob, ledgerJobs, setChannel, setStatus, type LedgerJob } from "./ledger.ts";
+import { addByHand, APPLICATION_STATUSES, findInLedger, keepFiles, keepNotes, keepUrl, ledgerJob, ledgerJobs, setChannel, setStatus, type LedgerJob } from "./ledger.ts";
 import type { Change } from "./runs.ts";
 import { CHANNELS, isChannel, isStatus, TRACKER_STATUSES, type Channel, type TrackerStatus } from "./statuses.ts";
 import { readTrackerYml } from "./tracker-move.ts";
@@ -68,7 +68,7 @@ export function put(c: Change, entry: Put): LedgerJob {
   if (known && entry.folder && known.folder && known.folder !== entry.folder) {
     throw new Error(`the ledger already has this role as ${known.company} — ${known.role} in ${known.folder}; change that one, or name a role that tells them apart`);
   }
-  const id = known?.id ?? addKept(c, { ...role, status: status ?? "Drafting" }, channel ?? "manual").id;
+  const id = known?.id ?? addByHand(c, { ...role, status: status ?? "Drafting" }, channel).id;
   if (known) {
     if (status) setStatus(c, id, status);
     if (channel) setChannel(c.db, id, channel);

@@ -6,7 +6,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
-import { recordByHand, type TrackerStatus } from "../tracker/tracker.ts";
+import type { TrackerStatus } from "./statuses.ts";
 import { answerShape, attemptOf, proofShape } from "./attempts.ts";
 import { eventShape, eventsOf, appendEvent } from "./events.ts";
 import { addFromSource, jobShape, ledgerJob, setChannel, setStatus, type Name } from "./ledger.ts";
@@ -226,15 +226,12 @@ export function skipJob(c: Change, id: string): void {
 
 /**
  * Ends a job for the reason given. A closed posting ends as closed. A role already applied
- * to is Applied in the ledger and the tracker, so that nothing works on it again.
+ * to is Applied in the ledger, so that nothing works on it again.
  */
 export function dropJob(c: Change, id: string, cause: DropCause): void {
   const applied = cause === "already_applied";
   move(c, id, cause === "posting_closed" ? "closed" : "skipped", { kind: "job_dropped", cause, ...(applied ? { status: "Applied" as const } : {}) });
-  if (!applied) return;
-  setChannel(c.db, id, "manual");
-  const { company, role, url } = ledgerJob(c.db, id);
-  recordByHand(c.db, { company, role, url, status: "Applied" });
+  if (applied) setChannel(c.db, id, "manual");
 }
 
 function resume(c: Change, id: string, from: SideState, kind: string, refused: string): void {

@@ -68,7 +68,7 @@ on twice.
 _Avoid_: history, run history (as a separate store)
 
 **Tracker**:
-The user's view of the ledger: every application, its status after applying (replied,
+The user's view of the ledger, not a store of its own: every application, its status after applying (replied,
 interview, offer, rejected, ghosted), contacts, notes and follow-ups.
 _Avoid_: spreadsheet, log
 
@@ -120,7 +120,7 @@ Ending a job for a stated reason, such as a closed posting or an application alr
 Sending a retrying job on from the stage where it stopped.
 
 **Export**:
-The ledger, the events and the tracker written to a folder of the user's as plain files.
+The ledger and the events written to a folder of the user's as plain files.
 
 **Cause**:
 Something outside a job that its stage failed for, such as a missing documents config; every job

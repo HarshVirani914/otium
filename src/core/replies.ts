@@ -13,13 +13,11 @@ import { loadPipelineConfig } from "../pacing/config.ts";
 import { classifyReply, isAccountMail, REPLY_CLASSES, type ReplyClass } from "../replies/classify.ts";
 import { domainNamesCompany, key, matchApplication, type Sent } from "../replies/match.ts";
 import { Settings } from "../settings/store.ts";
-import { withTracker } from "./old-stores.ts";
 import { transaction } from "./db.ts";
-import { appliedAt, applications, ledgerJob, updateApplication, type LedgerJob } from "./ledger.ts";
+import { applications, appliedAt, keepFiles, keepNotes, ledgerJob, setChannel, type LedgerJob, updateApplication } from "./ledger.ts";
 import { attemptOf, keepAttempt, type Proof } from "./attempts.ts";
 import { routeOf } from "./routes.ts";
 import { advance, handBackJob, retryAgain } from "./stages.ts";
-import { recordSubmitted } from "../tracker/tracker.ts";
 import { checkContext } from "./causes.ts";
 import { Refusal } from "./refusal.ts";
 import type { Change } from "./runs.ts";
@@ -119,13 +117,13 @@ export function keepConfirmation(db: DatabaseSync, jobId: string, mail: { id: st
   record(db, mail, "confirmation", jobId, [], "noted");
 }
 
-/** Writes a sent application to the tracker. */
-export function trackSent(db: DatabaseSync, jobId: string, proof: Proof): void {
-  const { company, role, url } = ledgerJob(db, jobId);
-  const row = db.prepare("SELECT folder, fit FROM core_applications WHERE job = ? ORDER BY run DESC LIMIT 1").get(Number(jobId.slice(4))) as { folder: string; fit: string | null };
-  const verdict = row.fit ? ((JSON.parse(row.fit) as { verdict?: string }).verdict ?? null) : null;
-  const how = proof.screenshot ?? `confirmation mail from ${proof.mail?.from}`;
-  recordSubmitted(db, { company, role, url, folder: `applications/${row.folder}`, verdict, note: `Submitted by autopilot; proof: ${how}` });
+/** Records on a sent application's entry where its files are, its fit verdict and, unless the user wrote a note, its proof. */
+export function trackSent(c: Change, jobId: string, proof: Proof): void {
+  const row = c.db.prepare("SELECT folder, fit FROM core_applications WHERE job = ? ORDER BY run DESC LIMIT 1").get(Number(jobId.slice(4))) as { folder: string; fit: string | null };
+  const verdict = row.fit ? (JSON.parse(row.fit) as { verdict?: string }).verdict : undefined;
+  keepFiles(c, jobId, { folder: `applications/${row.folder}`, verdict });
+  setChannel(c.db, jobId, "autopilot");
+  if (ledgerJob(c.db, jobId).notes === "") keepNotes(c, jobId, `Submitted by autopilot; proof: ${proof.screenshot ?? `confirmation mail from ${proof.mail?.from}`}`);
 }
 
 /** The jobs whose Submit was clicked and that nothing confirms yet, waiting for the user or another try. */
@@ -148,7 +146,7 @@ function confirm(c: Change, jobId: string, mail: { id: string; from: string; rec
   if (job.state === "retrying") retryAgain(change, jobId);
   else handBackJob(change, jobId);
   advance(change, jobId, "applied", { produced: { submitClickedAt: attempt.submitClickedAt, proof, answers: attempt.answers } });
-  trackSent(c.db, jobId, proof);
+  trackSent(c, jobId, proof);
   return true;
 }
 
@@ -258,8 +256,6 @@ export async function readMailWhenDue(db: DatabaseSync, places: SourcingPlaces, 
   if (!asked && !old) return;
   let error: string | null = null;
   try {
-    // The tracker creates its table on its own connection, outside the core's transaction.
-    withTracker(places.dataDir, () => undefined);
     const sent = waited(db, places, mailbox, at);
     const mails = await fetchMail(db, mailbox, sent, addressesOf(places, at), at);
     transaction(db, () => {

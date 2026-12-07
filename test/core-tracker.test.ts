@@ -9,7 +9,6 @@ import { test, type TestContext } from "node:test";
 
 import { openCore, type Who } from "../src/core/core.ts";
 import { Settings } from "../src/settings/store.ts";
-import { Tracker } from "../src/tracker/tracker.ts";
 import { tailoringCore } from "./core-tasks-kit.ts";
 
 function core(t: TestContext, tracker?: string) {
@@ -28,7 +27,7 @@ function core(t: TestContext, tracker?: string) {
 }
 
 test("a status, contact, note and follow-up date changed on an application each append an event", async (t) => {
-  const { give, data } = core(t);
+  const { give } = core(t);
   const job = (await give("add_application", { company: "Acme", role: "ML Intern" }))["job"];
   const changed = (await give("update_application", { job_id: job.id, status: "Replied", contacts: "Kim, recruiter", notes: "call on Friday", follow_up: "2026-12-05", reason: "they wrote" }))["job"];
   assert.deepEqual([changed.status, changed.contacts, changed.notes, changed.followUp], ["Replied", "Kim, recruiter", "call on Friday", "2026-12-05"]);
@@ -44,8 +43,6 @@ test("a status, contact, note and follow-up date changed on an application each 
   );
   await give("update_application", { job_id: job.id, notes: "call on Friday", follow_up: "" });
   assert.deepEqual((await events()).slice(4).map((e: any) => [e.kind, e.change.from, e.change.to]), [["job_follow_up_changed", "2026-12-05", ""]]);
-  const [row] = Tracker.use(data, (tracker) => tracker.list());
-  assert.deepEqual([row?.status, row?.notes], ["Replied", "call on Friday"]);
   await give("import_ledger");
   assert.equal((await give("list_applications"))["applications"][0].status, "Replied");
 });

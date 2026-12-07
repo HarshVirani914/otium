@@ -7,11 +7,11 @@ import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
 import { normaliseCompany, sameRole } from "../discovery/dedupe.ts";
-import { CHANNELS, keyOf, recordByHand, recordFollowed, sameCompany, TRACKER_STATUSES, type Channel, type TrackerStatus } from "../tracker/tracker.ts";
 import { appendEvent, eventsOf } from "./events.ts";
 import { OLD_STORES, type OldRow, type OldStore, type Reading } from "./old-stores.ts";
 import { Refusal } from "./refusal.ts";
 import type { Change } from "./runs.ts";
+import { CHANNELS, keyOf, TRACKER_STATUSES, type Channel, type TrackerStatus } from "./statuses.ts";
 
 const SOURCES = [...OLD_STORES, "manual", "sourcing"] as const;
 type Source = (typeof SOURCES)[number];
@@ -64,6 +64,23 @@ function namesOf(db: DatabaseSync): NameRow[] {
 
 // Old rows hold placeholders in the URL column, which many unrelated roles share.
 const isPostingUrl = (url: string): boolean => /^https?:\/\/\S+$/i.test(url);
+
+/**
+ * Whether two normalised company names are the same company: equal, or one is the start of
+ * the other ("check24" and "check24 vergleichsportal"), or they share their first two words
+ * ("huk coburg vvag" and "huk coburg versicherungsgruppe"). Boards name one company
+ * differently; one shared first word alone ("deutsche bank", "deutsche telekom") is not enough.
+ */
+export function sameCompany(a: string, b: string): boolean {
+  if (a === "" || b === "") return false;
+  if (a === b) return true;
+  const x = a.split(" ");
+  const y = b.split(" ");
+  const shared = Math.min(x.length, y.length);
+  let lead = 0;
+  while (lead < shared && x[lead] === y[lead]) lead++;
+  return lead === shared || lead >= 2;
+}
 
 /** The entry `role` repeats, if any: an exact URL or name wins over a near one. */
 function matching(names: NameRow[], role: Name): number | undefined {
@@ -152,19 +169,8 @@ export interface ByHand {
   status: TrackerStatus;
 }
 
-/**
- * Adds an application the user made themselves; refused when the ledger has the role. It is
- * written to the tracker as well, so that it stays the full record of what the user applied to.
- */
-export function addByHand(c: Change, application: ByHand): LedgerJob {
-  const number = addNew(c, application, application.status, "manual");
-  addName(c, number, "manual", keyOf(application.company, application.role), application);
-  recordByHand(c.db, application);
-  return ledgerJob(c.db, idOf(number));
-}
-
 /** Adds the entry of a role the user keeps by hand, in any status, and returns it; refused when the ledger has the role. */
-export function addKept(c: Change, application: ByHand, channel: Channel): LedgerJob {
+export function addByHand(c: Change, application: ByHand, channel: Channel = "manual"): LedgerJob {
   const number = addNew(c, application, application.status, channel);
   addName(c, number, "manual", keyOf(application.company, application.role), application);
   return ledgerJob(c.db, idOf(number));
@@ -374,9 +380,8 @@ export interface Followed {
 }
 
 /**
- * Changes what the user keeps on an application, an event for each thing that changed, and
- * writes the tracker's rows of it with the new status and note. Refused for a role that was
- * never applied to.
+ * Changes what the user keeps on an application, an event for each thing that changed.
+ * Refused for a role that was never applied to.
  */
 export function updateApplication(c: Change, id: string, changes: Followed): LedgerJob {
   const before = ledgerJob(c.db, id);
@@ -386,11 +391,5 @@ export function updateApplication(c: Change, id: string, changes: Followed): Led
     const value = changes[field];
     if (value !== undefined) setField(c, id, field, value);
   }
-  const job = ledgerJob(c.db, id);
-  if (changes.status !== undefined || changes.notes !== undefined) {
-    // Each name the tracker may hold it under, so that importing it again takes back nothing the user changed.
-    const names = job.origins.filter((o) => o.source === "tracker" || o.source === "manual");
-    for (const name of names.length > 0 ? names : [job]) recordFollowed(c.db, { company: name.company, role: name.role, url: name.url, status: job.status, notes: job.notes, channel: job.channel });
-  }
-  return job;
+  return ledgerJob(c.db, id);
 }

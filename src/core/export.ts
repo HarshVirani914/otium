@@ -1,12 +1,11 @@
-// Export: the ledger, the event log and the tracker as JSON and CSV files in a folder of the
+// Export: the ledger and the event log as JSON and CSV files in a folder of the
 // user's, so their data is never only inside Otium. Owns the files and their columns. It
-// reads these three stores and nothing else, so no setting or secret can reach a file.
+// reads these two stores and nothing else, so no setting or secret can reach a file.
 
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 
-import { trackerEntries } from "../tracker/tracker.ts";
 import { errorMessage } from "../util/error.ts";
 import { allEvents } from "./events.ts";
 import { ledgerJobs } from "./ledger.ts";
@@ -22,11 +21,10 @@ export interface Table {
   columns: string[];
 }
 
-/** The three stores as they are now, read on the caller's connection so that they agree with each other. */
+/** The two stores as they are now, read on the caller's connection so that they agree with each other. */
 export function exportTables(db: DatabaseSync): Table[] {
   const jobs = ledgerJobs(db);
   const events = allEvents(db);
-  const tracker = trackerEntries(db).map((e) => ({ ...e }));
   return [
     { name: "ledger", rows: jobs, flat: jobs.map((j) => ({ ...j, origins: JSON.stringify(j.origins) })), columns: ["id", "company", "role", "url", "status", "channel", "followUp", "deadline", "contacts", "notes", "folder", "verdict", "archived", "addedAt", "updatedAt", "origins"] },
     {
@@ -34,12 +32,6 @@ export function exportTables(db: DatabaseSync): Table[] {
       rows: events,
       flat: events.map((e) => ({ at: e.at, subject: e.subject.kind, id: e.subject.id, kind: e.kind, who: e.who, reason: e.reason, from: e.change.from, to: e.change.to })),
       columns: ["at", "subject", "id", "kind", "who", "reason", "from", "to"],
-    },
-    {
-      name: "tracker",
-      rows: tracker,
-      flat: tracker,
-      columns: ["company", "role", "status", "channel", "verdict", "date_added", "date_status_changed", "archived", "source_url", "folder", "notes"],
     },
   ];
 }

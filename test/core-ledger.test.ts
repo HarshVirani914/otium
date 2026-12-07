@@ -246,7 +246,7 @@ test("an entry the ledger already holds takes the tracker's status, and keeps bo
   await give(first, "update_application", { job_id: "job-1", notes: "met them at a fair" });
   first.close();
   const db = new DatabaseSync(join(at.data, "otium.db"));
-  db.exec("DROP TABLE applications");
+  db.exec("DROP TABLE IF EXISTS applications");
   db.close();
   seedTracker(at.data, [{ company: "Acme", role: "ML Intern", status: "Interviewing", notes: "call on Friday" }]);
   const [job] = (await give(open(t, at), "list_ledger"))["jobs"];

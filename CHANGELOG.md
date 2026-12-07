@@ -6,6 +6,14 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ## [Unreleased]
 
+### Changed
+
+- **One list of applications.** The tracker and the ledger became one: `otium tracker`, the dashboard and the
+  core read and write the same entries, so a change shows everywhere at once. Your tracker rows are moved
+  over once and the old table stays as a backup. `otium tracker clean --delete` now deletes the folders and
+  keeps each entry, archived, so that no run applies to the role again. `export_data` no longer writes
+  `tracker.json` and `tracker.csv`, and the Applications page has no "Read the tracker" button.
+
 ## [0.8.0] - 2026-12-07
 
 The first tagged release since 0.5.0: it also brings what 0.6.0, 0.6.1 and 0.7.0 below list. After updating,

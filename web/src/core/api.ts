@@ -266,7 +266,6 @@ export const core = {
   applications: () => give<{ applications: Application[] }>("list_applications"),
   update: (jobId: string, changes: { status?: string; contacts?: string; notes?: string; follow_up?: string; deadline?: string }) => give<{ job: Application }>("update_application", { job_id: jobId, ...changes }),
   add: (application: { company: string; role: string; url: string }) => give<{ job: Application }>("add_application", application),
-  importLedger: () => give("import_ledger"),
   exportData: (folder: string) => give("export_data", { folder }),
   facts: () => give<{ facts: FactLine[] }>("list_facts"),
   fact: (path: string, version?: number) => give<FactDetail>("get_fact", { path, ...(version ? { version } : {}) }),
