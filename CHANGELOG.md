@@ -12,6 +12,9 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ### Added
 
+- A job that takes no cover letter stages without one even when the user's rule for the built cover letter is
+  set to every job; before, it failed at staging and was set aside. The run summary also counts the jobs set
+  aside to try again.
 - A user with no `answers.yml` has an empty answer bank instead of an error on the Answers page, and the
   first answer they save creates the file.
 - A run refused for want of upload rules says so, in the dashboard and the terminal: uploading a PDF only

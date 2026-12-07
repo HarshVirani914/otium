@@ -82,6 +82,17 @@ test("the summary lists what waits for the user, with the reason", async (t) => 
   assert.equal(summary.stopReason, null);
 });
 
+test("the summary's headline counts the jobs set aside to try again", async (t) => {
+  const kit = await tailoringCore(t, { batch: 1 });
+  kit.env["AUTOPILOT_SUMMARY_DIR"] = places(kit).summaries;
+  const task = (await kit.give("next_task"))["task"];
+  await kit.give("report_task", { task_id: task.id, outcome: "failed", reason: "the form would not load" });
+  await kit.give("stop_run");
+  const path = join(places(kit).summaries, "core", "run-1.md");
+  await work(kit, "a summary", () => existsSync(path));
+  assert.match(readFileSync(path, "utf8"), /0 applied, 0 wait for you, 1 set aside to try again, 0 unfinished\./);
+});
+
 test("a finished job's staged uploads go at once; its proof and letter stay", async (t) => {
   const kit = await applying(t);
   const staged = join(places(kit).staging, kit.jobId);

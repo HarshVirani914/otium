@@ -90,7 +90,10 @@ export async function stageFiles(config: StagingConfig & { dataDir: string }, jo
   const skipped: Staging["skipped"] = [];
   const warnings: string[] = [];
   for (const rule of rules.documents) {
-    if (rule.coverLetter && !coverLetter) {
+    // The CV build writes no letter for a job that takes none, so a rule naming the built letter
+    // cannot be met there, however the user set "only with a cover letter".
+    const builtLetter = rule.from === "application" && rule.file === "cover-letter.pdf";
+    if ((rule.coverLetter || builtLetter) && !coverLetter) {
       skipped.push({ id: rule.id, reason: "the job takes no cover letter" });
       continue;
     }
