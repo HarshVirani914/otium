@@ -196,3 +196,11 @@ test("the import reads the run history the surfaces are set up with", async (t) 
   assert.equal(answer.refused, null);
   assert.deepEqual([answer.data["sources"][1].found, answer.data["sources"][1].read], [true, 3]);
 });
+
+test("an entry keeps the application's folder, verdict and archived mark, empty at first", async (t) => {
+  const { mcp } = await startCore(t);
+  const added = await mcp.give("add_application", { company: "Acme", role: "ML Intern" });
+  assert.equal(added.refused, null);
+  const [job] = ((await mcp.give("list_ledger")).data as Record<string, any>)["jobs"];
+  assert.deepEqual([job.folder, job.verdict, job.archived], ["", "", false]);
+});

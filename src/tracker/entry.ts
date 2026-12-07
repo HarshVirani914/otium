@@ -1,20 +1,9 @@
 // What a tracker row is: its statuses, channels and shape, and the one place a loose record
 // (a SQLite row, a legacy tracker.yml row, a partial update) becomes a TrackerEntry.
 
-/**
- * Every status, in order. Queued, NeedsYou and Submitted are set by the autopilot:
- * Queued = drafted, waiting for the user's one-click approval; NeedsYou = paused on a
- * blocker (CAPTCHA, login, unknown question); Submitted = sent overnight.
- */
-export const TRACKER_STATUSES = [
-  "Evaluated", "Skipped", "Drafting", "Queued", "NeedsYou", "Submitted", "Applied", "Replied", "Interviewing", "Offer", "Rejected", "Ghosted", "Withdrawn",
-] as const;
-export type TrackerStatus = (typeof TRACKER_STATUSES)[number];
-export const CLOSED_STATUSES: readonly TrackerStatus[] = ["Skipped", "Rejected", "Ghosted", "Withdrawn"];
+import { CHANNELS, CLOSED_STATUSES, isChannel, isStatus, keyOf, TRACKER_STATUSES, type Channel, type TrackerStatus } from "../core/statuses.ts";
 
-/** How an application was made. Rows imported from before the field existed read as manual. */
-export const CHANNELS = ["manual", "autopilot"] as const;
-export type Channel = (typeof CHANNELS)[number];
+export { CHANNELS, CLOSED_STATUSES, isChannel, isStatus, keyOf, TRACKER_STATUSES, type Channel, type TrackerStatus };
 
 export interface TrackerEntry {
   company: string;
@@ -36,16 +25,6 @@ export type EntryUpdate = Pick<TrackerEntry, "company" | "role"> & Partial<Omit<
 
 export const today = (): string => new Date().toISOString().slice(0, 10);
 const str = (v: unknown): string => (v === undefined || v === null ? "" : v instanceof Date ? v.toISOString().slice(0, 10) : String(v));
-
-export function isStatus(s: unknown): s is TrackerStatus {
-  return (TRACKER_STATUSES as readonly unknown[]).includes(s);
-}
-export function isChannel(c: unknown): c is Channel {
-  return (CHANNELS as readonly unknown[]).includes(c);
-}
-
-/** A row's identity: company and role, case-insensitive. */
-export const keyOf = (company: string, role: string): string => `${company.toLowerCase().trim()}::${role.toLowerCase().trim()}`;
 
 export function normalize(e: Record<string, unknown>): TrackerEntry {
   const status = e["status"] ?? "Evaluated";

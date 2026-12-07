@@ -32,6 +32,12 @@ export const jobShape = z.strictObject({
   followUp: z.string().nullable(),
   /** The day something is due, such as an answer to an offer or a task to send back, or null. */
   deadline: z.string().nullable(),
+  /** The application's folder under the user data directory, or empty. */
+  folder: z.string(),
+  /** The fit verdict, or empty. */
+  verdict: z.string(),
+  /** Put away by the user; the entry still counts as a role already seen. */
+  archived: z.boolean(),
   /** Every row this entry stands for, as each store named it. */
   origins: z.array(nameShape),
   addedAt: z.string(),
@@ -46,7 +52,7 @@ export const reportShape = importShape.extend({ found: z.boolean(), unstored: z.
 /** The title similarity at which two roles at one company count as the same. */
 const SIMILARITY = 0.75;
 
-type Row = { number: number; company: string; role: string; url: string; status: TrackerStatus; channel: Channel; contacts: string; notes: string; follow_up: string | null; deadline: string | null; added_at: string; updated_at: string };
+type Row = { number: number; company: string; role: string; url: string; status: TrackerStatus; channel: Channel; contacts: string; notes: string; follow_up: string | null; deadline: string | null; folder: string; verdict: string; archived: number; added_at: string; updated_at: string };
 type NameRow = { number: number; source: Source; ref: string; company: string; role: string; url: string };
 export type Name = { company: string; role: string; url: string };
 
@@ -82,6 +88,9 @@ function toJob(row: Row, names: NameRow[]): LedgerJob {
     notes: row.notes,
     followUp: row.follow_up,
     deadline: row.deadline,
+    folder: row.folder,
+    verdict: row.verdict,
+    archived: row.archived === 1,
     origins: names.filter((n) => n.number === row.number).map(({ source, ref, company, role, url }) => ({ source, ref, company, role, url })),
     addedAt: row.added_at,
     updatedAt: row.updated_at,
@@ -170,6 +179,22 @@ function addNew(c: Change, role: Name, status: TrackerStatus, channel: Channel):
 /** Records how an entry's application was made. */
 export function setChannel(db: DatabaseSync, id: string, channel: Channel): void {
   db.prepare("UPDATE core_ledger SET channel = ? WHERE number = ?").run(channel, Number(id.slice(4)));
+}
+
+/** Records where an entry's files are, its fit verdict and whether it is put away, with an event for each that changes. */
+export function keepFiles(c: Change, id: string, files: { folder?: string | undefined; verdict?: string | undefined; archived?: boolean | undefined }): void {
+  const job = ledgerJob(c.db, id);
+  const number = Number(id.slice(4));
+  const changes = [
+    ["folder", "job_folder_changed", job.folder, files.folder],
+    ["verdict", "job_verdict_changed", job.verdict, files.verdict],
+    ["archived", "job_archived", job.archived, files.archived],
+  ] as const;
+  for (const [column, kind, before, value] of changes) {
+    if (value === undefined || value === before) continue;
+    c.db.prepare(`UPDATE core_ledger SET ${column} = ?, updated_at = ? WHERE number = ?`).run(typeof value === "boolean" ? Number(value) : value, c.at, number);
+    event(c, number, kind, String(before), String(value));
+  }
 }
 
 /** Sets an entry's status, with an event when it changes. */

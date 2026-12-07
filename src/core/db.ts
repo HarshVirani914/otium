@@ -250,6 +250,10 @@ const MIGRATIONS: string[] = [
    CREATE TRIGGER core_document_settings_no_delete BEFORE DELETE ON core_document_settings BEGIN SELECT RAISE(ABORT, 'a version of the settings is never removed'); END;`,
   // The user's answers to screening questions: one row an entry, its history in the events.
   `CREATE TABLE core_answers (id TEXT PRIMARY KEY, questions TEXT NOT NULL, answer TEXT NOT NULL, who TEXT NOT NULL, at TEXT NOT NULL);`,
+  // The ledger becomes the one list of applications, so it holds what only the tracker did.
+  `ALTER TABLE core_ledger ADD COLUMN folder TEXT NOT NULL DEFAULT '';
+   ALTER TABLE core_ledger ADD COLUMN verdict TEXT NOT NULL DEFAULT '';
+   ALTER TABLE core_ledger ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 /** One write transaction; the lock is taken first so a check and its change cannot be split by another process. */
