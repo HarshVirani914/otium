@@ -160,6 +160,23 @@ function filesIn(dir: string): string[] {
   return existsSync(dir) ? readdirSync(dir).sort() : [];
 }
 
+test("a cover letter rule for every job is left out for a job that takes no letter, and the job is still staged", async (t) => {
+  const s = setup(t);
+  edit(s, "    when: { cover_letter: true }\n", "");
+  rmSync(join(s.appDir, "cover-letter.pdf"));
+  const staged = await stage(s, { coverLetter: false });
+  assert.deepEqual(staged.skipped.find((x) => x.id === "cover-letter"), { id: "cover-letter", reason: "the job takes no cover letter" });
+  assert.ok(!staged.documents.some((d) => d.id === "cover-letter"));
+  assert.ok(staged.documents.some((d) => d.id === "cv"));
+});
+
+test("a job that takes a letter whose letter was never built still fails", async (t) => {
+  const s = setup(t);
+  edit(s, "    when: { cover_letter: true }\n", "");
+  rmSync(join(s.appDir, "cover-letter.pdf"));
+  await assert.rejects(stage(s, { coverLetter: true }), /cover-letter\.pdf is not found/);
+});
+
 describe("staging", () => {
   test("stages the CV, letter and curated documents for an English Werkstudent job, never the certificates", async (t) => {
     const s = setup(t);

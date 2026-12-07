@@ -79,7 +79,7 @@ function render(s: RunSummary): string {
     `# ${s.run.id}: ${s.run.status}${s.stopReason ? ` (${s.stopReason})` : ""}`,
     "",
     `${s.run.dryRun ? "Dry run" : "Live run"}, started ${s.run.startedAt}, ${s.minutes} minutes.`,
-    `${s.applied.length} applied, ${s.needsYou.length} wait for you, ${s.unfinished} unfinished.`,
+    `${s.applied.length} applied, ${s.needsYou.length} wait for you, ${s.retrying.length} set aside to try again, ${s.unfinished} unfinished.`,
     ...section("Applied", s.applied.map((j) => line(j, j.proof ? `: proof ${j.proof.screenshot}` : ": no proof recorded"))),
     ...section("Waiting for you", s.needsYou.map((j) => line(j, `: ${j.why}${j.url ? `\n  ${j.url}` : ""}`))),
     ...section("Set aside to try again", s.retrying.map((j) => line(j, `: ${j.why}`))),
