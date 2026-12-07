@@ -16,8 +16,9 @@ import { join, resolve } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
-import { isDiversityQuestion, loadAnswers, lookupAnswer, normalise } from "../../answers/bank.ts";
+import { isDiversityQuestion, lookupAnswer, normalise } from "../../answers/bank.ts";
 import { FORM_LANGS, loadApplicationDetails, PERSONAL_FIELDS, personalField, ROLE_TYPES, type FormLang, type RoleType } from "../../answers/personal.ts";
+import { answersOf } from "../answers.ts";
 import { resolveValue, VALUE_SOURCES, type WrittenValue } from "../../answers/resolve.ts";
 import type { Mail } from "../../accounts/mail.ts";
 import { confirmationMail } from "../../replies/confirmation.ts";
@@ -170,7 +171,7 @@ function recordValue(c: Change, task: Task, form: Form, value: WrittenValue): An
   if (isDiversityQuestion(value.field) && value.source !== "answers" && value.source !== "rule") {
     throw new Refusal(`"${value.field}" is a diversity question, which only the user's answer bank or the rule answers; when it is required and the bank has nothing, report the task needs_you.`);
   }
-  const resolved = refusing(() => resolveValue(form.paths, value));
+  const resolved = refusing(() => resolveValue({ answers: answersOf(c.db), profilePath: form.paths.profilePath }, value));
   const answered: Answered = {
     field: value.field,
     value: value.value,
@@ -356,8 +357,8 @@ export const apply: AgentStage<Form> = {
           bank: z.array(z.strictObject({ id: z.string(), questions: z.array(z.string()), answer: z.string() })),
         }),
       },
-      (change, task, input, form) => {
-        const bank = refusing(() => loadAnswers(form.paths.answersPath));
+      (change, task, input) => {
+        const bank = answersOf(change.db);
         const answers = input.questions.map(({ question, required }) => {
           const found = lookupAnswer(bank, question, required);
           return { question, required, status: found.status, answer: found.answer, source: found.source };

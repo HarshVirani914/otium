@@ -22,6 +22,11 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
   `set_document_rule`, `remove_document_rule` and `set_attachments` became `set_document`,
   `set_built_names`, `set_document_order` and `remove_document`.
 
+- **Screening answers live in the database too.** The Answers page lists every saved answer to edit, give
+  another wording, remove or back up; nothing reads `answers.yml` while a run works. An `answers.yml` you
+  kept before is carried into the database once, when the core opens. `import_answers` only seeds an empty
+  bank, and `export_answers` writes an `answers.json` backup.
+
 ### Added
 
 - A PDF you uploaded can be removed on the Documents page; its versions stay in the history.

@@ -1,10 +1,9 @@
-// The answer bank: the user's approved answers.yml, looked up by screening question.
-// Owns matching (exact, then normalised) and the optional-diversity fallback. It does not
-// write answers or record them (provenance.ts) and never invents one.
-//
-// The file is read on every lookup, so a saved answer applies without a restart.
+// The answer bank: the user's approved answers, looked up by screening question.
+// Owns matching (exact, then normalised), the optional-diversity fallback and the check of a
+// list of entries. The core keeps the entries in its database; a file is read here only to
+// seed it. It does not record answers (provenance.ts) and never invents one.
 
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 
 import { parse } from "yaml";
 import { errorMessage } from "../util/error.ts";
@@ -43,17 +42,21 @@ export type Lookup =
 
 /** Why a question is unknown, worded as instructions to the agent. */
 export const UNKNOWN_REASON =
-  "No entry in answers.yml has this wording. Write the answer yourself from the user's facts (an answers.yml entry that asks the same in other words or another language, the personal fields, the staged letter text) and record it with source written; flag the job only when the question is required and nothing you were given answers it.";
+  "No entry in the answer bank has this wording. Write the answer yourself from the user's facts (an answer-bank entry that asks the same in other words or another language, the personal fields, the staged letter text) and record it with source written; flag the job only when the question is required and nothing you were given answers it.";
 
-/** Reads and validates answers.yml; throws AnswersError on a bad file, a repeated id or ambiguous wordings. A file that does not exist is an empty bank: a user starts with none. */
+/** Reads an answers file, a YAML or JSON document with an `answers` list, to seed the bank; throws AnswersError on a bad file, a repeated id or ambiguous wordings. */
 export function loadAnswers(path: string): AnswerEntry[] {
-  if (!existsSync(path)) return [];
   let doc: unknown;
   try {
     doc = parse(readFileSync(path, "utf8"));
   } catch (error) {
     throw new AnswersError(`Cannot read answers from ${path}: ${errorMessage(error)}`);
   }
+  return parseAnswers(doc, path);
+}
+
+/** Validates a document with an `answers` list; `path` names it in what is thrown. */
+export function parseAnswers(doc: unknown, path: string): AnswerEntry[] {
   const list = typeof doc === "object" && doc !== null ? (doc as Record<string, unknown>)["answers"] : undefined;
   if (!Array.isArray(list)) throw new AnswersError(`${path} needs an answers list (answers: [] when empty).`);
 
@@ -81,7 +84,7 @@ export function loadAnswers(path: string): AnswerEntry[] {
       const other = variants.get(key);
       if (other && other.id !== id) {
         throw new AnswersError(
-          `answers.yml is ambiguous: "${question}" in ${id} matches "${other.question}" in ${other.id} once normalised.`,
+          `The answer bank is ambiguous: "${question}" in ${id} matches "${other.question}" in ${other.id} once normalised.`,
         );
       }
       variants.set(key, { id, question });
@@ -89,6 +92,11 @@ export function loadAnswers(path: string): AnswerEntry[] {
     entries.push({ id, questions, answer: String(answer) });
   });
   return entries;
+}
+
+/** Throws AnswersError when two entries share an id or a question wording; the entries as the user's bank holds them. */
+export function checkAnswers(entries: AnswerEntry[]): void {
+  parseAnswers({ answers: entries.map(({ id, questions, answer }) => ({ id, questions, answer })) }, "the answer bank");
 }
 
 /** Answers `question` from the bank, or by the diversity rule when it is optional. */

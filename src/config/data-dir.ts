@@ -13,8 +13,6 @@ export type DataPaths = {
   dataDir: string;
   /** profile/personal_profile.yml: facts, logistics and application_details. */
   profilePath: string;
-  /** answers.yml: the user's approved answers to screening questions. */
-  answersPath: string;
   /** The kept documents laid out as files for staging; the database holds them. */
   documentsDir: string;
   /** pipeline.yml: time zone, per-site caps, pacing and the account address. */
@@ -27,7 +25,6 @@ export function dataPaths(env: Record<string, string | undefined>): DataPaths {
   return {
     dataDir,
     profilePath: env["AUTOPILOT_PROFILE"] || join(dataDir, "profile", "personal_profile.yml"),
-    answersPath: env["AUTOPILOT_ANSWERS"] || join(dataDir, "answers.yml"),
     documentsDir: env["AUTOPILOT_DOCUMENTS"] || join(dataDir, "documents"),
     pipelinePath: env["AUTOPILOT_PIPELINE"] || join(dataDir, "pipeline.yml"),
   };
