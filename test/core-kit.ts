@@ -3,7 +3,7 @@
 // `otium <command>` on the real CLI, all over one user data directory.
 
 import { execFile } from "node:child_process";
-import { cpSync, mkdirSync, writeFileSync } from "node:fs";
+import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
 
@@ -11,7 +11,11 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
+import { openCoreDatabase, transaction } from "../src/core/db.ts";
+import { parseSettings } from "../src/core/document-settings.ts";
+import { seedDocuments } from "../src/core/documents.ts";
 import { FakeModel } from "./fake-model.ts";
+import { fakePdf } from "./fake-pdf.ts";
 import { PipelineHarness } from "./harness.ts";
 import { startReviewUi } from "./review-kit.ts";
 
@@ -41,11 +45,18 @@ const EXAMPLE = new URL("../examples/user-data/", import.meta.url).pathname;
 export const MODEL_ENV = { AUTOPILOT_MODEL_PROXY: "127.0.0.1:0", AUTOPILOT_MODEL_API: "http://127.0.0.1:9/v1", AUTOPILOT_MODEL_MODELS: "test-model" };
 
 /** Puts into a user data directory the files a run needs to pass preflight. */
-export function makeReady(data: string): void {
-  mkdirSync(join(data, "documents"), { recursive: true });
-  cpSync(join(EXAMPLE, "documents.yml"), join(data, "documents.yml"));
+export function makeReady(data: string, documents = true): void {
   cpSync(join(EXAMPLE, "profile"), join(data, "profile"), { recursive: true });
-  for (const file of ["transcript.pdf", "enrollment-certificate.pdf"]) writeFileSync(join(data, "documents", file), "%PDF-1.4\n");
+  if (!documents) return;
+  // The documents of the example user, kept in the database as an import would keep them.
+  const settings = parseSettings(JSON.parse(readFileSync(join(EXAMPLE, "documents", "documents.json"), "utf8")));
+  const found = settings.files.map(({ file }) => ({ file, content: Buffer.from(fakePdf(file), "latin1"), pages: 1 }));
+  const db = openCoreDatabase(data);
+  try {
+    transaction(db, () => seedDocuments({ db, who: "cli", reason: "the example user's documents", at: new Date().toISOString() }, { settings, found, skipped: [] }));
+  } finally {
+    db.close();
+  }
 }
 
 export interface Kit {
@@ -68,6 +79,8 @@ export interface Options {
   search?: string;
   /** Changes the ready user data directory before anything opens it. */
   seed?: (data: string) => void;
+  /** False leaves the database without documents, as a user has before an import. */
+  documents?: boolean;
 }
 
 // No test reads a live board: an adapter a test does not point at a fixture server finds nothing listening.
@@ -80,7 +93,7 @@ const NO_BOARDS = Object.fromEntries(
 export async function startCore(t: TestContext, options: Options = {}): Promise<Kit> {
   const pipeline = new PipelineHarness();
   const data = join(pipeline.dir, "data");
-  makeReady(data);
+  makeReady(data, options.documents !== false);
   options.seed?.(data);
   // A model that does not answer would pause every run.
   const model = new FakeModel();

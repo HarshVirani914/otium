@@ -1,11 +1,10 @@
 // What a test playing the applying agent needs: a browser that shows whatever page the test
 // puts in it, and runs taken as far as tailored or staged jobs through commands alone.
 
-import { cpSync, writeFileSync } from "node:fs";
+import { cpSync } from "node:fs";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
 
-import { PDFDocument } from "pdf-lib";
 
 import type { PageBrowser } from "../src/applying/page.ts";
 import { Settings } from "../src/settings/store.ts";
@@ -45,10 +44,6 @@ export function setSetting(data: string, key: string, value: unknown): void {
 /** Makes the user data of a run's directory ready to tailor and stage: the library and real PDFs, which staging merges. */
 export async function readyToStage(data: string): Promise<void> {
   cpSync(LIBRARY, join(data, "library"), { recursive: true });
-  const pdf = await PDFDocument.create();
-  pdf.addPage();
-  const bytes = await pdf.save();
-  for (const file of ["transcript.pdf", "enrollment-certificate.pdf"]) writeFileSync(join(data, "documents", file), bytes);
 }
 
 /** Does the next tailoring task, with nothing the gate would hold; returns its job. */

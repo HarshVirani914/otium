@@ -2,11 +2,10 @@
 // folder, parking for a cause until it is fixed, and asking before a submit.
 
 import assert from "node:assert/strict";
-import { cpSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import { PDFDocument } from "pdf-lib";
 import { parse } from "yaml";
 
 import { openCoreDatabase, transaction } from "../src/core/db.ts";
@@ -21,11 +20,6 @@ const ENV = { AUTOPILOT_CV_SCRIPT: new URL("./fixtures/fake-cv.mjs", import.meta
 async function tailored(t: TestContext, musts = ["Python experience"]) {
   const kit = await tailoringCore(t, { batch: 1, env: ENV });
   cpSync(LIBRARY, join(kit.data, "library"), { recursive: true });
-  // Preflight takes any file; staging merges them, so they have to be real PDFs.
-  const pdf = await PDFDocument.create();
-  pdf.addPage();
-  const bytes = await pdf.save();
-  for (const file of ["transcript.pdf", "enrollment-certificate.pdf"]) writeFileSync(join(kit.data, "documents", file), bytes);
   const task = (await kit.give("next_task"))["task"];
   const on = (command: string, input: Record<string, unknown> = {}) => kit.give(command, { task_id: task.id, ...input });
   await on("record_job_posting", { front_matter: { ...FRONT_MATTER, must_haves: musts } });
@@ -77,19 +71,6 @@ test("a job the gate holds waits in needs you with the reasons, and goes on to s
   await assert.rejects(give("hand_back_job", { job_id: jobId }), { message: `Job ${jobId} waits for your approval. Approve or skip it.` });
   await give("approve_job", { job_id: jobId }, "dashboard");
   assert.equal((await settle(jobId, "staged"))["progress"].approval, "given");
-});
-
-test("a missing documents config parks the job waiting for it, and the job goes on from staging once it is there", async (t) => {
-  const { give, settle, jobId, data } = await tailored(t);
-  appliedBefore(data, "greenhouse");
-  const config = join(data, "documents.yml");
-  renameSync(config, `${config}.away`);
-  const parked = await settle(jobId, "retrying");
-  assert.deepEqual([parked["progress"].stoppedAt, parked["progress"].why], ["gated", "waiting for: documents config"]);
-  renameSync(`${config}.away`, config);
-  const record = await settle(jobId, "staged");
-  assert.equal(stagesOf(record).filter((s) => s === "tailored").length, 1);
-  assert.equal((await give("next_task"))["task"].kind, "apply");
 });
 
 test("by default only the first application through a system asks before submitting", async (t) => {

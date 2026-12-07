@@ -21,7 +21,7 @@ import { PROVISIONAL_COMMANDS } from "./provisional-commands.ts";
 import { changing, reading, working, type Command, type Places } from "./command.ts";
 import { appendEvent, eventShape, eventsOf } from "./events.ts";
 import { checkFolder, exportTables, writeExport } from "./export.ts";
-import { addDocument, checkNotImported, documentListShape, documentOf, exportDocuments, importDocuments, incoming, listDocuments, pagesOf, perLanguageShape, readForImport, removeRule, restoreDocument, setAttachments, setRule } from "./documents.ts";
+import { addDocument, documentListShape, documentOf, exportDocuments, hasDocuments, incoming, listDocuments, pagesOf, perLanguageShape, readForSeed, removeDocument, restoreDocument, seedDocuments, setBuilt, setDocument, setOrder } from "./documents.ts";
 import { exportFacts, factDetailShape, factOf, factShape, importFacts, listFacts, restoreFact, saveFact } from "./facts.ts";
 import { addByHand, applicationShape, applications, APPLICATION_STATUSES, updateApplication, importOldStores, importShape, imports, jobShape, ledgerJob, ledgerJobs, reportShape } from "./ledger.ts";
 import { finishEdit, letterOf, makeEdit, paragraphShape, startEdit, type Edited } from "./letter.ts";
@@ -585,21 +585,21 @@ export const COMMANDS: readonly Command[] = [
   working({
     name: "import_documents",
     title: "Import documents",
-    description: "Take in documents.yml and the PDFs it names, once. No file is changed; a named file that is missing or cannot be used is listed.",
+    description: "Seed an empty database from a folder of PDFs, and the documents.json an export wrote beside them. Refused once documents are kept; nothing in the folder is read again afterwards.",
     givenBy: "user",
-    input: z.strictObject({}),
+    input: z.strictObject({ folder: z.string().trim().min(1).max(1000).describe("An absolute path.") }),
     output: z.strictObject({ added: z.array(z.string()), skipped: z.array(z.strictObject({ file: z.string(), why: z.string() })) }),
-    start: (change, _input, places) => {
-      checkNotImported(change.db);
-      return factPlaces(places);
+    start: (change, input) => {
+      if (hasDocuments(change.db)) throw new Refusal("Documents are kept already. An import fills an empty database; change them on the Documents page.");
+      return input.folder;
     },
-    work: ({ dataDir, env }) => readForImport(dataDir, env),
-    finish: (change, _input, _started, read) => importDocuments(change, read),
+    work: (folder) => readForSeed(folder),
+    finish: (change, _input, _started, read) => seedDocuments(change, read),
   }),
   reading({
     name: "list_documents",
     title: "Documents",
-    description: "The upload rules, the documents kept for them with every version, and the rules whose document is missing.",
+    description: "The settings of the user's documents (the names the employer sees, the order of the merged PDF) and every file kept with every version.",
     givenBy: "both",
     input: z.strictObject({}),
     output: documentListShape,
@@ -635,60 +635,67 @@ export const COMMANDS: readonly Command[] = [
     handle: (change, input) => restoreDocument(change, input.file, input.version),
   }),
   changing({
-    name: "set_document_rule",
-    title: "Set an upload rule",
-    description: "Add a rule saying which document goes with an application and under which name, or replace the rule of the same id.",
+    name: "set_document",
+    title: "Set a document",
+    description: "Change how one of the user's PDFs is sent: the name the employer sees, the language of the applications that get it, the role types that get it. Only what is given changes.",
     givenBy: "user",
     input: z.strictObject({
-      id: z.string().trim().min(1).max(60),
-      from: z.enum(["documents", "application"]).optional().describe("application: a file built for each job. Left out: an uploaded document."),
-      file: perLanguageShape.describe("The document, or one per language as {en, de}."),
-      name: perLanguageShape.describe("The file name the employer sees."),
-      role_types: z.array(z.string()).optional().describe("Only for these role types; left out, for every job."),
-      cover_letter: z.boolean().optional().describe("Only for a job that takes a cover letter."),
+      file: documentFile,
+      name: z.string().trim().min(1).max(200).optional().describe("The file name the employer sees."),
+      language: z.enum(["en", "de", "any"]).optional().describe("Only for applications in this language; any: for every application."),
+      role_types: z.array(z.string()).optional().describe("Only for these role types; an empty list: for every job."),
     }),
     output: documentListShape,
-    before: factPlaces,
-    handle: (change, input, { dataDir, env }) => {
-      setRule(change, dataDir, env, input);
+    handle: (change, input) => {
+      setDocument(change, input);
       return listDocuments(change.db);
     },
   }),
   changing({
-    name: "remove_document_rule",
-    title: "Remove an upload rule",
-    description: "Remove a rule. The document it named is kept.",
+    name: "set_built_names",
+    title: "Set the names of the built documents",
+    description: "Change the name the employer sees the built CV, the built cover letter and the merged PDF as; a name per language as {en, de} is allowed.",
     givenBy: "user",
-    input: z.strictObject({ id: z.string().trim().min(1).max(60) }),
+    input: z.strictObject({ cv: perLanguageShape.optional(), letter: perLanguageShape.optional(), merged: perLanguageShape.optional() }),
     output: documentListShape,
-    before: factPlaces,
-    handle: (change, input, { dataDir, env }) => {
-      removeRule(change, dataDir, env, input.id);
+    handle: (change, input) => {
+      setBuilt(change, input);
       return listDocuments(change.db);
     },
   }),
   changing({
-    name: "set_attachments",
-    title: "Set the merged PDF",
-    description: "Set the name of the merged PDF for a portal with one upload slot, and the order of the rules in it.",
+    name: "set_document_order",
+    title: "Set the order of the merged PDF",
+    description: "Order the documents the merged PDF holds: cv, letter and every file name, each once.",
     givenBy: "user",
-    input: z.strictObject({ name: perLanguageShape, order: z.array(z.string()).min(1) }),
+    input: z.strictObject({ order: z.array(z.string()).min(1) }),
     output: documentListShape,
-    before: factPlaces,
-    handle: (change, input, { dataDir, env }) => {
-      setAttachments(change, dataDir, env, input.name, input.order);
+    handle: (change, input) => {
+      setOrder(change, input.order);
+      return listDocuments(change.db);
+    },
+  }),
+  changing({
+    name: "remove_document",
+    title: "Remove a document",
+    description: "Stop sending a PDF with applications. Its versions stay in the history; uploading it again lists it again.",
+    givenBy: "user",
+    input: z.strictObject({ file: documentFile }),
+    output: documentListShape,
+    handle: (change, input) => {
+      removeDocument(change, input.file);
       return listDocuments(change.db);
     },
   }),
   changing({
     name: "export_documents",
     title: "Export documents",
-    description: "Write documents.yml and the newest documents into a folder, by default over those of the user data directory. A file that is replaced is kept beside it.",
+    description: "Write the kept PDFs and their documents.json into a folder, a backup to seed another database from. A file that is replaced is kept beside it.",
     givenBy: "user",
-    input: z.strictObject({ folder: z.string().trim().min(1).max(1000).optional().describe("An absolute path; without one, the user data directory.") }),
+    input: z.strictObject({ folder: z.string().trim().min(1).max(1000).optional().describe("An absolute path; without one, backup/documents in the user data directory.") }),
     output: z.strictObject({ folder: z.string(), written: z.array(z.string()), backups: z.array(z.string()) }),
-    before: factPlaces,
-    handle: (change, input, { dataDir, env }) => exportDocuments(change, dataDir, env, input.folder),
+    before: (places) => places.dataDir,
+    handle: (change, input, dataDir) => exportDocuments(change, dataDir, input.folder),
   }),
   reading({
     name: "get_schedule",

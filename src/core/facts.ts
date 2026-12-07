@@ -14,7 +14,7 @@ import { dataPaths, type DataPaths } from "../config/data-dir.ts";
 import { loadLogistics } from "../discovery/logistics.ts";
 import { loadSkills } from "../discovery/scoring.ts";
 import { errorMessage } from "../util/error.ts";
-import { keptDocumentPaths } from "./documents.ts";
+import { keptDocuments } from "./documents.ts";
 import { appendEvent } from "./events.ts";
 import { Refusal } from "./refusal.ts";
 import type { Change } from "./runs.ts";
@@ -238,7 +238,8 @@ function layOut(dataDir: string, rows: Row[]): string {
  */
 export function userPaths(dataDir: string, env: Record<string, string | undefined>): DataPaths & { cvDir: string } {
   const own = userFiles(dataDir, env);
-  const files = { ...own, ...keptDocumentPaths(own.dataDir) };
+  const kept = keptDocuments(own.dataDir);
+  const files = kept ? { ...own, documentsDir: kept.documentsDir } : own;
   const rows = approved(files.dataDir);
   if (rows.length === 0) return { ...files, cvDir: files.dataDir };
   const view = layOut(files.dataDir, rows);

@@ -15,9 +15,7 @@ export type DataPaths = {
   profilePath: string;
   /** answers.yml: the user's approved answers to screening questions. */
   answersPath: string;
-  /** documents.yml: which documents go with each application. */
-  documentsConfigPath: string;
-  /** documents/: the curated copies of certificates and transcripts to upload. */
+  /** The kept documents laid out as files for staging; the database holds them. */
   documentsDir: string;
   /** pipeline.yml: time zone, per-site caps, pacing and the account address. */
   pipelinePath: string;
@@ -30,7 +28,6 @@ export function dataPaths(env: Record<string, string | undefined>): DataPaths {
     dataDir,
     profilePath: env["AUTOPILOT_PROFILE"] || join(dataDir, "profile", "personal_profile.yml"),
     answersPath: env["AUTOPILOT_ANSWERS"] || join(dataDir, "answers.yml"),
-    documentsConfigPath: env["AUTOPILOT_DOCUMENTS_CONFIG"] || join(dataDir, "documents.yml"),
     documentsDir: env["AUTOPILOT_DOCUMENTS"] || join(dataDir, "documents"),
     pipelinePath: env["AUTOPILOT_PIPELINE"] || join(dataDir, "pipeline.yml"),
   };

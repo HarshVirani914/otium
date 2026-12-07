@@ -413,9 +413,8 @@ start_browser() {
 export_paths() {
   unset AUTOPILOT_RESUMES
   # The acceptance stack's data folder is its own copy of the example user, documents
-  # and their rules included; the real stack's is the user's.
+  # and their settings included; the real stack's is the user's.
   export AUTOPILOT_DATA="$stack_data" \
-    AUTOPILOT_DOCUMENTS_CONFIG="$stack_data/documents.yml" \
     AUTOPILOT_DOCUMENTS="$stack_data/documents" \
     AUTOPILOT_PROFILE="$stack_data/profile/personal_profile.yml" \
     AUTOPILOT_STATE_DB="$state/state.db" \
@@ -831,7 +830,6 @@ acceptance_scratch() {
   for dir in profile stories library config documents; do
     if [ -d "$inputs/$dir" ]; then cp -R "$inputs/$dir" "$scratch/data/$dir"; else mkdir -p "$scratch/data/$dir"; fi
   done
-  cp "$inputs/documents.yml" "$scratch/data/documents.yml"
   (cd "$root" && node src/acceptance/curated.ts "$scratch/data") || return 1
   # The mock boards ask for no login, so each counts as logged in.
   local now site sessions=""

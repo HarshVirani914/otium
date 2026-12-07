@@ -578,7 +578,6 @@ test("acceptance runs its own processes on other ports on a scratch copy of the 
     assert.equal(readFileSync(join(scratch, "data/library/provisional.yml"), "utf8"), readFileSync(join(root, "examples/user-data/library/provisional.yml"), "utf8"));
     assert.match(readFileSync(join(scratch, "data/profile/personal_profile.yml"), "utf8"), /Alex/);
     assert.match(readFileSync(join(scratch, "answers.yml"), "utf8"), /acc-work-authorization/);
-    assert.equal(pipeline.env["AUTOPILOT_DOCUMENTS_CONFIG"], join(scratch, "data/documents.yml"));
     assert.equal(pipeline.env["AUTOPILOT_DOCUMENTS"], join(scratch, "data/documents"));
     assert.equal(readFileSync(join(s.data, "applications/tracker.yml"), "utf8"), "- company: Real\n");
     assert.equal(readFileSync(join(s.data, "library/provisional.yml"), "utf8"), "items: [real]\n");

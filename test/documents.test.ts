@@ -13,6 +13,8 @@ import { describe, test, type TestContext } from "node:test";
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRawStream, PDFString, type PDFObject, type PDFRef } from "pdf-lib";
 
 import { stageFiles, type StagedJob, type Staging } from "../src/documents/stage-files.ts";
+import { defaultSettings, parseSettings, toRules } from "../src/core/document-settings.ts";
+import { loadDocuments } from "./documents-yaml.ts";
 import { fakePdf } from "./fake-pdf.ts";
 import { tempDir } from "./temp.ts";
 
@@ -57,9 +59,9 @@ function setup(t: TestContext, language: "en" | "de" = "en"): Setup {
   return { data, appDir, documents, staging: join(data, "staging"), config };
 }
 
-function stage(s: Setup, job: Partial<StagedJob> = {}): Promise<Staging> {
+async function stage(s: Setup, job: Partial<StagedJob> = {}): Promise<Staging> {
   return stageFiles(
-    { configPath: s.config, documentsDir: s.documents, stagingDir: s.staging, dataDir: s.data },
+    { rules: loadDocuments(s.config), documentsDir: s.documents, stagingDir: s.staging, dataDir: s.data },
     { jobId: "job-1", app: APP, language: "en", roleType: "werkstudent", coverLetter: true, ...job },
   );
 }
@@ -395,24 +397,12 @@ describe("staging", () => {
     });
   });
 
-  describe("documents.yml", () => {
-    test("refuses a merged order that leaves a document out, so none is dropped", async (t) => {
+  describe("document settings", () => {
+    /** The example user's settings as the rules staging takes. */
+    const example = () => toRules(parseSettings(JSON.parse(readFileSync(new URL("../examples/user-data/documents/documents.json", import.meta.url).pathname, "utf8"))));
+
+    test("the example settings stage every document in its order, and nothing else", async (t) => {
       const s = setup(t);
-      edit(s, ", enrollment]", "]");
-
-      await assert.rejects(stage(s), /documents\.yml.*order.*enrollment/);
-    });
-
-    test("refuses an upload name with a path in it", async (t) => {
-      const s = setup(t);
-      edit(s, "name: Deans_List_Certificate.pdf", "name: ../Deans.pdf");
-
-      await assert.rejects(stage(s), /documents\.yml.*deans-list.*name/);
-    });
-
-    test("the example documents.yml stages every document in its order, and nothing else", async (t) => {
-      const s = setup(t);
-      cpSync(new URL("../examples/user-data/documents.yml", import.meta.url).pathname, s.config);
       rmSync(s.documents, { recursive: true });
       mkdirSync(s.documents);
       for (const [file, from] of [
@@ -422,11 +412,30 @@ describe("staging", () => {
       ] as const) {
         cpSync(join(DOCUMENTS, from), join(s.documents, file));
       }
-      const staged = await stage(s);
+      const staged = await stageFiles({ rules: example(), documentsDir: s.documents, stagingDir: s.staging, dataDir: s.data }, { jobId: "job-1", app: APP, language: "en", roleType: "werkstudent", coverLetter: true });
 
-      assert.deepEqual(staged.anlagen.order, ["cover-letter", "cv", "transcript", "enrollment"]);
+      assert.deepEqual(staged.anlagen.order, ["cover-letter", "cv", "transcript", "enrollment-certificate"]);
       assert.equal(staged.documents.length, 4);
-      assert.doesNotMatch(filesIn(staged.folder).join(" "), /oracle/i, "a file documents.yml does not list is never staged");
+      assert.doesNotMatch(filesIn(staged.folder).join(" "), /oracle/i, "a file the settings do not list is never staged");
+    });
+
+    test("a file for one language is staged only for that language", async (t) => {
+      const s = setup(t);
+      const settings = parseSettings({
+        ...defaultSettings(),
+        files: [
+          { file: "transcript.pdf", name: "Transcript.pdf", language: "en", roleTypes: null },
+          { file: "enrollment.pdf", name: "Notenspiegel.pdf", language: "de", roleTypes: null },
+        ],
+      });
+      rmSync(s.documents, { recursive: true });
+      mkdirSync(s.documents);
+      cpSync(join(DOCUMENTS, "transcript_en.pdf"), join(s.documents, "transcript.pdf"));
+      cpSync(join(DOCUMENTS, "enrollment.pdf"), join(s.documents, "enrollment.pdf"));
+      const staged = await stageFiles({ rules: toRules(settings), documentsDir: s.documents, stagingDir: s.staging, dataDir: s.data }, { jobId: "job-1", app: APP, language: "en", roleType: "werkstudent", coverLetter: true });
+
+      assert.deepEqual(staged.documents.map((d) => d.name).sort(), ["CV.pdf", "Cover_Letter.pdf", "Transcript.pdf"]);
+      assert.ok(staged.skipped.some((x) => /German/.test(x.reason)), JSON.stringify(staged.skipped));
     });
   });
 });

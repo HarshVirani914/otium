@@ -184,7 +184,7 @@ function skills(args: string[], home: string): number {
 function cliCore({ env, paths }: Context): Core {
   return openCore(paths.dataDir, undefined, {
     stateDb: env["AUTOPILOT_STATE_DB"] ?? join(ROOT, "runs", "state.db"),
-    env: { ...env, AUTOPILOT_DOCUMENTS_CONFIG: paths.documentsConfigPath, AUTOPILOT_DOCUMENTS: paths.documentsDir, AUTOPILOT_PROFILE: paths.profilePath },
+    env: { ...env, AUTOPILOT_DOCUMENTS: paths.documentsDir, AUTOPILOT_PROFILE: paths.profilePath },
     boardSessions: env["AUTOPILOT_BOARD_SESSIONS"] ?? join(ROOT, "runs", "board-sessions.json"),
   });
 }

@@ -31,33 +31,18 @@ function ready(t: TestContext, env: Record<string, string> = {}) {
 
 const failed = (report: Record<string, any>): string[] => report["checks"].filter((c: any) => !c.ok).map((c: any) => c.name);
 
-test("a run with no upload rules is refused, saying so and where to add them", async (t) => {
-  const { data, give } = ready(t);
-  unlinkSync(join(data, "documents.yml"));
-  await assert.rejects(() => give("start_run"), (error: Error) => {
-    assert.equal(error.name, "Refusal");
-    assert.match(error.message, /^Preflight failed, so no run was started\./);
-    assert.match(error.message, /documents config: There are no upload rules yet/);
-    assert.ok(error.message.includes(join(data, "documents.yml")), error.message);
-    assert.match(error.message, /Fix: Add upload rules on the Documents page: one for your CV and one for your cover letter, both built for each job, and one for each PDF you send/);
-    return true;
-  });
-  assert.equal((await give("get_status"))["run"], null);
-});
-
 test("a ready directory passes every required check and the run starts", async (t) => {
   const { give } = ready(t);
   const report = (await give("preflight"))["preflight"];
   assert.equal(report.ok, true);
   assert.deepEqual(
     report.checks.filter((c: any) => c.required).map((c: any) => [c.name, c.ok, c.fix]),
-    ["documents config", "curated documents", "profile", "tracker", "model", "pipeline token"].map((name) => [name, true, null]),
+    ["profile", "tracker", "model", "pipeline token"].map((name) => [name, true, null]),
   );
   assert.equal((await give("start_run"))["run"].id, "run-1");
 });
 
 const BROKEN: [what: string, check: string, breaks: (data: string) => void, env: Record<string, string>, says: RegExp][] = [
-  ["a curated document is missing", "curated documents", (d) => unlinkSync(join(d, "documents", "transcript.pdf")), {}, /transcript\.pdf/],
   ["the profile is missing", "profile", (d) => unlinkSync(join(d, "profile", "personal_profile.yml")), {}, /personal_profile\.yml/],
   ["the tracker cannot be read", "tracker", (d) => (mkdirSync(join(d, "applications"), { recursive: true }), writeFileSync(join(d, "applications", "tracker.yml"), "- company: [")), {}, /tracker/],
   ["no model is named", "model", () => undefined, { AUTOPILOT_MODEL_MODELS: "" }, /model\.models/],
@@ -103,7 +88,7 @@ test("a portal without a logged-in session is reported and left out, and the run
 test("MCP, HTTP and the CLI return the same checklist and the same refusal", async (t) => {
   const { all, data, sessions } = await startCore(t);
   writeFileSync(sessions, JSON.stringify({ linkedin: { status: "logged-in", checkedAt: new Date().toISOString() } }));
-  unlinkSync(join(data, "documents.yml"));
+  unlinkSync(join(data, "profile", "personal_profile.yml"));
   const lists = [];
   const refusals = [];
   for (const surface of all) {
@@ -114,6 +99,6 @@ test("MCP, HTTP and the CLI return the same checklist and the same refusal", asy
   assert.equal(lists[0].ok, false);
   assert.deepEqual(lists[1], lists[0]);
   assert.deepEqual(lists[2], lists[0]);
-  assert.match(String(refusals[0]), /documents config/);
+  assert.match(String(refusals[0]), /profile/);
   assert.deepEqual(refusals, [refusals[0], refusals[0], refusals[0]]);
 });

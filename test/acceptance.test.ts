@@ -339,9 +339,9 @@ describe("the acceptance user", () => {
     try {
       scratchOf(dir);
       const report = runPreflight({ dataDir: join(dir, "scratch/data"), env: {}, sessionsPath: join(dir, "scratch/board-sessions.json") }, new Date());
-      const files = report.checks.filter((c) => ["documents config", "curated documents", "profile", "tracker"].includes(c.name));
+      const files = report.checks.filter((c) => ["profile", "tracker"].includes(c.name));
       assert.deepEqual(files.map((c) => [c.name, c.ok, c.detail]), files.map((c) => [c.name, true, null]));
-      assert.equal(files.length, 4);
+      assert.equal(files.length, 2);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
