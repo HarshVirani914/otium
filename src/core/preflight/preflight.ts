@@ -8,6 +8,7 @@ import { Settings } from "../../settings/store.ts";
 import { errorMessage } from "../../util/error.ts";
 import type { Check, CheckContext } from "./check.ts";
 import { model } from "./model.ts";
+import { oldDocuments } from "./old-documents.ts";
 import { pipelineToken } from "./pipeline-token.ts";
 import { portal } from "./portals.ts";
 import { portalSites } from "../portal-searches.ts";
@@ -60,7 +61,7 @@ export function runPreflight(places: PreflightPlaces, now: Date): Preflight {
       now,
     };
     const sites = portalSites(settings);
-    const required = REQUIRED.map((c) => runCheck(c, context));
+    const required = [...REQUIRED, ...oldDocuments(places.dataDir)].map((c) => runCheck(c, context));
     const portals = sites.map((site) => ({ site, result: runCheck(portal(site), context) }));
     return {
       ok: required.every((c) => c.ok),

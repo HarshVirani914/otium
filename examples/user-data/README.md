@@ -19,11 +19,13 @@ cp -R examples/user-data user
 | `config/synonyms.yml` | Skill names that mean the same thing, for matching postings |
 | `applications/<Company_Role>/` | One folder per job: the posting, fit notes, the tailored CV and letter (content YAML and PDF) |
 | `otium.db` | Every application and its status (the tracker), created on first use. An `applications/tracker.yml` from an older version is imported once and renamed `tracker.yml.imported` |
-| `answers.yml` | Your approved answers to screening questions |
-| `documents.yml`, `documents/` | Which documents go with each application, and the curated PDFs themselves |
+| `answers.yml` | Answers to screening questions, taken into the answer bank once; from then on you change them on the Answers page |
+| `documents/` | The example person's documents, for seeding a database to try things out. Upload yours on the Documents page |
 | `pipeline.yml` | Time zone, per-site caps, pacing and the account address for company portals |
 
-Facts about you come only from these files: the truth check rejects CV and letter text
+The profile, story cards and answers are read into the database once; after that you change them in the dashboard.
+
+Facts about you come only from what is kept there: the truth check rejects CV and letter text
 they do not back, and form answers name the entry they came from.
 
 Try the CV tools on your copy before you change anything (they write into the

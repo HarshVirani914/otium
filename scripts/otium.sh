@@ -223,7 +223,6 @@ check_data() {
     [ -d "$data/$dir" ] || die "missing $data/$dir"
   done
   [ -f "$data/library/provisional.yml" ] || die "missing $data/library/provisional.yml (it must be a file)"
-  [ -d "$data/documents" ] || { mkdir -p "$data/documents"; echo "Created an empty $data/documents/ folder; put the curated upload copies there."; }
 }
 
 # --- Processes -------------------------------------------------------------------------

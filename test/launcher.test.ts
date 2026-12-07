@@ -230,7 +230,7 @@ test("up starts the browser, the pipeline and the review UI as processes; only t
     // The pipeline keeps the Mac awake for as long as a run runs, at any hour; up itself holds nothing.
     assert.equal(started(run.node, "src/service/main.ts").env["AUTOPILOT_KEEP_AWAKE"], "1");
     assert.equal(run.caffeinate, "");
-    assert.ok(existsSync(join(s.data, "documents")), "an empty documents/ folder is created in the user data directory");
+    assert.ok(!existsSync(join(s.data, "documents")), "no documents/ folder is made: uploads live in the database");
   } finally {
     cleanup(s);
   }

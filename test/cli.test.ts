@@ -3,7 +3,7 @@
 // (programs, Keychain, network, mailbox). Files are written to a scratch repository copy.
 
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -15,6 +15,8 @@ import { formatChecks, runChecks } from "../src/cli/checks.ts";
 import { loadContext } from "../src/cli/context.ts";
 import { EnvFile } from "../src/cli/envfile.ts";
 import { runInit } from "../src/cli/init.ts";
+import { openCoreDatabase } from "../src/core/db.ts";
+import { listFacts } from "../src/core/facts.ts";
 import type { Prompter } from "../src/cli/prompter.ts";
 import type { System } from "../src/cli/system.ts";
 import { loadSearch } from "../src/discovery/search.ts";
@@ -241,6 +243,7 @@ test("a first run sets up everything: data folder, profile, search, mailbox, mod
   assert.equal(settings.get("pipeline.accounts.address"), "mira.b+jobs@gmail.com");
   assert.ok(!existsSync(join(data, "applications", "ExampleCorp_WerkstudentAI")), "the example application is not copied");
   assert.ok(!existsSync(join(data, "applications", "tracker.yml")), "the example tracker.yml is not copied");
+  assert.ok(!existsSync(join(data, "answers.yml")), "the example person's answers are not copied");
   assert.deepEqual(Tracker.use(data, (t) => t.list({ all: true })), [], "the tracker starts empty");
   assert.deepEqual([settings.get("search.titles.en"), settings.get("search.titles.de")], [["Data Engineer", "Backend"], ["Dateningenieur"]]);
   assert.equal(loadSearch(settings).parallelBoards, 4, "the rest of the search settings is kept");
@@ -294,6 +297,32 @@ test("outside Germany: no working-student or German questions, local currency an
   assert.deepEqual(profile.application_details.salary_expectation, { werkstudent: "", internship: "", full_time: "" });
   const settings = Settings.open(ctx.paths.dataDir);
   assert.deepEqual([settings.get("search.titles.en"), settings.get("search.titles.de")], [["Backend Engineer"], []]);
+});
+
+test("the CV step keeps a profile that is the user's own, so the first run is not refused", async () => {
+  const { root, home } = scratchRepo();
+  const mac = fakeMac(home);
+  await runInit(loadContext(root, mac.system, {}), scripted([[/Where should your profile/, "new"], [/Folder for your data/, "~/d"]]).prompter, {}, "data");
+  const data = join(home, "d");
+  const kept = () => {
+    const db = openCoreDatabase(data);
+    try {
+      return listFacts(db).map((f) => f.path);
+    } finally {
+      db.close();
+    }
+  };
+  await runInit(loadContext(root, mac.system, {}), scripted([[/How do you want to fill them/, "later"]]).prompter, {}, "cv");
+  assert.deepEqual(kept(), [], "the example person is not kept");
+
+  const profile = join(data, "profile", "personal_profile.yml");
+  writeFileSync(profile, readFileSync(profile, "utf8").replaceAll("Example ", "Real "));
+  rmSync(join(data, "stories", "northwind.yml"));
+  await runInit(loadContext(root, mac.system, {}), scripted([]).prompter, {}, "cv");
+  assert.ok(kept().includes("profile/personal_profile.yml"), kept().join());
+  const again = scripted([]);
+  await runInit(loadContext(root, mac.system, {}), again.prompter, {}, "cv");
+  assert.ok(!again.logs.some((l) => l.startsWith("warn")), again.logs.join("\n"));
 });
 
 test("a second run keeps every answer when the user keeps them", async () => {

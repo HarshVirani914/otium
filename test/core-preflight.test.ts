@@ -63,6 +63,27 @@ for (const [what, check, breaks, env, says] of BROKEN) {
   });
 }
 
+test("a documents.yml of an earlier version refuses a run until the documents are uploaded", async (t) => {
+  const data = mkdtempSync(join(tmpdir(), "autopilot-preflight-"));
+  t.after(() => rmSync(data, { recursive: true, force: true }));
+  makeReady(data, false);
+  writeFileSync(join(data, "documents.yml"), "documents: []\n");
+  const core = openCore(data, () => new Date(NOW), { boardSessions: join(data, "board-sessions.json"), env: { ...MODEL_ENV, AUTOPILOT_PIPELINE_TOKEN: "t".repeat(64) } });
+  t.after(() => core.close());
+  const report = (await core.give("preflight", {}, "cli") as Record<string, any>)["preflight"];
+  assert.equal(report.ok, false);
+  const found = report.checks.find((c: any) => c.name === "documents");
+  assert.match(`${found.detail} ${found.fix}`, /documents\.yml is no longer read.*Documents page/);
+  await assert.rejects(() => core.give("start_run", {}, "cli"), /- documents: /);
+});
+
+test("a documents.yml left beside uploaded documents refuses nothing", async (t) => {
+  const { data, give } = ready(t);
+  writeFileSync(join(data, "documents.yml"), "documents: []\n");
+  assert.equal((await give("preflight"))["preflight"].ok, true);
+  assert.equal((await give("start_run"))["run"].id, "run-1");
+});
+
 test("a portal without a logged-in session is reported and left out, and the run still starts", async (t) => {
   // The stored settings name no job board until the user asks for one, so this one is seeded.
   const { data, sessions, give } = ready(t);
