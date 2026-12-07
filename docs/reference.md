@@ -661,8 +661,8 @@ build rendered, so it is the same approved text as the PDF.
 
 ### Answers and provenance
 
-`lookup_answer` answers a screening question only from `answers.yml`
-(`AUTOPILOT_ANSWERS`), the user's approved answers, each entry with the question variants
+`lookup_answer` answers a screening question only from the answer bank
+(kept in the database; an `answers.yml` of an earlier version, or the one `AUTOPILOT_ANSWERS` names, is carried in once when the core opens), the user's approved answers, each entry with the question variants
 it covers. A question equal to a variant is an exact match (confidence 1); one equal
 once case, accents and umlauts, ß, punctuation, spacing and `*` / `(optional)` markers
 are ignored is a normalised match (0.9), spaces and hyphens inside words included.
@@ -880,8 +880,8 @@ The review UI's other views are the morning review (issue #25):
   the next live (not dry) run, or the apply-only run Apply now starts: `next_application`
   releases it into that run as soon as it is asked, with its draft. A dry run never takes it. A LinkedIn-only job is approved
   like any other and applied to through Easy Apply (#71).
-- **Answers.** The screening questions flagged jobs asked that `answers.yml` does not
-  answer. An answer is saved into `answers.yml` (as a new entry, or as another wording of
+- **Answers.** The screening questions flagged jobs asked that the answer bank does not
+  answer. An answer is saved into the bank (as a new entry, or as another wording of
   an entry) and the next lookup uses it; the file is checked to load before it is written.
 - **Vault.** The review server has no vault key: the view shows
   `scripts/otium.sh vault`, which decrypts the vault on the Mac with the Keychain key
@@ -1482,7 +1482,10 @@ comes to need you and a submitted application are said above the prompt.
 | `retry_job` | `job_id`, `reason` | Sends a retrying job on from the stage where it stopped, as if it had never failed |
 | `hand_back_job` | `job_id`, `reason` | Gives a job that needed you back, at the stage where it stopped; the reason is your note |
 | `list_answers` | none | The answer bank, and the required questions nothing answered with the jobs that wait for each |
-| `save_answer` (yours only) | `question`, `answer` | Adds an answer to `answers.yml`; refused when one already answers the question |
+| `save_answer` (yours only) | `question`, `answer`, `id` | Adds an answer to the bank, as a new entry or as another wording of `id`; refused when one already answers the question |
+| `edit_answer`, `remove_answer` (yours only) | `id`, `answer`, `questions` | Changes or removes an entry |
+| `import_answers` (yours only) | `path` | Seeds an empty bank from an `answers.yml` or an `answers.json`; refused once the bank has entries |
+| `export_answers` (yours only) | `folder` | Writes `answers.json`, a backup to seed another bank from |
 | `drop_job` | `job_id`, `reason`, `cause` | Ends a job for a reason |
 | `next_task` | `worker` | Agents only: claims the next task, or returns the one held; `waiting` lists the jobs a job board's stop or cap holds back, and until when |
 | `wait` | `seconds` | Agents only: answers after 1 to 60 seconds, for when `next_task` has nothing yet |

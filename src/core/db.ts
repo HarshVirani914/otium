@@ -248,6 +248,8 @@ const MIGRATIONS: string[] = [
   `CREATE TABLE core_document_settings (version INTEGER PRIMARY KEY, settings TEXT NOT NULL, who TEXT NOT NULL, note TEXT NOT NULL, at TEXT NOT NULL);
    CREATE TRIGGER core_document_settings_no_edit BEFORE UPDATE ON core_document_settings BEGIN SELECT RAISE(ABORT, 'a version of the settings is never edited'); END;
    CREATE TRIGGER core_document_settings_no_delete BEFORE DELETE ON core_document_settings BEGIN SELECT RAISE(ABORT, 'a version of the settings is never removed'); END;`,
+  // The user's answers to screening questions: one row an entry, its history in the events.
+  `CREATE TABLE core_answers (id TEXT PRIMARY KEY, questions TEXT NOT NULL, answer TEXT NOT NULL, who TEXT NOT NULL, at TEXT NOT NULL);`,
 ];
 
 /** One write transaction; the lock is taken first so a check and its change cannot be split by another process. */

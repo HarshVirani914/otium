@@ -3,8 +3,6 @@
 // mailbox are fakes.
 
 import assert from "node:assert/strict";
-import { cpSync } from "node:fs";
-import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import type { Mail, MailQuery } from "../src/accounts/mail.ts";
@@ -22,7 +20,7 @@ async function applying(t: TestContext) {
     find: async (q: MailQuery): Promise<Mail[]> => inbox.filter((m) => q.from(m.from) && !q.skip?.(m.id)).map((m) => ({ ...m, to: q.to, receivedAt: NOW })),
   };
   const kit = await tailoringCore(t, { batch: 1, env: { AUTOPILOT_CV_SCRIPT: FAKE_CV }, browser, mail: { source, senders: { greenhouse: ["@greenhouse.io"] } } });
-  cpSync(ANSWERS, join(kit.data, "answers.yml"));
+  await kit.give("import_answers", { path: ANSWERS }, "dashboard");
   await readyToStage(kit.data);
   setSetting(kit.data, "pipeline.approval.new_system", false);
   setSetting(kit.data, "pipeline.accounts.address", "jordan+jobs@example.com");
@@ -40,7 +38,7 @@ test("every value written into a form is recorded with its source, and get_job s
   const { on, record } = await applying(t);
   await on("record_form_value", { field: "How did you hear about us?", value: "Job board (Jobbörse)", required: true, source: "answers" });
   await on("record_form_value", { field: "Why this role?", value: "The pipelines.", required: true, source: "written", ref: "letter", confidence: 0.7 });
-  await assert.rejects(on("record_form_value", { field: "How did you hear about us?", value: "A friend", required: true, source: "written", ref: "letter", confidence: 1 }), /answers\.yml/);
+  await assert.rejects(on("record_form_value", { field: "How did you hear about us?", value: "A friend", required: true, source: "written", ref: "letter", confidence: 1 }), /answer bank/);
   const answers = (await record())["application"].answers;
   assert.deepEqual(answers.map((a: any) => [a.field, a.source, a.ref]), [["How did you hear about us?", "answers", "heard-about-us"], ["Why this role?", "written", "letter"]]);
 });

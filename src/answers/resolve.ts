@@ -7,9 +7,9 @@ import {
   CONFIDENCE,
   DIVERSITY_RULE,
   isDiversityQuestion,
-  loadAnswers,
   lookupAnswer,
   PREFER_NOT_TO_SAY,
+  type AnswerEntry,
   type AnswerMatch,
 } from "./bank.ts";
 import { loadApplicationDetails, personalField, type FormLang, type PersonalField, type RoleType } from "./personal.ts";
@@ -18,10 +18,10 @@ import { loadApplicationDetails, personalField, type FormLang, type PersonalFiel
 export const VALUE_SOURCES = ["answers", "profile", "rule", "story", "document", "written"] as const;
 export type ValueSource = (typeof VALUE_SOURCES)[number];
 
-/** The files provenance reads: answers.yml and the profile. */
+/** What provenance reads: the answer bank and the profile. */
 export interface AnswersConfig {
   /** the user's approved screening answers. */
-  answersPath: string;
+  answers: AnswerEntry[];
   /** the user's profile, read for application_details. */
   profilePath: string;
 }
@@ -54,17 +54,17 @@ export function resolveValue(config: AnswersConfig, w: Omit<WrittenValue, "jobId
       if (w.required || !isDiversityQuestion(w.field)) {
         throw new AnswersError(`"${w.field}" is not an optional diversity or disability question; look it up in the answer bank.`);
       }
-      const found = lookupAnswer(loadAnswers(config.answersPath), w.field, w.required);
+      const found = lookupAnswer(config.answers, w.field, w.required);
       if (found.source === "answers") {
-        throw new AnswersError(`"${w.field}" has the user's answer in answers.yml (${found.ref}); record it with source answers.`);
+        throw new AnswersError(`"${w.field}" has the user's answer in the answer bank (${found.ref}); record it with source answers.`);
       }
       return { ref: DIVERSITY_RULE, match: null, confidence: CONFIDENCE.rule, resolved: PREFER_NOT_TO_SAY };
     }
     case "answers": {
-      const found = lookupAnswer(loadAnswers(config.answersPath), w.field, w.required);
+      const found = lookupAnswer(config.answers, w.field, w.required);
       if (found.status === "unknown") throw new AnswersError(`"${w.field}": ${found.reason}`);
       if (found.source !== "answers") {
-        throw new AnswersError(`"${w.field}" has no answer in answers.yml; as an optional diversity question record it with source rule.`);
+        throw new AnswersError(`"${w.field}" has no answer in the answer bank; as an optional diversity question record it with source rule.`);
       }
       return { ref: found.ref, match: found.match, confidence: found.confidence, resolved: found.answer };
     }
@@ -82,11 +82,11 @@ export function resolveValue(config: AnswersConfig, w: Omit<WrittenValue, "jobId
       return { ref: found.ref, match: null, confidence: found.confidence, resolved: found.value };
     }
     case "written": {
-      const found = lookupAnswer(loadAnswers(config.answersPath), w.field, w.required);
+      const found = lookupAnswer(config.answers, w.field, w.required);
       if (found.status === "answered") {
         throw new AnswersError(
           found.source === "answers"
-            ? `"${w.field}" has the user's answer in answers.yml (${found.ref}); record it with source answers.`
+            ? `"${w.field}" has the user's answer in the answer bank (${found.ref}); record it with source answers.`
             : `"${w.field}" is answered by rule; record it with source rule.`,
         );
       }

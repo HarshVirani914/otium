@@ -9,8 +9,11 @@ import { z } from "zod";
 
 import type { Vault } from "../accounts/vault.ts";
 import type { PageBrowser } from "../applying/page.ts";
+import { join } from "node:path";
+
 import type { Command } from "./command.ts";
 import { COMMANDS } from "./commands.ts";
+import { carryAnswers } from "./answers.ts";
 import { openCoreDatabase, transaction } from "./db.ts";
 import type { ModelWatch } from "./model-watch.ts";
 import type { Notify } from "./notices.ts";
@@ -85,6 +88,7 @@ export function openCore(dataDir: string, now: () => Date = () => new Date(), op
     accounts: options.vault ? { vault: options.vault, mail: options.mail } : undefined,
   };
   const db = openCoreDatabase(dataDir);
+  carryAnswers(db, places.env["AUTOPILOT_ANSWERS"] || join(dataDir, "answers.yml"));
   return {
     commands: (who) =>
       COMMANDS.filter((c) => may(c, who)).map((c) => ({
