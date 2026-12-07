@@ -242,6 +242,7 @@ export const core = {
   preflight: () => give<{ preflight: Preflight }>("preflight"),
   start: (dryRun: boolean) => give("start_run", { dry_run: dryRun }),
   run: (command: RunCommand) => give(command),
+  startAgent: (harness: string, dryRun: boolean) => give<{ harness: string; log: string }>("start_agent", { harness, dry_run: dryRun }),
   job: (jobId: string) => give<JobRecord>("get_job", { job_id: jobId }),
   postings: () => give<{ postings: Posting[] }>("list_postings"),
   needsYou: () => give<{ jobs: Waiting[] }>("list_needs_you"),

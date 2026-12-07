@@ -34,6 +34,10 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ### Added
 
+- The Start buttons on the Run page launch the agent picked next to them (Claude Code, Codex or Hermes), or
+  none; before, they only opened the run and nothing worked it. A run that no agent has worked on for a
+  while says so, with a button to start the picked agent. The command is `start_agent`.
+- The status of an application is changed in its row on the Applications page, with no sheet to open first.
 - A PDF you uploaded can be removed on the Documents page; its versions stay in the history.
 - A job that takes no cover letter stages without one even when the user's rule for the built cover letter is
   set to every job; before, it failed at staging and was set aside. The run summary also counts the jobs set

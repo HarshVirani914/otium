@@ -116,3 +116,19 @@ test("a time, a day or a harness that does not exist is refused and nothing is w
   rmSync(m.env.AUTOPILOT_CLAUDE_COMMAND);
   assert.match((await http.give("set_schedule", { harness: "claude", days: ["tue"], time: "22:30" })).refused ?? "", /^Claude Code is not found on this computer/);
 });
+
+test("an agent is started now in the background, the way the schedule starts one, and an unknown harness is refused", async (t) => {
+  const m = machine(t);
+  const { http, mcp } = await startCore(t, { env: m.env });
+  const started = await done(http, "start_agent", { harness: "claude" });
+  assert.equal(started["harness"], "claude");
+  for (let i = 0; i < 100 && m.harness() === ""; i++) await new Promise((r) => setTimeout(r, 50));
+  assert.match(m.harness(), /Use the otium-run skill\. Start a dry run/, "it is asked for a dry run unless told otherwise");
+  assert.ok(existsSync(started["log"]));
+
+  await done(http, "start_agent", { harness: "codex", dry_run: false });
+  for (let i = 0; i < 100 && !m.harness().includes("codex"); i++) await new Promise((r) => setTimeout(r, 50));
+  assert.match(m.harness(), /codex exec .*Start a run and work it/);
+  assert.equal((await mcp.give("start_agent", { harness: "claude" })).refused !== null, true, "an agent may not start agents");
+  assert.equal((await http.give("start_agent", { harness: "nobody" })).refused !== null, true);
+});

@@ -77,7 +77,7 @@ export function ApplicationsPage() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <PageHeader title="Applications">Every application, yours and Otium's. Open one to record what happened since you applied.</PageHeader>
+        <PageHeader title="Applications">Every application, yours and Otium's. Change the status right in the row as things happen; open one for contacts, notes and dates.</PageHeader>
         <div className="flex gap-2">
           <Button variant="outline" disabled={busy} onClick={() => void run(core.importLedger, "Read the tracker again")}>
             <RefreshCwIcon data-icon="inline-start" />
@@ -149,7 +149,18 @@ export function ApplicationsPage() {
                     <Button type="button" variant="link" className="h-auto p-0 text-foreground" onClick={() => setOpenId(a.id)}>{a.company}</Button>
                   </TableCell>
                   <TableCell className="max-w-72 truncate text-muted-foreground">{a.role}</TableCell>
-                  <TableCell>{label(a.status)}</TableCell>
+                  <TableCell onClick={(e) => e.stopPropagation()}>
+                    <Select value={a.status} disabled={busy} onValueChange={(v) => v && v !== a.status && void run(() => core.update(a.id, { status: v }), `${a.company}: ${label(v)}`)}>
+                      <SelectTrigger size="sm" className="w-36" aria-label={`Status of ${a.company}, ${a.role}`}>
+                        <SelectValue>{label(a.status)}</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {[...new Set([a.status, ...STATUSES])].map((s) => (
+                          <SelectItem key={s} value={s}>{label(s)}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
                   <TableCell className="text-muted-foreground">{a.channel === "autopilot" ? "Otium" : "You"}</TableCell>
                   <TableCell className={`whitespace-pre-line pr-4 text-right font-mono text-xs ${isDue(a) ? "font-semibold text-warning" : "text-muted-foreground"}`}>
                     {dates(a)}
