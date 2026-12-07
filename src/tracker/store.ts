@@ -13,7 +13,7 @@ import {
   CHANNELS, isChannel, isStatus, normalize, today, TRACKER_STATUSES,
   type EntryUpdate, type TrackerEntry, type TrackerStatus,
 } from "./entry.ts";
-import { archiveFolder, removeFolder, type FolderFailure } from "./folders.ts";
+import { archiveFolder, removeFolder, type FolderFailure } from "../core/application-folders.ts";
 import { importLegacy } from "./legacy-import.ts";
 import { matchEntries, postingMatcher, type Posting } from "./match.ts";
 

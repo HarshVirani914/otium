@@ -163,6 +163,25 @@ export function addByHand(c: Change, application: ByHand): LedgerJob {
   return ledgerJob(c.db, idOf(number));
 }
 
+/** Adds the entry of a role the user keeps by hand, in any status, and returns it; refused when the ledger has the role. */
+export function addKept(c: Change, application: ByHand, channel: Channel): LedgerJob {
+  const number = addNew(c, application, application.status, channel);
+  addName(c, number, "manual", keyOf(application.company, application.role), application);
+  return ledgerJob(c.db, idOf(number));
+}
+
+/** Records the posting's address on an entry that has none, so that a run knows the role by it. */
+export function keepUrl(db: DatabaseSync, id: string, url: string): void {
+  const number = Number(id.slice(4));
+  db.prepare("UPDATE core_ledger SET url = ? WHERE number = ? AND url = ''").run(url, number);
+  db.prepare("UPDATE core_ledger_names SET url = ? WHERE number = ? AND url = ''").run(url, number);
+}
+
+/** Replaces an entry's note, with an event when it changes. */
+export function keepNotes(c: Change, id: string, notes: string): void {
+  setField(c, id, "notes", notes);
+}
+
 /** Adds the entry of a posting a run sourced and returns its id; refused when the ledger has the role. */
 export function addFromSource(c: Change, role: Name, status: TrackerStatus): string {
   const number = addNew(c, role, status, "autopilot");

@@ -15,7 +15,7 @@ export {
 } from "./entry.ts";
 export { keyOf } from "./entry.ts";
 export { recordByHand, recordFollowed, recordSubmitted, TrackerError, trackerDb, trackerEntries } from "./db.ts";
-export { resolveApplicationFolder, type FolderFailure } from "./folders.ts";
+export { resolveApplicationFolder, type FolderFailure } from "../core/application-folders.ts";
 export { matchEntries, sameCompany } from "./match.ts";
 export { Tracker } from "./store.ts";
 export {
