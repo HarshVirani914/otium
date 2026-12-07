@@ -3,7 +3,7 @@
 // `otium <command>` on the real CLI, all over one user data directory.
 
 import { execFile } from "node:child_process";
-import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
 
@@ -11,9 +11,11 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
+import { DatabaseSync } from "node:sqlite";
 import { openCoreDatabase, transaction } from "../src/core/db.ts";
 import { parseSettings } from "../src/core/document-settings.ts";
 import { seedDocuments } from "../src/core/documents.ts";
+import { importFacts } from "../src/core/facts.ts";
 import { FakeModel } from "./fake-model.ts";
 import { fakePdf } from "./fake-pdf.ts";
 import { PipelineHarness } from "./harness.ts";
@@ -45,8 +47,19 @@ const EXAMPLE = new URL("../examples/user-data/", import.meta.url).pathname;
 export const MODEL_ENV = { AUTOPILOT_MODEL_PROXY: "127.0.0.1:0", AUTOPILOT_MODEL_API: "http://127.0.0.1:9/v1", AUTOPILOT_MODEL_MODELS: "test-model" };
 
 /** Puts into a user data directory the files a run needs to pass preflight. */
-export function makeReady(data: string, documents = true): void {
+export function makeReady(data: string, documents = true, profile?: string, facts = true): void {
   cpSync(join(EXAMPLE, "profile"), join(data, "profile"), { recursive: true });
+  if (profile) copyFileSync(profile, join(data, "profile", "personal_profile.yml"));
+  if (facts) {
+    cpSync(join(EXAMPLE, "stories"), join(data, "stories"), { recursive: true });
+    // The profile is kept in the database, as a user's first import keeps it.
+    const kept = openCoreDatabase(data);
+    try {
+      transaction(kept, () => importFacts({ db: kept, who: "cli", reason: "the example user's profile", at: new Date().toISOString() }, data, {}));
+    } finally {
+      kept.close();
+    }
+  }
   if (!documents) return;
   // The documents of the example user, kept in the database as an import would keep them.
   const settings = parseSettings(JSON.parse(readFileSync(join(EXAMPLE, "documents", "documents.json"), "utf8")));
@@ -81,6 +94,8 @@ export interface Options {
   seed?: (data: string) => void;
   /** False leaves the database without documents, as a user has before an import. */
   documents?: boolean;
+  /** False leaves the database without a profile, as a user has before the first import. */
+  facts?: boolean;
 }
 
 // No test reads a live board: an adapter a test does not point at a fixture server finds nothing listening.
@@ -93,7 +108,7 @@ const NO_BOARDS = Object.fromEntries(
 export async function startCore(t: TestContext, options: Options = {}): Promise<Kit> {
   const pipeline = new PipelineHarness();
   const data = join(pipeline.dir, "data");
-  makeReady(data, options.documents !== false);
+  makeReady(data, options.documents !== false, undefined, options.facts !== false);
   options.seed?.(data);
   // A model that does not answer would pause every run.
   const model = new FakeModel();
@@ -173,4 +188,19 @@ export async function startCore(t: TestContext, options: Options = {}): Promise<
     },
   };
   return { mcp, http, cli, all: [mcp, http, cli], data, sessions, collected: env.AUTOPILOT_COLLECTED, pipeline };
+}
+
+/**
+ * Takes the profile out of the database and puts it back, for a test of what a run does without
+ * one. A fact is never removed by a command, so the table is moved aside; this is the only way
+ * to make the profile unreadable now that no file stands in for it.
+ */
+export function hideFacts(data: string, hidden: boolean): void {
+  const db = new DatabaseSync(join(data, "otium.db"));
+  try {
+    db.exec("PRAGMA busy_timeout = 10000;");
+    db.exec(hidden ? "ALTER TABLE core_facts RENAME TO core_facts_away" : "ALTER TABLE core_facts_away RENAME TO core_facts");
+  } finally {
+    db.close();
+  }
 }

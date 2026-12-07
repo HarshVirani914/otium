@@ -44,7 +44,7 @@ export async function stepCv(w: Wizard): Promise<void> {
     ],
   });
   if (choice === "self") {
-    p.note(`Edit the files in ${shown(w, ctx.paths.dataDir)}: profile/, stories/, library/, config/selection.yml and answers.yml.\nDelete stories/*.yml and library/bullets/*.yml of the example first.`, "By hand");
+    p.note(`Edit the files in ${shown(w, ctx.paths.dataDir)}: profile/, stories/, library/ and config/selection.yml.\nDelete stories/*.yml and library/bullets/*.yml of the example first. Then open the Profile page and start from these files: they are read once, and from then on you change your profile and answers in the dashboard.`, "By hand");
     return;
   }
   if (choice === "later") {

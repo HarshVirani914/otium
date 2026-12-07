@@ -2,12 +2,13 @@
 // out, and when a task is refused. The test plays agents by giving commands.
 
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { hideFacts } from "./core-kit.ts";
 import { FRONT_MATTER } from "./core-tasks-kit.ts";
 import { tailoringCore } from "./core-tasks-kit.ts";
 
@@ -82,12 +83,11 @@ test("a reopened core hands the holder the same task", async (t) => {
   assert.equal((await kit.give("next_task"))["task"].id, task.id);
 });
 
-test("an unreadable profile refuses the claim and leaves the task queued", async (t) => {
-  const { give, env } = await tailoringCore(t, { batch: 1 });
-  const profile = env["AUTOPILOT_PROFILE"] as string;
-  env["AUTOPILOT_PROFILE"] = "/nonexistent/profile.yml";
-  await assert.rejects(give("next_task"), (error: Error) => error.name === "Refusal" && error.message.includes("/nonexistent/profile.yml"));
-  env["AUTOPILOT_PROFILE"] = profile;
+test("a profile that is gone refuses the claim and leaves the task queued", async (t) => {
+  const { give, data } = await tailoringCore(t, { batch: 1 });
+  hideFacts(data, true);
+  await assert.rejects(give("next_task"), (error: Error) => error.name === "Refusal" && /Cannot read profile/.test(error.message));
+  hideFacts(data, false);
   assert.notEqual((await give("next_task"))["task"], null);
 });
 
@@ -127,19 +127,13 @@ test("a job retried after its run was closed gets its task once the next run car
   assert.equal((await give("next_task"))["task"].jobId, task.jobId);
 });
 
-test("a library or profile that cannot be read is a refusal naming it", async (t) => {
-  const { give, data, env } = await tailoringCore(t, { batch: 1 });
+test("a library that cannot be read is a refusal naming it", async (t) => {
+  const { give, data } = await tailoringCore(t, { batch: 1 });
   const task = (await give("next_task"))["task"];
   const item = { id: "p-new", kind: "bullet", story: "techstaunch", en: "Built services.", sources: ["stories/techstaunch.yml"] };
   mkdirSync(join(data, "library"), { recursive: true });
   writeFileSync(join(data, "library", "summaries.yml"), "headlines: [unclosed\n");
   await assert.rejects(give("propose_provisional", { task_id: task.id, item }), (error: Error) => error.name === "Refusal");
-  rmSync(join(data, "library"), { recursive: true });
-  cpSync(new URL("./fixtures/resumes/library", import.meta.url).pathname, join(data, "library"), { recursive: true });
-  const profile = join(data, "broken-profile.yml");
-  writeFileSync(profile, readFileSync(env["AUTOPILOT_PROFILE"] as string, "utf8").replace(/^skills:/m, "unused:"));
-  env["AUTOPILOT_PROFILE"] = profile;
-  await assert.rejects(give("propose_provisional", { task_id: task.id, item }), (error: Error) => error.name === "Refusal" && /skills/.test(error.message));
 });
 
 test("a task takes one command at a time while a CV command runs", async (t) => {

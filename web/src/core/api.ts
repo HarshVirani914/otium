@@ -171,7 +171,6 @@ export interface FactLine {
   at: string
   who: string
   note: string
-  fileDiffers: boolean
 }
 
 export interface FactDetail {
@@ -270,7 +269,7 @@ export const core = {
   exportData: (folder: string) => give("export_data", { folder }),
   facts: () => give<{ facts: FactLine[] }>("list_facts"),
   fact: (path: string, version?: number) => give<FactDetail>("get_fact", { path, ...(version ? { version } : {}) }),
-  importFacts: () => give<{ added: { path: string; version: number }[]; unchanged: number }>("import_facts"),
+  importFacts: () => give<{ added: { path: string; version: number }[] }>("import_facts"),
   saveFact: (path: string, content: string, basedOn: number, note: string) => give<FactDetail>("save_fact", { path, content, based_on: basedOn, ...(note ? { note } : {}) }),
   restoreFact: (path: string, version: number) => give<FactDetail>("restore_fact", { path, version }),
   exportFacts: () => give<{ folder: string; written: string[]; backups: string[] }>("export_facts"),

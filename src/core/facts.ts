@@ -30,8 +30,6 @@ export const factShape = z.strictObject({
   at: z.string(),
   who: z.string(),
   note: z.string(),
-  /** Whether the user's file now says something else than the approved version. */
-  fileDiffers: z.boolean(),
 });
 
 export const changeShape = z.strictObject({ kind: z.enum(["same", "added", "removed"]), text: z.string() });
@@ -74,30 +72,25 @@ function add(c: Change, path: string, content: string, note: string): number {
   return version;
 }
 
-/** Takes in the profile and every story card; a file the approved version already matches adds nothing. No file is changed. */
-export function importFacts(c: Change, dataDir: string, env: Record<string, string | undefined>): { added: { path: string; version: number }[]; unchanged: number } {
+/** Seeds an empty database with the profile and every story card of the user data directory; refused once any is kept. No file is changed. */
+export function importFacts(c: Change, dataDir: string, env: Record<string, string | undefined>): { added: { path: string; version: number }[] } {
+  if (latest(c.db).length > 0) throw new Refusal("A profile is kept already. An import fills an empty database; edit it on the Profile page.");
   const files = userFiles(dataDir, env);
   const stories = join(files.dataDir, "stories");
   const paths = [PROFILE, ...(existsSync(stories) ? readdirSync(stories).sort().map((name) => `stories/${name}`).filter((p) => STORY.test(p)) : [])];
-  const kept = new Map(latest(c.db).map((r) => [r.path, r.content]));
   const added: { path: string; version: number }[] = [];
-  let unchanged = 0;
   for (const path of paths) {
     const content = textOf(fileOf(files, path));
     if (content === null) continue;
-    if (kept.get(path) === content) unchanged++;
-    else {
-      check(path, content);
-      added.push({ path, version: add(c, path, content, "imported from the file") });
-    }
+    check(path, content);
+    added.push({ path, version: add(c, path, content, "imported from the file") });
   }
-  if (added.length === 0 && unchanged === 0) throw new Refusal(`There is no profile or story card to import under ${files.dataDir}.`);
-  return { added, unchanged };
+  if (added.length === 0) throw new Refusal(`There is no profile or story card to import under ${files.dataDir}.`);
+  return { added };
 }
 
-export function listFacts(db: DatabaseSync, dataDir: string, env: Record<string, string | undefined>): z.infer<typeof factShape>[] {
-  const files = userFiles(dataDir, env);
-  return latest(db).map(({ path, version, at, who, note, content }) => ({ path, version, at, who, note, fileDiffers: textOf(fileOf(files, path)) !== content }));
+export function listFacts(db: DatabaseSync): z.infer<typeof factShape>[] {
+  return latest(db).map(({ path, version, at, who, note }) => ({ path, version, at, who, note }));
 }
 
 /** One version of a fact, by default the newest, with what it changed; refused when there is none. */
@@ -232,16 +225,17 @@ function layOut(dataDir: string, rows: Row[]): string {
   return view;
 }
 
-/**
- * The user data paths the core reads: once facts or documents were imported, they are the kept
- * versions, whatever the user's files say now.
- */
+/** The user data paths the core reads: the kept versions of the facts, never the user's own files. */
 export function userPaths(dataDir: string, env: Record<string, string | undefined>): DataPaths & { cvDir: string } {
   const own = userFiles(dataDir, env);
   const kept = keptDocuments(own.dataDir);
   const files = kept ? { ...own, documentsDir: kept.documentsDir } : own;
   const rows = approved(files.dataDir);
-  if (rows.length === 0) return { ...files, cvDir: files.dataDir };
+  // Before the user keeps a profile there is none: the files of the user data directory are not a fallback.
+  if (rows.length === 0) {
+    for (const folder of ["profile", "stories"]) rmSync(join(files.dataDir, VIEW, folder), { recursive: true, force: true });
+    return { ...files, profilePath: join(files.dataDir, VIEW, PROFILE), cvDir: join(files.dataDir, VIEW) };
+  }
   const view = layOut(files.dataDir, rows);
   return { ...files, profilePath: join(view, PROFILE), cvDir: view };
 }

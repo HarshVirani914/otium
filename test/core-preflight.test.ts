@@ -3,14 +3,14 @@
 // checklist.
 
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { openCore } from "../src/core/core.ts";
 import { Settings } from "../src/settings/store.ts";
-import { makeReady, MODEL_ENV, startCore } from "./core-kit.ts";
+import { hideFacts, makeReady, MODEL_ENV, startCore } from "./core-kit.ts";
 
 const NOW = "2026-12-02T08:00:00.000Z";
 
@@ -43,7 +43,7 @@ test("a ready directory passes every required check and the run starts", async (
 });
 
 const BROKEN: [what: string, check: string, breaks: (data: string) => void, env: Record<string, string>, says: RegExp][] = [
-  ["the profile is missing", "profile", (d) => unlinkSync(join(d, "profile", "personal_profile.yml")), {}, /personal_profile\.yml/],
+  ["no profile is kept", "profile", (d) => hideFacts(d, true), {}, /No profile is kept yet/],
   ["the tracker cannot be read", "tracker", (d) => (mkdirSync(join(d, "applications"), { recursive: true }), writeFileSync(join(d, "applications", "tracker.yml"), "- company: [")), {}, /tracker/],
   ["no model is named", "model", () => undefined, { AUTOPILOT_MODEL_MODELS: "" }, /model\.models/],
   ["the pipeline token is missing", "pipeline token", () => undefined, { AUTOPILOT_PIPELINE_TOKEN: "", AUTOPILOT_PIPELINE_TOKEN_FILE: "/nowhere/pipeline.token" }, /token/],
@@ -88,7 +88,7 @@ test("a portal without a logged-in session is reported and left out, and the run
 test("MCP, HTTP and the CLI return the same checklist and the same refusal", async (t) => {
   const { all, data, sessions } = await startCore(t);
   writeFileSync(sessions, JSON.stringify({ linkedin: { status: "logged-in", checkedAt: new Date().toISOString() } }));
-  unlinkSync(join(data, "profile", "personal_profile.yml"));
+  hideFacts(data, true);
   const lists = [];
   const refusals = [];
   for (const surface of all) {

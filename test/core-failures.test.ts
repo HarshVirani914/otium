@@ -3,15 +3,12 @@
 // model pauses the run.
 
 import assert from "node:assert/strict";
-import { copyFileSync, mkdtempSync, renameSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import type { ModelWatch } from "../src/core/core.ts";
+import { hideFacts } from "./core-kit.ts";
 import { tailoringCore, type TaskKit } from "./core-tasks-kit.ts";
-import { PROFILE } from "./fixture-boards.ts";
 
 /** Lets the pipeline work until this holds. */
 async function until(kit: TaskKit, holds: () => Promise<boolean>): Promise<void> {
@@ -54,18 +51,14 @@ test("a failed job is tried again after longer and longer waits, then left parke
 });
 
 test("every job waiting for the same cause goes on once it is fixed", async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "otium-profile-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const config = join(dir, "personal_profile.yml");
-  copyFileSync(PROFILE, config);
-  const kit = await tailoringCore(t, { env: { AUTOPILOT_PROFILE: config } });
+  const kit = await tailoringCore(t);
   const first = (await kit.give("next_task"))["task"];
   const second = (await kit.give("next_task", { worker: "second" }))["task"];
-  renameSync(config, `${config}.away`);
-  await fail(kit, first, "no documents");
-  await kit.give("report_task", { task_id: second.id, worker: "second", outcome: "failed", reason: "no documents" });
+  hideFacts(kit.data, true);
+  await fail(kit, first, "no profile");
+  await kit.give("report_task", { task_id: second.id, worker: "second", outcome: "failed", reason: "no profile" });
   for (const task of [first, second]) assert.equal((await progress(kit, task.jobId))["why"], "waiting for: profile");
-  renameSync(`${config}.away`, config);
+  hideFacts(kit.data, false);
   await until(kit, async () => (await progress(kit, first.jobId))["state"] === "checked_open" && (await progress(kit, second.jobId))["state"] === "checked_open");
 });
 
