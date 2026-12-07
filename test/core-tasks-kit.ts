@@ -59,10 +59,10 @@ export interface TaskKit {
   reopen(): void;
 }
 
-export async function tailoringCore(t: TestContext, options: { batch?: number; env?: Record<string, string>; browser?: PageBrowser; model?: ModelWatch; notify?: CoreOptions["notify"]; vault?: CoreOptions["vault"]; mail?: CoreOptions["mail"]; portal?: { site: "linkedin" | "xing"; postings: Record<string, unknown>[]; alsoRead?: { system: string; board: string }[] } } = {}): Promise<TaskKit> {
+export async function tailoringCore(t: TestContext, options: { /** The profile file the user's first import keeps; "" keeps the example's. */ profile?: string; /** False leaves the facts unimported. */ facts?: boolean; batch?: number; env?: Record<string, string>; browser?: PageBrowser; model?: ModelWatch; notify?: CoreOptions["notify"]; vault?: CoreOptions["vault"]; mail?: CoreOptions["mail"]; portal?: { site: "linkedin" | "xing"; postings: Record<string, unknown>[]; alsoRead?: { system: string; board: string }[] } } = {}): Promise<TaskKit> {
   const dir = mkdtempSync(join(tmpdir(), "otium-tasks-"));
   const data = join(dir, "data");
-  makeReady(data);
+  makeReady(data, true, options.profile === "" ? undefined : (options.profile ?? PROFILE), options.facts !== false);
   const greenhouse = new FixtureServer();
   const search = join(dir, "search.yml");
   const { portal } = options;

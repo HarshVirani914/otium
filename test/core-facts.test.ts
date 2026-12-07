@@ -25,23 +25,22 @@ const withStories = (data: string): void => cpSync(join(EXAMPLE, "stories"), joi
 const read = (data: string, path: string): string => readFileSync(join(data, path), "utf8");
 const paths = (facts: { path: string }[]): string[] => facts.map((f) => f.path);
 
-test("the import takes in the profile and every story card once, and changes no file", async (t) => {
-  const { http, mcp, data } = await startCore(t, { seed: withStories });
+test("the import seeds an empty database with the profile and every story card, changes no file, and is refused afterwards", async (t) => {
+  const { http, mcp, data } = await startCore(t, { seed: withStories, facts: false });
   assert.deepEqual(await done(mcp, "list_facts"), { facts: [] });
   const before = read(data, STORY);
   const first = await done(http, "import_facts");
   assert.deepEqual(paths(first["added"]), [PROFILE_PATH, "stories/northwind.yml", "stories/price-watch.yml", "stories/ticket-triage.yml"]);
-  assert.deepEqual(await done(http, "import_facts"), { added: [], unchanged: 4 });
   assert.equal(read(data, STORY), before);
+  assert.equal((await http.give("import_facts")).refused, "A profile is kept already. An import fills an empty database; edit it on the Profile page.");
 
   writeFileSync(join(data, STORY), `${before}note: edited by hand\n`);
   const listed = (await done(mcp, "list_facts"))["facts"].find((f: any) => f.path === STORY);
-  assert.deepEqual([listed.version, listed.fileDiffers], [1, true]);
-  assert.deepEqual((await done(http, "import_facts"))["added"], [{ path: STORY, version: 2 }]);
+  assert.equal(listed.version, 1, "a file edited by hand changes nothing the runs read");
 });
 
 test("each approved edit is a version that shows what changed and can be restored", async (t) => {
-  const { http, mcp, cli, data } = await startCore(t, { seed: withStories });
+  const { http, mcp, cli, data } = await startCore(t, { seed: withStories, facts: false });
   await done(http, "import_facts");
   const original = read(data, STORY);
   const edited = original.replace('for_whom: "Northwind Logistics GmbH, a freight forwarder"', 'for_whom: "Northwind Logistics"');
@@ -64,7 +63,7 @@ test("each approved edit is a version that shows what changed and can be restore
 });
 
 test("export writes the approved versions back, keeping a copy of any file it replaces", async (t) => {
-  const { http, data } = await startCore(t, { seed: withStories });
+  const { http, data } = await startCore(t, { seed: withStories, facts: false });
   await done(http, "import_facts");
   const original = read(data, STORY);
   const edited = original.replace("kind: job", "kind: project");
@@ -83,11 +82,10 @@ test("export writes the approved versions back, keeping a copy of any file it re
   assert.equal(readdirSync(join(data, "stories")).length, 5);
 });
 
-/** A tailor task over the example user data, with its facts imported before the work. */
+/** A tailor task over the example user data, whose facts the first import has kept. */
 async function tailoring(t: TestContext, cvScript: string) {
-  const kit = await tailoringCore(t, { batch: 1, env: { AUTOPILOT_PROFILE: "", ...(cvScript ? { AUTOPILOT_CV_SCRIPT: cvScript } : {}) } });
-  for (const folder of ["stories", "library", "config"]) cpSync(join(EXAMPLE, folder), join(kit.data, folder), { recursive: true });
-  await kit.give("import_facts", {}, "dashboard");
+  const kit = await tailoringCore(t, { batch: 1, profile: "", env: { ...(cvScript ? { AUTOPILOT_CV_SCRIPT: cvScript } : {}) } });
+  for (const folder of ["library", "config"]) cpSync(join(EXAMPLE, folder), join(kit.data, folder), { recursive: true });
   const task = (await kit.give("next_task"))["task"];
   const on = (command: string, input: Record<string, unknown> = {}) => kit.give(command, { task_id: task.id, ...input });
   await on("record_job_posting", { front_matter: { ...FRONT_MATTER, must_haves: ["Python experience"] } });

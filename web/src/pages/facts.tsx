@@ -6,7 +6,6 @@ import { DownloadIcon, UploadIcon } from "lucide-react"
 
 import { Confirm } from "@/components/confirm"
 import { NoticeAlert, PageHeader, errorText, type Notice } from "@/components/frame"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -41,9 +40,9 @@ export function FactsPage() {
   }
   const bring = () =>
     act("import", async () => {
-      const { added, unchanged } = await core.importFacts()
+      const { added } = await core.importFacts()
       setRead((n) => n + 1)
-      return `${added.length} taken in, ${unchanged} already the same. No file was changed.`
+      return `${added.length} taken in. No file was changed, and none is read again.`
     })
   const write = () =>
     act("export", async () => {
@@ -56,15 +55,17 @@ export function FactsPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <PageHeader title="Profile and stories">The facts every CV, letter and answer is written from. Only you change them; each change you approve is a version.</PageHeader>
         <div className="flex gap-2">
-          <Button variant="outline" disabled={busy !== null} onClick={() => void bring()}>
-            {busy === "import" ? <Spinner data-icon="inline-start" /> : <DownloadIcon data-icon="inline-start" />}
-            Import from my files
-          </Button>
+          {facts.length === 0 ? (
+            <Button variant="outline" disabled={busy !== null} onClick={() => void bring()}>
+              {busy === "import" ? <Spinner data-icon="inline-start" /> : <DownloadIcon data-icon="inline-start" />}
+              Start from my files
+            </Button>
+          ) : null}
           {facts.length > 0 ? (
-            <Confirm title="Write the approved versions over your files?" about="Each file that is replaced is kept beside it." confirm="Export" onConfirm={() => void write()}>
+            <Confirm title="Write the approved versions into your files?" about="Each file that is replaced is kept beside it." confirm="Export" onConfirm={() => void write()}>
               <Button variant="outline" disabled={busy !== null}>
                 {busy === "export" ? <Spinner data-icon="inline-start" /> : <UploadIcon data-icon="inline-start" />}
-                Export to my files
+                Export a backup
               </Button>
             </Confirm>
           ) : null}
@@ -75,8 +76,8 @@ export function FactsPage() {
       {list.data && !open ? (
         <Empty className="flex-none border">
           <EmptyHeader>
-            <EmptyTitle>Nothing imported yet</EmptyTitle>
-            <EmptyDescription>Until you import, runs read the profile and story cards straight from your files.</EmptyDescription>
+            <EmptyTitle>No profile yet</EmptyTitle>
+            <EmptyDescription>No run starts without one. Start from the profile and story cards in your data folder: they are read once, and from then on you change them here.</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : null}
@@ -88,7 +89,6 @@ export function FactsPage() {
                 <span className="max-w-full truncate">{nameOf(f.path)}</span>
                 <span className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
                   version {f.version}
-                  {f.fileDiffers ? <Badge variant="outline">File differs</Badge> : null}
                 </span>
               </Button>
             ))}

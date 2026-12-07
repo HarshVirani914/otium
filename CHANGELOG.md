@@ -27,6 +27,11 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
   kept before is carried into the database once, when the core opens. `import_answers` only seeds an empty
   bank, and `export_answers` writes an `answers.json` backup.
 
+- **The profile and stories are kept in the database only.** No run falls back to the files of your data
+  folder: before a profile is kept, a run is refused and says so. `import_facts` seeds an empty database from
+  those files once and is refused afterwards; you change your profile on the Profile page and `export_facts`
+  writes a backup. The "File differs" badge is gone, since the files no longer matter.
+
 ### Added
 
 - A PDF you uploaded can be removed on the Documents page; its versions stay in the history.
