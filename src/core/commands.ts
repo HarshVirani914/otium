@@ -25,7 +25,7 @@ import { addDocument, documentListShape, documentOf, exportDocuments, hasDocumen
 import { exportFacts, factDetailShape, factOf, factShape, importFacts, listFacts, restoreFact, saveFact } from "./facts.ts";
 import { addByHand, applicationShape, applications, APPLICATION_STATUSES, updateApplication, importOldStores, importShape, imports, jobShape, ledgerJob, ledgerJobs, reportShape } from "./ledger.ts";
 import { finishEdit, letterOf, makeEdit, paragraphShape, startEdit, type Edited } from "./letter.ts";
-import { DAYS, readSchedule, removeSchedule, setSchedule, type Schedule } from "./schedule.ts";
+import { DAYS, readSchedule, removeSchedule, setSchedule, startAgent, type Schedule } from "./schedule.ts";
 import { HARNESSES, harnessConnects, listHarnesses, skillsStillUsed } from "./harnesses.ts";
 import { HEADLESS_HARNESSES, installPlugin, PLUGIN_HARNESSES, removePlugin, targetOf, type Installed } from "./plugins.ts";
 import { remindersFor } from "./reminders.ts";
@@ -89,6 +89,9 @@ function factPlaces(places: Places): { dataDir: string; env: Record<string, stri
     settings.close();
   }
 }
+
+/** The launcher script Hermes is started through. */
+const LAUNCHER = new URL("../../scripts/otium.sh", import.meta.url).pathname;
 
 const scheduleShape = z.strictObject({
   harness: z.enum(HEADLESS_HARNESSES),
@@ -707,6 +710,20 @@ export const COMMANDS: readonly Command[] = [
     handle: (_db, _input, places) => {
       const { dataDir, env } = factPlaces(places);
       return { schedule: readSchedule(dataDir, env) };
+    },
+  }),
+  changing({
+    name: "start_agent",
+    title: "Start an agent",
+    description: "Start Claude Code or Codex headless, or Hermes through the launcher, to work the run now, the same way the schedule starts one. It starts at once and works in the background; open a run first, or let the agent open it.",
+    givenBy: "user",
+    input: z.strictObject({ harness: z.enum(["claude", "codex", "hermes"]), dry_run: z.boolean().default(true) }),
+    output: z.strictObject({ harness: z.string(), log: z.string() }),
+    before: (places) => factPlaces(places),
+    handle: (change, input, { dataDir, env }) => {
+      const started = startAgent(input.harness, input.dry_run, dataDir, env, LAUNCHER);
+      appendEvent(change.db, { subject: { kind: "harness", id: input.harness }, kind: "agent_started", who: change.who, reason: change.reason, change: { from: null, to: `${input.harness} ${input.dry_run ? "dry" : "live"}` }, at: change.at });
+      return started;
     },
   }),
   working({

@@ -1,9 +1,10 @@
 // Starting, stopping, resuming and closing a run from the dashboard, and the
 // preflight checklist while none is open. The refusals shown are the commands' own.
 
-import { useState } from "react"
-import { CircleCheckIcon, CircleXIcon, FlaskConicalIcon, PlayIcon, SquareIcon, ArchiveIcon, type LucideIcon } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { CircleCheckIcon, CircleXIcon, FlaskConicalIcon, PlayIcon, SquareIcon, ArchiveIcon, TriangleAlertIcon, type LucideIcon } from "lucide-react"
 
+import { Choice } from "@/components/choice"
 import { NoticeAlert, errorText, type Notice } from "@/components/frame"
 import { Confirm } from "@/components/confirm"
 import { Button } from "@/components/ui/button"
@@ -11,6 +12,51 @@ import { Spinner } from "@/components/ui/spinner"
 import { core, type Preflight, type Run } from "@/core/api"
 import { stageWords } from "@/core/words"
 import { usePoll } from "@/lib/use-poll"
+
+const AGENTS = [
+  { value: "claude", label: "Claude Code" },
+  { value: "codex", label: "Codex" },
+  { value: "hermes", label: "Hermes" },
+  { value: "none", label: "I start the agent myself" },
+]
+const AGENT_KEY = "otium.agent"
+
+/** The agent the Start buttons launch, kept in this browser. */
+function useAgent(): [string, (agent: string) => void] {
+  const [agent, set] = useState(() => {
+    const kept = typeof localStorage === "undefined" ? null : localStorage.getItem(AGENT_KEY)
+    return AGENTS.some((a) => a.value === kept) ? (kept as string) : "none"
+  })
+  return [agent, (next) => (set(next), localStorage.setItem(AGENT_KEY, next))]
+}
+
+/** How long a run may have no agent holding a task before the page says so. */
+const IDLE_MS = 45_000
+
+/** Says so when a run is open and no agent has worked on it for a while: starting a run alone starts no one. */
+function NoAgent({ agent, run, onStart }: { agent: string; run: Run; onStart: () => void }) {
+  const board = usePoll(core.board, 5000)
+  const since = useRef<number | null>(null)
+  const [, tick] = useState(0)
+  const working = (board.data?.agents.length ?? 0) > 0
+  useEffect(() => {
+    since.current = working ? null : (since.current ?? Date.now())
+    const id = setTimeout(() => tick((n) => n + 1), IDLE_MS + 500)
+    return () => clearTimeout(id)
+  }, [working, board.data])
+  if (run.status !== "running" || run.paused || working || since.current === null || Date.now() - since.current < IDLE_MS) return null
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+      <TriangleAlertIcon className="size-4 shrink-0 text-warning" />
+      <span className="mr-auto min-w-0">No agent is working on this run. Starting a run only opens it; an agent has to pick up its tasks.</span>
+      {agent !== "none" ? (
+        <Button size="sm" variant="outline" onClick={onStart}>Start {AGENTS.find((a) => a.value === agent)?.label}</Button>
+      ) : (
+        <span className="text-muted-foreground">Pick an agent above, or run <code>otium run</code> in a terminal.</span>
+      )}
+    </div>
+  )
+}
 
 export function RunControls({ run, onChanged }: { run: Run | null; onChanged: () => Promise<void> }) {
   const [busy, setBusy] = useState<string | null>(null)
@@ -30,17 +76,23 @@ export function RunControls({ run, onChanged }: { run: Run | null; onChanged: ()
   }
   const icon = (key: string, Icon: LucideIcon) => (busy === key ? <Spinner data-icon="inline-start" /> : <Icon data-icon="inline-start" />)
   const open = run !== null && run.status !== "closed"
+  const [agent, setAgent] = useAgent()
+  const start = async (dryRun: boolean) => {
+    await core.start(dryRun)
+    if (agent !== "none") await core.startAgent(agent, dryRun)
+  }
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         {!open ? (
           <>
-            <Button variant="outline" disabled={busy !== null} onClick={() => void act("dry", () => core.start(true))}>
+            <Choice label="Agent the Start buttons launch" className="w-56" value={agent} options={AGENTS} onChange={setAgent} />
+            <Button variant="outline" disabled={busy !== null} onClick={() => void act("dry", () => start(true))}>
               {icon("dry", FlaskConicalIcon)}
               Start a dry run
             </Button>
-            <Confirm title="Start a live run?" about="The agent submits real applications. A dry run does everything but the last click." confirm="Start the live run" onConfirm={() => void act("live", () => core.start(false))}>
+            <Confirm title="Start a live run?" about="The agent you picked submits real applications. A dry run does everything but the last click." confirm="Start the live run" onConfirm={() => void act("live", () => start(false))}>
               <Button disabled={busy !== null}>
                 {icon("live", PlayIcon)}
                 Start a live run
@@ -70,6 +122,7 @@ export function RunControls({ run, onChanged }: { run: Run | null; onChanged: ()
         ) : null}
       </div>
       <NoticeAlert notice={notice} />
+      {run && open ? <NoAgent agent={agent} run={run} onStart={() => void act("agent", () => core.startAgent(agent, run.dryRun))} /> : null}
       {!open ? <Checklist /> : null}
     </div>
   )

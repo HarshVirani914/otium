@@ -1474,6 +1474,7 @@ comes to need you and a submitted application are said above the prompt.
 | `list_harnesses` (yours only) | none | Claude Code, Codex, OpenCode and Hermes: found on this Mac, plugin installed, last command from events, own browser tools |
 | `check_harness` (yours only) | `harness` | Asks Claude Code whether the plugin connects; Codex cannot be asked |
 | `get_schedule` (yours only) | none | The schedule that starts a harness headless, and how the last start ended with its log |
+| `start_agent` (yours only) | `harness`, `dry_run` | Starts Claude Code or Codex headless, or Hermes through the launcher, to work a run now; the dashboard's Start buttons call it after opening the run when an agent is picked |
 | `set_schedule` (yours only) | `harness`, `days`, `time`, `dry_run` | Sets that schedule, see Schedule |
 | `remove_schedule` (yours only) | none | Removes it |
 | `get_job` | `job_id` | One job's record: its ledger entry, where it stands, every stage it passed and its events |

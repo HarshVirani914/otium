@@ -3,13 +3,13 @@
 // start's own record of how it ended; it leaves Hermes's job (dev.otium.nightly, `otium schedule`)
 // alone, never chooses a model and never holds the pipeline token.
 
-import { execFile } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFile, spawn } from "node:child_process";
+import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { Refusal } from "./refusal.ts";
-import type { HeadlessHarness, Target } from "./plugins.ts";
+import { targetOf, type HeadlessHarness, type Target } from "./plugins.ts";
 
 export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export type Day = (typeof DAYS)[number];
@@ -160,4 +160,31 @@ export async function removeSchedule(dataDir: string, env: Env): Promise<Schedul
   rmSync(p.plist, { force: true });
   rmSync(p.wrapper(was.harness), { force: true });
   return was;
+}
+
+/**
+ * Starts a harness now, headless, to work the run the same way the schedule does: the same
+ * script, run in the background with its output in the schedule's log. Hermes is started by the
+ * launcher (`otium run`), which owns its profile. Refused when the harness is not found.
+ */
+export function startAgent(harness: "claude" | "codex" | "hermes", dryRun: boolean, dataDir: string, env: Env, launcher: string): { harness: string; log: string } {
+  const p = places(dataDir, env);
+  mkdirSync(p.folder, { recursive: true });
+  let command: string;
+  let args: string[];
+  if (harness === "hermes") {
+    command = "/bin/bash";
+    args = [launcher, "run", dryRun ? "dry" : "live"];
+  } else {
+    const target = targetOf(harness, dataDir, env);
+    writeFileSync(p.wrapper(harness), wrapperText(target, dryRun, p));
+    chmodSync(p.wrapper(harness), 0o755);
+    command = "/bin/bash";
+    args = [p.wrapper(harness)];
+  }
+  const log = openSync(p.log, "a");
+  const child = spawn(command, args, { cwd: dataDir, env: { ...process.env, ...env } as NodeJS.ProcessEnv, detached: true, stdio: ["ignore", log, log] });
+  child.unref();
+  closeSync(log);
+  return { harness, log: p.log };
 }
