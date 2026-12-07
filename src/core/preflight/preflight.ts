@@ -7,8 +7,6 @@ import { userPaths } from "../facts.ts";
 import { Settings } from "../../settings/store.ts";
 import { errorMessage } from "../../util/error.ts";
 import type { Check, CheckContext } from "./check.ts";
-import { curatedDocuments } from "./curated-documents.ts";
-import { documentsConfig } from "./documents-config.ts";
 import { model } from "./model.ts";
 import { pipelineToken } from "./pipeline-token.ts";
 import { portal } from "./portals.ts";
@@ -16,7 +14,7 @@ import { portalSites } from "../portal-searches.ts";
 import { profile } from "./profile.ts";
 import { tracker } from "./tracker.ts";
 
-const REQUIRED: readonly Check[] = [documentsConfig, curatedDocuments, profile, tracker, model, pipelineToken];
+const REQUIRED: readonly Check[] = [profile, tracker, model, pipelineToken];
 
 export const preflightShape = z.strictObject({
   /** True when every required check passed, so a run may start. */

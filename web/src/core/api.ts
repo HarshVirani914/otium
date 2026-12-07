@@ -187,24 +187,6 @@ export interface FactDetail {
 
 export type PerLanguage = string | { en?: string; de?: string }
 
-export interface DocumentRule {
-  id: string
-  from: "documents" | "application"
-  file: PerLanguage
-  name: PerLanguage
-  roleTypes: string[] | null
-  coverLetter: boolean
-}
-
-export interface RuleInput {
-  id: string
-  from: "documents" | "application"
-  file: PerLanguage
-  name: PerLanguage
-  role_types: string[]
-  cover_letter: boolean
-}
-
 interface DocumentVersion {
   version: number
   at: string
@@ -213,12 +195,22 @@ interface DocumentVersion {
   pages: number
 }
 
+/** One of the user's PDFs: what the employer sees it as, and who gets it. */
+export interface DocumentFile extends DocumentVersion {
+  file: string
+  name: string
+  language: "en" | "de" | null
+  roleTypes: string[] | null
+  versions: DocumentVersion[]
+}
+
 export interface DocumentList {
-  imported: boolean
-  rules: DocumentRule[]
-  attachments: { name: PerLanguage; order: string[] } | null
-  files: (DocumentVersion & { file: string; versions: DocumentVersion[] })[]
-  missing: { rule: string; file: string }[]
+  cv: { name: PerLanguage }
+  letter: { name: PerLanguage }
+  merged: { name: PerLanguage }
+  files: DocumentFile[]
+  /** "cv", "letter" and the file names, in the order the merged PDF holds them. */
+  order: string[]
 }
 
 export interface ProvisionalItem {
@@ -283,13 +275,14 @@ export const core = {
   restoreFact: (path: string, version: number) => give<FactDetail>("restore_fact", { path, version }),
   exportFacts: () => give<{ folder: string; written: string[]; backups: string[] }>("export_facts"),
   documents: () => give<DocumentList>("list_documents"),
-  importDocuments: () => give<{ added: string[]; skipped: { file: string; why: string }[] }>("import_documents"),
+  importDocuments: (folder: string) => give<{ added: string[]; skipped: { file: string; why: string }[] }>("import_documents", { folder }),
   uploadDocument: (file: string, content: string) => give<{ file: string; version: number }>("upload_document", { file, content }),
   document: (file: string, version: number) => give<{ content: string }>("get_document", { file, version }),
   restoreDocument: (file: string, version: number) => give("restore_document", { file, version }),
-  setRule: (rule: RuleInput) => give("set_document_rule", rule),
-  removeRule: (id: string) => give("remove_document_rule", { id }),
-  setAttachments: (name: PerLanguage, order: string[]) => give("set_attachments", { name, order }),
+  setDocument: (input: { file: string; name?: string; language?: "en" | "de" | "any"; role_types?: string[] }) => give<DocumentList>("set_document", input),
+  setBuiltNames: (input: { cv?: PerLanguage; letter?: PerLanguage; merged?: PerLanguage }) => give<DocumentList>("set_built_names", input),
+  setDocumentOrder: (order: string[]) => give<DocumentList>("set_document_order", { order }),
+  removeDocument: (file: string) => give<DocumentList>("remove_document", { file }),
   harnesses: () => give<{ harnesses: HarnessRow[] }>("list_harnesses"),
   installPlugin: (harness: string) => give<{ folder: string; steps: string[]; notes: string[] }>("install_plugin", { harness }),
   removePlugin: (harness: string) => give<{ folder: string; steps: string[]; notes: string[] }>("remove_plugin", { harness }),

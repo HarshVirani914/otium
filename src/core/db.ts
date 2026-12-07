@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import { errorMessage } from "../util/error.ts";
+import { carryOldRules } from "./document-settings.ts";
 
 /** Applied in order, each once; a released one is never edited, a change is a new one. */
 const MIGRATIONS: string[] = [
@@ -243,6 +244,10 @@ const MIGRATIONS: string[] = [
     url TEXT
   );
   `,
+  // The settings of the user's documents, every version kept; they replace the upload rules.
+  `CREATE TABLE core_document_settings (version INTEGER PRIMARY KEY, settings TEXT NOT NULL, who TEXT NOT NULL, note TEXT NOT NULL, at TEXT NOT NULL);
+   CREATE TRIGGER core_document_settings_no_edit BEFORE UPDATE ON core_document_settings BEGIN SELECT RAISE(ABORT, 'a version of the settings is never edited'); END;
+   CREATE TRIGGER core_document_settings_no_delete BEFORE DELETE ON core_document_settings BEGIN SELECT RAISE(ABORT, 'a version of the settings is never removed'); END;`,
 ];
 
 /** One write transaction; the lock is taken first so a check and its change cannot be split by another process. */
@@ -283,6 +288,7 @@ export function openCoreDatabase(dataDir: string): DatabaseSync {
       db.exec(sql);
       db.prepare("INSERT INTO core_migrations (number, applied_at) VALUES (?, ?)").run(done + i + 1, new Date().toISOString());
     });
+    carryOldRules(db);
   });
   return db;
 }

@@ -1,28 +1,30 @@
-// Gives the acceptance run's fictional user the curated documents its documents.yml names:
-// a one-page placeholder PDF for each one missing from the scratch folder, because
-// preflight refuses a run with a rule that lacks its document. Never writes over a file.
-// Usage: node src/acceptance/curated.ts <scratch user data directory>
+// Seeds the acceptance run's fictional user with the documents of examples/user-data/documents:
+// a one-page placeholder PDF for each file its documents.json lists, imported into the
+// scratch database like a user's first import. Usage: node src/acceptance/curated.ts <scratch user data directory>
 
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { PDFDocument } from "pdf-lib";
 
-import { loadDocuments } from "../documents/config.ts";
+import { openCoreDatabase, transaction } from "../core/db.ts";
+import { readForSeed, seedDocuments } from "../core/documents.ts";
 
 const data = process.argv[2];
 if (!data) throw new Error("Usage: node src/acceptance/curated.ts <scratch user data directory>");
 
+const folder = join(data, "documents");
+const listed = JSON.parse(readFileSync(join(folder, "documents.json"), "utf8")) as { files: { file: string }[] };
 const blank = await PDFDocument.create();
 blank.addPage();
 const bytes = await blank.save();
+mkdirSync(folder, { recursive: true });
+for (const { file } of listed.files) writeFileSync(join(folder, file), bytes, { flag: "wx" });
 
-for (const rule of loadDocuments(join(data, "documents.yml")).documents) {
-  if (rule.from !== "documents") continue;
-  for (const file of typeof rule.file === "string" ? [rule.file] : Object.values(rule.file)) {
-    const path = join(data, "documents", file);
-    if (existsSync(path)) continue;
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, bytes);
-  }
+const read = await readForSeed(folder);
+const db = openCoreDatabase(data);
+try {
+  transaction(db, () => seedDocuments({ db, who: "cli", reason: "the acceptance user's documents", at: new Date().toISOString() }, read));
+} finally {
+  db.close();
 }

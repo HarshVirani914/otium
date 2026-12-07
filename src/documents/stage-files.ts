@@ -1,4 +1,4 @@
-// Staging one application's uploads: copy what documents.yml picks for a role type and language
+// Staging one application's uploads: copy what the user's document settings pick for a role type and language
 // into the job's own staging folder, merge them into one Anlagen PDF in the configured order for
 // portals with a single upload slot, and read the approved letter text for portals with a text
 // field. The staging folder is the only place the browser gets files from, so only two kinds of
@@ -13,13 +13,13 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { PDFDocument } from "pdf-lib";
 
 import { errorMessage } from "../util/error.ts";
-import { DocumentsError, loadDocuments, pick, type Language } from "./config.ts";
+import { DocumentsError, pick, type DocumentsConfig, type Language } from "./config.ts";
 import { decryptPdf } from "./decrypt.ts";
 import { letterText, type LetterText } from "./letter.ts";
 
 export interface StagingConfig {
-  /** documents.yml: the upload rules. */
-  configPath: string;
+  /** What goes with an application: the user's document settings as rules. */
+  rules: DocumentsConfig;
   /** The curated documents folder (mounted read-only in the pipeline container). */
   documentsDir: string;
   /** Where each job's uploads are staged, one folder per job id; shared with the browser container. */
@@ -48,7 +48,7 @@ export interface Staging {
   /** The job's CV language, which picks every language variant. */
   language: Language;
   roleType: string;
-  /** In documents.yml's list order. */
+  /** In the order of the settings. */
   documents: StagedDocument[];
   /** Documents whose rule leaves them out for this job, with why. */
   skipped: { id: string; reason: string }[];
@@ -81,7 +81,7 @@ export interface StagedJob {
 export async function stageFiles(config: StagingConfig & { dataDir: string }, job: StagedJob): Promise<Staging> {
   const { jobId, language, roleType, coverLetter } = job;
 
-  const rules = loadDocuments(config.configPath);
+  const rules = config.rules;
   const appFolder = join("applications", job.app);
   const appDir = join(config.dataDir, appFolder);
 
@@ -95,6 +95,10 @@ export async function stageFiles(config: StagingConfig & { dataDir: string }, jo
     const builtLetter = rule.from === "application" && rule.file === "cover-letter.pdf";
     if ((rule.coverLetter || builtLetter) && !coverLetter) {
       skipped.push({ id: rule.id, reason: "the job takes no cover letter" });
+      continue;
+    }
+    if (rule.language && rule.language !== language) {
+      skipped.push({ id: rule.id, reason: `only for ${rule.language === "de" ? "German" : "English"} applications (this job: ${language})` });
       continue;
     }
     if (rule.roleTypes && !rule.roleTypes.includes(roleType)) {
@@ -140,7 +144,7 @@ export async function stageFiles(config: StagingConfig & { dataDir: string }, jo
   const anlagenName = pick(rules.anlagenName, language).value;
   const names = [...picked.map((d) => d.name), anlagenName, MANIFEST];
   const clash = names.find((n, i) => names.indexOf(n) !== i);
-  if (clash) throw new DocumentsError(`Two staged files of job ${jobId} would both be named ${clash}; give them different names in ${config.configPath}.`);
+  if (clash) throw new DocumentsError(`Two staged files of job ${jobId} would both be named ${clash}; give them different names on the Documents page.`);
 
   const letter = coverLetter ? letterText(join(appDir, "cover-letter.html")) : null;
 

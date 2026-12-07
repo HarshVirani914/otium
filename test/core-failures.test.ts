@@ -3,13 +3,15 @@
 // model pauses the run.
 
 import assert from "node:assert/strict";
-import { renameSync } from "node:fs";
+import { copyFileSync, mkdtempSync, renameSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import type { ModelWatch } from "../src/core/core.ts";
 import { tailoringCore, type TaskKit } from "./core-tasks-kit.ts";
+import { PROFILE } from "./fixture-boards.ts";
 
 /** Lets the pipeline work until this holds. */
 async function until(kit: TaskKit, holds: () => Promise<boolean>): Promise<void> {
@@ -52,14 +54,17 @@ test("a failed job is tried again after longer and longer waits, then left parke
 });
 
 test("every job waiting for the same cause goes on once it is fixed", async (t) => {
-  const kit = await tailoringCore(t);
+  const dir = mkdtempSync(join(tmpdir(), "otium-profile-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const config = join(dir, "personal_profile.yml");
+  copyFileSync(PROFILE, config);
+  const kit = await tailoringCore(t, { env: { AUTOPILOT_PROFILE: config } });
   const first = (await kit.give("next_task"))["task"];
   const second = (await kit.give("next_task", { worker: "second" }))["task"];
-  const config = join(kit.data, "documents.yml");
   renameSync(config, `${config}.away`);
   await fail(kit, first, "no documents");
   await kit.give("report_task", { task_id: second.id, worker: "second", outcome: "failed", reason: "no documents" });
-  for (const task of [first, second]) assert.equal((await progress(kit, task.jobId))["why"], "waiting for: documents config");
+  for (const task of [first, second]) assert.equal((await progress(kit, task.jobId))["why"], "waiting for: profile");
   renameSync(`${config}.away`, config);
   await until(kit, async () => (await progress(kit, first.jobId))["state"] === "checked_open" && (await progress(kit, second.jobId))["state"] === "checked_open");
 });

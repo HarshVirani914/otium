@@ -10,8 +10,21 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 - **The first pipeline.** The core is now the only pipeline: its commands are `otium <command>`, agents reach it at `/mcp`, and the run skill is `otium-run`. Gone with it: Apply now, Keep going, taking over a browser tab and needs-you screenshots from the dashboard, the run history pages, the Get ready checklist (preflight replaces it), model token usage, closing idle tabs after a run, the limit on parallel model calls, and the growth of the company registry.
 
+### Changed
+
+- **Documents live in the database, and their rules became settings on each file.** There is no `documents.yml`
+  and no rule to write: upload a PDF and it goes with every application; change the name the employer sees,
+  the language and the role types that get it on the Documents page, with the names of the CV, the cover
+  letter and the merged PDF and the order of the merged PDF. A rule you kept before is carried over once, and
+  every PDF you uploaded stays. `import_documents` now only seeds an empty database from a folder, and
+  `export_documents` writes a backup of the PDFs and a `documents.json`. The `documents config` and
+  `curated documents` preflight checks are gone, since the settings cannot be missing. The commands
+  `set_document_rule`, `remove_document_rule` and `set_attachments` became `set_document`,
+  `set_built_names`, `set_document_order` and `remove_document`.
+
 ### Added
 
+- A PDF you uploaded can be removed on the Documents page; its versions stay in the history.
 - A job that takes no cover letter stages without one even when the user's rule for the built cover letter is
   set to every job; before, it failed at staging and was set aside. The run summary also counts the jobs set
   aside to try again.

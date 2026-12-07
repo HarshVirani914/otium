@@ -1,0 +1,43 @@
+{
+  "cv": {
+    "name": {
+      "en": "Alex_Muster_CV.pdf",
+      "de": "Alex_Muster_Lebenslauf.pdf"
+    }
+  },
+  "letter": {
+    "name": {
+      "en": "Alex_Muster_Cover_Letter.pdf",
+      "de": "Alex_Muster_Anschreiben.pdf"
+    }
+  },
+  "merged": {
+    "name": {
+      "en": "Alex_Muster_Attachments.pdf",
+      "de": "Alex_Muster_Anlagen.pdf"
+    }
+  },
+  "files": [
+    {
+      "file": "transcript.pdf",
+      "name": "Alex_Muster_Transcript.pdf",
+      "language": null,
+      "roleTypes": null
+    },
+    {
+      "file": "enrollment-certificate.pdf",
+      "name": "Alex_Muster_Enrollment_Certificate.pdf",
+      "language": null,
+      "roleTypes": [
+        "werkstudent",
+        "internship"
+      ]
+    }
+  ],
+  "order": [
+    "letter",
+    "cv",
+    "transcript.pdf",
+    "enrollment-certificate.pdf"
+  ]
+}

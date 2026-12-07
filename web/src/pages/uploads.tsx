@@ -1,26 +1,27 @@
-// Documents: the PDFs sent with applications and the rules saying which go with which job, as
-// the core keeps them. Owns the page; the commands check every file and rule.
+// Documents: the PDFs sent with applications, the names the employer sees and the order of the
+// merged PDF, as the core keeps them. Owns the page; the commands check every file and setting.
 
-import { useRef, useState } from "react"
-import { ArrowDownIcon, ArrowUpIcon, DownloadIcon, ExternalLinkIcon, PencilIcon, PlusIcon, Trash2Icon, UploadIcon } from "lucide-react"
+import { useRef, useState, type FormEvent } from "react"
+import { ArrowDownIcon, ArrowUpIcon, DownloadIcon, ExternalLinkIcon, PencilIcon, Trash2Icon, UploadIcon } from "lucide-react"
 
 import { Choice } from "@/components/choice"
 import { Confirm } from "@/components/confirm"
 import { NoticeAlert, PageHeader, clock, errorText, type Notice } from "@/components/frame"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { core, type DocumentList, type DocumentRule, type PerLanguage } from "@/core/api"
-import { RuleForm } from "@/core/document-rule"
+import { core, type DocumentFile, type DocumentList, type PerLanguage } from "@/core/api"
+import { DocumentForm } from "@/core/document-form"
 import { usePoll } from "@/lib/use-poll"
 
 const words = (value: PerLanguage) => (typeof value === "string" ? value : Object.entries(value).map(([l, v]) => `${v} (${l})`).join(", "))
 
-const conditions = (r: DocumentRule) => [r.roleTypes ? r.roleTypes.join(", ") : "", r.coverLetter ? "with a cover letter" : ""].filter(Boolean).join("; ") || "every job"
+const goesWith = (f: DocumentFile) =>
+  [f.language === "en" ? "English applications" : f.language === "de" ? "German applications" : "", f.roleTypes ? f.roleTypes.join(", ") : ""].filter(Boolean).join("; ") || "every job"
 
 const size = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`)
 
@@ -33,11 +34,13 @@ const encoded = (file: File) =>
     reader.readAsDataURL(file)
   })
 
+const LABELS: Record<string, string> = { cv: "Your CV, built for each job", letter: "Your cover letter, built for each job" }
+
 export function UploadsPage() {
   const list = usePoll(core.documents, 10000)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Notice>(null)
-  /** The rule being edited: an id, "" for a new one, null for none. */
+  /** The file whose settings are being edited. */
   const [editing, setEditing] = useState<string | null>(null)
   const data = list.data
 
@@ -60,27 +63,14 @@ export function UploadsPage() {
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <PageHeader title="Documents">The PDFs that go with your applications and the rules saying which go with which job. Only you change them, and every earlier version is kept.</PageHeader>
+        <PageHeader title="Documents">
+          The PDFs that go with your applications: upload them, say what the employer sees them as, and who gets them. Your CV and cover letter are built for each job. Every earlier version of a PDF is kept.
+        </PageHeader>
         <div className="flex flex-wrap gap-2">
-          {data && !data.imported ? (
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() =>
-                void act(async () => {
-                  const { added, skipped } = await core.importDocuments()
-                  return `${added.length} documents taken in.${skipped.length ? ` Left out: ${skipped.map((s) => s.why).join(" ")}` : ""}`
-                })
-              }
-            >
-              <DownloadIcon data-icon="inline-start" />
-              Import documents.yml
-            </Button>
-          ) : null}
-          {data?.imported ? (
+          {data && data.files.length > 0 ? (
             <Confirm
-              title="Write the rules and documents over your files?"
-              about="Each file that is replaced is kept beside it."
+              title="Write your documents into a folder?"
+              about="The PDFs and a documents.json are written into backup/documents in your data folder, to seed another database from. A file that is replaced is kept beside it."
               confirm="Export"
               onConfirm={() =>
                 void act(async () => {
@@ -90,8 +80,8 @@ export function UploadsPage() {
               }
             >
               <Button variant="outline" disabled={busy}>
-                <UploadIcon data-icon="inline-start" />
-                Export to my files
+                <DownloadIcon data-icon="inline-start" />
+                Export a backup
               </Button>
             </Confirm>
           ) : null}
@@ -100,81 +90,10 @@ export function UploadsPage() {
       </div>
       <NoticeAlert notice={notice ?? (list.error ? { tone: "error", title: "Could not load your documents", text: list.error } : null)} />
       {!data && !list.error ? <Skeleton className="h-96" /> : null}
-      {data && data.rules.length === 0 ? (
-        <Alert variant="destructive">
-          <AlertTitle>{data.imported ? "No run starts until you add upload rules" : "Uploading a PDF keeps it; it does not send it"}</AlertTitle>
-          <AlertDescription>
-            {data.imported ? "There is no rule yet." : "Nothing is imported and no rule exists here."} A rule says which file goes with a job, so add one for your CV and one for your cover letter, both
-            &ldquo;built for each job&rdquo;, and one for each PDF you uploaded.{data.imported ? "" : " Or import a documents.yml from your data folder."}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-      {data && data.missing.length > 0 ? (
-        <Alert variant="destructive">
-          <AlertTitle>No run starts until every rule has its document</AlertTitle>
-          <AlertDescription>{data.missing.map((m) => `${m.rule} needs ${m.file}`).join("; ")}</AlertDescription>
-        </Alert>
-      ) : null}
-      {data ? <Files data={data} busy={busy} act={act} /> : null}
-      {data ? (
-        <section className="flex min-w-0 flex-col gap-3" aria-label="Rules">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-medium">Rules</h2>
-            <Button variant="outline" size="sm" disabled={busy || editing === ""} onClick={() => setEditing("")}>
-              <PlusIcon data-icon="inline-start" />
-              New rule
-            </Button>
-          </div>
-          {editing !== null ? (
-            <RuleForm
-              key={editing}
-              rule={data.rules.find((r) => r.id === editing) ?? null}
-              files={data.files.map((f) => f.file)}
-              busy={busy}
-              onCancel={() => setEditing(null)}
-              onSave={(input) => void act(async () => void (await core.setRule(input))).then((ok) => ok && setEditing(null))}
-            />
-          ) : null}
-          {data.rules.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{data.imported ? "No rule yet." : "No rule yet. Until you import, a run follows a documents.yml in your data folder, if there is one."}</p>
-          ) : (
-            <div className="overflow-x-auto rounded-lg border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="pl-4">Rule</TableHead>
-                    <TableHead>File</TableHead>
-                    <TableHead>Employer sees</TableHead>
-                    <TableHead>Goes with</TableHead>
-                    <TableHead className="pr-4"><span className="sr-only">Actions</span></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.rules.map((r) => (
-                    <TableRow key={r.id}>
-                      <TableCell className="pl-4 font-medium">{r.id}</TableCell>
-                      <TableCell className="max-w-56 break-all whitespace-normal">{words(r.file)}{r.from === "application" ? <span className="block text-xs text-muted-foreground">built for each job</span> : null}</TableCell>
-                      <TableCell className="max-w-56 break-all whitespace-normal">{words(r.name)}</TableCell>
-                      <TableCell className="whitespace-normal text-muted-foreground">{conditions(r)}</TableCell>
-                      <TableCell className="pr-4 text-right whitespace-nowrap">
-                        <Button size="icon-sm" variant="ghost" aria-label={`Edit rule ${r.id}`} disabled={busy} onClick={() => setEditing(r.id)}>
-                          <PencilIcon />
-                        </Button>
-                        <Confirm title={`Remove the rule ${r.id}?`} about="The document it names is kept." confirm="Remove" onConfirm={() => void act(async () => void (await core.removeRule(r.id)))}>
-                          <Button size="icon-sm" variant="ghost" aria-label={`Remove rule ${r.id}`} disabled={busy}>
-                            <Trash2Icon />
-                          </Button>
-                        </Confirm>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-          {data.attachments ? <Order attachments={data.attachments} busy={busy} act={act} /> : null}
-        </section>
-      ) : null}
+      {data ? <Built data={data} busy={busy} act={act} /> : null}
+      {data ? <Files data={data} busy={busy} act={act} editing={editing} setEditing={setEditing} /> : null}
+      {data && data.files.length === 0 ? <Seed busy={busy} act={act} /> : null}
+      {data && data.order.length > 1 ? <Order data={data} busy={busy} act={act} /> : null}
     </div>
   )
 }
@@ -207,7 +126,79 @@ function Picker({ label, busy, onPick, quiet }: { label: string; busy: boolean; 
   )
 }
 
-function Files({ data, busy, act }: { data: DocumentList; busy: boolean; act: Act }) {
+const plain = (value: PerLanguage, language: "en" | "de") => (typeof value === "string" ? (language === "en" ? value : "") : (value[language] ?? ""))
+
+/** One name for every language when there is no German name. */
+const joined = (en: string, de: string): PerLanguage => (de.trim() ? { ...(en.trim() ? { en: en.trim() } : {}), de: de.trim() } : en.trim())
+
+/** The names of the CV and cover letter the CV tools build for each job, and of the merged PDF. */
+function Built({ data, busy, act }: { data: DocumentList; busy: boolean; act: Act }) {
+  const fields = [
+    { key: "cv", label: "Your CV, built for each job", value: data.cv.name },
+    { key: "letter", label: "Your cover letter, built for each job", value: data.letter.name },
+    { key: "merged", label: "All of it in one PDF, for a portal with one upload slot", value: data.merged.name },
+  ] as const
+  const [names, setNames] = useState<Record<string, { en: string; de: string }>>(() => Object.fromEntries(fields.map((f) => [f.key, { en: plain(f.value, "en"), de: plain(f.value, "de") }])))
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    void act(async () => {
+      await core.setBuiltNames(Object.fromEntries(fields.map((f) => [f.key, joined(names[f.key]?.en ?? "", names[f.key]?.de ?? "")])))
+      return "The names are saved."
+    })
+  }
+  return (
+    <section className="flex min-w-0 flex-col gap-3" aria-label="Built for each job">
+      <h2 className="text-sm font-medium">Built for each job</h2>
+      <form onSubmit={submit} className="flex flex-col gap-3 rounded-lg border bg-card p-4">
+        <FieldGroup className="gap-3">
+          {fields.map((f) => (
+            <div key={f.key} className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr] sm:items-end">
+              <p className="text-sm text-muted-foreground sm:pb-2">{f.label}</p>
+              <Field>
+                <FieldLabel htmlFor={`name-${f.key}`}>Name the employer sees</FieldLabel>
+                <Input id={`name-${f.key}`} required value={names[f.key]?.en ?? ""} onChange={(e) => setNames((n) => ({ ...n, [f.key]: { en: e.target.value, de: n[f.key]?.de ?? "" } }))} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`name-de-${f.key}`}>German name (optional)</FieldLabel>
+                <Input id={`name-de-${f.key}`} placeholder="the same name" value={names[f.key]?.de ?? ""} onChange={(e) => setNames((n) => ({ ...n, [f.key]: { en: n[f.key]?.en ?? "", de: e.target.value } }))} />
+              </Field>
+            </div>
+          ))}
+        </FieldGroup>
+        <div>
+          <Button type="submit" variant="outline" disabled={busy}>Save the names</Button>
+        </div>
+      </form>
+    </section>
+  )
+}
+
+/** Seeds an empty database from a folder an export wrote, or any folder of PDFs. */
+function Seed({ busy, act }: { busy: boolean; act: Act }) {
+  const [folder, setFolder] = useState("")
+  return (
+    <form
+      className="flex max-w-xl flex-col gap-2"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void act(async () => {
+          const { added, skipped } = await core.importDocuments(folder.trim())
+          return `${added.length} documents taken in.${skipped.length ? ` Left out: ${skipped.map((s) => s.why).join(" ")}` : ""}`
+        })
+      }}
+    >
+      <Field>
+        <FieldLabel htmlFor="seed-folder">Or fill this from a folder of PDFs</FieldLabel>
+        <div className="flex gap-2">
+          <Input id="seed-folder" placeholder="/Users/you/Documents/applications" value={folder} onChange={(e) => setFolder(e.target.value)} />
+          <Button type="submit" variant="outline" disabled={busy || folder.trim() === ""}>Import</Button>
+        </div>
+      </Field>
+    </form>
+  )
+}
+
+function Files({ data, busy, act, editing, setEditing }: { data: DocumentList; busy: boolean; act: Act; editing: string | null; setEditing: (file: string | null) => void }) {
   const open = (file: string, version: number) =>
     act(async () => {
       const { content } = await core.document(file, version)
@@ -218,19 +209,31 @@ function Files({ data, busy, act }: { data: DocumentList; busy: boolean; act: Ac
     return (
       <Empty className="flex-none border">
         <EmptyHeader>
-          <EmptyTitle>No document kept yet</EmptyTitle>
-          <EmptyDescription>{data.imported ? "Upload a PDF of at most 10 MB." : "Import what documents.yml names, or upload a PDF of at most 10 MB."}</EmptyDescription>
+          <EmptyTitle>No PDF of yours yet</EmptyTitle>
+          <EmptyDescription>Upload a PDF of at most 10 MB, such as a transcript or a certificate. It goes with every application until you say otherwise.</EmptyDescription>
         </EmptyHeader>
       </Empty>
     )
+  const being = data.files.find((f) => f.file === editing)
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-label="Your documents">
-      <h2 className="text-sm font-medium">Your documents</h2>
+      <h2 className="text-sm font-medium">Your PDFs</h2>
+      {being ? (
+        <DocumentForm
+          key={being.file}
+          document={being}
+          busy={busy}
+          onCancel={() => setEditing(null)}
+          onSave={(input) => void act(async () => void (await core.setDocument(input))).then((ok) => ok && setEditing(null))}
+        />
+      ) : null}
       <div className="overflow-x-auto rounded-lg border">
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead className="pl-4">File</TableHead>
+              <TableHead>Employer sees</TableHead>
+              <TableHead>Sent with</TableHead>
               <TableHead>Version</TableHead>
               <TableHead className="pr-4"><span className="sr-only">Actions</span></TableHead>
             </TableRow>
@@ -242,15 +245,25 @@ function Files({ data, busy, act }: { data: DocumentList; busy: boolean; act: Ac
                   <span className="font-medium">{f.file}</span>
                   <span className="block text-xs text-muted-foreground">{f.pages === 1 ? "1 page" : `${f.pages} pages`}, {size(f.bytes)}</span>
                 </TableCell>
+                <TableCell className="max-w-56 break-all whitespace-normal">{f.name}</TableCell>
+                <TableCell className="whitespace-normal text-muted-foreground">{goesWith(f)}</TableCell>
                 <TableCell>
                   <Versions file={f} busy={busy} act={act} />
                 </TableCell>
                 <TableCell className="pr-4 text-right whitespace-nowrap">
+                  <Button size="icon-sm" variant="ghost" aria-label={`Settings of ${f.file}`} disabled={busy} onClick={() => setEditing(f.file)}>
+                    <PencilIcon />
+                  </Button>
                   <Button size="sm" variant="ghost" disabled={busy} onClick={() => void open(f.file, f.version)}>
                     <ExternalLinkIcon data-icon="inline-start" />
                     Open
                   </Button>
                   <Picker quiet label="Replace" busy={busy} onPick={(picked) => void act(async () => `${f.file} is now version ${(await core.uploadDocument(f.file, await encoded(picked))).version}.`)} />
+                  <Confirm title={`Stop sending ${f.file}?`} about="It leaves every application. Its versions are kept, and uploading it again lists it again." confirm="Remove" onConfirm={() => void act(async () => { await core.removeDocument(f.file); return `${f.file} is no longer sent.` })}>
+                    <Button size="icon-sm" variant="ghost" aria-label={`Remove ${f.file}`} disabled={busy}>
+                      <Trash2Icon />
+                    </Button>
+                  </Confirm>
                 </TableCell>
               </TableRow>
             ))}
@@ -262,7 +275,7 @@ function Files({ data, busy, act }: { data: DocumentList; busy: boolean; act: Ac
 }
 
 /** The version in use, with the earlier ones to take up again. */
-function Versions({ file, busy, act }: { file: DocumentList["files"][number]; busy: boolean; act: Act }) {
+function Versions({ file, busy, act }: { file: DocumentFile; busy: boolean; act: Act }) {
   const [picked, setPicked] = useState<number | null>(null)
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -284,25 +297,26 @@ function Versions({ file, busy, act }: { file: DocumentList["files"][number]; bu
   )
 }
 
-/** The merged PDF for a portal with one upload slot: its documents in order. */
-function Order({ attachments, busy, act }: { attachments: NonNullable<DocumentList["attachments"]>; busy: boolean; act: Act }) {
+/** The order the documents have in the merged PDF. */
+function Order({ data, busy, act }: { data: DocumentList; busy: boolean; act: Act }) {
+  const label = (id: string) => LABELS[id] ?? id
   const move = (i: number, by: number) => {
-    const order = [...attachments.order]
+    const order = [...data.order]
     const [id] = order.splice(i, 1)
     order.splice(i + by, 0, id!)
-    void act(async () => void (await core.setAttachments(attachments.name, order)))
+    void act(async () => void (await core.setDocumentOrder(order)))
   }
   return (
     <div className="flex max-w-md flex-col gap-2">
-      <h3 className="text-sm font-medium">Order in the merged PDF, {words(attachments.name)}</h3>
+      <h2 className="text-sm font-medium">Order in the merged PDF, {words(data.merged.name)}</h2>
       <ol className="flex flex-col divide-y rounded-lg border">
-        {attachments.order.map((id, i) => (
+        {data.order.map((id, i) => (
           <li key={id} className="flex items-center gap-2 py-1 pr-1 pl-3 text-sm">
-            <span className="mr-auto">{id}</span>
+            <span className="mr-auto">{label(id)}</span>
             <Button size="icon-sm" variant="ghost" aria-label={`Move ${id} up`} disabled={busy || i === 0} onClick={() => move(i, -1)}>
               <ArrowUpIcon />
             </Button>
-            <Button size="icon-sm" variant="ghost" aria-label={`Move ${id} down`} disabled={busy || i === attachments.order.length - 1} onClick={() => move(i, 1)}>
+            <Button size="icon-sm" variant="ghost" aria-label={`Move ${id} down`} disabled={busy || i === data.order.length - 1} onClick={() => move(i, 1)}>
               <ArrowDownIcon />
             </Button>
           </li>

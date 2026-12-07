@@ -1,19 +1,19 @@
-// The user's documents in the core: the upload rules and the PDFs they name, imported once from
-// the user data directory, changed only by the user, kept as versions and exported back. Owns
-// their tables and the copy of the newest versions that preflight and staging read; the files
-// the user keeps are written only by an export.
+// The user's documents in the core: the PDFs they upload, kept as versions, and the settings of
+// each: what the employer sees it as, who gets it and the order of the merged PDF. Changed only by
+// the user. Owns their tables and the copy of the newest versions that staging reads; no file in
+// the user data directory is read or written except by an explicit import or export.
 
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { parse, stringify } from "yaml";
 import { z } from "zod";
 
-import { dataPaths, type DataPaths } from "../config/data-dir.ts";
-import { DocumentsError, parseDocuments, type DocumentsConfig, type PerLanguage } from "../documents/config.ts";
+import { type DocumentsConfig } from "../documents/config.ts";
+import { DocumentsError } from "../documents/config.ts";
 import { readablePdf } from "../documents/stage-files.ts";
 import { errorMessage } from "../util/error.ts";
+import { completeOrder, defaultSettings, fileSettingShape, parseSettings, ROLE_TYPES, toRules, type DocumentSettings } from "./document-settings.ts";
 import { appendEvent } from "./events.ts";
 import { Refusal } from "./refusal.ts";
 import type { Change } from "./runs.ts";
@@ -23,47 +23,50 @@ const MOST_MB = 10;
 const MOST_BYTES = MOST_MB * 1024 * 1024;
 /** Where the newest versions are laid out for what reads files; inside the user data directory. */
 const VIEW = ".approved-documents";
-
-type Env = Record<string, string | undefined>;
+/** What an export writes beside the PDFs, and an import reads. */
+const SIDECAR = "documents.json";
 
 export const perLanguageShape = z.union([z.string(), z.strictObject({ en: z.string().optional(), de: z.string().optional() })]);
-
-export const ruleShape = z.strictObject({
-  id: z.string(),
-  /** documents: an uploaded document. application: built for each job. */
-  from: z.enum(["documents", "application"]),
-  file: perLanguageShape,
-  name: perLanguageShape,
-  roleTypes: z.array(z.string()).nullable(),
-  coverLetter: z.boolean(),
-});
 
 const versionShape = z.strictObject({ version: z.number().int(), at: z.string(), who: z.string(), bytes: z.number().int(), pages: z.number().int() });
 
 export const documentListShape = z.strictObject({
-  imported: z.boolean(),
-  rules: z.array(ruleShape),
-  attachments: z.strictObject({ name: perLanguageShape, order: z.array(z.string()) }).nullable(),
-  files: z.array(versionShape.extend({ file: z.string(), versions: z.array(versionShape) })),
-  /** Rules naming a document that has not been uploaded. */
-  missing: z.array(z.strictObject({ rule: z.string(), file: z.string() })),
+  /** The CV and the cover letter built for each job, and the merged PDF, by the name the employer sees. */
+  cv: z.strictObject({ name: perLanguageShape }),
+  letter: z.strictObject({ name: perLanguageShape }),
+  merged: z.strictObject({ name: perLanguageShape }),
+  /** The user's own PDFs, in the order the merged PDF holds them (the built ones sit among them in `order`). */
+  files: z.array(fileSettingShape.extend({ ...versionShape.shape, versions: z.array(versionShape) })),
+  /** "cv", "letter" and the file names, in the order the merged PDF holds them. */
+  order: z.array(z.string()),
 });
-
-/** The documents.yml document, as kept. */
-type Config = {
-  documents: { id: string; from?: "documents" | "application"; file: PerLanguage; name: PerLanguage; when?: { role_types?: string[]; cover_letter?: true } }[];
-  anlagen: { name: PerLanguage; order?: string[] };
-};
 
 type FileRow = { file: string; version: number; sha: string; bytes: number; pages: number; who: string; at: string };
 
-const files = (dataDir: string, env: Env): DataPaths => dataPaths({ ...env, AUTOPILOT_DATA: resolve(dataDir), AUTOPILOT_RESUMES: "" });
-
 const shaOf = (content: Uint8Array): string => createHash("sha256").update(content).digest("hex");
 
-function keptConfig(db: DatabaseSync): Config | null {
-  const row = db.prepare("SELECT config FROM core_document_rules ORDER BY version DESC LIMIT 1").get() as { config: string } | undefined;
-  return row ? (JSON.parse(row.config) as Config) : null;
+/** The newest settings the user kept; null while they changed none. */
+function keptSettings(db: DatabaseSync): DocumentSettings | null {
+  const row = db.prepare("SELECT settings FROM core_document_settings ORDER BY version DESC LIMIT 1").get() as { settings: string } | undefined;
+  return row ? (JSON.parse(row.settings) as DocumentSettings) : null;
+}
+
+/** The settings as they stand: the newest kept, else the plain defaults. */
+export const settingsOf = (db: DatabaseSync): DocumentSettings => keptSettings(db) ?? defaultSettings();
+
+/** The rules staging reads, derived from the settings. */
+export const rulesOf = (db: DatabaseSync): DocumentsConfig => toRules(settingsOf(db));
+
+function keepSettings(c: Change, settings: DocumentSettings, what: string): void {
+  let valid: DocumentSettings;
+  try {
+    valid = parseSettings(settings);
+  } catch (error) {
+    throw new Refusal(`The settings would not be valid: ${errorMessage(error)}`);
+  }
+  const version = Number((c.db.prepare("SELECT COALESCE(MAX(version), 0) AS n FROM core_document_settings").get() as { n: number }).n) + 1;
+  c.db.prepare("INSERT INTO core_document_settings (version, settings, who, note, at) VALUES (?, ?, ?, ?, ?)").run(version, JSON.stringify(valid), c.who, what, c.at);
+  appendEvent(c.db, { subject: { kind: "document", id: "settings" }, kind: "document_settings_changed", who: c.who, reason: c.reason, change: { from: version === 1 ? null : `version ${version - 1}`, to: what }, at: c.at });
 }
 
 /** Every version of every uploaded document, without its bytes, the newest of each name first. */
@@ -75,17 +78,11 @@ const newest = (db: DatabaseSync): FileRow[] => fileRows(db).filter((r, i, all) 
 const contentOf = (db: DatabaseSync, file: string, version: number): Buffer =>
   Buffer.from((db.prepare("SELECT content FROM core_documents WHERE file = ? AND version = ?").get(file, version) as { content: Uint8Array }).content);
 
-/** The files a rule takes from the uploaded documents, one per language variant. */
-const namedBy = (rule: { from: "documents" | "application"; file: PerLanguage }): string[] =>
-  rule.from === "application" ? [] : typeof rule.file === "string" ? [rule.file] : Object.values(rule.file).filter((f): f is string => typeof f === "string");
-
-function parsed(config: Config): DocumentsConfig {
-  try {
-    return parseDocuments(config, (problem) => new DocumentsError(problem));
-  } catch (error) {
-    throw new Refusal(`The rules would not be valid: ${errorMessage(error)}`);
-  }
-}
+/** The files the user has, which are those the settings list. */
+const listed = (db: DatabaseSync): FileRow[] => {
+  const names = new Set(settingsOf(db).files.map((f) => f.file));
+  return newest(db).filter((r) => names.has(r.file));
+};
 
 function checkName(file: string): void {
   const parts = file.split("/");
@@ -122,86 +119,94 @@ export async function pagesOf(file: string, content: Buffer): Promise<number> {
   }
 }
 
-/** Keeps a document as its next version; refused when the newest version holds the same bytes. */
+/** Keeps a document as its next version, and lists it in the settings when it is not there yet; refused when the newest version holds the same bytes. */
 export function addDocument(c: Change, file: string, content: Buffer, pages: number, note: string): { file: string; version: number; pages: number; bytes: number } {
   const now = newest(c.db).find((r) => r.file === file);
   const sha = shaOf(content);
-  if (now?.sha === sha) throw new Refusal(`${file} already holds exactly this.`);
-  const version = (now?.version ?? 0) + 1;
-  c.db.prepare("INSERT INTO core_documents (file, version, sha, bytes, pages, content, who, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(file, version, sha, content.length, pages, content, c.who, c.at);
-  appendEvent(c.db, { subject: { kind: "document", id: file }, kind: "document_kept", who: c.who, reason: note || c.reason, change: { from: now ? `version ${now.version}` : null, to: `version ${version}` }, at: c.at });
-  return { file, version, pages, bytes: content.length };
-}
-
-function keepConfig(c: Change, config: Config, what: string): void {
-  const version = Number((c.db.prepare("SELECT COALESCE(MAX(version), 0) AS n FROM core_document_rules").get() as { n: number }).n) + 1;
-  c.db.prepare("INSERT INTO core_document_rules (version, config, who, note, at) VALUES (?, ?, ?, ?, ?)").run(version, JSON.stringify(config), c.who, what, c.at);
-  appendEvent(c.db, { subject: { kind: "document", id: "rules" }, kind: "rules_changed", who: c.who, reason: c.reason, change: { from: version === 1 ? null : `version ${version - 1}`, to: what }, at: c.at });
-}
-
-export type Imported = { config: Config; found: { file: string; content: Buffer; pages: number }[]; skipped: { file: string; why: string }[] };
-
-/** Reads documents.yml and the documents it names, without keeping anything; refused when the config cannot be read. */
-export async function readForImport(dataDir: string, env: Env): Promise<Imported> {
-  const paths = files(dataDir, env);
-  let config: Config;
-  let rules: DocumentsConfig;
-  try {
-    config = parse(readFileSync(paths.documentsConfigPath, "utf8")) as Config;
-    rules = parseDocuments(config, (problem) => new DocumentsError(problem));
-  } catch (error) {
-    throw new Refusal(`The documents config ${paths.documentsConfigPath} cannot be imported: ${errorMessage(error)}`);
+  const settings = settingsOf(c.db);
+  const known = settings.files.some((f) => f.file === file);
+  if (now?.sha === sha && known) throw new Refusal(`${file} already holds exactly this.`);
+  let version = now?.version ?? 0;
+  if (now?.sha !== sha) {
+    version += 1;
+    c.db.prepare("INSERT INTO core_documents (file, version, sha, bytes, pages, content, who, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(file, version, sha, content.length, pages, content, c.who, c.at);
+    appendEvent(c.db, { subject: { kind: "document", id: file }, kind: "document_kept", who: c.who, reason: note || c.reason, change: { from: now ? `version ${now.version}` : null, to: `version ${version}` }, at: c.at });
   }
-  const found: Imported["found"] = [];
-  const skipped: Imported["skipped"] = [];
-  for (const file of new Set(rules.documents.flatMap(namedBy))) {
-    const path = join(paths.documentsDir, file);
-    try {
-      if (relative(paths.documentsDir, path).startsWith("..")) throw new Refusal(`${file} is outside the documents folder.`);
-      if (!existsSync(path)) throw new Refusal(`${file} is not in the documents folder.`);
-      const { content } = incoming({ file, path: resolve(path) });
-      found.push({ file, content, pages: await pagesOf(file, content) });
-    } catch (error) {
-      if (!(error instanceof Refusal)) throw error;
-      skipped.push({ file, why: error.message });
-    }
-  }
-  return { config, found, skipped };
+  if (!known) keepSettings(c, { ...settings, files: [...settings.files, { file, name: file, language: null, roleTypes: null }], order: [...settings.order, file] }, `listed ${file}`);
+  return { file, version, pages: now?.sha === sha ? now.pages : pages, bytes: content.length };
 }
 
-const ONCE = "The documents config was imported already. Change documents and rules here.";
-
-export function checkNotImported(db: DatabaseSync): void {
-  if (keptConfig(db)) throw new Refusal(ONCE);
-}
-
-/** Keeps what `readForImport` found; refused when something was imported meanwhile. */
-export function importDocuments(c: Change, read: Imported): { added: string[]; skipped: Imported["skipped"] } {
-  checkNotImported(c.db);
-  keepConfig(c, read.config, "imported documents.yml");
-  const kept = new Map(newest(c.db).map((r) => [r.file, r.sha]));
-  const added: string[] = [];
-  for (const { file, content, pages } of read.found) {
-    if (kept.get(file) === shaOf(content)) continue;
-    addDocument(c, file, content, pages, "imported from the documents folder");
-    added.push(file);
-  }
-  return { added, skipped: read.skipped };
-}
-
+/** What the user's documents are: the settings, and each file with every version. */
 export function listDocuments(db: DatabaseSync): z.infer<typeof documentListShape> {
-  const config = keptConfig(db);
-  const rules = config ? parsed(config) : null;
+  const settings = settingsOf(db);
   const rows = fileRows(db);
-  const list = newest(db).map(({ sha: _sha, ...r }) => ({ ...r, versions: rows.filter((v) => v.file === r.file).map(({ version, at, who, bytes, pages }) => ({ version, at, who, bytes, pages })) }));
-  const has = new Set(list.map((f) => f.file));
-  return {
-    imported: config !== null,
-    rules: rules?.documents ?? [],
-    attachments: rules ? { name: rules.anlagenName, order: rules.order } : null,
-    files: list,
-    missing: (rules?.documents ?? []).flatMap((r) => namedBy(r).filter((f) => !has.has(f)).map((file) => ({ rule: r.id, file }))),
-  };
+  const kept = new Map(newest(db).map((r) => [r.file, r]));
+  const order = completeOrder(settings);
+  const files = settings.files
+    .filter((f) => kept.has(f.file))
+    .sort((a, b) => order.indexOf(a.file) - order.indexOf(b.file))
+    .map((f) => {
+      const { sha: _sha, file: _file, ...now } = kept.get(f.file) as FileRow;
+      return { ...f, ...now, versions: rows.filter((v) => v.file === f.file).map(({ version, at, who, bytes, pages }) => ({ version, at, who, bytes, pages })) };
+    });
+  return { cv: settings.cv, letter: settings.letter, merged: settings.merged, files, order };
+}
+
+const own = (settings: DocumentSettings, file: string) => {
+  const found = settings.files.find((f) => f.file === file);
+  if (!found) throw new Refusal(`No document of yours is called ${file}.`);
+  return found;
+};
+
+export type SetDocument = { file: string; name?: string | undefined; language?: "en" | "de" | "any" | undefined; role_types?: string[] | undefined };
+
+/** Changes what the employer sees a file as, the language and the role types that get it; only what is given changes. */
+export function setDocument(c: Change, input: SetDocument): void {
+  const settings = settingsOf(c.db);
+  const was = own(settings, input.file);
+  if (input.role_types) for (const type of input.role_types) if (!ROLE_TYPES.includes(type)) throw new Refusal(`${type} is not a role type: ${ROLE_TYPES.join(", ")}.`);
+  const next = {
+    ...was,
+    ...(input.name !== undefined ? { name: input.name } : {}),
+    ...(input.language !== undefined ? { language: input.language === "any" ? null : input.language } : {}),
+    ...(input.role_types !== undefined ? { roleTypes: input.role_types.length === 0 || ROLE_TYPES.every((r) => input.role_types?.includes(r)) ? null : input.role_types } : {}),
+  } as typeof was;
+  keepSettings(c, { ...settings, files: settings.files.map((f) => (f.file === input.file ? next : f)) }, `changed ${input.file}`);
+}
+
+export type SetBuilt = { cv?: z.infer<typeof perLanguageShape> | undefined; letter?: z.infer<typeof perLanguageShape> | undefined; merged?: z.infer<typeof perLanguageShape> | undefined };
+
+/** Changes the names the employer sees the built CV, the built cover letter and the merged PDF as. */
+export function setBuilt(c: Change, input: SetBuilt): void {
+  const settings = settingsOf(c.db);
+  keepSettings(
+    c,
+    {
+      ...settings,
+      ...(input.cv !== undefined ? { cv: { name: input.cv } } : {}),
+      ...(input.letter !== undefined ? { letter: { name: input.letter } } : {}),
+      ...(input.merged !== undefined ? { merged: { name: input.merged } } : {}),
+    } as DocumentSettings,
+    "changed the names of the CV, the letter and the merged PDF",
+  );
+}
+
+/** Sets the order the merged PDF holds the documents in; every document must be named once. */
+export function setOrder(c: Change, order: string[]): void {
+  const settings = settingsOf(c.db);
+  const all = completeOrder({ files: settings.files, order: [] });
+  const unknown = order.filter((o) => !all.includes(o));
+  if (unknown.length > 0) throw new Refusal(`The order names ${unknown.join(", ")}, which are not documents. They are: ${all.join(", ")}.`);
+  const missing = all.filter((o) => !order.includes(o));
+  if (missing.length > 0 || new Set(order).size !== order.length) throw new Refusal(`Name every document once. They are: ${all.join(", ")}.`);
+  keepSettings(c, { ...settings, order }, "changed the order of the merged PDF");
+}
+
+/** Stops sending a file: it leaves the list and every application; its versions stay in the history. */
+export function removeDocument(c: Change, file: string): void {
+  const settings = settingsOf(c.db);
+  own(settings, file);
+  keepSettings(c, { ...settings, files: settings.files.filter((f) => f.file !== file), order: settings.order.filter((o) => o !== file) }, `removed ${file}`);
 }
 
 /** One version of a document, by default the newest; refused when there is none. */
@@ -221,65 +226,65 @@ export function restoreDocument(c: Change, file: string, version: number): { fil
   return addDocument(c, file, contentOf(c.db, file, version), old.pages, `restored version ${version}`);
 }
 
-/**
- * The rules as they stand, for a change. Without an import, a user data directory that has no
- * documents.yml starts empty; one that has is imported first, or its rules would be lost.
- */
-function editable(db: DatabaseSync, dataDir: string, env: Env): Config {
-  const config = keptConfig(db);
-  if (config) return config;
-  const path = files(dataDir, env).documentsConfigPath;
-  if (existsSync(path)) throw new Refusal(`Import ${path} first, so its rules are kept.`);
-  return { documents: [], anlagen: { name: "Attachments.pdf" } };
+
+/** Whether anything of the user's documents is kept: a file or a change of the settings. */
+export function hasDocuments(db: DatabaseSync): boolean {
+  return keptSettings(db) !== null || newest(db).length > 0;
 }
 
-export type RuleInput = { id: string; from?: "documents" | "application" | undefined; file: PerLanguage; name: PerLanguage; role_types?: string[] | undefined; cover_letter?: boolean | undefined };
+export type Seed = { settings: DocumentSettings | null; found: { file: string; content: Buffer; pages: number }[]; skipped: { file: string; why: string }[] };
 
-/** Adds an upload rule, or replaces the one of the same id; refused when the rules would not be valid. */
-export function setRule(c: Change, dataDir: string, env: Env, input: RuleInput): void {
-  const config = editable(c.db, dataDir, env);
-  const from = input.from ?? "documents";
-  const rule: Config["documents"][number] = { id: input.id, from, file: input.file, name: input.name, when: { ...(input.role_types?.length ? { role_types: input.role_types } : {}), ...(input.cover_letter ? { cover_letter: true as const } : {}) } };
-  for (const file of namedBy({ from, file: input.file })) checkName(file);
-  const known = config.documents.some((r) => r.id === input.id);
-  const order = config.anlagen.order ?? config.documents.map((r) => r.id);
-  const next: Config = {
-    documents: known ? config.documents.map((r) => (r.id === input.id ? rule : r)) : [...config.documents, rule],
-    anlagen: { ...config.anlagen, order: known ? order : [...order, input.id] },
-  };
-  parsed(next);
-  keepConfig(c, next, `${known ? "changed" : "added"} rule ${input.id}`);
+/** Reads a folder of PDFs, and the settings an export wrote beside them, without keeping anything. */
+export async function readForSeed(folder: string): Promise<Seed> {
+  if (!isAbsolute(folder)) throw new Refusal(`Give the folder as an absolute path, not ${folder}.`);
+  if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new Refusal(`There is no folder at ${folder}.`);
+  let settings: DocumentSettings | null = null;
+  const sidecar = join(folder, SIDECAR);
+  if (existsSync(sidecar)) {
+    try {
+      settings = parseSettings(JSON.parse(readFileSync(sidecar, "utf8")));
+    } catch (error) {
+      throw new Refusal(`${sidecar} cannot be used: ${errorMessage(error)}`);
+    }
+  }
+  const found: Seed["found"] = [];
+  const skipped: Seed["skipped"] = [];
+  for (const entry of readdirSync(folder, { withFileTypes: true })) {
+    if (!entry.isFile() || !/\.pdf$/i.test(entry.name) || entry.name.startsWith(".")) continue;
+    try {
+      const { content } = incoming({ file: entry.name, path: resolve(join(folder, entry.name)) });
+      found.push({ file: entry.name, content, pages: await pagesOf(entry.name, content) });
+    } catch (error) {
+      if (!(error instanceof Refusal)) throw error;
+      skipped.push({ file: entry.name, why: error.message });
+    }
+  }
+  return { settings, found, skipped };
 }
 
-export function removeRule(c: Change, dataDir: string, env: Env, id: string): void {
-  const config = editable(c.db, dataDir, env);
-  if (!config.documents.some((r) => r.id === id)) throw new Refusal(`No rule is called ${id}.`);
-  const next: Config = {
-    documents: config.documents.filter((r) => r.id !== id),
-    anlagen: { ...config.anlagen, ...(config.anlagen.order ? { order: config.anlagen.order.filter((o) => o !== id) } : {}) },
-  };
-  parsed(next);
-  keepConfig(c, next, `removed rule ${id}`);
+/** Keeps what `readForSeed` found; refused when the database holds documents already, since a seed fills an empty one. */
+export function seedDocuments(c: Change, read: Seed): { added: string[]; skipped: Seed["skipped"] } {
+  if (hasDocuments(c.db)) throw new Refusal("Documents are kept already. An import fills an empty database; change them on the Documents page.");
+  const added: string[] = [];
+  for (const { file, content, pages } of read.found) {
+    addDocument(c, file, content, pages, "imported from a folder");
+    added.push(file);
+  }
+  if (read.settings) {
+    const have = new Set(added);
+    const settings = { ...read.settings, files: read.settings.files.filter((f) => have.has(f.file)) };
+    keepSettings(c, { ...settings, order: read.settings.order.filter((o) => ["cv", "letter", ...have].includes(o)) }, "imported from a folder");
+  }
+  return { added, skipped: read.skipped };
 }
 
-/** Sets the upload name of the merged PDF and the order its documents go in. */
-export function setAttachments(c: Change, dataDir: string, env: Env, name: PerLanguage, order: string[]): void {
-  const config = editable(c.db, dataDir, env);
-  const next: Config = { ...config, anlagen: { name, order } };
-  parsed(next);
-  keepConfig(c, next, "changed the merged PDF");
-}
-
-/** Writes the rules and the newest documents into a folder, by default over the user's own; a file it replaces is kept beside it. */
-export function exportDocuments(c: Change, dataDir: string, env: Env, folder: string | undefined): { folder: string; written: string[]; backups: string[] } {
+/** Writes the PDFs and their settings into a folder; a file it replaces is kept beside it. */
+export function exportDocuments(c: Change, dataDir: string, folder: string | undefined): { folder: string; written: string[]; backups: string[] } {
   if (folder !== undefined && !isAbsolute(folder)) throw new Refusal(`Give the folder as an absolute path, not ${folder}.`);
-  const config = keptConfig(c.db);
-  if (!config) throw new Refusal("Nothing has been imported yet, so there is nothing to export.");
-  const paths = files(dataDir, env);
-  const documentsDir = folder === undefined ? paths.documentsDir : join(folder, "documents");
+  const into = folder ?? join(dataDir, "backup", "documents");
   const wanted: { label: string; target: string; content: Buffer }[] = [
-    { label: "documents.yml", target: folder === undefined ? paths.documentsConfigPath : join(folder, "documents.yml"), content: Buffer.from(stringify(config)) },
-    ...newest(c.db).map((r) => ({ label: `documents/${r.file}`, target: join(documentsDir, r.file), content: contentOf(c.db, r.file, r.version) })),
+    { label: SIDECAR, target: join(into, SIDECAR), content: Buffer.from(`${JSON.stringify(settingsOf(c.db), null, 2)}\n`) },
+    ...listed(c.db).map((r) => ({ label: r.file, target: join(into, r.file), content: contentOf(c.db, r.file, r.version) })),
   ];
   const written: string[] = [];
   const backups: string[] = [];
@@ -295,7 +300,6 @@ export function exportDocuments(c: Change, dataDir: string, env: Env, folder: st
     writeFileSync(target, content);
     written.push(label);
   }
-  const into = folder ?? paths.dataDir;
   appendEvent(c.db, { subject: { kind: "document", id: "export" }, kind: "documents_exported", who: c.who, reason: c.reason, change: { from: null, to: `${written.length} files into ${into}` }, at: c.at });
   return { folder: into, written, backups };
 }
@@ -310,31 +314,25 @@ function put(path: string, content: Buffer): void {
 }
 
 /**
- * Where preflight and staging read the rules and documents once they are kept: a copy of the
- * newest versions. Null before that. Read on its own connection, which may be asked inside a
- * transaction.
+ * What staging reads: the rules the settings make and a copy of the newest documents on disk.
+ * Read on its own connection, which may be asked inside a transaction. Null before a database exists.
  */
-export function keptDocumentPaths(dataDir: string): Pick<DataPaths, "documentsConfigPath" | "documentsDir"> | null {
+export function keptDocuments(dataDir: string): { documentsDir: string; rules: DocumentsConfig } | null {
   const database = join(dataDir, "otium.db");
   if (!existsSync(database)) return null;
   const db = new DatabaseSync(database, { readOnly: true });
   try {
     db.exec("PRAGMA busy_timeout = 10000;");
-    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'core_document_rules'").get()) return null;
-    const config = keptConfig(db);
-    if (!config) return null;
-    const view = join(dataDir, VIEW);
-    const documentsDir = join(view, "documents");
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'core_document_settings'").get()) return null;
+    const documentsDir = join(dataDir, VIEW, "documents");
     mkdirSync(documentsDir, { recursive: true, mode: 0o700 });
-    const rows = newest(db);
+    const rows = listed(db);
     for (const r of rows) put(join(documentsDir, r.file), contentOf(db, r.file, r.version));
-    const own = new Set(rows.map((r) => r.file));
+    const wanted = new Set(rows.map((r) => r.file));
     for (const entry of readdirSync(documentsDir, { recursive: true, withFileTypes: true })) {
-      if (entry.isFile() && !own.has(relative(documentsDir, join(entry.parentPath, entry.name)))) rmSync(join(entry.parentPath, entry.name), { force: true });
+      if (entry.isFile() && !wanted.has(relative(documentsDir, join(entry.parentPath, entry.name)))) rmSync(join(entry.parentPath, entry.name), { force: true });
     }
-    const documentsConfigPath = join(view, "documents.yml");
-    put(documentsConfigPath, Buffer.from(stringify(config)));
-    return { documentsConfigPath, documentsDir };
+    return { documentsDir, rules: rulesOf(db) };
   } finally {
     db.close();
   }

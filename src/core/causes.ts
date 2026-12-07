@@ -4,13 +4,11 @@
 
 import { userPaths } from "./facts.ts";
 import { Settings } from "../settings/store.ts";
-import { curatedDocuments } from "./preflight/curated-documents.ts";
-import { documentsConfig } from "./preflight/documents-config.ts";
 import type { Check, CheckContext } from "./preflight/check.ts";
 import { environmentOf, type PreflightPlaces } from "./preflight/preflight.ts";
 import { profile } from "./preflight/profile.ts";
 
-const CAUSES: readonly Check[] = [documentsConfig, curatedDocuments, profile];
+const CAUSES: readonly Check[] = [profile];
 
 const WAITING = "waiting for: ";
 

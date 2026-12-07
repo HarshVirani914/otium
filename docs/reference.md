@@ -634,17 +634,11 @@ Skipping a queued job in the morning review sets its tracker row to `Skipped` th
 ### Document staging
 
 `stage_documents` prepares a released job's uploads (also while it is `applying` or
-`needs-you`, for a refill). `documents.yml` (`AUTOPILOT_DOCUMENTS_CONFIG`)
-lists each document with its file, its upload name, and when it goes: the CV and cover
-letter come from the job's application folder (the letter only when the job takes one),
-the rest are curated copies in `documents/` (`AUTOPILOT_DOCUMENTS`):
-the transcript, the enrollment certificate for Werkstudent and internship roles, the
-dean's list certificate and the TechStaunch experience letter. The Oracle and Anthropic
-certificates are not listed, since they are on the CV. Each curated document is one
-file (bilingual or English only), sent whatever the posting's language; the upload names
-follow the job's CV language, which follows the posting. (`documents.yml` also takes a
-file per language, `{ en: …, de: … }`; when the job's language has none, the first one
-listed is used.)
+`needs-you`, for a refill). The user's document settings say what goes: the CV and cover
+letter come from the job's application folder (the letter only when the job takes one), and
+each PDF the user uploaded goes under the name set for it, to every application or only to
+those of one language or of some role types. The upload names of the CV, the letter and the merged PDF
+may differ per language and follow the job's CV language, which follows the posting.
 
 The documents are copied under their upload names into `{AUTOPILOT_STAGING}/{job id}/`
 (default `runs/staging`), with `staging.json` recording what was staged. A path that leaves
@@ -1466,14 +1460,15 @@ comes to need you and a submitted application are said above the prompt.
 | `save_fact` (yours only) | `path`, `content`, `based_on`, `note` | Approves a new text as the next version |
 | `restore_fact` (yours only) | `path`, `version` | Approves an earlier version's text again |
 | `export_facts` (yours only) | `folder` | Writes the approved versions into a folder, by default over your files |
-| `list_documents` | none | The upload rules, the kept documents with every version, and the rules whose document is missing |
-| `import_documents` (yours only) | none | Takes in `documents.yml` and the PDFs it names, once |
+| `list_documents` | none | The settings of the documents (the names the employer sees, the order of the merged PDF) and every kept PDF with every version |
+| `import_documents` (yours only) | `folder` | Seeds an empty database from a folder of PDFs and the `documents.json` an export wrote beside them; refused once documents are kept |
 | `upload_document` (yours only) | `file`, `content`, `path` | Keeps a PDF as the next version: its content as base64, or a path on this computer |
 | `get_document`, `restore_document` (yours only) | `file`, `version` | Opens one version, or takes an earlier one into use again |
-| `set_document_rule` (yours only) | `id`, `from`, `file`, `name`, `role_types`, `cover_letter` | Adds or replaces an upload rule |
-| `remove_document_rule` (yours only) | `id` | Removes a rule; the document is kept |
-| `set_attachments` (yours only) | `name`, `order` | Sets the name and order of the merged PDF |
-| `export_documents` (yours only) | `folder` | Writes `documents.yml` and the newest documents into a folder, by default over your files |
+| `set_document` (yours only) | `file`, `name`, `language`, `role_types` | Changes the name the employer sees for one PDF, the language and the role types that get it |
+| `set_built_names` (yours only) | `cv`, `letter`, `merged` | Changes the names of the built CV, the built cover letter and the merged PDF |
+| `set_document_order` (yours only) | `order` | Orders the documents in the merged PDF |
+| `remove_document` (yours only) | `file` | Stops sending a PDF; its versions are kept |
+| `export_documents` (yours only) | `folder` | Writes the kept PDFs and a `documents.json` into a folder, by default `backup/documents` in the data folder, to seed another database from |
 | `install_plugin` (yours only) | `harness` | Installs Otium's plugin into `claude`, `codex` or `opencode`, see Plugins |
 | `remove_plugin` (yours only) | `harness` | Takes that plugin out again |
 | `list_harnesses` (yours only) | none | Claude Code, Codex, OpenCode and Hermes: found on this Mac, plugin installed, last command from events, own browser tools |
@@ -1567,8 +1562,6 @@ what is wrong and what to do.
 
 | Check | Passes when |
 |---|---|
-| `documents config` | `documents.yml` (`AUTOPILOT_DOCUMENTS_CONFIG`) is read and valid |
-| `curated documents` | every file its `from: documents` rules name, in every language, is in the documents folder |
 | `profile` | the profile has its logistics and skills |
 | `tracker` | the tracker opens |
 | `model` | `model.api` and `model.models` are set; the endpoint is not called |
@@ -1785,18 +1778,20 @@ changes nothing until you import again; the page marks it as differing.
 
 ### Documents
 
-`import_documents` takes `documents.yml` and every PDF its rules name from the documents folder
-into `otium.db`, once; a named file that is missing or cannot be used is listed. From then on the
-preflight and staging read the kept rules and the newest version of each document,
-copied into `.approved-documents/` in the user data directory, and editing the files by hand
-changes nothing there.
+The database is the only place the documents live. Upload them on the **Documents** page, then
+set, for each PDF, the name the employer sees, the language of the applications that get it and
+the role types that get it; also the names of the CV, the cover letter and the merged PDF, and the
+order of the merged PDF. Only a PDF of at most 10 MB that can be merged is taken. A replaced
+document keeps its earlier versions, each of which can be opened and taken into use again, and a
+removed one stops being sent but keeps its history. No file of the user data directory is read
+for the documents, and no rule has to be written: a user who uploads a PDF sends it to every
+application, and the CV and cover letter are built for each job under plain names.
 
-Upload and assign them on the **Documents** page. Only a PDF of at most 10 MB that can be merged
-is taken. A replaced document keeps its earlier versions, each of which can be opened and taken
-into use again. Preflight names every rule whose document is missing, and no run starts until
-each has one. Without a `documents.yml`, rules can be made without an import. Only you change
-documents and rules; `export_documents` writes them back, keeping a copy of every file it
-replaces.
+`export_documents` writes the PDFs and a `documents.json` into a folder, and `import_documents`
+reads such a folder into an empty database, to move to another computer or to start from files;
+nothing is read from it afterwards. A database that kept upload rules before settings existed
+carries them over once: each rule becomes settings, a rule with a file per language becomes one
+file for each language, and every PDF already uploaded stays listed.
 
 ### Plugins
 
