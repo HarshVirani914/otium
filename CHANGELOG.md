@@ -6,6 +6,11 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-07
+
+The first tagged release since 0.5.0: it also brings what 0.6.0, 0.6.1 and 0.7.0 below list. After updating,
+restart Otium. Your documents, rules and an `answers.yml` are carried into the database.
+
 ### Removed
 
 - **The first pipeline.** The core is now the only pipeline: its commands are `otium <command>`, agents reach it at `/mcp`, and the run skill is `otium-run`. Gone with it: Apply now, Keep going, taking over a browser tab and needs-you screenshots from the dashboard, the run history pages, the Get ready checklist (preflight replaces it), model token usage, closing idle tabs after a run, the limit on parallel model calls, and the growth of the company registry.
@@ -287,7 +292,10 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 - A completed fake CAPTCHA no longer blocks the browser proxy, so an agent can submit once you solved the check.
 - Acceptance: the checker reads every run, the dashboard criterion compares the latest run, a deferred job needs no hand-back.
 
-[Unreleased]: https://github.com/HarshVirani914/otium/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/HarshVirani914/otium/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/HarshVirani914/otium/compare/v0.5.0...v0.8.0
+[0.5.0]: https://github.com/HarshVirani914/otium/compare/v0.4.1...v0.5.0
+[0.4.1]: https://github.com/HarshVirani914/otium/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/HarshVirani914/otium/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/HarshVirani914/otium/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/HarshVirani914/otium/compare/v0.2.0...v0.3.0

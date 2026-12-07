@@ -88,6 +88,7 @@ const USER_REFUSALS: [command: string, input: Record<string, unknown>][] = [
   ["list_harnesses", { verbose: true }],
   ["check_harness", { harness: "nobody" }],
   ["get_schedule", { verbose: true }],
+  ["start_agent", { harness: "nobody" }],
   ["set_schedule", { harness: "nobody", days: ["mon"], time: "22:30" }],
   ["remove_schedule", { verbose: true }],
   ["install_plugin", { harness: "nobody" }],
