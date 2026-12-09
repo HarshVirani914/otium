@@ -101,6 +101,9 @@ const USER_REFUSALS: [command: string, input: Record<string, unknown>][] = [
   ["save_fact", { path: "../outside.yml", content: "id: x", based_on: 0 }],
   ["restore_fact", { path: "stories/nobody.yml", version: 1 }],
   ["export_facts", { folder: "relative" }],
+  ["archive_applications", { job_ids: ["job-99"] }],
+  ["restore_applications", { job_ids: [] }],
+  ["delete_applications", { job_ids: ["job-99"] }],
 ];
 const FOR_USERS = new Set(USER_REFUSALS.map(([command]) => command));
 

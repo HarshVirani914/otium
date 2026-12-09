@@ -1,8 +1,8 @@
 // The application folders under applications/ on disk: where one may be touched, moving it
-// to applications/_archive/, deleting it. Pure filesystem; the entries are the ledger's business.
+// to applications/_archive/ and back, deleting it. Pure filesystem; the entries are the ledger's business.
 
 import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
-import { basename, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 export interface FolderFailure {
   folder: string;
@@ -28,6 +28,19 @@ export function archiveFolder(dataDir: string, folder: string): string | null {
   const archiveDir = join(dataDir, "applications", "_archive");
   mkdirSync(archiveDir, { recursive: true });
   const dest = join(archiveDir, basename(src));
+  if (existsSync(dest)) throw new Error(`${relative(dataDir, dest)} already exists`);
+  renameSync(src, dest);
+  return relative(dataDir, dest);
+}
+
+/**
+ * Moves an archived folder back to applications/ and returns its new path, or null when the folder
+ * is not in the archive or is gone from disk. Throws when a folder of that name is in the way.
+ */
+export function restoreFolder(dataDir: string, folder: string): string | null {
+  const src = resolveApplicationFolder(folder, dataDir);
+  if (!src || !existsSync(src) || dirname(src) !== join(dataDir, "applications", "_archive")) return null;
+  const dest = join(dataDir, "applications", basename(src));
   if (existsSync(dest)) throw new Error(`${relative(dataDir, dest)} already exists`);
   renameSync(src, dest);
   return relative(dataDir, dest);

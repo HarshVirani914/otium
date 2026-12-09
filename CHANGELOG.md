@@ -6,6 +6,15 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ## [Unreleased]
 
+### Added
+
+- **The Applications page can be sorted** by date added (newest first, the default), last status change, company or status. The date orders are grouped by week, each row says when the application was sent, replied to and last changed, and opening one shows its timeline.
+- **Applications can be removed.** Archive one or a selection (reversible: the folder moves to `applications/_archive/`), restore it from the Archived view, or delete it for good there. Otium still remembers the role and does not apply to it again. New commands, for you only: `archive_applications`, `restore_applications`, `delete_applications`.
+
+### Changed
+
+- `list_applications` leaves out archived applications unless it is asked for them (`archived`), and says `appliedAt`, `repliedAt`, `statusAt` and `history` for each.
+
 ## [0.9.2] - 2026-12-09
 
 ### Fixed

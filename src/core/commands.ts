@@ -28,6 +28,7 @@ import { checkFolder, exportTables, writeExport } from "./export.ts";
 import { addDocument, documentListShape, documentOf, exportDocuments, hasDocuments, incoming, listDocuments, pagesOf, perLanguageShape, readForSeed, removeDocument, restoreDocument, seedDocuments, setBuilt, setDocument, setOrder } from "./documents.ts";
 import { exportFacts, factDetailShape, factOf, factShape, importFacts, listFacts, restoreFact, saveFact } from "./facts.ts";
 import { addByHand, applicationShape, applications, APPLICATION_STATUSES, updateApplication, importOldStores, importShape, imports, jobShape, ledgerJob, ledgerJobs, reportShape } from "./ledger.ts";
+import { applicationRemovalCommands } from "./removal-commands.ts";
 import { finishEdit, letterOf, makeEdit, paragraphShape, startEdit, type Edited } from "./letter.ts";
 import { DAYS, readSchedule, removeSchedule, setSchedule, type Schedule } from "./schedule.ts";
 import { HARNESSES, harnessConnects, listHarnesses, skillsStillUsed } from "./harnesses.ts";
@@ -388,12 +389,13 @@ export const COMMANDS: readonly Command[] = [
   reading({
     name: "list_applications",
     title: "Applications",
-    description: "Every application, made by the user or by Otium, with its status, contacts, notes, follow-up date and deadline, and why it is due when it is.",
+    description: "Every application, made by the user or by Otium, with its status, contacts, notes, follow-up date and deadline, when it was sent, answered and last changed, and why it is due when it is. Archived ones only with archived.",
     givenBy: "both",
-    input: z.strictObject({}),
+    input: z.strictObject({ archived: z.boolean().default(false).describe("List the archived applications instead.") }),
     output: z.strictObject({ applications: z.array(applicationShape) }),
-    handle: (db, _input, places, now) => ({ applications: applications(db, remindersFor(places.dataDir, now)) }),
+    handle: (db, input, places, now) => ({ applications: applications(db, remindersFor(places.dataDir, now)).filter((a) => a.archived === input.archived) }),
   }),
+  ...applicationRemovalCommands,
   changing({
     name: "update_application",
     title: "Update an application",

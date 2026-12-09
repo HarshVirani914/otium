@@ -5,7 +5,7 @@
 import { basename } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 
-import { archiveFolder, removeFolder, type FolderFailure } from "./application-folders.ts";
+import { archiveFolder, removeFolder, restoreFolder, type FolderFailure } from "./application-folders.ts";
 import { openCoreDatabase, transaction } from "./db.ts";
 import { addByHand, APPLICATION_STATUSES, findInLedger, keepFiles, keepNotes, keepUrl, ledgerJob, ledgerJobs, setChannel, setStatus, type LedgerJob } from "./ledger.ts";
 import type { Change } from "./runs.ts";
@@ -105,6 +105,22 @@ export function archive(c: Change, dataDir: string, targets: LedgerJob[]): { mov
       const dest = archiveFolder(dataDir, target.folder);
       if (dest) moved.push(dest);
       keepFiles(c, target.id, { folder: dest ?? target.folder, archived: true });
+    } catch (error) {
+      errors.push({ folder: target.folder, message: (error as Error).message });
+    }
+  }
+  return { moved, errors };
+}
+
+/** Moves archived folders back and takes the entries out of the archive; a folder that cannot be moved leaves its entry archived. */
+export function restore(c: Change, dataDir: string, targets: LedgerJob[]): { moved: string[]; errors: FolderFailure[] } {
+  const moved: string[] = [];
+  const errors: FolderFailure[] = [];
+  for (const target of targets.filter((t) => t.archived)) {
+    try {
+      const dest = restoreFolder(dataDir, target.folder);
+      if (dest) moved.push(dest);
+      keepFiles(c, target.id, { folder: dest ?? target.folder, archived: false });
     } catch (error) {
       errors.push({ folder: target.folder, message: (error as Error).message });
     }

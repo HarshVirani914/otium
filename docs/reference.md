@@ -1462,7 +1462,9 @@ comes to need you and a submitted application are said above the prompt.
 | `list_ledger` | `job_id` | Every entry of the ledger and where the import stands; with `job_id`, that entry and its events |
 | `get_board` | none | The newest run as one picture: what each source gave, the jobs at each stage and who is working on which |
 | `list_needs_you` | none | Every job that waits for you, where it stopped and why |
-| `list_applications` | none | Every application with its status, contacts, notes, follow-up date, deadline and why it is due |
+| `list_applications` | `archived` | Every application with its status, contacts, notes, follow-up date, deadline and why it is due, and when it was sent (`appliedAt`), answered (`repliedAt`) and last changed status (`statusAt`, `history`); with `archived`, the archived ones instead |
+| `archive_applications`, `restore_applications` (yours only) | `job_ids`, `reason` | Takes applications off the list and moves their folders to `applications/_archive/`, or brings both back |
+| `delete_applications` (yours only) | `job_ids`, `reason` | Deletes archived applications for good: folder, contacts, notes and dates; the ledger still remembers the role |
 | `update_application` | `job_id`, `status`, `contacts`, `notes`, `follow_up`, `deadline`, `reason` | Records what happened after applying; only what is given changes |
 | `read_replies` | `reason` | Asks the service to read the mailbox for replies now |
 | `list_replies` | none | The replies read, the application each answers, those to place, and when the mailbox was last read |
@@ -1526,7 +1528,7 @@ comes to need you and a submitted application are said above the prompt.
 | `record_submission` | `task_id`, `worker` | Agents only: takes the proof from the confirmation page |
 | `report_task` | `task_id`, `outcome`, `reason`, `worker` | Agents only: closes the task: `done`, `failed` (retrying, see Failures), `needs_you` or `closed` (the posting is gone) |
 
-Every input is optional, except `company` and `role` of `add_application`, `job_id` of `update_application`, `job_id` of the job
+Every input is optional, except `company` and `role` of `add_application`, `job_id` of `update_application`, `job_ids` of the archive, restore and delete commands, `job_id` of the job
 commands, `reason` of `drop_job`, what a fact or document command works on and what a task command works on. A command that changes
 something appends an event for each change to `otium.db`:
 who gave it (`dashboard`, `cli` or `agent:<client name>`), what changed, why and when. The
@@ -1695,7 +1697,16 @@ The dashboard's **Needs you** page lists the jobs that wait for you, each with A
 `Replied`, `Interviewing`, `Offer`, `Rejected`, `Ghosted` or `Withdrawn`, yours and Otium's.
 `update_application` sets a status (all of these but `Submitted`), contacts, notes, a follow-up
 date and a deadline; each thing that changes is an event. The list is
-searched and filtered by status and by who applied. An application is due, and listed under
+searched and filtered by status and by who applied, and sorted by date added (newest first, the
+default), last status change, company or status. Under the two date orders it is grouped by week.
+Each row says when the application was sent, answered and last changed; opening it shows every
+status it has had.
+
+To clear clutter, archive one application or a selection (`archive_applications`). An archived
+application leaves the list, is never due, and its folder moves to `applications/_archive/`.
+Under **Archived** it can be restored (`restore_applications`) or deleted for good
+(`delete_applications`), which removes the folder, contacts, notes and dates and cannot be undone.
+The ledger keeps the role and its events, so no run applies to it again. An application is due, and listed under
 **Due now**, when its follow-up date has come (`follow_up`), when its deadline is within 3 days or
 past (`deadline`), or when it is still `Submitted` or `Applied`, has no follow-up date and
 `pipeline.tracker.follow_up_days` days have passed since it went out (`no_reply`). A rejected,

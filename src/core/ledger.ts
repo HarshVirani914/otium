@@ -331,7 +331,17 @@ const isApplication = (status: TrackerStatus): boolean => (APPLICATION_STATUSES 
 
 /** Why an application asks for the user's attention. */
 export const DUE = ["follow_up", "deadline", "no_reply"] as const;
-export const applicationShape = jobShape.extend({ due: z.array(z.enum(DUE)) });
+export const applicationShape = jobShape.extend({
+  due: z.array(z.enum(DUE)),
+  /** When the application went out. */
+  appliedAt: z.string(),
+  /** When the employer first answered, as far as the statuses tell, or null. */
+  repliedAt: z.string().nullable(),
+  /** When the status last changed; the day it was added when it never did. */
+  statusAt: z.string(),
+  /** Every status it has had, oldest first. */
+  history: z.array(z.strictObject({ at: z.string(), status: z.string() })),
+});
 export type Application = z.infer<typeof applicationShape>;
 
 /** How many days ahead a deadline is already due: late enough to matter, early enough to act. */
@@ -348,27 +358,68 @@ export interface Reminders {
 
 const dayAfter = (day: string, days: number): string => new Date(Date.parse(`${day.slice(0, 10)}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
+/** The statuses that say the employer answered. */
+const ANSWERED: readonly string[] = ["Replied", "Interviewing", "Offer", "Rejected"];
+
 /** When the application went out: the change that made it one, or the day it was added as one. */
 export function appliedAt(db: DatabaseSync, job: LedgerJob): string {
-  const changes = eventsOf(db, { kind: "job", id: job.id }).filter((e) => e.kind === "job_status_changed" && (UNANSWERED as readonly string[]).includes(e.change.to ?? ""));
-  return changes.at(-1)?.at ?? job.addedAt;
+  return timelineOf(db, job).appliedAt;
 }
 
-function dueOf(db: DatabaseSync, job: LedgerJob, { today, followUpDays }: Reminders): Application["due"] {
-  if (OVER.includes(job.status)) return [];
+function timelineOf(db: DatabaseSync, job: LedgerJob): Pick<Application, "appliedAt" | "repliedAt" | "statusAt" | "history"> {
+  const events = eventsOf(db, { kind: "job", id: job.id });
+  const changes = events.filter((e) => e.kind === "job_status_changed");
+  // An entry moved over from the old tracker carries an earlier day than its first event.
+  const first = changes[0]?.change.from ?? job.status;
+  const history = [{ at: job.addedAt, status: first }, ...changes.map((e) => ({ at: e.at, status: e.change.to ?? "" }))];
+  return {
+    appliedAt: history.findLast((h) => (UNANSWERED as readonly string[]).includes(h.status))?.at ?? job.addedAt,
+    repliedAt: history.find((h) => ANSWERED.includes(h.status))?.at ?? null,
+    statusAt: history.at(-1)?.at ?? job.addedAt,
+    history,
+  };
+}
+
+/** Whether the user deleted the entry for good; the ledger keeps it so that no run applies to the role again. */
+export function isDeleted(db: DatabaseSync, id: string): boolean {
+  return eventsOf(db, { kind: "job", id }).some((e) => e.kind === "job_deleted");
+}
+
+/** Records that an entry was deleted for good, and drops what the user kept on it. */
+export function markDeleted(c: Change, id: string): void {
+  setField(c, id, "contacts", "");
+  setField(c, id, "notes", "");
+  setField(c, id, "followUp", null);
+  setField(c, id, "deadline", null);
+  event(c, Number(id.slice(4)), "job_deleted", "archived", "deleted");
+}
+
+/** One application that is not deleted; refused for a role that was never applied to, or one deleted. */
+export function applicationEntry(db: DatabaseSync, id: string): LedgerJob {
+  const job = ledgerJob(db, id);
+  if (!isApplication(job.status)) throw new Refusal(`Job ${id} is not an application: the ledger has it as ${job.status}.`);
+  if (isDeleted(db, id)) throw new Refusal(`Job ${id} was deleted.`);
+  return job;
+}
+
+function dueOf(job: LedgerJob, sentAt: string, { today, followUpDays }: Reminders): Application["due"] {
+  if (job.archived || OVER.includes(job.status)) return [];
   const due: Application["due"] = [];
   if (job.followUp !== null && job.followUp <= today) due.push("follow_up");
   if (job.deadline !== null && job.deadline <= dayAfter(today, DEADLINE_NOTICE_DAYS)) due.push("deadline");
-  if (job.followUp === null && UNANSWERED.includes(job.status) && dayAfter(appliedAt(db, job), followUpDays) <= today) due.push("no_reply");
+  if (job.followUp === null && UNANSWERED.includes(job.status) && dayAfter(sentAt, followUpDays) <= today) due.push("no_reply");
   return due;
 }
 
-/** Every application, the one changed last first, each with why it is due, if it is. */
+/** Every application, archived ones too but none deleted, the one changed last first, each with its timeline and why it is due, if it is. */
 export function applications(db: DatabaseSync, reminders: Reminders): Application[] {
   return ledgerJobs(db)
-    .filter((j) => isApplication(j.status))
+    .filter((j) => isApplication(j.status) && !(j.archived && isDeleted(db, j.id)))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || Number(b.id.slice(4)) - Number(a.id.slice(4)))
-    .map((j) => ({ ...j, due: dueOf(db, j, reminders) }));
+    .map((j) => {
+      const timeline = timelineOf(db, j);
+      return { ...j, ...timeline, due: dueOf(j, timeline.appliedAt, reminders) };
+    });
 }
 
 const FIELDS = { contacts: ["contacts", "job_contacts_changed"], notes: ["notes", "job_notes_changed"], followUp: ["follow_up", "job_follow_up_changed"], deadline: ["deadline", "job_deadline_changed"] } as const;
