@@ -9,7 +9,7 @@ import { archiveFolder, removeFolder, type FolderFailure } from "./application-f
 import { openCoreDatabase, transaction } from "./db.ts";
 import { addByHand, APPLICATION_STATUSES, findInLedger, keepFiles, keepNotes, keepUrl, ledgerJob, ledgerJobs, setChannel, setStatus, type LedgerJob } from "./ledger.ts";
 import type { Change } from "./runs.ts";
-import { CHANNELS, isChannel, isStatus, TRACKER_STATUSES, type Channel, type TrackerStatus } from "./statuses.ts";
+import { CHANNELS, isChannel, isStatus, keyOf, TRACKER_STATUSES, type Channel, type TrackerStatus } from "./statuses.ts";
 import { readTrackerYml } from "./tracker-move.ts";
 
 /** Runs `work` as one change of the user's on their ledger; refused while a tracker.yml waits that cannot be read. */
@@ -64,9 +64,12 @@ export function put(c: Change, entry: Put): LedgerJob {
   const channel = entry.channel as Channel | undefined;
   const role = { company: entry.company, role: entry.role, url: entry.url ?? "" };
   const known = findInLedger(c.db, role);
-  // A near title counts as the same role, so another folder means the user may mean another application.
-  if (known && entry.folder && known.folder && known.folder !== entry.folder) {
-    throw new Error(`the ledger already has this role as ${known.company} — ${known.role} in ${known.folder}; change that one, or name a role that tells them apart`);
+  if (known) {
+    // Only the same role may be changed by an add: a near title or a shared posting address can be another application.
+    const same = known.origins.some((o) => keyOf(o.company, o.role) === keyOf(role.company, role.role));
+    if (!same && !(entry.folder && known.folder === entry.folder)) {
+      throw new Error(`the ledger already has ${known.company} — ${known.role}${known.folder ? ` in ${known.folder}` : ""}, which looks like this role (${known.status}); change that one with \`otium tracker set\`, or name a role that tells them apart`);
+    }
   }
   const id = known?.id ?? addByHand(c, { ...role, status: status ?? "Drafting" }, channel).id;
   if (known) {

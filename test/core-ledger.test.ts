@@ -253,14 +253,16 @@ test("an entry the ledger already holds takes the tracker's status, and keeps bo
   assert.deepEqual([job.id, job.status, job.notes], ["job-1", "Interviewing", "met them at a fair\ncall on Friday"]);
 });
 
-test("two rows for one role become one entry: the row changed last gives status and folder, the other folder is noted", async (t) => {
+test("two rows for one role become one entry with the status of the row changed last; with two folders they stay two", async (t) => {
   const at = bare(t);
   seedTracker(at.data, [
-    { company: "Acme", role: "Machine Learning Intern", status: "Drafting", folder: "applications/Acme_old", changed: "2026-10-02" },
+    { company: "Acme", role: "Machine Learning Intern", status: "Drafting", folder: "applications/Acme_new", changed: "2026-10-02" },
     { company: "Acme", role: "Machine Learning Intern (m/w/d)", status: "Applied", folder: "applications/Acme_new", changed: "2026-10-09" },
+    { company: "Beta", role: "Data Intern", status: "Drafting", folder: "applications/Beta_old", changed: "2026-10-02" },
+    { company: "Beta", role: "Data Intern (m/w/d)", status: "Applied", folder: "applications/Beta_new", changed: "2026-10-09" },
   ]);
   const jobs = (await give(open(t, at), "list_ledger"))["jobs"];
-  assert.deepEqual(jobs.map((j: any) => [j.status, j.folder, j.notes]), [["Applied", "applications/Acme_new", "Also in applications/Acme_old"]]);
+  assert.deepEqual(jobs.map((j: any) => [j.company, j.status, j.folder]), [["Acme", "Applied", "applications/Acme_new"], ["Beta", "Drafting", "applications/Beta_old"], ["Beta", "Applied", "applications/Beta_new"]]);
 });
 
 test("a tracker.yml that cannot be read is left where it is, and the core still opens", async (t) => {

@@ -63,6 +63,25 @@ test("applications made by hand are listed next to Otium's, with the tracker's n
   await assert.rejects(give("update_application", { job_id: drafting.id, status: "Offer" }), { message: `Job ${drafting.id} is not an application: the ledger has it as Drafting.` });
 });
 
+test("tracker rows with their own folders stay separate entries when they share an address or a near title", async (t) => {
+  const { give } = core(t, [
+    "- { company: Acme, role: Data Engineer, status: Rejected, folder: applications/A, source_url: 'https://www.linkedin.com/jobs/' }",
+    "- { company: Beta, role: ML Intern, status: Applied, folder: applications/B, source_url: 'https://www.linkedin.com/jobs/' }",
+    "- { company: Gamma, role: Senior Backend Engineer, status: Rejected, folder: applications/G1 }",
+    "- { company: Gamma, role: Senior Backend Engineer Python, status: Interviewing, folder: applications/G2 }",
+  ].join("\n"));
+  const listed = (await give("list_ledger"))["jobs"];
+  assert.deepEqual(
+    listed.map((j: any) => [j.company, j.role, j.status, j.folder]).sort(),
+    [
+      ["Acme", "Data Engineer", "Rejected", "applications/A"],
+      ["Beta", "ML Intern", "Applied", "applications/B"],
+      ["Gamma", "Senior Backend Engineer", "Rejected", "applications/G1"],
+      ["Gamma", "Senior Backend Engineer Python", "Interviewing", "applications/G2"],
+    ].sort(),
+  );
+});
+
 test("what needs you lists each waiting job with why, until it is handed back or skipped", async (t) => {
   const kit = await tailoringCore(t);
   const first = (await kit.give("next_task"))["task"];

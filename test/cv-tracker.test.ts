@@ -123,8 +123,20 @@ test("adding again changes only what is named, and a near title with another fol
   assert.equal(rows(dir)[0]?.status, "Applied", "an add that names no status leaves it");
   const near = run(dir, "add", "--company", "Acme GmbH", "--role", "AI Intern (m/w/d)", "--folder", "applications/Acme_Other");
   assert.equal(near.code, 1);
-  assert.match(near.err, /already has this role .*applications\/Acme_AI/);
+  assert.match(near.err, /already has Acme — AI Intern in applications\/Acme_AI/);
   assert.deepEqual(rows(dir).map((r) => r.folder), ["applications/Acme_AI"]);
+});
+
+test("adding a different role that shares a posting address or a near title changes no other entry", (t) => {
+  const dir = dataDir(t);
+  assert.equal(run(dir, "add", "--company", "Acme", "--role", "Data Engineer", "--url", "https://acme.com/careers/42", "--status", "Applied", "--folder", "applications/Acme_AI").code, 0);
+  const url = run(dir, "add", "--company", "Acme", "--role", "Product Manager", "--url", "https://acme.com/careers/42", "--status", "Rejected");
+  assert.equal(url.code, 1);
+  assert.match(url.err, /Data Engineer/);
+  assert.equal(run(dir, "add", "--company", "Beta", "--role", "Senior Backend Engineer", "--status", "Rejected").code, 0);
+  const near = run(dir, "add", "--company", "Beta", "--role", "Senior Backend Engineer Python", "--status", "Applied");
+  assert.equal(near.code, 1);
+  assert.deepEqual(rows(dir).map((r) => [r.company, r.role, r.status]), [["Acme", "Data Engineer", "Applied"], ["Beta", "Senior Backend Engineer", "Rejected"]]);
 });
 
 test("a folder that cannot be archived leaves its entry as it was", (t) => {

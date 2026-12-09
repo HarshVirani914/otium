@@ -22,6 +22,8 @@ export interface OldRow {
   changed: string;
   channel: Channel;
   notes: string;
+  /** Where the row says the application's files are, when the store knows. */
+  folder?: string;
 }
 
 export interface Reading {

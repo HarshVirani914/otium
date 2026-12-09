@@ -82,14 +82,20 @@ export function sameCompany(a: string, b: string): boolean {
   return lead === shared || lead >= 2;
 }
 
-/** The entry `role` repeats, if any: an exact URL or name wins over a near one. */
-function matching(names: NameRow[], role: Name): number | undefined {
+/**
+ * The entry `role` repeats, if any: an exact URL or name wins over a near one. One posting address
+ * is not enough across companies (a board's listing page serves many), and an entry in `apart`
+ * is never matched.
+ */
+function matching(names: NameRow[], role: Name, apart: (number: number) => boolean = () => false): number | undefined {
   const key = keyOf(role.company, role.role);
   const company = normaliseCompany(role.company);
+  const open = names.filter((n) => !apart(n.number));
+  const same = (n: NameRow): boolean => company === "" || n.company === "" || sameCompany(normaliseCompany(n.company), company);
   return (
-    names.find((n) => isPostingUrl(role.url) && n.url === role.url) ??
-    names.find((n) => keyOf(n.company, n.role) === key) ??
-    names.find((n) => sameCompany(normaliseCompany(n.company), company) && sameRole(n.role, role.role, SIMILARITY))
+    open.find((n) => isPostingUrl(role.url) && n.url === role.url && same(n)) ??
+    open.find((n) => keyOf(n.company, n.role) === key) ??
+    open.find((n) => sameCompany(normaliseCompany(n.company), company) && sameRole(n.role, role.role, SIMILARITY))
   )?.number;
 }
 
@@ -283,18 +289,23 @@ export function importOldStores(c: Change, readings: Reading[]): z.infer<typeof 
   const names = namesOf(c.db);
   const rows = new Map<string, OldRow>();
   const touched = new Set<number>();
+  // Two rows that say they are in different folders are two applications, whatever their titles.
+  const folders = new Map<number, string>();
+  const folderOf = (number: number): string => folders.get(number) ?? ledgerJob(c.db, idOf(number)).folder;
   for (const { source, rows: read } of readings) {
     for (const row of read) {
       rows.set(`${source} ${row.ref}`, row);
       let number = names.find((n) => n.source === source && n.ref === row.ref)?.number;
       if (number === undefined) {
-        number = matching(names, row);
+        const folder = row.folder ?? "";
+        number = matching(names, row, (n) => folder !== "" && folderOf(n) !== "" && folderOf(n) !== folder);
         if (number === undefined) number = addEntry(c, row, row.status, row.channel);
         else event(c, number, "job_matched", null, `${source} ${row.ref}`);
         addName(c, number, source, row.ref, row);
         names.push({ number, source, ref: row.ref, company: row.company, role: row.role, url: row.url });
       }
       touched.add(number);
+      if ((row.folder ?? "") !== "" && folderOf(number) === "") folders.set(number, row.folder ?? "");
       takeOver(c, idOf(number), row);
     }
   }

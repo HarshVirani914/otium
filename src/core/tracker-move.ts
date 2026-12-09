@@ -77,7 +77,7 @@ function take(c: Change, rows: TrackerRow[]): void {
   for (const e of rows) {
     const ref = keyOf(e.company, e.role);
     if (e.company.trim() === "" || e.role.trim() === "") unstored.push({ ref, why: "it has no company or role" });
-    else old.push({ ref, company: e.company, role: e.role, url: e.source_url, status: e.status, changed: e.date_status_changed, channel: e.channel, notes: e.notes });
+    else old.push({ ref, company: e.company, role: e.role, url: e.source_url, status: e.status, changed: e.date_status_changed, channel: e.channel, notes: e.notes, folder: e.folder });
   }
   importOldStores(c, [{ source: "tracker", found: true, rows: old, unstored }]);
 
@@ -93,8 +93,7 @@ function take(c: Change, rows: TrackerRow[]): void {
     const folder = held.findLast((r) => r.folder !== "")?.folder;
     keepFiles(c, id, { folder, verdict: held.findLast((r) => r.verdict !== "")?.verdict, archived: held.every((r) => r.archived) });
     // Several rows can be one role to the ledger: nothing any of them said is dropped.
-    const more = [...held.map((r) => r.notes), ...held.filter((r) => r.folder !== "" && r.folder !== folder).map((r) => `Also in ${r.folder}`)];
-    const notes = more.reduce((all, note) => (note === "" || all.includes(note) ? all : all === "" ? note : `${all}\n${note}`), before.notes);
+    const notes = held.map((r) => r.notes).reduce((all, note) => (note === "" || all.includes(note) ? all : all === "" ? note : `${all}\n${note}`), before.notes);
     const added = held.map((r) => r.date_added).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort()[0];
     const addedAt = added !== undefined && added < before.addedAt.slice(0, 10) ? `${added}T00:00:00.000Z` : before.addedAt;
     // The move is no news about the application, so it keeps its place in the list.
