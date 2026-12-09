@@ -213,6 +213,10 @@ describe("runbooks against the mock site", () => {
       "<div><h2>Bewerbung abgeschlossen</h2><p>Vielen Dank für deine Bewerbung! Dein Segmüller Recruiting Team</p></div>",
       "<section><h1>Bewerbung eingereicht!</h1><p>Die Bewerbung wurde erfolgreich eingereicht. Eine Bestätigungs-E-Mail wird in Kürze versendet.</p></section>",
       "<div class=x><h1>Thank you for applying!</h1><p>Your application has been received.</p><button>Back to jobs</button></div>",
+      // A company's own portal that says "saved" for a sent application (FIEGE), and the same in English.
+      "<main><p>Deine Bewerbung wurde erfolgreich gespeichert. Wir melden uns zeitnah bei dir.</p></main>",
+      "<main><h2>All done</h2><p>Your application was successfully saved. We will get back to you shortly.</p></main>",
+      "<main><p>Wir haben deine Unterlagen bekommen. Wir melden uns bald zu deiner Bewerbung bei dir.</p></main>",
     ];
     for (const page of sent) assert.deepEqual(isSuccess(personio, url, page), { success: true, by: "page-text" }, page);
     const notSent = [
@@ -225,6 +229,10 @@ describe("runbooks against the mock site", () => {
       // A job page with a thanks somewhere in a script, and one that only welcomes the visitor.
       `<h1>Werkstudent KI</h1><script>var t = "Vielen Dank für Ihre Bewerbung";</script><a href="/apply">Jetzt bewerben</a>`,
       `<h1>Willkommen</h1><p>Wir freuen uns auf Ihre Bewerbung.</p>`,
+      // A draft that is saved is not a sent application.
+      `<p>Deine Bewerbung wurde erfolgreich als Entwurf gespeichert. Du kannst sie später abschicken.</p>`,
+      `<p>Dein Entwurf wurde gespeichert. Wir melden uns, sobald du die Bewerbung abgeschickt hast.</p>`,
+      `<p>Your draft was successfully saved. Come back to finish the application.</p>`,
     ];
     for (const page of notSent) assert.equal(isSuccess(personio, url, page).success, false, page);
     // Greenhouse never counts wording, however clear.

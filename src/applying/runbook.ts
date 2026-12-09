@@ -206,7 +206,14 @@ const CONFIRMED = [
   /\bbewerbung (wurde |ist )?(erfolgreich )?(eingereicht|abgeschickt|versendet|versandt|übermittelt|gesendet|eingegangen|abgeschlossen)(?![\p{L}])/u,
   /\b(vielen )?dank (dir |ihnen )?für (ihre|deine|dein|ihr) bewerbung\b/u,
   /\bwir haben (ihre|deine) bewerbung (erfolgreich )?erhalten\b/,
+  // Some company portals say "saved" for a sent application; "erfolgreich" is what tells it from a draft.
+  /\bbewerbung (wurde |ist )?erfolgreich (gespeichert|übertragen|abgegeben|aufgegeben)(?![\p{L}])/u,
+  /\bapplication (has been |was |is )?successfully (saved|recorded|registered|stored)\b/,
 ];
+
+// A promise to answer, on a page that also names the application and has no form left: what a
+// confirmation says when it has no word for "sent" at all ("we will get back to you").
+const WILL_ANSWER = /\b(wir melden uns|we('ll| will) (get back to you|be in touch|contact you))\b/;
 
 // What a page before Submit says: a review step that thanks early, or a draft not yet sent.
 const NOT_YET = [
@@ -216,6 +223,9 @@ const NOT_YET = [
   /\bfast (geschafft|fertig|abgeschlossen)\b/,
   /\bnoch nicht (abgeschickt|gesendet|eingereicht|versendet)\b/,
   /(überprüfe|überprüfen sie) (deine|ihre) (angaben|bewerbung)/u,
+  // A saved draft, or a promise that waits for the user's own Submit.
+  /\b(entwurf|draft)\b/,
+  /\bsobald (du|sie) (die |deine |ihre )?bewerbung\b/u,
 ];
 
 // A button that would still send the application: the form or its review step is open.
@@ -242,6 +252,8 @@ export function confirmationText(page: string): string | null {
     const m = r.exec(text);
     if (m) return m[0];
   }
+  const answer = WILL_ANSWER.exec(text);
+  if (answer && /\b(bewerbung|application)\b/.test(text)) return answer[0];
   return null;
 }
 
