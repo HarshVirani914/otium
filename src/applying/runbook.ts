@@ -204,7 +204,10 @@ const CONFIRMED = [
   /\bthank(s| you) for (applying|your application|submitting)\b/,
   /\b(successfully|erfolgreich) (applied|submitted|sent|eingereicht|abgeschickt|versendet|versandt|übermittelt|gesendet)(?![\p{L}])/u,
   /\bbewerbung (wurde |ist )?(erfolgreich )?(eingereicht|abgeschickt|versendet|versandt|übermittelt|gesendet|eingegangen|abgeschlossen)(?![\p{L}])/u,
-  /\b(vielen )?dank (dir |ihnen )?für (ihre|deine|dein|ihr) bewerbung\b/u,
+  /\b(vielen )?dank (dir |ihnen )?für (die|diese|ihre|deine|dein|ihr|eure) (\p{L}+-)?bewerbung\b/u,
+  // Done rather than sent: "Online-Bewerbung - geschafft!", "your application is complete".
+  /\b(\p{L}+-)?bewerbung\s*-?\s*geschafft\b/u,
+  /\b(your|the) (online )?application is complete\b/,
   /\bwir haben (ihre|deine) bewerbung (erfolgreich )?erhalten\b/,
   // Some company portals say "saved" for a sent application; "erfolgreich" is what tells it from a draft.
   /\bbewerbung (wurde |ist )?erfolgreich (gespeichert|übertragen|abgegeben|aufgegeben)(?![\p{L}])/u,

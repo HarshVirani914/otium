@@ -217,6 +217,9 @@ describe("runbooks against the mock site", () => {
       "<main><p>Deine Bewerbung wurde erfolgreich gespeichert. Wir melden uns zeitnah bei dir.</p></main>",
       "<main><h2>All done</h2><p>Your application was successfully saved. We will get back to you shortly.</p></main>",
       "<main><p>Wir haben deine Unterlagen bekommen. Wir melden uns bald zu deiner Bewerbung bei dir.</p></main>",
+      // Taleo-style portals name a compound: "Online-Bewerbung", and say it is done rather than sent.
+      "<div><h1>Vielen Dank!</h1><p>Online-Bewerbung - geschafft! Vielen Dank für Ihre Online-Bewerbung!</p></div>",
+      "<div><p>Your online application is complete. Thank you for your online application.</p></div>",
     ];
     for (const page of sent) assert.deepEqual(isSuccess(personio, url, page), { success: true, by: "page-text" }, page);
     const notSent = [

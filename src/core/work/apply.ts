@@ -23,7 +23,7 @@ import { resolveValue, VALUE_SOURCES, type WrittenValue } from "../../answers/re
 import type { Mail } from "../../accounts/mail.ts";
 import { confirmationMail } from "../../replies/confirmation.ts";
 import { answerShape, attemptOf, keepAttempt, proofShape, type Answered, type Attempt, type Proof } from "../attempts.ts";
-import { addressesOf, keepConfirmation, readMails, trackSent, type Mailbox } from "../replies.ts";
+import { addressesOf, keepConfirmation, mailsOfJobs, proofMails, trackSent, type Mailbox } from "../replies.ts";
 import { capturePage, belongs, decodePng, type PageBrowser } from "../../applying/page.ts";
 import { ApplyingError, applyOrigins, describeSuccess, GENERIC, isSuccess, loadRunbook, rewrite, type Runbook } from "../../applying/runbook.ts";
 import { type DataPaths } from "../../config/data-dir.ts";
@@ -241,8 +241,11 @@ interface Proving {
   now: Date;
   mail: Mailbox | null;
   addresses: string[];
-  /** Mails read before, which are never opened again. */
+  role: string;
+  /** Mails that already prove an application, which are never opened again. */
   read: Set<string>;
+  /** The application each mail the reader read was attached to. */
+  attached: Map<string, number>;
 }
 
 function startProof(c: Change, task: Task, form: Form): Proving {
@@ -261,7 +264,9 @@ function startProof(c: Change, task: Task, form: Form): Proving {
     now: new Date(c.at),
     mail: form.mail,
     addresses: form.mail ? form.addresses() : [],
-    read: readMails(c.db),
+    role: ledgerJob(c.db, task.jobId).role,
+    read: proofMails(c.db),
+    attached: mailsOfJobs(c.db),
   };
 }
 
@@ -270,7 +275,7 @@ async function mailProof(p: Proving): Promise<Mail | null> {
   if (!p.mail?.source || p.addresses.length === 0) return null;
   const senders = p.mail.senders[p.runbook.system] ?? p.runbook.mailFrom ?? [];
   try {
-    return await confirmationMail(p.mail.source, { company: p.company, applyUrl: p.applyUrl, senders }, { addresses: p.addresses, since: p.submitted, until: p.now, skip: (id) => p.read.has(id) });
+    return await confirmationMail(p.mail.source, { company: p.company, role: p.role, applyUrl: p.applyUrl, senders }, { addresses: p.addresses, since: p.submitted, until: p.now, skip: (id) => p.read.has(id), elsewhere: (id) => p.attached.has(id) && p.attached.get(id) !== Number(p.jobId.slice(4)) });
   } catch (error) {
     throw new Refusal(`The mailbox could not be read for a confirmation mail: ${errorMessage(error)}`);
   }
