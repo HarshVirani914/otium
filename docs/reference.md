@@ -906,9 +906,16 @@ as proof when a portal lands on no confirmation page) read it as well, under the
 rules: only mail from the application's system or the company's domain, after the
 submission; until then it is listed as unreadable.
 
+Every `account_outcome` leaves an event on the job: `account_made` (signed-up), `account_signed_in`
+or `account_rejected`. It names the site and the login email (its change from and to) and says
+whether the site confirmed the account; it never holds a password. The job sheet and the Needs you
+card show it as "Account on site: email, made date, confirmed yes/no" with a Show password button,
+and the Portal accounts page lists the jobs that used each site. The user reads them with
+`list_job_accounts`.
+
 | Tool | What it does |
 | --- | --- |
-| `get_account` | The account for the site open in the browser: the email to sign up or sign in with, whether it exists yet |
+| `get_account` | The account for the site open in the browser: the email to sign up or sign in with, whether it exists yet, and `usedBy`: the user's other jobs that already used the site, so the agent signs in instead of making a second account |
 | `fill_password` | Type the site's password into the focused password field; on first use make a new unique password and store it with the email. Never returns it |
 | `use_reserve_address` | Move a site that refused the address to the reserve address with a new password; once |
 | `get_verification` | The links (to the job's own site only) and codes in mail from the system's sender to the account address since a time at most 30 minutes back; nothing else of the mail |

@@ -165,6 +165,18 @@ export interface JobRecord {
   events: Event[]
 }
 
+/** A step an agent took on a portal's account for a job; never carries a password. */
+export interface AccountUse {
+  site: string
+  email: string
+  job: { id: string; company: string; role: string }
+  kind: "account_made" | "account_signed_in" | "account_rejected"
+  confirmed: boolean
+  at: string
+  /** When the first job made the account on this site. */
+  made: string | null
+}
+
 export interface FactLine {
   path: string
   version: number
@@ -245,6 +257,7 @@ export const core = {
   startAgent: (harness: string, dryRun: boolean) => give<{ harness: string; log: string }>("start_agent", { harness, dry_run: dryRun }),
   job: (jobId: string) => give<JobRecord>("get_job", { job_id: jobId }),
   postings: () => give<{ postings: Posting[] }>("list_postings"),
+  jobAccounts: (jobId?: string) => give<{ uses: AccountUse[] }>("list_job_accounts", jobId ? { job_id: jobId } : {}),
   needsYou: () => give<{ jobs: Waiting[] }>("list_needs_you"),
   decide: (command: JobCommand, jobId: string, note: string) => give(command, { job_id: jobId, ...noted(note) }),
   drop: (jobId: string, cause: string, note: string) => give("drop_job", { job_id: jobId, cause, ...noted(note) }),

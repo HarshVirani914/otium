@@ -16,6 +16,7 @@ import { boardOf, boardShape } from "./board.ts";
 import { boardsOf, jobsHeldByBoards } from "./boards.ts";
 import { carryOver } from "./carry.ts";
 import { ANSWER_COMMANDS } from "./answer-commands.ts";
+import { JOB_ACCOUNT_COMMANDS } from "./job-accounts.ts";
 import { JOB_DOCUMENT_COMMANDS } from "./job-documents.ts";
 import { PROVISIONAL_COMMANDS } from "./provisional-commands.ts";
 import { changing, reading, working, type Command, type Places } from "./command.ts";
@@ -108,6 +109,7 @@ export const COMMANDS: readonly Command[] = [
   ...ANSWER_COMMANDS,
   ...PROVISIONAL_COMMANDS,
   ...JOB_DOCUMENT_COMMANDS,
+  ...JOB_ACCOUNT_COMMANDS,
   changing({
     name: "start_run",
     title: "Start run",

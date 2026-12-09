@@ -6,6 +6,11 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ## [Unreleased]
 
+### Added
+
+- **Which job used which portal account.** Every account step the agent takes (`account_made`, `account_signed_in`, `account_rejected`) is now an event on the job, with the site, the login email and whether the site confirmed it; before, none was recorded, so the dashboard could not tell which jobs had an account. The job sheet and the Needs you card show "Account on site: email, made date, confirmed yes/no" with a Show password button (the existing click-guarded vault login), and the Portal accounts page lists the jobs that used each site. Never a password in an event.
+- **The agent signs in instead of making a second account.** `get_account` also says which of the user's other jobs already used the site, and when (`usedBy`).
+
 ## [0.8.0] - 2026-12-07
 
 The first tagged release since 0.5.0: it also brings what 0.6.0, 0.6.1 and 0.7.0 below list. After updating,

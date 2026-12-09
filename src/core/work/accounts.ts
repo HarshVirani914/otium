@@ -4,10 +4,11 @@
 
 import { z } from "zod";
 
-import { accountOutcome, fillPassword, getAccount, getVerification, useReserveAddress, VERIFICATION_WINDOW_MINUTES, type SiteDeps, type SiteJob } from "../../accounts/site.ts";
+import { accountOutcome, fillPassword, getAccount, getVerification, useReserveAddress, VERIFICATION_WINDOW_MINUTES, type Outcome, type SiteDeps, type SiteJob } from "../../accounts/site.ts";
 import { AccountsError } from "../../accounts/vault.ts";
 import { ApplyingError } from "../../applying/runbook.ts";
 import type { Command } from "../command.ts";
+import { accountUses, recordAccountStep } from "../job-accounts.ts";
 import { Refusal } from "../refusal.ts";
 import type { Change } from "../runs.ts";
 import type { Task } from "../tasks.ts";
@@ -28,6 +29,12 @@ const account = {
   reserveAvailable: z.boolean(),
 };
 
+/** The jobs of this user that already used the site, for the agent to sign in instead of making a second account. */
+const usedBy = z.array(z.strictObject({ job: z.string(), company: z.string(), role: z.string(), step: z.enum(["made", "signed in", "rejected"]), email: z.string(), confirmed: z.boolean(), at: z.string() }));
+const STEP = { account_made: "made", account_signed_in: "signed in", account_rejected: "rejected" } as const;
+/** The newest steps are enough: the agent needs to know an account exists, not its whole history. */
+const USED_BY_CAP = 5;
+
 /** The words of a refusal reach the agent; anything else could carry what it must not read. */
 async function refusing<T>(work: () => Promise<T>): Promise<T> {
   try {
@@ -43,6 +50,7 @@ export function accountCommands<U>(kit: Toolkit<U>, held: (change: Change, task:
   const command = <I extends z.ZodRawShape, O extends z.ZodRawShape>(
     definition: { name: string; title: string; description: string; input: I; output: O },
     work: (deps: SiteDeps, job: () => SiteJob, input: z.output<z.ZodObject<I>>) => Promise<object>,
+    record: (change: Change, task: Task, result: Record<string, unknown>) => object | void = () => undefined,
   ): Command =>
     kit.slow(
       { ...definition, output: z.strictObject(definition.output) },
@@ -54,7 +62,7 @@ export function accountCommands<U>(kit: Toolkit<U>, held: (change: Change, task:
           return { deps: { ...accounts, now: () => at }, job: { ...job, jobId: task.jobId, handOver: HAND_OVER }, input };
         },
         work: ({ deps, job, input }) => refusing(() => work(deps, () => job, input)),
-        record: () => undefined,
+        record: (change, task, result) => record(change, task, result as Record<string, unknown>),
       },
     );
   return [
@@ -63,11 +71,19 @@ export function accountCommands<U>(kit: Toolkit<U>, held: (change: Change, task:
         name: "get_account",
         title: "Account for this site",
         description:
-          "The candidate account for the site open in the browser, which must be the job's own site. email is the address to sign in or up with, never the user's own. exists false: sign up with it and fill_password. confirmed false: the site has not taken the password yet. After every sign-up or sign-in, say what the site answered with account_outcome. The password is never shown.",
+          "The candidate account for the site open in the browser, which must be the job's own site. email is the address to sign in or up with, never the user's own. exists false: sign up with it and fill_password. confirmed false: the site has not taken the password yet. After every sign-up or sign-in, say what the site answered with account_outcome. usedBy lists the user's other jobs that already used this site: when it is not empty and exists is true, sign in with the email returned and fill_password, and never sign up a second account. The password is never shown.",
         input: {},
-        output: account,
+        output: { ...account, usedBy },
       },
-      (deps, job) => getAccount(deps, job),
+      async (deps, job) => ({ ...(await getAccount(deps, job)), usedBy: [] }),
+      (change, task, result) => {
+        const used = accountUses(change.db, { site: String(result["site"]) })
+          .filter((u) => u.job.id !== task.jobId)
+          .slice(-USED_BY_CAP)
+          .reverse()
+          .map((u) => ({ job: u.job.id, company: u.job.company, role: u.job.role, step: STEP[u.kind], email: u.email, confirmed: u.confirmed, at: u.at }));
+        return { ...result, usedBy: used };
+      },
     ),
     command(
       {
@@ -89,7 +105,12 @@ export function accountCommands<U>(kit: Toolkit<U>, held: (change: Change, task:
         input: { outcome: z.enum(["signed-up", "signed-in", "rejected"]) },
         output: { ...account, next: z.string() },
       },
-      (deps, job, input) => accountOutcome(deps, job, input.outcome),
+      async (deps, job, input) => ({ ...(await accountOutcome(deps, job, input.outcome)), outcome: input.outcome }),
+      (change, task, result) => {
+        const { outcome, ...answer } = result as { outcome: Outcome } & Record<string, unknown>;
+        recordAccountStep(change, task.jobId, outcome, { site: String(answer["site"]), email: String(answer["email"]), confirmed: answer["confirmed"] === true });
+        return answer;
+      },
     ),
     command(
       {

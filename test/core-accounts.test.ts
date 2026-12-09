@@ -36,7 +36,7 @@ function formBrowser() {
   return { page, browser };
 }
 
-async function portal(t: TestContext) {
+async function portal(t: TestContext, batch = 1) {
   const dir = mkdtempSync(join(tmpdir(), "otium-vault-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const vault = new Vault(join(dir, "vault.age"), await generateX25519Identity(), () => new Date(NOW));
@@ -44,7 +44,7 @@ async function portal(t: TestContext) {
   const inbox: { receivedAt: string; text: string }[] = [];
   const form = formBrowser();
   const kit = await tailoringCore(t, {
-    batch: 1,
+    batch,
     env: { AUTOPILOT_CV_SCRIPT: FAKE_CV },
     browser: form.browser,
     vault,
@@ -94,4 +94,66 @@ test("accounts are refused on any other site, and for a task another agent holds
 test("a refused reserve address sends the job to the user in the core's words", async (t) => {
   const kit = await portal(t);
   await assert.rejects(kit.on("use_reserve_address"), { name: "Refusal", message: /report the task needs_you/ });
+});
+
+// A job's account steps are events on it: the site, the login email and whether the site confirmed it.
+test("each account step is an event on the job, with no password in it, a result or a log", async (t) => {
+  const logged: string[] = [];
+  for (const level of ["log", "error", "warn"] as const) t.mock.method(console, level, (...args: unknown[]) => void logged.push(args.join(" ")));
+  const kit = await portal(t);
+  const results: unknown[] = [await kit.on("get_account"), await kit.on("fill_password")];
+  const password = kit.page.field;
+  assert.ok(password.length >= 8);
+  results.push(await kit.on("account_outcome", { outcome: "signed-up" }), await kit.on("account_outcome", { outcome: "signed-in" }));
+  const record = await kit.give("get_job", { job_id: kit.task.jobId });
+  const steps = record["events"].filter((e: any) => e.kind.startsWith("account_"));
+  const site = new URL(kit.task.applyUrl).host;
+  assert.deepEqual(
+    steps.map((e: any) => [e.kind, e.who, e.change, e.reason]),
+    [
+      ["account_made", steps[0].who, { from: "jordan+jobs@example.com", to: site }, "site confirmed it: yes"],
+      ["account_signed_in", steps[1].who, { from: "jordan+jobs@example.com", to: site }, "site confirmed it: yes"],
+    ],
+  );
+  const listed = await kit.give("list_job_accounts", { job_id: kit.task.jobId }, "dashboard");
+  assert.deepEqual(listed["uses"].map((u: any) => [u.kind, u.site, u.email, u.confirmed, u.job.id]), [
+    ["account_made", site, "jordan+jobs@example.com", true, kit.task.jobId],
+    ["account_signed_in", site, "jordan+jobs@example.com", true, kit.task.jobId],
+  ]);
+  assert.equal(listed["uses"][1].made, listed["uses"][0].at);
+  // The agent reads its own job through get_account only; the list is the user's.
+  await assert.rejects(kit.give("list_job_accounts", {}), { name: "Refusal" });
+  for (const seen of [JSON.stringify(record), JSON.stringify(listed), JSON.stringify(results), JSON.stringify(logged)]) assert.ok(!seen.includes(password));
+});
+
+test("a rejected sign-in is an event too, and says the site had not confirmed the account", async (t) => {
+  const kit = await portal(t);
+  await kit.on("fill_password");
+  const answer = await kit.on("account_outcome", { outcome: "rejected" });
+  assert.equal(answer["exists"], false);
+  const listed = await kit.give("list_job_accounts", { job_id: kit.task.jobId }, "dashboard");
+  assert.deepEqual(listed["uses"].map((u: any) => [u.kind, u.confirmed, u.made]), [["account_rejected", false, null]]);
+  assert.equal("outcome" in answer, false);
+});
+
+test("get_account tells the agent which of the user's other jobs used the site, so it signs in", async (t) => {
+  const kit = await portal(t, 2);
+  const first = kit.task;
+  await kit.on("fill_password");
+  await kit.on("account_outcome", { outcome: "signed-up" });
+  assert.deepEqual((await kit.on("get_account"))["usedBy"], []);
+  await kit.give("report_task", { task_id: first.id, outcome: "needs_you", reason: "done here" });
+  const jobId = await tailorNext(kit.give);
+  // The gate asks about the second posting; the user approves it.
+  await kit.settle(jobId, "needs_you");
+  await kit.give("approve_job", { job_id: jobId }, "dashboard");
+  await kit.settle(jobId, "staged");
+  const second = (await kit.give("next_task"))["task"];
+  assert.notEqual(second.jobId, first.jobId);
+  kit.page.url = first.applyUrl;
+  const sameSite = new URL(second.applyUrl).host === new URL(first.applyUrl).host;
+  assert.ok(sameSite, "the fixture's postings share a site");
+  const account = await kit.give("get_account", { task_id: second.id });
+  assert.deepEqual(account["usedBy"].map((u: any) => [u.job, u.step, u.email, u.confirmed]), [[first.jobId, "made", "jordan+jobs@example.com", true]]);
+  assert.equal(account["exists"], true);
 });
