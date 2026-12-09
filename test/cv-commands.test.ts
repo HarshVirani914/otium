@@ -203,6 +203,28 @@ test("a letter story with no text in the letter's language is left out, and sele
   assert.match(readFileSync(join(dir, APP, "decisions.md"), "utf8"), /Left out, no German text: `letter-northwind`/);
 });
 
+test("a letter never tells one paragraph twice: identical texts, or a story an application-specific line already covers", (t) => {
+  const dir = dataDir(t);
+  const file = join(dir, "library", "cover-letter-blocks.yml");
+  const doc = parse(readFileSync(file, "utf8")) as { stories: Record<string, unknown>[]; custom?: Record<string, unknown>[] };
+  const original = doc.stories.find((it) => it["id"] === "letter-triage") as Record<string, unknown>;
+  doc.stories.push({ ...original, id: "letter-triage-copy" });
+  writeFileSync(file, stringify(doc));
+  const selection = join(dir, "config", "selection.yml");
+  writeFileSync(selection, readFileSync(selection, "utf8").replace("max: 2, max_with_opening: 2", "max: 3, max_with_opening: 3"));
+  const told = (): string[] => ((yml(dir, "cover-letter.content.yml")["body"] as { blocks: { lib?: string | string[] }[] }).blocks).flatMap((b) => [b.lib ?? []].flat());
+
+  assert.equal(cv(dir, "select", APP).code, 0);
+  assert.equal(told().filter((id) => id.startsWith("letter-triage")).length, 1, "identical texts are told once");
+  assert.ok(told().includes("letter-northwind"), "another story takes the place");
+
+  doc.custom = [{ id: "custom-triage-line", for_app: "ExampleCorp_WerkstudentAI", story: null, en: "I built a support-ticket agent in a course project.", de: "Ich habe in einem Kursprojekt einen Support-Ticket-Agenten gebaut.", sources: ["stories/ticket-triage.yml#what_i_did"], approved: true }];
+  writeFileSync(file, stringify(doc));
+  assert.equal(cv(dir, "select", APP).code, 0);
+  assert.ok(told().includes("custom-triage-line"));
+  assert.equal(told().filter((id) => id.startsWith("letter-triage")).length, 0, "a story the custom line is built from is not told again");
+});
+
 test("an experience entry with no bullets in its story fails select with what to set", (t) => {
   const dir = dataDir(t);
   const profile = join(dir, "profile", "personal_profile.yml");

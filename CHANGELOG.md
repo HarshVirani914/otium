@@ -6,6 +6,12 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-09
+
+### Fixed
+
+- **A letter no longer tells one paragraph twice.** A story paragraph is left out when its text is the same as one already in the letter (the library can hold copies under several ids), and when a line written for this application is built from the same story card (`sources: stories/<story>.yml`); `decisions.md` says which story was left out. The Isar Aerospace letter had the freelance assessment platform in two paragraphs for this reason.
+
 ## [0.9.0] - 2026-12-09
 
 Four things from the first long live run: one list of applications, an agent that is started again when work
@@ -336,7 +342,8 @@ restart Otium. Your documents, rules and an `answers.yml` are carried into the d
 - A completed fake CAPTCHA no longer blocks the browser proxy, so an agent can submit once you solved the check.
 - Acceptance: the checker reads every run, the dashboard criterion compares the latest run, a deferred job needs no hand-back.
 
-[Unreleased]: https://github.com/HarshVirani914/otium/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/HarshVirani914/otium/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/HarshVirani914/otium/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/HarshVirani914/otium/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/HarshVirani914/otium/compare/v0.5.0...v0.8.0
 [0.5.0]: https://github.com/HarshVirani914/otium/compare/v0.4.1...v0.5.0
