@@ -29,6 +29,8 @@ export const boardShape = z.strictObject({
   /** Who holds a task, shown at the stage its work is for. */
   /** jobId is null for an agent reading a portal, which `site` then names. */
   agents: z.array(z.strictObject({ stage: z.enum(STAGES), agent: z.string(), jobId: z.string().nullable(), site: z.string().optional() })),
+  /** When an agent last gave the core a command since the service started, or null. */
+  lastAgentCall: z.string().nullable().default(null),
 });
 export type Board = z.infer<typeof boardShape>;
 

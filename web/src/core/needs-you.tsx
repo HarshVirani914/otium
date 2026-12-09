@@ -24,7 +24,7 @@ export function CoreNeedsYou({ jobs, onDecided }: { jobs: Waiting[]; onDecided: 
     setBusy(`${command}:${item.job.id}`)
     try {
       await core.decide(command, item.job.id, note)
-      setDecided(true)
+      setDecided(command !== "skip_job")
       setNotice({ tone: "info", title: said, text: `${item.job.company}, ${item.job.role}` })
     } catch (error) {
       setNotice({ tone: "error", title: "That did not work", text: errorText(error) })

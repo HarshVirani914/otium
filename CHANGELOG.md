@@ -8,18 +8,22 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ### Added
 
-- **The service starts your agent when work waits for one.** If a run is open and not paused, a task is
-  queued, no agent holds a lease and none has asked for a task for 3 minutes, the service starts the agent
-  you picked, once, and waits 10 minutes before it tries again; the start is recorded as an `agent_started`
-  event by `pipeline`. The settings are `agent.start`, `agent.wake_minutes` (`0` turns it off) and
-  `agent.cooldown_minutes`. The Run page's agent pick is now the `agent.start` setting instead of a browser
-  setting; one kept in your browser is moved over once.
+- **The service starts your agent when work waits for one.** If a run is open and not paused, a task an
+  agent could claim now is queued, no agent holds a lease and none has called the core for 3 minutes, the
+  service starts the agent you picked, once, and waits 10 minutes before it tries again; each attempt is
+  recorded as an `agent_started` event by `pipeline`, a start that fails as `agent_start_failed`, and three
+  in a row are notified. The settings are `agent.start`, `agent.wake_minutes` (`0` turns it off) and
+  `agent.cooldown_minutes`, read from the settings store at once. A started agent has its own worker id and
+  script, `start_agent` is refused inside the cooldown or while an agent asks for work unless `force` is true,
+  and `get_board` shows `lastAgentCall`. The Run page's agent pick is now the `agent.start` setting instead of
+  a browser setting; one kept in your browser is moved over once, **which also turns the automatic start on
+  for you**: set `agent.wake_minutes` to 0 to keep starting the agent by hand.
 - **"Waiting for an agent"** shows on the Needs you page and in the job sheet after Approve, Hand back or
   Retry when no agent holds a task, with a button to start the picked agent.
 
 ### Changed
 
-- The run skill keeps waiting while the run is open and closes only when told to or when no job can still become a task.
+- The run skill ends its session after 10 quiet minutes with the run left open, since the service starts an agent again when a task waits; the run is closed only when told to or when no job can still become a task. The headless prompt says the same.
 
 ## [0.8.0] - 2026-12-07
 

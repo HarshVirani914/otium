@@ -19,13 +19,14 @@ import { ANSWER_COMMANDS } from "./answer-commands.ts";
 import { JOB_DOCUMENT_COMMANDS } from "./job-documents.ts";
 import { PROVISIONAL_COMMANDS } from "./provisional-commands.ts";
 import { changing, reading, working, type Command, type Places } from "./command.ts";
+import { agentBusy, agentSettings } from "./agent-wake.ts";
 import { appendEvent, eventShape, eventsOf } from "./events.ts";
 import { checkFolder, exportTables, writeExport } from "./export.ts";
 import { addDocument, documentListShape, documentOf, exportDocuments, hasDocuments, incoming, listDocuments, pagesOf, perLanguageShape, readForSeed, removeDocument, restoreDocument, seedDocuments, setBuilt, setDocument, setOrder } from "./documents.ts";
 import { exportFacts, factDetailShape, factOf, factShape, importFacts, listFacts, restoreFact, saveFact } from "./facts.ts";
 import { addByHand, applicationShape, applications, APPLICATION_STATUSES, updateApplication, importOldStores, importShape, imports, jobShape, ledgerJob, ledgerJobs, reportShape } from "./ledger.ts";
 import { finishEdit, letterOf, makeEdit, paragraphShape, startEdit, type Edited } from "./letter.ts";
-import { DAYS, LAUNCHER, readSchedule, removeSchedule, setSchedule, startAgent, type Schedule } from "./schedule.ts";
+import { DAYS, readSchedule, removeSchedule, setSchedule, type Schedule } from "./schedule.ts";
 import { HARNESSES, harnessConnects, listHarnesses, skillsStillUsed } from "./harnesses.ts";
 import { HEADLESS_HARNESSES, installPlugin, PLUGIN_HARNESSES, removePlugin, targetOf, type Installed } from "./plugins.ts";
 import { remindersFor } from "./reminders.ts";
@@ -186,7 +187,7 @@ export const COMMANDS: readonly Command[] = [
     givenBy: "both",
     input: z.strictObject({}),
     output: boardShape,
-    handle: (db, _input, places, now) => boardOf(db, jobsHeldByBoards(db, boardsOf(places), now.toISOString())),
+    handle: (db, _input, places, now) => ({ ...boardOf(db, jobsHeldByBoards(db, boardsOf(places), now.toISOString())), lastAgentCall: places.agent?.activity.lastCall?.toISOString() ?? null }),
   }),
   reading({
     name: "list_sources",
@@ -709,18 +710,23 @@ export const COMMANDS: readonly Command[] = [
       return { schedule: readSchedule(dataDir, env) };
     },
   }),
-  changing({
+  working({
     name: "start_agent",
     title: "Start an agent",
-    description: "Start Claude Code or Codex headless, or Hermes through the launcher, to work the run now, the same way the schedule starts one. It starts at once and works in the background; open a run first, or let the agent open it.",
+    description: "Start Claude Code or Codex headless, or Hermes through the launcher, to work the run now, the same way the schedule starts one. It starts at once and works in the background; open a run first, or let the agent open it. Refused while an agent was started inside the cooldown or asked for work inside the wake window, unless force is true.",
     givenBy: "user",
-    input: z.strictObject({ harness: z.enum(["claude", "codex", "hermes"]), dry_run: z.boolean().default(true) }),
+    input: z.strictObject({ harness: z.enum(["claude", "codex", "hermes"]), dry_run: z.boolean().default(true), force: z.boolean().default(false) }),
     output: z.strictObject({ harness: z.string(), log: z.string() }),
-    before: (places) => factPlaces(places),
-    handle: (change, input, { dataDir, env }) => {
-      const started = startAgent(input.harness, input.dry_run, dataDir, env, LAUNCHER);
+    start: (change, input, places) => {
+      const settings = agentSettings(places);
+      const busy = input.force || !places.agent ? null : agentBusy(change.db, places.agent.activity, new Date(change.at), settings);
+      if (busy) throw new Refusal(busy);
+      return { harness: input.harness, dryRun: input.dry_run, env: settings.env };
+    },
+    work: async (started, places) => (await places.agent?.launch(started.harness, started.dryRun, started.env)) ?? null,
+    finish: (change, input, _started, result) => {
       appendEvent(change.db, { subject: { kind: "harness", id: input.harness }, kind: "agent_started", who: change.who, reason: change.reason, change: { from: null, to: `${input.harness} ${input.dry_run ? "dry" : "live"}` }, at: change.at });
-      return started;
+      return { harness: input.harness, log: result?.log ?? "" };
     },
   }),
   working({

@@ -294,9 +294,9 @@ to by hand. `pipeline.approval.new_system` was an on/off setting: on reads as
 | `agent.kind` | hermes | Agent. The agent Start, Resume and Apply now run in. |
 | `agent.model` | (empty) | Agent model. For Claude Code or Codex; empty is the agent's own default. |
 | `agent.effort` | (empty) | Agent effort. For Claude Code or Codex; empty is the agent's own default. |
-| `agent.start` | none | Agent the dashboard starts. Started by the Start buttons, the Waiting for an agent button and the service itself; `none` means you start the agent yourself. Env `AUTOPILOT_AGENT_START`. |
-| `agent.wake_minutes` | 3 | Start the agent after (minutes). While a run is open and not paused, a task waits and no agent holds a lease or has asked for a task for this long, the service starts the `agent.start` agent and records an `agent_started` event by `pipeline`. `0` never starts one. Env `AUTOPILOT_AGENT_WAKE_MINUTES`. |
-| `agent.cooldown_minutes` | 10 | Wait between starts (minutes). After any `agent_started` event, the service waits this long before it starts an agent again. Env `AUTOPILOT_AGENT_COOLDOWN_MINUTES`. |
+| `agent.start` | none | Agent the dashboard starts. Started by the Start buttons, the Waiting for an agent button and the service itself; `none` means you start the agent yourself and the service never does. Read from the settings store on every look, so a change applies at once. |
+| `agent.wake_minutes` | 3 | Start the agent after (minutes). While a run is open and not paused, a task an agent could claim now waits, and no agent holds a lease or has called the core for this long, the service starts the `agent.start` agent and records `agent_started` by `pipeline`. It starts with the permissions of the Start button: a live run submits real applications. **`0` turns it off**, as does `agent.start` set to `none`. |
+| `agent.cooldown_minutes` | 10 | Wait between starts (minutes), at least 1. After any start or failed start the service waits this long before it tries again; a start that fails (the program is not found, or it exits at once with an error) is recorded as `agent_start_failed`, and after three in a row you are notified. |
 | `agent.command` | (empty) | Agent command. The command the agent starts with, when not on the usual path. |
 
 ### Model
@@ -1477,7 +1477,7 @@ comes to need you and a submitted application are said above the prompt.
 | `list_harnesses` (yours only) | none | Claude Code, Codex, OpenCode and Hermes: found on this Mac, plugin installed, last command from events, own browser tools |
 | `check_harness` (yours only) | `harness` | Asks Claude Code whether the plugin connects; Codex cannot be asked |
 | `get_schedule` (yours only) | none | The schedule that starts a harness headless, and how the last start ended with its log |
-| `start_agent` (yours only) | `harness`, `dry_run` | Starts Claude Code or Codex headless, or Hermes through the launcher, to work a run now; the dashboard's Start buttons call it after opening the run when an agent is picked |
+| `start_agent` (yours only) | `harness`, `dry_run` | Starts Claude Code or Codex headless, or Hermes through the launcher, to work a run now; the dashboard's Start buttons call it after opening the run when an agent is picked. Each started Claude Code or Codex gets a worker id of its own, named in its prompt, and a script of its own (never the schedule's). Refused while an agent was started inside the cooldown or called the core inside the wake window, unless `force` is true |
 | `set_schedule` (yours only) | `harness`, `days`, `time`, `dry_run` | Sets that schedule, see Schedule |
 | `remove_schedule` (yours only) | none | Removes it |
 | `get_job` | `job_id` | One job's record: its ledger entry, where it stands, every stage it passed and its events |

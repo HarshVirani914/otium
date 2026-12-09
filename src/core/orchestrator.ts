@@ -13,14 +13,14 @@ import { releaseJobs } from "./release.ts";
 import { sweepWhenDue } from "./retention.ts";
 import { latestRun } from "./runs.ts";
 import { sourceRun, type SourcingPlaces } from "./sourcing.ts";
-import { wakeAgent, type AgentActivity, type LaunchAgent } from "./agent-wake.ts";
+import { wakeAgent } from "./agent-wake.ts";
 import { sourcingState } from "./sourcing-store.ts";
 import { summariseWhenEnded } from "./summary.ts";
 import { readMailWhenDue, type Mailbox } from "./replies.ts";
 import { anyOverdue, expireTasks } from "./tasks.ts";
 
 /** Starts the loops; the function returned halts them and waits for the work in hand. Run it in one process only. */
-export function orchestrate(db: DatabaseSync, places: SourcingPlaces, now: () => Date, everyMs: number, model?: ModelWatch, mail?: Mailbox, notify?: Notify, agent?: { activity: AgentActivity; launch: LaunchAgent }): () => Promise<void> {
+export function orchestrate(db: DatabaseSync, places: SourcingPlaces, now: () => Date, everyMs: number, model?: ModelWatch, mail?: Mailbox, notify?: Notify): () => Promise<void> {
   const halt = new AbortController();
   const loop = async (work: () => Promise<void>): Promise<void> => {
     while (!halt.signal.aborted) {
@@ -41,7 +41,7 @@ export function orchestrate(db: DatabaseSync, places: SourcingPlaces, now: () =>
     if (state === null || state === "sourcing") await sourceRun(db, places, run.id, now, halt.signal);
   };
   // Sourcing runs for as long as its budget, and a job tailored meanwhile does not wait for it.
-  const ended = Promise.all([loop(source), loop(() => releaseJobs(db, places, now, halt.signal)), loop(summariseWhenEnded(db, places, now)), loop(sweepWhenDue(db, places, now)), ...(model ? [loop(watchModel(db, model, now))] : []), ...(mail ? [loop(() => readMailWhenDue(db, places, mail, now))] : []), ...(notify ? [loop(async () => tellNews(db, notify))] : []), ...(agent ? [loop(wakeAgent(db, places, now, agent.activity, agent.launch))] : [])]);
+  const ended = Promise.all([loop(source), loop(() => releaseJobs(db, places, now, halt.signal)), loop(summariseWhenEnded(db, places, now)), loop(sweepWhenDue(db, places, now)), ...(model ? [loop(watchModel(db, model, now))] : []), ...(mail ? [loop(() => readMailWhenDue(db, places, mail, now))] : []), ...(notify ? [loop(async () => tellNews(db, notify))] : []), ...(places.agent ? [loop(wakeAgent(db, places, now, places.agent))] : [])]);
   return async () => {
     halt.abort();
     await ended;

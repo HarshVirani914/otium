@@ -86,6 +86,13 @@ export function claimRead(c: Change, holder: string): PortalRead | null {
   return renew(c, next);
 }
 
+/** Whether a portal read could be claimed by an agent holding nothing: one queued, none held, and no application in the browser. */
+export function readClaimable(db: DatabaseSync, runId: string): boolean {
+  if (db.prepare("SELECT 1 FROM core_portal_reads WHERE state = 'held'").get()) return false;
+  if (db.prepare("SELECT 1 FROM core_tasks WHERE state = 'held' AND kind IN ('apply', 'route')").get()) return false;
+  return open(db, runId).some((r) => r.state === "queued");
+}
+
 /** The read a command is about, with its lease renewed; refused unless `holder` holds it and its run is running. */
 export function heldRead(c: Change, taskId: string, holder: string): PortalRead {
   const number = /^read-(\d+)$/.exec(taskId)?.[1];

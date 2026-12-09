@@ -23,16 +23,19 @@ const OLD_KEY = "otium.agent"
 export function useAgent(): [string, (agent: string) => Promise<void>] {
   const [agent, set] = useState("none")
   useEffect(() => {
-    void control.settingsAll().then(async ({ topics }) => {
-      const stored = String(topics.flatMap((t) => t.settings).find((s) => s.key === KEY)?.value ?? "none")
-      const old = typeof localStorage === "undefined" ? null : localStorage.getItem(OLD_KEY)
-      if (typeof localStorage !== "undefined") localStorage.removeItem(OLD_KEY)
-      if (stored === "none" && old && old !== "none" && AGENTS.some((a) => a.value === old)) {
-        await control.applySettings({ set: { [KEY]: old }, reset: [] })
-        return set(old)
-      }
-      set(stored)
-    })
+    void control
+      .settingsAll()
+      .then(async ({ topics }) => {
+        const stored = String(topics.flatMap((t) => t.settings).find((s) => s.key === KEY)?.value ?? "none")
+        const old = typeof localStorage === "undefined" ? null : localStorage.getItem(OLD_KEY)
+        if (stored === "none" && old && old !== "none" && AGENTS.some((a) => a.value === old)) {
+          await control.applySettings({ set: { [KEY]: old }, reset: [] })
+          set(old)
+        } else set(stored)
+        // Forgotten only once the setting holds the pick, so that a failed save loses nothing.
+        if (old !== null) localStorage.removeItem(OLD_KEY)
+      })
+      .catch(() => undefined)
   }, [])
   return [agent, async (next) => (await control.applySettings({ set: { [KEY]: next }, reset: [] }), set(next))]
 }
@@ -49,6 +52,7 @@ export function WaitingForAgent() {
   const { waiting, dryRun } = useWaitingForAgent()
   const [agent] = useAgent()
   const [error, setError] = useState<string | null>(null)
+  const [force, setForce] = useState(false)
   if (!waiting) return null
   const label = AGENTS.find((a) => a.value === agent)?.label
   return (
@@ -56,8 +60,8 @@ export function WaitingForAgent() {
       <TriangleAlertIcon className="size-4 shrink-0 text-warning" />
       <span className="mr-auto min-w-0">Waiting for an agent. {agent === "none" ? "Pick one on the Run page, or run `otium run` in a terminal." : `${label} starts by itself after a few minutes, or start it now.`}</span>
       {agent !== "none" ? (
-        <Button size="sm" variant="outline" onClick={() => void core.startAgent(agent, dryRun).then(() => setError(null), (e: unknown) => setError(e instanceof Error ? e.message : String(e)))}>
-          Start {label}
+        <Button size="sm" variant="outline" onClick={() => void core.startAgent(agent, dryRun, force).then(() => (setError(null), setForce(false)), (e: unknown) => (setError(e instanceof Error ? e.message : String(e)), setForce(true)))}>
+          {force ? "Start anyway" : `Start ${label}`}
         </Button>
       ) : null}
       {error ? <span className="w-full text-destructive">{error}</span> : null}
