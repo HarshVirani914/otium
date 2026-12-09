@@ -6,6 +6,11 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ## [Unreleased]
 
+### Added
+
+- **Which job used which portal account.** Every account step the agent takes (`account_made`, `account_signed_in`, `account_rejected`) is now an event on the job, with the site, the login email and whether the site confirmed it; before, none was recorded, so the dashboard could not tell which jobs had an account. The job sheet and the Needs you card show "Account on site: email, made date, confirmed yes/no" with a Show password button (the existing click-guarded vault login), and the Portal accounts page lists the jobs that used each site. The account is on the job as soon as `fill_password` makes it, so a job that stops at a CAPTCHA still shows it. Never a password in an event.
+- **The agent signs in instead of making a second account.** `get_account` also says which of the user's other jobs already used the site, and when (`usedBy`).
+
 ### Changed
 
 - **One list of applications.** The tracker and the ledger became one: `otium tracker`, the dashboard and the
