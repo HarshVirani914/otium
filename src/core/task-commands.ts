@@ -147,7 +147,8 @@ function unhandable(c: Change, task: Task, failure: string, context: CheckContex
   const stage = stageOf(task.kind);
   const ask = stage.mustAsk?.(c.db, task.jobId) ?? null;
   reportTask(c, task, "failed", reason);
-  if (ask) park(c, task.jobId, "needs_you", `${ask}. ${reason}`);
+  // The agent never worked this job, so the page it last read is not the job's.
+  if (ask) park({ ...c, tab: undefined }, task.jobId, "needs_you", `${ask}. ${reason}`);
   else failJob({ ...c, who: "pipeline" }, task.jobId, reason, context);
   return null;
 }

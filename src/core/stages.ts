@@ -8,7 +8,7 @@ import { z } from "zod";
 
 import { recordByHand, type TrackerStatus } from "../tracker/tracker.ts";
 import { recordLeftTab } from "./left-tabs.ts";
-import { answerShape, attemptOf, proofShape } from "./attempts.ts";
+import { answerShape, attemptOf, leftTabShape, proofShape } from "./attempts.ts";
 import { eventShape, eventsOf, appendEvent } from "./events.ts";
 import { addFromSource, jobShape, ledgerJob, setChannel, setStatus, type Name } from "./ledger.ts";
 import { Refusal } from "./refusal.ts";
@@ -67,7 +67,7 @@ export const recordShape = z.strictObject({
   progress: progressShape.nullable(),
   stages: z.array(passShape),
   /** What applying to it recorded; null before an application was written. */
-  application: z.strictObject({ submitClickedAt: z.string().nullable(), proof: proofShape.nullable(), answers: z.array(answerShape) }).nullable(),
+  application: z.strictObject({ submitClickedAt: z.string().nullable(), proof: proofShape.nullable(), answers: z.array(answerShape), leftTab: leftTabShape.nullable() }).nullable(),
   events: z.array(eventShape),
 });
 export type JobRecord = z.infer<typeof recordShape>;
@@ -92,8 +92,8 @@ export function jobRecord(db: DatabaseSync, id: string): JobRecord {
   const rows = db.prepare("SELECT stage, took_in, produced, at FROM core_job_passes WHERE number = ? ORDER BY id").all(numberOf(id)) as Record<string, string>[];
   const stages = rows.map((r) => passShape.parse({ stage: r["stage"], tookIn: JSON.parse(r["took_in"] as string), produced: JSON.parse(r["produced"] as string), at: r["at"] }));
   const written = db.prepare("SELECT 1 FROM core_applications WHERE job = ?").get(numberOf(id)) !== undefined;
-  const { submitClickedAt, proof, answers } = attemptOf(db, id);
-  return { job, progress: progressOf(db, id), stages, application: written ? { submitClickedAt, proof, answers } : null, events: eventsOf(db, { kind: "job", id }) };
+  const { submitClickedAt, proof, answers, leftTab } = attemptOf(db, id);
+  return { job, progress: progressOf(db, id), stages, application: written ? { submitClickedAt, proof, answers, leftTab } : null, events: eventsOf(db, { kind: "job", id }) };
 }
 
 /** Where a job in the pipeline stands; refused for an unknown id or an entry outside it. */

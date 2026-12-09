@@ -16,8 +16,8 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 ### Fixed
 
 - **A page left for you is no longer closed by the agent.** When a job goes to you from applying, the page it
-  stood on is recorded, and while the job needs you the browser proxy refuses to close that tab or navigate it
-  away, saying why. The agent is told to open a new tab; the tab is the agent's again once the job moves on.
+  stood on is recorded (only a page the agent read within ten minutes in its open session), and while the job
+  needs you the browser proxy refuses to close that tab, navigate it away or act on it, saying why. The agent is told to open a new tab; the tab is the agent's again once the job moves on.
 
 ## [0.8.0] - 2026-12-07
 

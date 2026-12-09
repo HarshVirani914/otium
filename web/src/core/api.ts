@@ -162,6 +162,8 @@ export interface JobRecord {
   job: Application
   progress: { state: string; why: string | null; approval: "asked" | "given" | null } | null
   stages: { stage: string; tookIn: Record<string, unknown>; produced: Record<string, unknown>; at: string }[]
+  /** What applying recorded; its `leftTab` is the page left open for the user, when there is one. */
+  application: { leftTab: { url: string; title: string } | null } | null
   events: Event[]
 }
 

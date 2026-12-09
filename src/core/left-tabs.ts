@@ -5,14 +5,15 @@
 
 import type { DatabaseSync } from "node:sqlite";
 
+import { isLoopback } from "../boards/guard.ts";
 import { attemptOf, keepAttempt, type LeftTab } from "./attempts.ts";
 
 export interface HeldTab extends LeftTab {
   job: string;
 }
 
-/** Whether `url` is a page worth keeping a tab for: a web address, not a blank tab. */
-const kept = (url: string): boolean => /^https?:\/\//i.test(url);
+/** Whether `url` is a page worth keeping a tab for: a web address that is not on this machine, where the dashboard is. */
+const kept = (url: string): boolean => /^https?:\/\//i.test(url) && URL.canParse(url) && !isLoopback(new URL(url).hostname);
 
 /** Records the tab left for the user for a job just parked from applying; none when no page is known. */
 export function recordLeftTab(db: DatabaseSync, jobId: string, tab: LeftTab | null): void {
@@ -33,4 +34,19 @@ export function heldTabs(db: DatabaseSync): HeldTab[] {
 export function samePage(a: string, b: string): boolean {
   const bare = (u: string): string => u.split("#")[0] as string;
   return bare(a) === bare(b);
+}
+
+/**
+ * The tab to show for a recorded one among `tabs`: the one with its address and title, else its
+ * address, else the same path on the same site (a page that moved on one step); null when none.
+ */
+export function findTab<T extends { url: string; title: string }>(tabs: T[], left: LeftTab): T | null {
+  const path = (u: string): string => (URL.canParse(u) ? new URL(u).origin + new URL(u).pathname : u);
+  return (
+    tabs.find((t) => samePage(t.url, left.url) && t.title === left.title) ??
+    tabs.find((t) => samePage(t.url, left.url)) ??
+    tabs.find((t) => path(t.url) === path(left.url) && t.title === left.title) ??
+    tabs.find((t) => path(t.url) === path(left.url)) ??
+    null
+  );
 }

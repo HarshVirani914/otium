@@ -16,7 +16,7 @@ const web = (url: string): boolean => /^https?:\/\//i.test(url)
 export function PostingLink({ url, jobId, className }: { url: string; jobId?: string; className?: string }) {
   const [busy, setBusy] = useState(false)
   const [said, setSaid] = useState<{ error: boolean; text: string } | null>(null)
-  if (!web(url)) return null
+  if (!jobId && !web(url)) return null
   const link = (label: string, own: string) => (
     <a href={url} target="_blank" rel="noopener noreferrer" className={cn("inline-flex items-center gap-1.5 self-start underline", own)}>
       <ExternalLinkIcon aria-hidden className="size-3.5" />
@@ -24,6 +24,7 @@ export function PostingLink({ url, jobId, className }: { url: string; jobId?: st
     </a>
   )
   if (!jobId) return link("Open the posting", className ?? "")
+
   const show = async () => {
     setBusy(true)
     try {
@@ -42,7 +43,7 @@ export function PostingLink({ url, jobId, className }: { url: string; jobId?: st
           {busy ? <Spinner data-icon="inline-start" /> : <AppWindowIcon data-icon="inline-start" />}
           Open in the agent's browser
         </Button>
-        {link("Open in this browser", "text-xs text-muted-foreground")}
+        {web(url) ? link("Open in this browser", "text-xs text-muted-foreground") : null}
       </div>
       {said ? <p role={said.error ? "alert" : "status"} className={cn("text-xs", said.error ? "text-destructive" : "text-muted-foreground")}>{said.text}</p> : null}
     </div>

@@ -50,6 +50,8 @@ export class FakeBrowser {
   elements: { role: string; name: string; depth?: number }[] = [];
   /** The body of the snapshot's YAML tree, given in place of the generated one. */
   tree: string | null = null;
+  /** Makes browser_tabs fail, as a browser that is shutting down does. */
+  tabsError: string | null = null;
   /** Makes browser_snapshot fail, as it does while a file chooser or dialog is open. */
   snapshotError: string | null = null;
   /** What the page's DOM has that matches a human-check selector. */
@@ -135,6 +137,7 @@ export class FakeBrowser {
     this.tree = null;
     this.snapshotText = null;
     this.snapshotError = null;
+    this.tabsError = null;
     this.challenge = false;
     this.onClick = null;
     this.clicked.length = 0;
@@ -199,6 +202,7 @@ export class FakeBrowser {
       { inputSchema: { action: z.enum(["list", "new", "close", "select"]), index: z.number().int().optional() } },
       ({ action, index }) => {
         this.calls.push("browser_tabs");
+        if (this.tabsError !== null) return { ...text(this.tabsError), isError: true };
         if (action === "select" && index !== undefined) {
           if (!this.tabs[index]) return { ...text(`Tab ${index} not found`), isError: true };
           this.current = index;

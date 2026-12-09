@@ -210,7 +210,7 @@ function EditForm({ application, busy, onSave, notice }: { application: Applicat
         onSave(changes)
       }}
     >
-      <PostingLink url={application.url} jobId={application.id} className="text-sm" />
+      <PostingLink url={application.url} className="text-sm" />
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="status">Status</FieldLabel>

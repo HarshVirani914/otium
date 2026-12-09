@@ -13,7 +13,9 @@ import { SITES, type Site } from "../pacing/config.ts";
 import { Settings } from "../settings/store.ts";
 
 import { boardOf, boardShape } from "./board.ts";
-import { boardsOf, jobsHeldByBoards } from "./boards.ts";
+import { applyOrigins } from "../applying/runbook.ts";
+import { siteOfUrl } from "../boards/sites.ts";
+import { boardsHeld, boardsOf, jobsHeldByBoards } from "./boards.ts";
 import { carryOver } from "./carry.ts";
 import { ANSWER_COMMANDS } from "./answer-commands.ts";
 import { JOB_DOCUMENT_COMMANDS } from "./job-documents.ts";
@@ -720,7 +722,13 @@ export const COMMANDS: readonly Command[] = [
     givenBy: "user",
     input: z.strictObject({ job_id: jobId }),
     output: shownShape,
-    start: (change, input, places) => showingOf(change.db, input.job_id, factPlaces(places).env["AUTOPILOT_BROWSER_UPSTREAM"]),
+    start: (change, input, places) => {
+      const { env } = factPlaces(places);
+      return showingOf(change.db, input.job_id, env["AUTOPILOT_BROWSER_UPSTREAM"], (posting) => {
+        const site = siteOfUrl(posting, applyOrigins(env));
+        return site && boardsHeld(boardsOf(places), change.at).stopped.includes(site) ? `${site} is left alone for now (a board stop is in force), so its posting is not opened in the agent's browser.` : null;
+      });
+    },
     work: (showing) => showTab(showing),
     finish: (_change, _input, _showing, shown: z.infer<typeof shownShape>) => shown,
   }),

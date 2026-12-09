@@ -969,7 +969,11 @@ to the server only. Not covered: a password a page prints to the console as an e
 - **Tabs left for you.** When a job goes to you from applying, the core records the page the
   agent's tab showed (`src/core/left-tabs.ts`). While the job stays `needs_you` the proxy refuses
   `browser_tabs close` on that tab and `browser_navigate` or `browser_navigate_back` from it, and
-  tells the agent to open a new tab; the job moving on frees it.
+  tells the agent to open a new tab; the job moving on frees it. The agent's acting calls
+  (clicks, typing, keys, form fills) are refused while its current page is that tab. A tab is
+  found by its address (the part after `#` ignored), so a page that moved on after the agent's
+  last look is no longer held. Only a page the agent read within ten minutes in the session
+  that is open now is recorded; a job parked before the agent ever looked records none.
 - **Human checks.** A CAPTCHA or "are you human" check is never clicked, typed into or
   photographed (`src/accounts/human-check.ts`); the agent is told to hand the job over.
   It is found by its words, and before a screenshot also in the DOM; a check that shows
@@ -1478,7 +1482,7 @@ comes to need you and a submitted application are said above the prompt.
 | `list_harnesses` (yours only) | none | Claude Code, Codex, OpenCode and Hermes: found on this Mac, plugin installed, last command from events, own browser tools |
 | `check_harness` (yours only) | `harness` | Asks Claude Code whether the plugin connects; Codex cannot be asked |
 | `get_schedule` (yours only) | none | The schedule that starts a harness headless, and how the last start ended with its log |
-| `show_tab` (yours only) | `job_id` | Brings the tab left for you on a job to the front of the agent's browser window, or opens the job's posting in a new tab there when it is gone; never an address on this machine; works with no agent running |
+| `show_tab` (yours only) | `job_id` | Brings the tab left for you on a job to the front of the agent's browser window, or opens the job's posting in a new tab there when it is gone (a tab already on the posting is shown instead); never an address on this machine, nor a posting of a stopped board; works with no agent running, and from a terminal reaches the browser at `AUTOPILOT_BROWSER_UPSTREAM`, default `http://127.0.0.1:8931` |
 | `start_agent` (yours only) | `harness`, `dry_run` | Starts Claude Code or Codex headless, or Hermes through the launcher, to work a run now; the dashboard's Start buttons call it after opening the run when an agent is picked |
 | `set_schedule` (yours only) | `harness`, `days`, `time`, `dry_run` | Sets that schedule, see Schedule |
 | `remove_schedule` (yours only) | none | Removes it |
@@ -2024,7 +2028,6 @@ Settings that the sections above do not cover. Defaults are in the code that rea
 - `AUTOPILOT_KEEP_AWAKE=1` (set by the launcher): while the latest run of either pipeline is running, the pipeline server holds `caffeinate` (`src/pipeline/awake.ts`), whatever the hour, and lets go when the run finishes or is stopped. `-w` ties it to the pipeline, so `down` or a crash lets the Mac sleep too. `-s` holds only on AC power.
 - `AUTOPILOT_ACTIVITY_FILE`: touched by every request a local server answers (at most every 30 seconds per process), so the stack counts as in use.
 - `AUTOPILOT_KEEP_FOCUS=1` (set by the launcher on the Mac): gives the focus back to the app the user was in whenever an agent browser call brought Chrome to the front.
-- `AUTOPILOT_CLOSE_TABS=0`: keeps every browser tab when a run ends. By default the tabs no job needs any more are closed (the needs-you and applying ones stay), to keep Chrome's memory down.
 - `AUTOPILOT_TAILOR_GONE_SECONDS` (default `180`): how long selected jobs may wait with nothing drafting before the tailors are taken to be gone.
 - `AUTOPILOT_LONG_POLL_SECONDS` (default `45`; `0` answers at once): how long `next_job` and `next_application` hold an empty answer before returning it.
 - `AUTOPILOT_GUARD_KEY`: no default. The key of the collection leak check (src/collect/guard.ts). At least 32 characters; in GitHub Actions it is the secret `COLLECTION_GUARD_KEY`, given only to the leak check step. `collect check` and `collect guard` hash personal terms with it and fail without it.

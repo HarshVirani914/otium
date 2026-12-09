@@ -36,6 +36,9 @@ export const AGENT_TOOLS: ReadonlySet<string> = new Set([
   "browser_hover", "browser_select_option", "browser_tabs", "browser_wait_for",
 ]);
 
+/** How long after its last look at a page the agent's tab still counts as the one it is working in. */
+export const TAB_FRESH_MS = 10 * 60_000;
+
 /** How long one browser call may take: under the 120 s Hermes waits. */
 const CALL_TIMEOUT_MS = 110_000;
 
@@ -138,7 +141,7 @@ export class BrowserProxy {
   #queue: Promise<unknown> = Promise.resolve();
   readonly #held: () => HeldTab[];
   /** The page the agent's tab showed when it last looked, for the core to record when a job goes to the user. */
-  #lastTab: { url: string; title: string } | null = null;
+  #lastTab: { tab: { url: string; title: string }; session: string; at: number } | null = null;
 
   /**
    * `upstream` is Playwright MCP's origin (http://browser:8931); `secrets` lists the
@@ -167,9 +170,15 @@ export class BrowserProxy {
     return this.#url;
   }
 
-  /** The page the agent's tab showed when it last looked; null before it looked at one. */
+  /**
+   * The page the agent's tab showed when it last looked, for the core to record when a job
+   * goes to the user. Only from the agent session that is open now and used within
+   * TAB_FRESH_MS: a page read by an earlier session or yesterday is not this job's.
+   */
   currentTab(): { url: string; title: string } | null {
-    return this.#lastTab;
+    const last = this.#lastTab;
+    if (!last || last.session !== this.#session?.id || Date.now() - last.at > TAB_FRESH_MS) return null;
+    return last.tab;
   }
 
   async listen(port: number, host: string): Promise<string> {
@@ -296,6 +305,7 @@ export class BrowserProxy {
     if (method === "DELETE" && sessionId) {
       this.#seen.delete(sessionId);
       if (this.#session?.id === sessionId) this.#session = null;
+      if (this.#lastTab?.session === sessionId) this.#lastTab = null;
     }
     return this.#forward(res, method, path, headers, body);
   }
@@ -328,6 +338,9 @@ export class BrowserProxy {
     }
     const refusal = this.#guard?.(name, args, seen.page) ?? humanCheckRefusal(name, args, seen.page);
     if (refusal) return refuse(res, [request], refusal);
+    // A click, a key or a typed Enter on the page left for the user could send or reset it.
+    const onHeld = JUDGED.has(name) && seen.page.url !== null ? this.#held().find((h) => samePage(h.url, seen.page.url as string)) : undefined;
+    if (onHeld) return refuse(res, [request], heldMessage(onHeld, `${name} was not done on it`));
     const kept = await this.#keptTabRefusal(session, name, args);
     if (kept) return refuse(res, [request], kept);
     if (name === "browser_take_screenshot") {
@@ -360,7 +373,7 @@ export class BrowserProxy {
         current = after.page;
         text = `${name === "browser_tabs" ? text : withoutPageSections(text)}\n${pageView(OPENS_PAGE.has(name) ? null : seen.shown, current)}`.trim();
         seen.page = seen.shown = current;
-        this.#lastTab = tabOf(current);
+        this.#remember(session, current);
       } else if (after.text) {
         text = `${text}\n${after.text}`.trim();
       }
@@ -368,7 +381,7 @@ export class BrowserProxy {
       const whole = args["target"] === undefined && args["depth"] === undefined;
       current = isError ? null : readPage(text);
       if (current && whole) seen.page = seen.shown = current;
-      if (current) this.#lastTab = tabOf(current);
+      if (current) this.#remember(session, current);
       text = readView(text);
     } else {
       text = readView(text);
@@ -377,6 +390,11 @@ export class BrowserProxy {
     const content: { type: string; [key: string]: unknown }[] = [{ type: "text", text }];
     if (name === "browser_take_screenshot") content.push(...(called.message.result.content ?? []).filter((c) => c.type === "image"));
     answer(res, { jsonrpc: "2.0", id: request.id, result: { content, isError } });
+  }
+
+  #remember(session: Session, page: Page): void {
+    const tab = tabOf(page);
+    this.#lastTab = tab ? { tab, session: session.id, at: Date.now() } : null;
   }
 
   /**
@@ -400,7 +418,7 @@ export class BrowserProxy {
     const target = tabs.find((t) => t.index === index);
     const hit = target && held.find((h) => samePage(h.url, target.url));
     if (!hit) return null;
-    return `Refused by the autopilot: this tab (${hit.url}) is left for the user: ${hit.job} needs them, and its half-filled form and login are in it. ${closes ? "It is not closed" : "It is not navigated away"} until the job leaves "needs you". Open a new tab (browser_tabs new) and go on there.`;
+    return heldMessage(hit, closes ? "it is not closed" : "it is not navigated away");
   }
 
   /** The page the session's tab shows now, redacted; no page while a file chooser or dialog is open. */
@@ -509,6 +527,10 @@ interface RpcRequest {
 interface Called {
   status: number;
   message: RpcMessage | undefined;
+}
+
+function heldMessage(held: HeldTab, what: string): string {
+  return `Refused by the autopilot: this tab (${held.url}) is left for the user: ${held.job} needs them, and its half-filled form and login are in it; ${what} until the job leaves "needs you". Open a new tab (browser_tabs new) and go on there.`;
 }
 
 /** What the core records of a tab: its address and, when the answer names it, its title. */
