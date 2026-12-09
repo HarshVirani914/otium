@@ -6,6 +6,13 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-09
+
+Four things from the first long live run: one list of applications, an agent that is started again when work
+waits, pages left for you that stay, and a record of which job made which portal account. After updating,
+restart Otium; your tracker rows are moved into the ledger the first time the database opens, so stop any
+older Otium service that is still running before you update, or it keeps writing the old table.
+
 ### Added
 
 - **Open in the agent's browser.** On the Needs you page and in a job's sheet the main button now brings the
@@ -329,7 +336,8 @@ restart Otium. Your documents, rules and an `answers.yml` are carried into the d
 - A completed fake CAPTCHA no longer blocks the browser proxy, so an agent can submit once you solved the check.
 - Acceptance: the checker reads every run, the dashboard criterion compares the latest run, a deferred job needs no hand-back.
 
-[Unreleased]: https://github.com/HarshVirani914/otium/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/HarshVirani914/otium/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/HarshVirani914/otium/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/HarshVirani914/otium/compare/v0.5.0...v0.8.0
 [0.5.0]: https://github.com/HarshVirani914/otium/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/HarshVirani914/otium/compare/v0.4.0...v0.4.1
