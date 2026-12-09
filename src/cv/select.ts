@@ -291,10 +291,23 @@ export function selectLetter(
   const bridges = company.filter((c) => c.place === "after_story");
   const SP = sel.letter.story_paragraphs;
   const maxStories = opening.length ? SP.max_with_opening ?? SP.max : SP.max;
+  const customs = approvedFor("letter-custom");
+  // A line written for this application from a story's card already tells that story, and a
+  // paragraph with the same words must not follow it: the letter would say one thing twice.
+  const told = new Set(customs.flatMap((c) => (c.sources ?? []).map((src) => /^stories\/([^/#.]+)\.yml/.exec(src)?.[1]).filter((id): id is string => Boolean(id))));
+  const words1 = (i: LibraryItem): string => String((i as unknown as Record<string, unknown>)[lang]).replace(/\s+/g, " ").trim().toLowerCase();
+  const said = new Set(customs.map(words1));
   // The letter only tells stories the CV also shows.
   const stories = [...items.values()].filter((i) => i.approved && i.kind === "letter-stories" && i.story !== null && shownStories.has(i.story) && usable(i));
-  const picked = ranked(data, stories, angle, jdTerms, A.letter.prefer, (s) => s.score >= sel.min_score).slice(0, maxStories);
-  const customs = approvedFor("letter-custom");
+  const covered = [...new Set(stories.filter((i) => told.has(i.story as string)).map((i) => i.story as string))];
+  const picked = ranked(data, stories.filter((i) => !told.has(i.story as string)), angle, jdTerms, A.letter.prefer, (s) => s.score >= sel.min_score)
+    .filter((p) => {
+      const text = words1(item(p.id) as LibraryItem);
+      if (said.has(text)) return false;
+      said.add(text);
+      return true;
+    })
+    .slice(0, maxStories);
   // Adaptability: one quiet sentence with evidence when the fit check found a must-have
   // the CV does not show. It never names the missing thing.
   const adaptPrefer = sel.letter.adaptability?.prefer ?? [];
@@ -369,6 +382,7 @@ export function selectLetter(
   const log = [
     `- Company opening: ${opening[0] ? `\`${opening[0].id}\` (basis: ${opening[0].basis ?? "website"})` : "none approved yet (one is proposed from company.md)"}`,
     `- Company bridges: ${usedBridges.map((b) => `\`${b.id}\` after ${b.after}`).join(", ") || "none"}${bridges.length > usedBridges.length ? `; unused (story not in the letter): ${bridges.filter((b) => !usedBridges.includes(b)).map((b) => `\`${b.id}\``).join(", ")}` : ""}`,
+    ...(covered.length ? [`- Left out, already told by an application-specific line: ${covered.map((c) => `\`${c}\``).join(", ")}`] : []),
     ...(customs.length ? [`- Application-specific lines: ${customs.map((x) => `\`${x.id}\``).join(", ")}`] : []),
     `- Story paragraphs (only stories shown on the CV, max ${maxStories}): ${picked.map((p) => `\`${p.id}\` (${p.score}: ${why(p)})`).join(", ")}`,
     `- Adaptability: ${adapt[0] ? `\`${adapt[0].id}\` (a must-have is not shown on the CV)` : adaptSkipped ? "skipped for this application (config letter.adaptability.skip_for_apps)" : needsAdaptability ? "none approved (see config letter.adaptability)" : "not needed"}`,
