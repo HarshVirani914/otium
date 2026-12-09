@@ -29,6 +29,7 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ### Fixed
 
+- **One letter story without German text no longer stops a German letter.** An approved library item with no text in the letter's language is left out of the selection and named in `decisions.md` ("Left out, no German text"), instead of failing `run_cv select` for the whole job.
 - **A page left for you is no longer closed by the agent.** When a job goes to you from applying, the page it
   stood on is recorded (only a page the agent read within ten minutes in its open session), and while the job
   needs you the browser proxy refuses to close that tab, navigate it away or act on it, saying why. The agent is told to open a new tab; the tab is the agent's again once the job moves on.

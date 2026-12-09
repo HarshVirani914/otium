@@ -190,6 +190,19 @@ test("provisional items: usable only in their own application with sources; appr
   assert.match(cv(dir, "provisional", "approve", "nope").err, /no provisional item "nope"/);
 });
 
+test("a letter story with no text in the letter's language is left out, and select names it", (t) => {
+  const dir = dataDir(t);
+  const file = join(dir, "library", "cover-letter-blocks.yml");
+  const doc = parse(readFileSync(file, "utf8")) as { stories: Record<string, unknown>[] };
+  for (const it of doc.stories) if (it["id"] === "letter-northwind") delete it["de"];
+  writeFileSync(file, stringify(doc));
+  posting(dir, { cv_lang: "de" });
+  const r = cv(dir, "select", APP);
+  assert.equal(r.code, 0, r.err);
+  assert.doesNotMatch(JSON.stringify(yml(dir, "cover-letter.content.yml")), /letter-northwind/);
+  assert.match(readFileSync(join(dir, APP, "decisions.md"), "utf8"), /Left out, no German text: `letter-northwind`/);
+});
+
 test("an experience entry with no bullets in its story fails select with what to set", (t) => {
   const dir = dataDir(t);
   const profile = join(dir, "profile", "personal_profile.yml");
