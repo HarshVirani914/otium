@@ -966,6 +966,10 @@ to the server only. Not covered: a password a page prints to the console as an e
 - **Checked on the live page.** Before an acting call the proxy reads the page again, so
   the guards judge the URL and element labels of that moment, parsed as YAML so page text
   cannot pose as a ref or URL. The agent's calls run one at a time.
+- **Tabs left for you.** When a job goes to you from applying, the core records the page the
+  agent's tab showed (`src/core/left-tabs.ts`). While the job stays `needs_you` the proxy refuses
+  `browser_tabs close` on that tab and `browser_navigate` or `browser_navigate_back` from it, and
+  tells the agent to open a new tab; the job moving on frees it.
 - **Human checks.** A CAPTCHA or "are you human" check is never clicked, typed into or
   photographed (`src/accounts/human-check.ts`); the agent is told to hand the job over.
   It is found by its words, and before a screenshot also in the DOM; a check that shows
@@ -1474,6 +1478,7 @@ comes to need you and a submitted application are said above the prompt.
 | `list_harnesses` (yours only) | none | Claude Code, Codex, OpenCode and Hermes: found on this Mac, plugin installed, last command from events, own browser tools |
 | `check_harness` (yours only) | `harness` | Asks Claude Code whether the plugin connects; Codex cannot be asked |
 | `get_schedule` (yours only) | none | The schedule that starts a harness headless, and how the last start ended with its log |
+| `show_tab` (yours only) | `job_id` | Brings the tab left for you on a job to the front of the agent's browser window, or opens the job's posting in a new tab there when it is gone; never an address on this machine; works with no agent running |
 | `start_agent` (yours only) | `harness`, `dry_run` | Starts Claude Code or Codex headless, or Hermes through the launcher, to work a run now; the dashboard's Start buttons call it after opening the run when an agent is picked |
 | `set_schedule` (yours only) | `harness`, `days`, `time`, `dry_run` | Sets that schedule, see Schedule |
 | `remove_schedule` (yours only) | none | Removes it |

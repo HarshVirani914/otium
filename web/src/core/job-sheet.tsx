@@ -30,7 +30,7 @@ export function JobDetail({ jobId }: { jobId: string }) {
         <p className="text-base font-medium">{job.company}</p>
         <p className="text-muted-foreground">{job.role}</p>
         {progress ? <p>{stageWords(progress.state)}{progress.why ? `: ${progress.why}` : ""}</p> : null}
-        <PostingLink url={job.url} />
+        <PostingLink url={job.url} jobId={job.id} />
       </div>
       <JobActions record={record.data} onDone={record.refresh} />
       {match ? <MatchBreakdown match={match} /> : null}

@@ -192,7 +192,7 @@ export class FakeBrowser {
           return `\n${"  ".repeat(1 + (e.depth ?? 0))}- ${e.role} "${e.name}" [ref=e${i + 10}]${nests ? ":" : ""}`;
         })
         .join("");
-      return text(`### Page\n- Page URL: ${this.url}\n### Snapshot\n\`\`\`yaml\n- generic [ref=e1]:${field}${elements}\n\`\`\``);
+      return text(`### Page\n- Page URL: ${this.url}${this.#tab().title ? `\n- Page Title: ${this.#tab().title}` : ""}\n### Snapshot\n\`\`\`yaml\n- generic [ref=e1]:${field}${elements}\n\`\`\``);
     });
     server.registerTool(
       "browser_tabs",

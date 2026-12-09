@@ -29,6 +29,7 @@ export function fakeBrowser(): FakeBrowser {
       return { isError: false, text: `AUTOPILOT_PAGE_${Buffer.from(JSON.stringify(page)).toString("base64")}`, images: [] };
     },
     scrub: async (text) => text,
+    currentTab: () => (page.url === "about:blank" ? null : { url: page.url, title: "Application" }),
   };
 }
 

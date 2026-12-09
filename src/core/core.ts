@@ -11,6 +11,7 @@ import type { Vault } from "../accounts/vault.ts";
 import type { PageBrowser } from "../applying/page.ts";
 import { join } from "node:path";
 
+import { heldTabs, type HeldTab } from "./left-tabs.ts";
 import type { Command } from "./command.ts";
 import { COMMANDS } from "./commands.ts";
 import { carryAnswers } from "./answers.ts";
@@ -45,6 +46,8 @@ export interface Core {
   latestRun(): Run | null;
   /** The Easy Apply an agent has in hand, for the browser guard; null otherwise. */
   easyApplyHold(): EasyApplyHold | null;
+  /** The browser tabs left for the user, which the browser proxy keeps the agent from closing or leaving. */
+  leftTabs(): HeldTab[];
   /** Starts the orchestrator, which does the open run's work; the function returned halts it. One process only. */
   orchestrate(everyMs: number): () => Promise<void>;
   close(): void;
@@ -109,7 +112,7 @@ export function openCore(dataDir: string, now: () => Date = () => new Date(), op
       if (!command.changes) return command.output.parse(command.handle(db, value, places, now()));
       const why = (parsed.data as { reason?: string }).reason ?? "no reason given";
       const at = now();
-      const change = (when: Date): Change => ({ db, who, reason: why, at: when.toISOString() });
+      const change = (when: Date): Change => ({ db, who, reason: why, at: when.toISOString(), tab: () => places.browser?.currentTab?.() ?? null });
       if ("work" in command) {
         command.ready?.(places);
         const started = transaction(db, () => command.start(change(at), value, places)) as never;
@@ -120,6 +123,7 @@ export function openCore(dataDir: string, now: () => Date = () => new Date(), op
       return transaction(db, () => command.output.parse(command.handle(change(at), value, before)));
     },
     latestRun: () => latestRun(db),
+    leftTabs: () => heldTabs(db),
     easyApplyHold: () => easyApplyHold(db, places.env["AUTOPILOT_STAGING"] || "runs/staging"),
     orchestrate: (everyMs) => orchestrate(db, places, now, everyMs, options.model, options.mail, options.notify),
     close: () => db.close(),

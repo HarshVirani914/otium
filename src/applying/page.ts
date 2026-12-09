@@ -7,6 +7,8 @@ import { ApplyingError, coversHost, type Runbook } from "./runbook.ts";
 export interface PageBrowser {
   callTool(name: string, args: Record<string, unknown>, options?: { redact?: boolean }): Promise<{ isError: boolean; text: string; images: string[] }>;
   scrub(text: string): Promise<string>;
+  /** The page the agent's browser showed last, or null when none is known; read at once, from what the proxy last saw. */
+  currentTab?(): { url: string; title: string } | null;
 }
 
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);

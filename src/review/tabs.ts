@@ -43,6 +43,12 @@ export class PlaywrightTabs implements TabControl {
     await this.#call("browser_tabs", { action: "select", index });
   }
 
+  /** Opens `url` in a new tab, which becomes this session's current tab and comes to the front. */
+  async open(url: string): Promise<void> {
+    await this.#call("browser_tabs", { action: "new" });
+    await this.#call("browser_navigate", { url });
+  }
+
   async closeTab(index: number): Promise<void> {
     await this.#call("browser_tabs", { action: "close", index });
   }

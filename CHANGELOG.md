@@ -6,6 +6,19 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ## [Unreleased]
 
+### Added
+
+- **Open in the agent's browser.** On the Needs you page and in a job's sheet the main button now brings the
+  job's page to the front of the agent's own browser window, where the logins and the half-filled form are
+  (`show_tab`, also `otium show_tab --job_id job-48`). It selects the tab left for you, or opens the job's posting
+  in a new tab when it is gone, and works with no agent running. "Open in this browser" stays as a small link.
+
+### Fixed
+
+- **A page left for you is no longer closed by the agent.** When a job goes to you from applying, the page it
+  stood on is recorded, and while the job needs you the browser proxy refuses to close that tab or navigate it
+  away, saying why. The agent is told to open a new tab; the tab is the agent's again once the job moves on.
+
 ## [0.8.0] - 2026-12-07
 
 The first tagged release since 0.5.0: it also brings what 0.6.0, 0.6.1 and 0.7.0 below list. After updating,

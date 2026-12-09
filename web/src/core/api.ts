@@ -246,6 +246,7 @@ export const core = {
   job: (jobId: string) => give<JobRecord>("get_job", { job_id: jobId }),
   postings: () => give<{ postings: Posting[] }>("list_postings"),
   needsYou: () => give<{ jobs: Waiting[] }>("list_needs_you"),
+  showTab: (jobId: string) => give<{ job_id: string; shown: "tab" | "posting"; url: string }>("show_tab", { job_id: jobId }),
   decide: (command: JobCommand, jobId: string, note: string) => give(command, { job_id: jobId, ...noted(note) }),
   drop: (jobId: string, cause: string, note: string) => give("drop_job", { job_id: jobId, cause, ...noted(note) }),
   letter: (jobId: string) => give<{ paragraphs: Paragraph[]; editable: boolean }>("get_letter", { job_id: jobId }),

@@ -7,6 +7,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
 import { recordByHand, type TrackerStatus } from "../tracker/tracker.ts";
+import { recordLeftTab } from "./left-tabs.ts";
 import { answerShape, attemptOf, proofShape } from "./attempts.ts";
 import { eventShape, eventsOf, appendEvent } from "./events.ts";
 import { addFromSource, jobShape, ledgerJob, setChannel, setStatus, type Name } from "./ledger.ts";
@@ -172,6 +173,8 @@ export function backToStaged(c: Change, id: string): void {
 /** Sets a job aside until the user acts or its cause is fixed; `why` says what it waits for. */
 export function park(c: Change, id: string, as: "needs_you" | "retrying", why: string): void {
   move(c, id, as, { kind: "job_parked", why });
+  // The page the agent leaves open is the user's to continue on, so it is remembered and kept from the agent.
+  if (as === "needs_you" && standing(c.db, id).stoppedAt === "applying") recordLeftTab(c.db, id, c.tab?.() ?? null);
 }
 
 /**

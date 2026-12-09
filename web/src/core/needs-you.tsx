@@ -62,7 +62,7 @@ function WaitingCard({ item, busy, onDecide, onDecided }: { item: Waiting; busy:
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
         <p>{item.why}</p>
-        <PostingLink url={item.job.url} />
+        <PostingLink url={item.job.url} jobId={item.job.id} />
         {asks ? <Letter jobId={item.job.id} onDecided={onDecided} /> : null}
         {asks ? null : <Textarea aria-label={`Note on ${item.job.company}`} placeholder="Note for the record (optional)" value={note} onChange={(e) => setNote(e.target.value)} />}
       </CardContent>
