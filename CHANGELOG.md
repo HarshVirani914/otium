@@ -15,6 +15,8 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 - **A skipped role that was applied to anyway can be set to Applied** with `update_application`. It was refused ("not an application"), so a proof that arrived after a skip (Mercedes) could not be recorded.
 - **Clearer refusals for `hand_back_job` and `retry_job`.** Each now says which tool fits the job's state, and the `hand_back_job` description says it is for resuming a job after the user acted; an agent gives a job to the user with `report_task` needs_you.
 
+- **A handed-back job goes on in its open tab.** The task now carries `openTab`, the page the application stood on when it went to you, and the apply skill says to select that tab and never open the apply URL again while it exists. A second tab started a second application, which then asked for you again.
+
 ### Added
 
 - `scripts/tidy-application-folders.ts` lists the folders that hold the same posting and, with `--apply`, moves the older ones to `applications/_archive/`. Folders the ledger points at are never moved, nothing is deleted.
