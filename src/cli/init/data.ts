@@ -4,7 +4,7 @@
 import { cpSync, existsSync, readdirSync, rmSync } from "node:fs";
 import { join, relative } from "node:path";
 import { homePath } from "../envfile.ts";
-import { Tracker } from "../../tracker/tracker.ts";
+import { openCoreDatabase } from "../../core/db.ts";
 import { type Wizard, saveEnv, absolute, shown } from "./shared.ts";
 
 const EXAMPLE_DIR = "examples/user-data";
@@ -52,7 +52,7 @@ export async function stepData(w: Wizard): Promise<void> {
     rmSync(join(dir, "applications", "tracker.yml"), { force: true });
     // The core takes this file into the answer bank, which must only hold the user's own words.
     rmSync(join(dir, "answers.yml"), { force: true });
-    Tracker.use(dir, () => undefined);
+    openCoreDatabase(dir).close();
     p.log("success", `Made ${shown(w, dir)} from the example. The next steps replace the example person with you.`);
   }
   const insideRepo = !relative(ctx.root, dir).startsWith("..");

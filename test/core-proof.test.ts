@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 
 import type { Mail, MailQuery } from "../src/accounts/mail.ts";
-import { Tracker } from "../src/tracker/tracker.ts";
 import { FAKE_CV, fakeBrowser, readyToStage, setSetting, tailorNext } from "./core-apply-kit.ts";
 import { tailoringCore, type TaskKit } from "./core-tasks-kit.ts";
 import { NOW } from "./fixture-boards.ts";
@@ -64,7 +63,7 @@ test("with no confirmation page the employer's confirmation mail is the proof", 
 });
 
 test("a confirmation mail that arrives after the job went to the user records it as applied", async (t) => {
-  const { give, on, record, task, confirmation, settle, jobId, data, pass } = await applying(t);
+  const { give, on, record, confirmation, settle, jobId, pass } = await applying(t);
   await on("ready_to_submit");
   await on("report_task", { outcome: "needs_you", reason: "no confirmation came" });
   assert.equal((await record())["progress"].state, "needs_you");
@@ -74,6 +73,6 @@ test("a confirmation mail that arrives after the job went to the user records it
   await give("read_replies", {}, "dashboard");
   const done = await settle(jobId, "applied");
   assert.deepEqual([done["job"].status, done["application"].proof.by], ["Submitted", "mail"]);
-  const row = Tracker.use(data, (tracker) => tracker.list({ all: true })).find((e) => e.company === task.company);
-  assert.equal(row?.status, "Submitted");
+  assert.match(done["job"].notes, /^Submitted by autopilot; proof: confirmation mail from /);
+  assert.ok(done["job"].folder.startsWith("applications/"));
 });

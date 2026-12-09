@@ -11,6 +11,14 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 - **Which job used which portal account.** Every account step the agent takes (`account_made`, `account_signed_in`, `account_rejected`) is now an event on the job, with the site, the login email and whether the site confirmed it; before, none was recorded, so the dashboard could not tell which jobs had an account. The job sheet and the Needs you card show "Account on site: email, made date, confirmed yes/no" with a Show password button (the existing click-guarded vault login), and the Portal accounts page lists the jobs that used each site. The account is on the job as soon as `fill_password` makes it, so a job that stops at a CAPTCHA still shows it. Never a password in an event.
 - **The agent signs in instead of making a second account.** `get_account` also says which of the user's other jobs already used the site, and when (`usedBy`).
 
+### Changed
+
+- **One list of applications.** The tracker and the ledger became one: `otium tracker`, the dashboard and the
+  core read and write the same entries, so a change shows everywhere at once. Your tracker rows are moved
+  over once and the old table stays as a backup. `otium tracker clean --delete` now deletes the folders and
+  keeps each entry, archived, so that no run applies to the role again. `export_data` no longer writes
+  `tracker.json` and `tracker.csv`, and the Applications page has no "Read the tracker" button.
+
 ## [0.8.0] - 2026-12-07
 
 The first tagged release since 0.5.0: it also brings what 0.6.0, 0.6.1 and 0.7.0 below list. After updating,

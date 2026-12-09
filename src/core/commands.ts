@@ -32,7 +32,7 @@ import { HEADLESS_HARNESSES, installPlugin, PLUGIN_HARNESSES, removePlugin, targ
 import { remindersFor } from "./reminders.ts";
 import { askForMail, mailShape, mailState, replies, replyShape, settleReply } from "./replies.ts";
 import { environmentOf, preflightShape, refusalOf, runPreflight } from "./preflight/preflight.ts";
-import { readRunHistory, readTracker, withTracker, type Reading } from "./old-stores.ts";
+import { readRunHistory, type Reading } from "./old-stores.ts";
 import { Refusal } from "./refusal.ts";
 import { approveJob, DROP_CAUSES, dropJob, handBackJob, jobRecord, jobsWaiting, recordShape, retryJob, skipJob, waitingShape } from "./stages.ts";
 import { shareShape, sharesEdit, sharesInput, sharesOf } from "./shares.ts";
@@ -356,11 +356,11 @@ export const COMMANDS: readonly Command[] = [
     name: "import_ledger",
     title: "Import into the ledger",
     description:
-      "Take the tracker's rows and the history of earlier runs into the ledger, one entry per role. Safe to repeat. Reports the rows read and stored per store, and marks a store as replaced only when every row is stored.",
+      "Take the history of earlier runs into the ledger, one entry per role. Safe to repeat. Reports the rows read and stored per store, and marks a store as replaced only when every row is stored.",
     givenBy: "both",
     input: z.strictObject({ reason }),
     output: z.strictObject({ sources: z.array(reportShape) }),
-    before: (places): Reading[] => [readTracker(places.dataDir), readRunHistory(places.stateDb)],
+    before: (places): Reading[] => [readRunHistory(places.stateDb)],
     handle: (change, _input, readings) => ({ sources: importOldStores(change, readings) }),
   }),
   reading({
@@ -387,7 +387,7 @@ export const COMMANDS: readonly Command[] = [
   reading({
     name: "list_applications",
     title: "Applications",
-    description: "The tracker: every application, made by the user or by Otium, with its status, contacts, notes, follow-up date and deadline, and why it is due when it is.",
+    description: "Every application, made by the user or by Otium, with its status, contacts, notes, follow-up date and deadline, and why it is due when it is.",
     givenBy: "both",
     input: z.strictObject({}),
     output: z.strictObject({ applications: z.array(applicationShape) }),
@@ -408,8 +408,6 @@ export const COMMANDS: readonly Command[] = [
       reason,
     }),
     output: z.strictObject({ job: jobShape }),
-    // The tracker creates its table, and takes in an old tracker.yml, on its own connection.
-    before: (places) => withTracker(places.dataDir, () => undefined),
     handle: (change, input) => ({
       job: updateApplication(change, input.job_id, { status: input.status, contacts: input.contacts, notes: input.notes, followUp: input.follow_up === undefined ? undefined : input.follow_up || null, deadline: input.deadline === undefined ? undefined : input.deadline || null }),
     }),
@@ -442,8 +440,6 @@ export const COMMANDS: readonly Command[] = [
     givenBy: "user",
     input: z.strictObject({ reply_id: z.string().describe("The reply, as list_replies names it."), job_id: jobId.optional(), reason }),
     output: z.strictObject({ reply: replyShape }),
-    // The tracker creates its table, and takes in an old tracker.yml, on its own connection.
-    before: (places) => withTracker(places.dataDir, () => undefined),
     handle: (change, input) => ({ reply: settleReply(change, input.reply_id, input.job_id ?? null) }),
   }),
   changing({
@@ -465,8 +461,6 @@ export const COMMANDS: readonly Command[] = [
       reason,
     }),
     output: z.strictObject({ job: jobShape }),
-    // The tracker creates its table, and takes in an old tracker.yml, on its own connection.
-    before: (places) => withTracker(places.dataDir, () => undefined),
     handle: (change, input) => ({ job: addByHand(change, input) }),
   }),
   reading({
@@ -514,12 +508,10 @@ export const COMMANDS: readonly Command[] = [
     name: "drop_job",
     title: "Drop a job",
     description:
-      "End a job for a reason, which is required. With cause posting_closed the job is closed; with already_applied the ledger and the tracker have the role as Applied.",
+      "End a job for a reason, which is required. With cause posting_closed the job is closed; with already_applied the ledger has the role as Applied.",
     givenBy: "both",
     input: z.strictObject({ job_id: jobId, reason: reason.unwrap().describe("Why, kept on the job and in the event log."), cause: z.enum(DROP_CAUSES).default("other") }),
     output: recordShape,
-    // The tracker creates its table, and takes in an old tracker.yml, on its own connection.
-    before: (places) => withTracker(places.dataDir, () => undefined),
     handle: (change, input) => {
       dropJob(change, input.job_id, input.cause);
       return jobRecord(change.db, input.job_id);
@@ -824,12 +816,10 @@ export const COMMANDS: readonly Command[] = [
   working({
     name: "export_data",
     title: "Export everything",
-    description: "Write every ledger entry, event and tracker row to a folder as JSON and CSV files. The folder must be new or empty; without one, a new folder under exports in the user data directory. No setting or secret is written.",
+    description: "Write every ledger entry and event to a folder as JSON and CSV files. The folder must be new or empty; without one, a new folder under exports in the user data directory. No setting or secret is written.",
     givenBy: "both",
     input: z.strictObject({ folder: z.string().trim().min(1).max(1000).optional().describe("An absolute path.") }),
-    output: z.strictObject({ folder: z.string(), files: z.array(z.string()), ledger: z.number(), events: z.number(), tracker: z.number() }),
-    // The tracker creates its table, and takes in an old tracker.yml, on its own connection.
-    ready: (places) => withTracker(places.dataDir, () => undefined),
+    output: z.strictObject({ folder: z.string(), files: z.array(z.string()), ledger: z.number(), events: z.number() }),
     start: (change, input, places) => {
       const folder = input.folder ?? join(resolve(places.dataDir), "exports", change.at.replaceAll(":", "-"));
       checkFolder(folder);
@@ -837,8 +827,8 @@ export const COMMANDS: readonly Command[] = [
     },
     work: async ({ folder, tables }) => {
       const files = writeExport(folder, tables);
-      const [ledger, events, tracker] = tables.map((t) => t.rows.length) as [number, number, number];
-      return { folder, files, ledger, events, tracker };
+      const [ledger, events] = tables.map((t) => t.rows.length) as [number, number];
+      return { folder, files, ledger, events };
     },
     finish: (_change, _input, _started, result) => result,
   }),

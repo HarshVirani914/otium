@@ -7,11 +7,11 @@ import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
 import { normaliseCompany, sameRole } from "../discovery/dedupe.ts";
-import { CHANNELS, keyOf, recordByHand, recordFollowed, sameCompany, TRACKER_STATUSES, type Channel, type TrackerStatus } from "../tracker/tracker.ts";
 import { appendEvent, eventsOf } from "./events.ts";
 import { OLD_STORES, type OldRow, type OldStore, type Reading } from "./old-stores.ts";
 import { Refusal } from "./refusal.ts";
 import type { Change } from "./runs.ts";
+import { CHANNELS, keyOf, TRACKER_STATUSES, type Channel, type TrackerStatus } from "./statuses.ts";
 
 const SOURCES = [...OLD_STORES, "manual", "sourcing"] as const;
 type Source = (typeof SOURCES)[number];
@@ -32,6 +32,12 @@ export const jobShape = z.strictObject({
   followUp: z.string().nullable(),
   /** The day something is due, such as an answer to an offer or a task to send back, or null. */
   deadline: z.string().nullable(),
+  /** The application's folder under the user data directory, or empty. */
+  folder: z.string(),
+  /** The fit verdict, or empty. */
+  verdict: z.string(),
+  /** Put away by the user; the entry still counts as a role already seen. */
+  archived: z.boolean(),
   /** Every row this entry stands for, as each store named it. */
   origins: z.array(nameShape),
   addedAt: z.string(),
@@ -46,7 +52,7 @@ export const reportShape = importShape.extend({ found: z.boolean(), unstored: z.
 /** The title similarity at which two roles at one company count as the same. */
 const SIMILARITY = 0.75;
 
-type Row = { number: number; company: string; role: string; url: string; status: TrackerStatus; channel: Channel; contacts: string; notes: string; follow_up: string | null; deadline: string | null; added_at: string; updated_at: string };
+type Row = { number: number; company: string; role: string; url: string; status: TrackerStatus; channel: Channel; contacts: string; notes: string; follow_up: string | null; deadline: string | null; folder: string; verdict: string; archived: number; added_at: string; updated_at: string };
 type NameRow = { number: number; source: Source; ref: string; company: string; role: string; url: string };
 export type Name = { company: string; role: string; url: string };
 
@@ -59,14 +65,37 @@ function namesOf(db: DatabaseSync): NameRow[] {
 // Old rows hold placeholders in the URL column, which many unrelated roles share.
 const isPostingUrl = (url: string): boolean => /^https?:\/\/\S+$/i.test(url);
 
-/** The entry `role` repeats, if any: an exact URL or name wins over a near one. */
-function matching(names: NameRow[], role: Name): number | undefined {
+/**
+ * Whether two normalised company names are the same company: equal, or one is the start of
+ * the other ("check24" and "check24 vergleichsportal"), or they share their first two words
+ * ("huk coburg vvag" and "huk coburg versicherungsgruppe"). Boards name one company
+ * differently; one shared first word alone ("deutsche bank", "deutsche telekom") is not enough.
+ */
+export function sameCompany(a: string, b: string): boolean {
+  if (a === "" || b === "") return false;
+  if (a === b) return true;
+  const x = a.split(" ");
+  const y = b.split(" ");
+  const shared = Math.min(x.length, y.length);
+  let lead = 0;
+  while (lead < shared && x[lead] === y[lead]) lead++;
+  return lead === shared || lead >= 2;
+}
+
+/**
+ * The entry `role` repeats, if any: an exact URL or name wins over a near one. One posting address
+ * is not enough across companies (a board's listing page serves many), and an entry in `apart`
+ * is never matched.
+ */
+function matching(names: NameRow[], role: Name, apart: (number: number) => boolean = () => false): number | undefined {
   const key = keyOf(role.company, role.role);
   const company = normaliseCompany(role.company);
+  const open = names.filter((n) => !apart(n.number));
+  const same = (n: NameRow): boolean => company === "" || n.company === "" || sameCompany(normaliseCompany(n.company), company);
   return (
-    names.find((n) => isPostingUrl(role.url) && n.url === role.url) ??
-    names.find((n) => keyOf(n.company, n.role) === key) ??
-    names.find((n) => sameCompany(normaliseCompany(n.company), company) && sameRole(n.role, role.role, SIMILARITY))
+    open.find((n) => isPostingUrl(role.url) && n.url === role.url && same(n)) ??
+    open.find((n) => keyOf(n.company, n.role) === key) ??
+    open.find((n) => sameCompany(normaliseCompany(n.company), company) && sameRole(n.role, role.role, SIMILARITY))
   )?.number;
 }
 
@@ -82,6 +111,9 @@ function toJob(row: Row, names: NameRow[]): LedgerJob {
     notes: row.notes,
     followUp: row.follow_up,
     deadline: row.deadline,
+    folder: row.folder,
+    verdict: row.verdict,
+    archived: row.archived === 1,
     origins: names.filter((n) => n.number === row.number).map(({ source, ref, company, role, url }) => ({ source, ref, company, role, url })),
     addedAt: row.added_at,
     updatedAt: row.updated_at,
@@ -143,15 +175,23 @@ export interface ByHand {
   status: TrackerStatus;
 }
 
-/**
- * Adds an application the user made themselves; refused when the ledger has the role. It is
- * written to the tracker as well, so that it stays the full record of what the user applied to.
- */
-export function addByHand(c: Change, application: ByHand): LedgerJob {
-  const number = addNew(c, application, application.status, "manual");
+/** Adds the entry of a role the user keeps by hand, in any status, and returns it; refused when the ledger has the role. */
+export function addByHand(c: Change, application: ByHand, channel: Channel = "manual"): LedgerJob {
+  const number = addNew(c, application, application.status, channel);
   addName(c, number, "manual", keyOf(application.company, application.role), application);
-  recordByHand(c.db, application);
   return ledgerJob(c.db, idOf(number));
+}
+
+/** Records the posting's address on an entry that has none, so that a run knows the role by it. */
+export function keepUrl(db: DatabaseSync, id: string, url: string): void {
+  const number = Number(id.slice(4));
+  db.prepare("UPDATE core_ledger SET url = ? WHERE number = ? AND url = ''").run(url, number);
+  db.prepare("UPDATE core_ledger_names SET url = ? WHERE number = ? AND url = ''").run(url, number);
+}
+
+/** Replaces an entry's note, with an event when it changes. */
+export function keepNotes(c: Change, id: string, notes: string): void {
+  setField(c, id, "notes", notes);
 }
 
 /** Adds the entry of a posting a run sourced and returns its id; refused when the ledger has the role. */
@@ -170,6 +210,22 @@ function addNew(c: Change, role: Name, status: TrackerStatus, channel: Channel):
 /** Records how an entry's application was made. */
 export function setChannel(db: DatabaseSync, id: string, channel: Channel): void {
   db.prepare("UPDATE core_ledger SET channel = ? WHERE number = ?").run(channel, Number(id.slice(4)));
+}
+
+/** Records where an entry's files are, its fit verdict and whether it is put away, with an event for each that changes. */
+export function keepFiles(c: Change, id: string, files: { folder?: string | undefined; verdict?: string | undefined; archived?: boolean | undefined }): void {
+  const job = ledgerJob(c.db, id);
+  const number = Number(id.slice(4));
+  const changes = [
+    ["folder", "job_folder_changed", job.folder, files.folder],
+    ["verdict", "job_verdict_changed", job.verdict, files.verdict],
+    ["archived", "job_archived", job.archived, files.archived],
+  ] as const;
+  for (const [column, kind, before, value] of changes) {
+    if (value === undefined || value === before) continue;
+    c.db.prepare(`UPDATE core_ledger SET ${column} = ?, updated_at = ? WHERE number = ?`).run(typeof value === "boolean" ? Number(value) : value, c.at, number);
+    event(c, number, kind, String(before), String(value));
+  }
 }
 
 /** Sets an entry's status, with an event when it changes. */
@@ -233,18 +289,23 @@ export function importOldStores(c: Change, readings: Reading[]): z.infer<typeof 
   const names = namesOf(c.db);
   const rows = new Map<string, OldRow>();
   const touched = new Set<number>();
+  // Two rows that say they are in different folders are two applications, whatever their titles.
+  const folders = new Map<number, string>();
+  const folderOf = (number: number): string => folders.get(number) ?? ledgerJob(c.db, idOf(number)).folder;
   for (const { source, rows: read } of readings) {
     for (const row of read) {
       rows.set(`${source} ${row.ref}`, row);
       let number = names.find((n) => n.source === source && n.ref === row.ref)?.number;
       if (number === undefined) {
-        number = matching(names, row);
+        const folder = row.folder ?? "";
+        number = matching(names, row, (n) => folder !== "" && folderOf(n) !== "" && folderOf(n) !== folder);
         if (number === undefined) number = addEntry(c, row, row.status, row.channel);
         else event(c, number, "job_matched", null, `${source} ${row.ref}`);
         addName(c, number, source, row.ref, row);
         names.push({ number, source, ref: row.ref, company: row.company, role: row.role, url: row.url });
       }
       touched.add(number);
+      if ((row.folder ?? "") !== "" && folderOf(number) === "") folders.set(number, row.folder ?? "");
       takeOver(c, idOf(number), row);
     }
   }
@@ -330,9 +391,8 @@ export interface Followed {
 }
 
 /**
- * Changes what the user keeps on an application, an event for each thing that changed, and
- * writes the tracker's rows of it with the new status and note. Refused for a role that was
- * never applied to.
+ * Changes what the user keeps on an application, an event for each thing that changed.
+ * Refused for a role that was never applied to.
  */
 export function updateApplication(c: Change, id: string, changes: Followed): LedgerJob {
   const before = ledgerJob(c.db, id);
@@ -342,11 +402,5 @@ export function updateApplication(c: Change, id: string, changes: Followed): Led
     const value = changes[field];
     if (value !== undefined) setField(c, id, field, value);
   }
-  const job = ledgerJob(c.db, id);
-  if (changes.status !== undefined || changes.notes !== undefined) {
-    // Each name the tracker may hold it under, so that importing it again takes back nothing the user changed.
-    const names = job.origins.filter((o) => o.source === "tracker" || o.source === "manual");
-    for (const name of names.length > 0 ? names : [job]) recordFollowed(c.db, { company: name.company, role: name.role, url: name.url, status: job.status, notes: job.notes, channel: job.channel });
-  }
-  return job;
+  return ledgerJob(c.db, id);
 }

@@ -8,7 +8,6 @@ import { test, type TestContext } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { openCoreDatabase } from "../src/core/db.ts";
-import { Tracker } from "../src/tracker/tracker.ts";
 import { applyingCore, confirmationOf, FAKE_CV, readyToStage, setSetting, tailorNext } from "./core-apply-kit.ts";
 import { tailoringCore } from "./core-tasks-kit.ts";
 
@@ -27,8 +26,8 @@ async function site(t: TestContext) {
 
 const STAGES = (record: Record<string, any>): string[] => record["stages"].map((s: any) => s.stage);
 
-test("a staged job is applied: one clearance to submit, the proof, applied in the ledger and written to the tracker", async (t) => {
-  const { give, jobId, browser, data } = await applyingCore(t);
+test("a staged job is applied: one clearance to submit, the proof, applied in the ledger with its folder and proof", async (t) => {
+  const { give, jobId, browser } = await applyingCore(t);
   const task = (await give("next_task"))["task"];
   assert.deepEqual([task.kind, task.jobId, task.system, task.dryRun, task.submitClickedAt], ["apply", jobId, "greenhouse", false, null]);
   assert.ok(task.documents.documents.length > 0);
@@ -45,8 +44,8 @@ test("a staged job is applied: one clearance to submit, the proof, applied in th
   await on("record_submission");
   const record = await on("report_task", { outcome: "done" });
   assert.deepEqual([record["progress"].state, record["job"].status], ["applied", "Submitted"]);
-  const row = Tracker.use(data, (tracker) => tracker.list({ all: true })).find((e) => e.company === record["job"].company);
-  assert.deepEqual([row?.status, row?.channel], ["Submitted", "autopilot"]);
+  const job = record["job"];
+  assert.deepEqual([job.channel, job.folder.startsWith("applications/"), job.verdict !== "", job.notes.startsWith("Submitted by autopilot; proof: ")], ["autopilot", true, true, true]);
 });
 
 test("past the runbook's step cap the job gets no clearance to submit", async (t) => {

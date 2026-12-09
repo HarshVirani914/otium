@@ -1,4 +1,4 @@
-// Export: one command that writes the ledger, the events and the tracker to a folder, the
+// Export: one command that writes the ledger and the events to a folder, the
 // same on every surface, with no secret in any file.
 
 import assert from "node:assert/strict";
@@ -7,10 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import { Tracker } from "../src/tracker/tracker.ts";
 import { startCore } from "./core-kit.ts";
 
-const FILES = ["ledger.json", "ledger.csv", "events.json", "events.csv", "tracker.json", "tracker.csv"];
+const FILES = ["ledger.json", "ledger.csv", "events.json", "events.csv"];
 
 async function exporting(t: TestContext) {
   const out = mkdtempSync(join(tmpdir(), "otium-export-"));
@@ -28,12 +27,12 @@ async function exporting(t: TestContext) {
 
 const json = (folder: string, name: string): any[] => JSON.parse(readFileSync(join(folder, name), "utf8")) as any[];
 
-test("the export holds every ledger entry, event and tracker row as JSON and CSV", async (t) => {
-  const { give, out, data } = await exporting(t);
+test("the export holds every ledger entry and event as JSON and CSV", async (t) => {
+  const { give, out } = await exporting(t);
   const folder = join(out, "mine");
   const done = await give("export_data", { folder });
   assert.deepEqual(readdirSync(folder).sort(), [...FILES].sort());
-  assert.deepEqual([done["folder"], done["files"], done["ledger"], done["tracker"]], [folder, FILES, 2, 2]);
+  assert.deepEqual([done["folder"], done["files"], done["ledger"]], [folder, FILES, 2]);
   const ledger = (await give("list_ledger"))["jobs"];
   assert.deepEqual(json(folder, "ledger.json"), ledger);
   const events = json(folder, "events.json");
@@ -41,9 +40,8 @@ test("the export holds every ledger entry, event and tracker row as JSON and CSV
   for (const job of ledger) {
     for (const e of (await give("list_ledger", { job_id: job.id }))["events"]) assert.ok(events.some((x) => JSON.stringify(x) === JSON.stringify(e)), e.kind);
   }
-  assert.deepEqual(json(folder, "tracker.json"), Tracker.use(data, (tracker) => tracker.list({ all: true })));
   const csv = readFileSync(join(folder, "ledger.csv"), "utf8");
-  assert.match(csv, /^id,company,role,url,status,channel,followUp,deadline,contacts,notes,addedAt,updatedAt,origins\r\n/);
+  assert.match(csv, /^id,company,role,url,status,channel,followUp,deadline,contacts,notes,folder,verdict,archived,addedAt,updatedAt,origins\r\n/);
   assert.ok(csv.includes('"Acme, ""Quoted"" GmbH"'), csv);
   assert.ok(csv.includes("'=HYPERLINK(1)"), "no cell a spreadsheet would run");
   assert.ok(readFileSync(join(folder, "events.csv"), "utf8").includes('"applied\non their site"'));
