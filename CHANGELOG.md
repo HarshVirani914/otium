@@ -6,6 +6,18 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-09
+
+### Fixed
+
+- **A sent application is recognised when the portal says "saved", or only promises an answer.** FIEGE's confirmation page read "Deine Bewerbung wurde erfolgreich gespeichert. Wir melden uns zeitnah bei dir." The application had gone through, but `record_submission` found no confirmation wording, so the job stayed with you and the agent retried it twice. A page with no form left now counts when it says the application was successfully saved or stored, or says "we will get back to you" / "wir melden uns" and names the application. A saved draft, or a promise that waits for your own Submit, still does not count.
+- **Confirmation wording in more portals' words.** Taleo's "Online-Bewerbung - geschafft! Vielen Dank für Ihre Online-Bewerbung!" page and "vielen Dank für die Bewerbung" mail were not read as confirmations (the Mercedes application stayed with you although it had gone through). Pages and mails now accept any article and compound ("für die Bewerbung", "Online-Bewerbung"), "geschafft" and "application is complete".
+- **A confirmation mail the reader attached to another application of the same employer can still prove this one**, when it names this job's role. Before, any mail already read was never looked at again.
+
+### Added
+
+- **`get_reply`: the agent reads a reply's subject and text on demand** (nothing is stored), and the agent may now place a reply with `settle_reply`, so it can decide which application a mail answers.
+
 ## [0.9.1] - 2026-12-09
 
 ### Fixed
@@ -342,7 +354,8 @@ restart Otium. Your documents, rules and an `answers.yml` are carried into the d
 - A completed fake CAPTCHA no longer blocks the browser proxy, so an agent can submit once you solved the check.
 - Acceptance: the checker reads every run, the dashboard criterion compares the latest run, a deferred job needs no hand-back.
 
-[Unreleased]: https://github.com/HarshVirani914/otium/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/HarshVirani914/otium/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/HarshVirani914/otium/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/HarshVirani914/otium/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/HarshVirani914/otium/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/HarshVirani914/otium/compare/v0.5.0...v0.8.0

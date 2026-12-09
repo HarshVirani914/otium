@@ -1466,7 +1466,8 @@ comes to need you and a submitted application are said above the prompt.
 | `update_application` | `job_id`, `status`, `contacts`, `notes`, `follow_up`, `deadline`, `reason` | Records what happened after applying; only what is given changes |
 | `read_replies` | `reason` | Asks the service to read the mailbox for replies now |
 | `list_replies` | none | The replies read, the application each answers, those to place, and when the mailbox was last read |
-| `settle_reply` | `reply_id`, `job_id`, `reason` | Yours only: places a reply on an application, or on none without `job_id` |
+| `get_reply` | `reply_id` | Reads one reply's subject and text from the mailbox now (none is stored; cut at 6000 characters) |
+| `settle_reply` | `reply_id`, `job_id`, `reason` | You or the agent: places a reply on an application, or on none without `job_id`; the agent reads the mail with `get_reply` first |
 | `get_letter` | `job_id` | The paragraphs of a job's cover letter, and whether it may be edited |
 | `edit_letter` | `job_id`, `paragraphs`, `approve`, `reason` | Yours only: rewrites the letter of a job that waits for approval, rebuilds and checks it |
 | `add_application` | `company`, `role`, `url`, `status`, `reason` | Adds an application you made yourself; refused when the ledger has the role |

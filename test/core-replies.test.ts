@@ -108,7 +108,7 @@ test("a mail never moves an application backwards, and reading again changes not
   assert.deepEqual(inbox.opened.sort(), ["m0", "m1", "m2"]);
 });
 
-test("a mail that fits two applications changes nothing until the user places it", async (t) => {
+test("a mail that fits two applications changes nothing until it is placed", async (t) => {
   const { give, add, status, read, inbox } = core(t);
   const first = await add("Mockwerk", "ML Intern");
   const second = await add("Mockwerk", "Data Student");
@@ -117,8 +117,24 @@ test("a mail that fits two applications changes nothing until the user places it
   assert.deepEqual([await status(first), await status(second)], ["Applied", "Applied"]);
   const [reply] = listed["replies"];
   assert.deepEqual([reply.job, reply.outcome, reply.candidates.map((c: any) => c.id).sort()], [null, "to_confirm", [first, second]]);
-  await assert.rejects(give("settle_reply", { reply_id: "m1", job_id: second }, "agent:test"), /not yours to give/);
-  await give("settle_reply", { reply_id: "m1", job_id: second });
+  await give("settle_reply", { reply_id: "m1", job_id: second }, "agent:test");
   assert.deepEqual([await status(first), await status(second)], ["Applied", "Rejected"]);
   await assert.rejects(give("settle_reply", { reply_id: "m1" }), /waits for nothing/);
+});
+
+test("get_reply gives the agent a read mail's text on demand, which the core never stores, and an agent can place a reply", async (t) => {
+  const { give, add, read, inbox } = core(t);
+  const first = await add("Mockwerk", "ML Intern");
+  await add("Mockwerk", "Data Intern");
+  inbox.add("m1", "hr@mockwerk.example", "2026-12-05T09:00:00.000Z", "Update", "Thank you. Your application is moving to the interview stage, we will call you.");
+  const listed = await read();
+  const reply = listed["replies"][0];
+  assert.equal(reply.outcome, "to_confirm");
+  const got = await give("get_reply", { reply_id: "m1" }, "agent:test");
+  assert.deepEqual([got["reply"].id, got["mail"].subject], ["m1", "Update"]);
+  assert.match(got["mail"].text, /moving to the interview stage/);
+  assert.equal(JSON.stringify(await give("list_replies")).includes("interview stage"), false);
+  await assert.rejects(give("get_reply", { reply_id: "nope" }, "agent:test"), /no reply/i);
+  const settled = await give("settle_reply", { reply_id: "m1", job_id: first, reason: "the agent read the mail and placed it" }, "agent:test");
+  assert.equal(settled["reply"].job, first);
 });

@@ -109,8 +109,46 @@ function record(db: DatabaseSync, mail: { id: string; from: string; receivedAt: 
     .run(mail.id, mail.receivedAt, mail.from, kind, job === null ? null : Number(job.slice(4)), JSON.stringify(candidates), outcome);
 }
 
-/** The ids of the mails read before, which are never opened again. */
-export const readMails = (db: DatabaseSync): Set<string> => new Set((db.prepare("SELECT id FROM core_replies").all() as { id: string }[]).map((r) => r.id));
+/** The ids of the mails that already prove an application: they are never opened again. */
+export function proofMails(db: DatabaseSync): Set<string> {
+  const ids = (db.prepare("SELECT id FROM core_replies WHERE outcome IN ('applied', 'confirmed')").all() as { id: string }[]).map((r) => r.id);
+  for (const row of db.prepare("SELECT attempt FROM core_applications WHERE attempt IS NOT NULL").all() as { attempt: string }[]) {
+    const id = (JSON.parse(row.attempt) as { proof?: { mail?: { id?: string } | null } | null }).proof?.mail?.id;
+    if (id) ids.push(id);
+  }
+  return new Set(ids);
+}
+
+/** The ids of the mails the reader attached to an application, by the application's number. */
+export const mailsOfJobs = (db: DatabaseSync): Map<string, number> =>
+  new Map((db.prepare("SELECT id, job FROM core_replies WHERE job IS NOT NULL").all() as { id: string; job: number }[]).map((r) => [r.id, r.job]));
+
+/** The reply to read and when it came; refused for a reply the core has not read. */
+export function replyToRead(db: DatabaseSync, replyId: string): { reply: CoreReply; receivedAt: string } {
+  const row = db.prepare("SELECT * FROM core_replies WHERE id = ?").get(replyId) as Row | undefined;
+  if (!row) throw new Refusal(`There is no reply ${replyId}; list_replies names them.`);
+  return { reply: toReply(db, row), receivedAt: row.received_at };
+}
+
+const TEXT_CAP = 6000;
+
+/** Reads one mail's subject and text from the mailbox, none of it kept; refused when there is no mailbox or the mail is gone. */
+export async function readReplyMail(places: SourcingPlaces & { mail?: Mailbox | undefined }, started: { reply: CoreReply; receivedAt: string }, now: Date): Promise<{ subject: string; text: string }> {
+  const source = places.mail?.source;
+  if (!source) throw new Refusal(NO_MAILBOX);
+  const at = Date.parse(started.receivedAt);
+  const addresses = addressesOf(places, now);
+  if (addresses.length === 0) throw new Refusal("No address to read the mail from: set the portal account address, or the email in your profile.");
+  for (const to of addresses) {
+    try {
+      const [mail] = await source.find({ to, since: new Date(at - 120_000), until: new Date(at + 120_000), from: () => true, skip: (id) => id !== started.reply.id });
+      if (mail) return { subject: mail.subject, text: mail.text.slice(0, TEXT_CAP) };
+    } catch {
+      // An address the mailbox does not allow must not hide the others.
+    }
+  }
+  throw new Refusal(`The mailbox no longer holds reply ${started.reply.id}.`);
+}
 
 /** Keeps the mail that proved an application as its reply. */
 export function keepConfirmation(db: DatabaseSync, jobId: string, mail: { id: string; from: string; receivedAt: string }): void {

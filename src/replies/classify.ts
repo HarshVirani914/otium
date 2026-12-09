@@ -61,6 +61,9 @@ const CONFIRMATION = [
   /eingang ihrer bewerbung/,
   /bewerbung (ist )?(bei uns )?(erfolgreich )?eingegangen/,
   /(vielen )?dank für (ihre|deine|ihr) (bewerbung|interesse)/,
+  // Any article and a compound noun: "für die Bewerbung", "für Ihre Online-Bewerbung".
+  /(vielen )?dank(e)? (dir |ihnen )?für (die|diese|ihre|deine|dein|ihr|eure) (\p{L}+-)?bewerbung/u,
+  /thank(s| you) for your ([a-z-]+ )?application/,
   /haben (ihre|deine) bewerbung (erhalten|empfangen)/,
   /danke (dir |ihnen )?für (ihre|deine|dein|ihr) (bewerbung|interesse)/,
   /eingangsbestätigung/,
