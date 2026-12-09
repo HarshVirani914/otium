@@ -105,6 +105,7 @@ export interface Board {
   stages: { stage: string; count: number; reached: number; jobs: BoardJob[] }[]
   /** jobId is null for an agent reading a portal, which `site` then names. */
   agents: { stage: string; agent: string; jobId: string | null; site?: string }[]
+  lastAgentCall?: string | null
 }
 
 export interface Sourcing {
@@ -254,7 +255,7 @@ export const core = {
   preflight: () => give<{ preflight: Preflight }>("preflight"),
   start: (dryRun: boolean) => give("start_run", { dry_run: dryRun }),
   run: (command: RunCommand) => give(command),
-  startAgent: (harness: string, dryRun: boolean) => give<{ harness: string; log: string }>("start_agent", { harness, dry_run: dryRun }),
+  startAgent: (harness: string, dryRun: boolean, force = false) => give<{ harness: string; log: string }>("start_agent", { harness, dry_run: dryRun, ...(force ? { force } : {}) }),
   job: (jobId: string) => give<JobRecord>("get_job", { job_id: jobId }),
   postings: () => give<{ postings: Posting[] }>("list_postings"),
   jobAccounts: (jobId?: string) => give<{ uses: AccountUse[] }>("list_job_accounts", jobId ? { job_id: jobId } : {}),

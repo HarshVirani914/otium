@@ -40,6 +40,7 @@ import type { Source, SourcedPosting } from "./sources/source.ts";
 import * as store from "./sourcing-store.ts";
 import { addSourced, advance } from "./stages.ts";
 import { syncTask } from "./tasks.ts";
+import type { AgentPlaces } from "./agent-wake.ts";
 
 export interface SourcingPlaces {
   dataDir: string;
@@ -48,6 +49,8 @@ export interface SourcingPlaces {
   stateDb: string;
   /** Where the collected set of the scheduled collection is downloaded to. */
   collectedPath: string;
+  /** What agents have done and how one is started; the core gives it, a caller that only sources need not. */
+  agent?: AgentPlaces | undefined;
 }
 
 /** How often a read in progress notices that its run was stopped. */

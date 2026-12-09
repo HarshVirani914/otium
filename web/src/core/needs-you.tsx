@@ -5,6 +5,7 @@ import { useState } from "react"
 import { CheckIcon, Undo2Icon, XIcon } from "lucide-react"
 
 import { core, type AccountUse, type Waiting } from "@/core/api"
+import { WaitingForAgent } from "@/core/agent"
 import { JobAccounts } from "@/core/job-account"
 import { Letter } from "@/core/letter"
 import { PostingLink } from "@/core/posting-link"
@@ -21,12 +22,14 @@ const allAccounts = () => core.jobAccounts()
 export function CoreNeedsYou({ jobs, onDecided }: { jobs: Waiting[]; onDecided: () => Promise<void> }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [notice, setNotice] = useState<Notice>(null)
+  const [decided, setDecided] = useState(false)
   const accounts = usePoll(allAccounts, 10_000)
 
   const decide = async (item: Waiting, command: Parameters<typeof core.decide>[0], note: string, said: string) => {
     setBusy(`${command}:${item.job.id}`)
     try {
       await core.decide(command, item.job.id, note)
+      setDecided(command !== "skip_job")
       setNotice({ tone: "info", title: said, text: `${item.job.company}, ${item.job.role}` })
     } catch (error) {
       setNotice({ tone: "error", title: "That did not work", text: errorText(error) })
@@ -39,6 +42,7 @@ export function CoreNeedsYou({ jobs, onDecided }: { jobs: Waiting[]; onDecided: 
   return (
     <div className="flex max-w-4xl flex-col gap-4">
       <NoticeAlert notice={notice} />
+      {decided && notice?.tone === "info" ? <WaitingForAgent /> : null}
       {jobs.length > 0 ? (
         <ul className="flex flex-col gap-4" aria-label="Jobs waiting for your decision">
           {jobs.map((item) => (

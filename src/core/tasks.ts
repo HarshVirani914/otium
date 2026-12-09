@@ -117,19 +117,12 @@ function renew(c: Change, r: Row): Task {
   return toTask(r, expiresAt);
 }
 
-/** The task `holder` holds, or the best-scored queued one, which it then holds; null when none waits or the run is paused. Refused while no run is running. */
-export function claimTask(c: Change, holder: string, boards: { stopped: string[]; full: string[] }): Task | null {
-  expireTasks(c);
-  const run = latestRun(c.db);
-  if (run?.status !== "running") throw new Refusal("No run is running.");
-  if (run.paused) return null;
-  const number = Number(run.id.slice(4));
-  const [held] = c.db.prepare("SELECT * FROM core_tasks WHERE state = 'held' AND holder = ?").all(holder) as Row[];
-  if (held) return renew(c, held);
+/** The queued task of a run that may be handed out now, best-scored first; the one place that says what a board stop, a one-at-a-time stage or a stale open check holds back. */
+export function nextQueued(db: DatabaseSync, runNumber: number, boards: { stopped: string[]; full: string[] }, at: string): Row | undefined {
   // Stages that run one at a time, and those whose work needs a posting known to be open.
   const alone = AGENT_STAGES.filter((s) => s.exclusive).map((s) => s.kind);
   const open = AGENT_STAGES.filter((s) => s.needsOpen).map((s) => s.kind);
-  const next = c.db
+  return db
     .prepare(
       `SELECT t.* FROM core_tasks t
        JOIN core_postings p ON p.run = t.run AND p.job = t.job AND p.outcome = 'selected'
@@ -143,7 +136,19 @@ export function claimTask(c: Change, holder: string, boards: { stopped: string[]
        AND NOT (t.kind IN (SELECT value FROM json_each(?)) AND (j.open_at IS NULL OR j.open_at < ?))
        ORDER BY p.score DESC, t.number LIMIT 1`,
     )
-    .get(number, JSON.stringify(alone), JSON.stringify(boards.full), JSON.stringify(boards.stopped), JSON.stringify(open), freshSince(new Date(c.at))) as Row | undefined;
+    .get(runNumber, JSON.stringify(alone), JSON.stringify(boards.full), JSON.stringify(boards.stopped), JSON.stringify(open), freshSince(new Date(at))) as Row | undefined;
+}
+
+/** The task `holder` holds, or the best-scored queued one, which it then holds; null when none waits or the run is paused. Refused while no run is running. */
+export function claimTask(c: Change, holder: string, boards: { stopped: string[]; full: string[] }): Task | null {
+  expireTasks(c);
+  const run = latestRun(c.db);
+  if (run?.status !== "running") throw new Refusal("No run is running.");
+  if (run.paused) return null;
+  const number = Number(run.id.slice(4));
+  const [held] = c.db.prepare("SELECT * FROM core_tasks WHERE state = 'held' AND holder = ?").all(holder) as Row[];
+  if (held) return renew(c, held);
+  const next = nextQueued(c.db, number, boards, c.at);
   if (!next) return null;
   c.db.prepare("UPDATE core_tasks SET state = 'held', holder = ? WHERE number = ?").run(holder, next.number);
   event(c, next, "task_claimed", "held", `${idOf(next.number)} claimed by ${holder}`);

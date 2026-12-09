@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
+import { WaitingForAgent } from "@/core/agent"
 import { DROP_CAUSES, core, type JobCommand, type JobRecord } from "@/core/api"
 import { stageWords } from "@/core/words"
 
@@ -69,6 +70,7 @@ export function JobActions({ record, onDone }: { record: JobRecord; onDone: () =
         </Button>
       </div>
       <NoticeAlert notice={notice} />
+      {notice?.tone === "info" && notice.title !== "Skipped" && notice.title !== "Dropped" ? <WaitingForAgent /> : null}
     </section>
   )
 }
