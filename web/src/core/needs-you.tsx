@@ -14,14 +14,14 @@ import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
-import { useLoad } from "@/components/shared"
+import { usePoll } from "@/lib/use-poll"
 
 const allAccounts = () => core.jobAccounts()
 
 export function CoreNeedsYou({ jobs, onDecided }: { jobs: Waiting[]; onDecided: () => Promise<void> }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [notice, setNotice] = useState<Notice>(null)
-  const accounts = useLoad(allAccounts)
+  const accounts = usePoll(allAccounts, 10_000)
 
   const decide = async (item: Waiting, command: Parameters<typeof core.decide>[0], note: string, said: string) => {
     setBusy(`${command}:${item.job.id}`)

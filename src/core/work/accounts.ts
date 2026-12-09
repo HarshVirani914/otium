@@ -30,9 +30,10 @@ const account = {
 };
 
 /** The jobs of this user that already used the site, for the agent to sign in instead of making a second account. */
-const usedBy = z.array(z.strictObject({ job: z.string(), company: z.string(), role: z.string(), step: z.enum(["made", "signed in", "rejected"]), email: z.string(), confirmed: z.boolean(), at: z.string() }));
+// Ids and facts only: a company or a role is posting text, or another company's application on a shared host.
+const usedBy = z.array(z.strictObject({ job: z.string(), step: z.enum(["made", "signed in", "rejected"]), confirmed: z.boolean(), at: z.string() }));
 const STEP = { account_made: "made", account_signed_in: "signed in", account_rejected: "rejected" } as const;
-/** The newest steps are enough: the agent needs to know an account exists, not its whole history. */
+/** The newest jobs are enough: the agent needs to know an account exists, not every job's history. */
 const USED_BY_CAP = 5;
 
 /** The words of a refusal reach the agent; anything else could carry what it must not read. */
@@ -77,11 +78,15 @@ export function accountCommands<U>(kit: Toolkit<U>, held: (change: Change, task:
       },
       async (deps, job) => ({ ...(await getAccount(deps, job)), usedBy: [] }),
       (change, task, result) => {
-        const used = accountUses(change.db, { site: String(result["site"]) })
-          .filter((u) => u.job.id !== task.jobId)
-          .slice(-USED_BY_CAP)
-          .reverse()
-          .map((u) => ({ job: u.job.id, company: u.job.company, role: u.job.role, step: STEP[u.kind], email: u.email, confirmed: u.confirmed, at: u.at }));
+        // One entry per job, its newest step, so one job's many sign-ins do not hide the job that made the account.
+        const newest = new Map<string, ReturnType<typeof accountUses>[number]>();
+        for (const u of accountUses(change.db, { site: String(result["site"]) })) {
+          if (u.job.id !== task.jobId) newest.set(u.job.id, u);
+        }
+        const used = [...newest.values()]
+          .sort((a, b) => b.at.localeCompare(a.at))
+          .slice(0, USED_BY_CAP)
+          .map((u) => ({ job: u.job.id, step: STEP[u.kind], confirmed: u.confirmed, at: u.at }));
         return { ...result, usedBy: used };
       },
     ),
@@ -94,7 +99,14 @@ export function accountCommands<U>(kit: Toolkit<U>, held: (change: Change, task:
         input: { new_password: z.boolean().optional().describe("true on a password-reset form only.") },
         output: { site: z.string(), email: z.string(), created: z.boolean() },
       },
-      (deps, job, input) => fillPassword(deps, job, input.new_password === true),
+      async (deps, job, input) => ({ ...(await fillPassword(deps, job, input.new_password === true)), reset: input.new_password === true }),
+      (change, task, result) => {
+        const { reset, ...answer } = result as { reset: boolean } & Record<string, unknown>;
+        // The account exists from here on, whether or not the agent gets to report what the site said: a CAPTCHA
+        // after the sign-up form leaves a job that needs the user and no other trace of the account.
+        if (answer["created"] === true && !reset) recordAccountStep(change, task.jobId, "signed-up", { site: String(answer["site"]), email: String(answer["email"]), confirmed: false });
+        return answer;
+      },
     ),
     command(
       {
@@ -107,8 +119,8 @@ export function accountCommands<U>(kit: Toolkit<U>, held: (change: Change, task:
       },
       async (deps, job, input) => ({ ...(await accountOutcome(deps, job, input.outcome)), outcome: input.outcome }),
       (change, task, result) => {
-        const { outcome, ...answer } = result as { outcome: Outcome } & Record<string, unknown>;
-        recordAccountStep(change, task.jobId, outcome, { site: String(answer["site"]), email: String(answer["email"]), confirmed: answer["confirmed"] === true });
+        const { outcome, loginEmail, ...answer } = result as { outcome: Outcome; loginEmail: string } & Record<string, unknown>;
+        recordAccountStep(change, task.jobId, outcome, { site: String(answer["site"]), email: loginEmail, confirmed: answer["confirmed"] === true });
         return answer;
       },
     ),

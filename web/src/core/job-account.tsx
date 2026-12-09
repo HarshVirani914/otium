@@ -36,6 +36,8 @@ export function JobAccounts({ uses }: { uses: AccountUse[] }) {
 }
 
 function AccountLine({ use }: { use: AccountUse }) {
+  // A rejected sign-in on an account the site never took: the vault dropped it, so there is no password to show.
+  const gone = use.kind === "account_rejected" && !use.confirmed
   const [password, setPassword] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   useEffect(() => {
@@ -58,7 +60,7 @@ function AccountLine({ use }: { use: AccountUse }) {
         {use.made ? `, made ${day(use.made)}` : ""}, confirmed {use.confirmed ? "yes" : "no"}
         {use.kind === "account_rejected" ? " (the site rejected the sign-in)" : ""}
       </span>
-      {password === null ? (
+      {gone ? null : password === null ? (
         <Button size="sm" variant="outline" onClick={() => void show()}>
           <EyeIcon data-icon="inline-start" />
           Show password

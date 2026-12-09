@@ -19,6 +19,9 @@ const KIND_LIST: readonly string[] = Object.values(KINDS);
 const CONFIRMED = "site confirmed it: yes";
 const UNCONFIRMED = "site confirmed it: no";
 
+// An event has a from and a to and nothing else to hold data, so the login email is the from and the
+// site the to; the dashboard and get_account read the steps back with accountUses.
+
 /**
  * Notes on the job what the site said to an account step. The event names the site and the login
  * email (change from and to) and whether the site has taken the account; it has no password to name.
@@ -42,7 +45,7 @@ export const accountUseShape = z.strictObject({
   /** Whether the site had taken the account when this step ended. */
   confirmed: z.boolean(),
   at: z.string(),
-  /** When the first job made the account on this site, or null when no job's event says. */
+  /** When the newest account on this site was made, or null when no job's event says. */
   made: z.string().nullable(),
 });
 export type AccountUse = z.infer<typeof accountUseShape>;
@@ -52,10 +55,11 @@ export function accountUses(db: DatabaseSync, filter: { jobId?: string; site?: s
   const rows = db
     .prepare(`SELECT subject_id, kind, reason, change, at FROM core_events WHERE subject_kind = 'job' AND kind IN (${KIND_LIST.map(() => "?").join(", ")}) ORDER BY id`)
     .all(...KIND_LIST) as { subject_id: string; kind: Kind; reason: string; change: string; at: string }[];
+  // The newest account made on a site: a site that rejected one and got another has a later one.
   const made = new Map<string, string>();
   const steps = rows.map((r) => {
     const { from, to } = JSON.parse(r.change) as { from: string; to: string };
-    if (r.kind === "account_made" && !made.has(to)) made.set(to, r.at);
+    if (r.kind === "account_made") made.set(to, r.at);
     return { jobId: r.subject_id, kind: r.kind, site: to, email: from, confirmed: r.reason === CONFIRMED, at: r.at };
   });
   const names = new Map<string, AccountUse["job"] | null>();
@@ -87,7 +91,7 @@ export const JOB_ACCOUNT_COMMANDS: readonly Command[] = [
     output: z.strictObject({ uses: z.array(accountUseShape) }),
     handle: (db, input) => {
       if (input.job_id !== undefined) ledgerJob(db, input.job_id);
-      return { uses: accountUses(db, { ...(input.job_id === undefined ? {} : { jobId: input.job_id }), ...(input.site === undefined ? {} : { site: input.site }) }) };
+      return { uses: accountUses(db, { ...(input.job_id === undefined ? {} : { jobId: input.job_id }), ...(input.site === undefined ? {} : { site: input.site.trim().toLowerCase() }) }) };
     },
   }),
 ];
