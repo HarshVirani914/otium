@@ -18,7 +18,7 @@ cp -R examples/user-data user
 | `config/selection.yml` | Angles (which experience, projects and summary a kind of role gets), letter rules and the truth check's own rules (`truth.banned`, `truth.months`) |
 | `config/synonyms.yml` | Skill names that mean the same thing, for matching postings |
 | `applications/<Company_Role>/` | One folder per job: the posting, fit notes, the tailored CV and letter (content YAML and PDF) |
-| `otium.db` | Every application and its status (the tracker), created on first use. An `applications/tracker.yml` from an older version is imported once and renamed `tracker.yml.imported` |
+| `otium.db` | Every application and its status, created on first use. An `applications/tracker.yml` from an older version is imported once and renamed `tracker.yml.imported` |
 | `answers.yml` | Answers to screening questions, taken into the answer bank once; from then on you change them on the Answers page |
 | `documents/` | The example person's documents, for seeding a database to try things out. Upload yours on the Documents page |
 | `pipeline.yml` | Time zone, per-site caps, pacing and the account address for company portals |

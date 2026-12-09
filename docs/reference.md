@@ -626,7 +626,7 @@ reasons it failed, which `get_status` shows. Whether every screening question ha
 approved answer is checked later, while applying.
 
 A queued job is written to the tracker (`otium.db` in the user data directory)
-by the tracker module in `src/tracker/tracker.ts`: a row with status `Queued`, the verdict,
+in the ledger: a row with status `Queued`, the verdict,
 channel `autopilot` and the reasons as a note. A dry run queues the job but leaves the tracker alone, so a
 test night does not mark postings as already handled. If the write fails, the job stays
 `drafted` with the error and the next `gate_jobs` call tries again. Each job is decided
@@ -909,9 +909,16 @@ as proof when a portal lands on no confirmation page) read it as well, under the
 rules: only mail from the application's system or the company's domain, after the
 submission; until then it is listed as unreadable.
 
+Every `account_outcome` leaves an event on the job: `account_made` (signed-up), `account_signed_in`
+or `account_rejected`. It names the site and the login email (its change from and to) and says
+whether the site confirmed the account; it never holds a password. The job sheet and the Needs you
+card show it as "Account on site: email, made date, confirmed yes/no" with a Show password button,
+and the Portal accounts page lists the jobs that used each site. The user reads them with
+`list_job_accounts`.
+
 | Tool | What it does |
 | --- | --- |
-| `get_account` | The account for the site open in the browser: the email to sign up or sign in with, whether it exists yet |
+| `get_account` | The account for the site open in the browser: the email to sign up or sign in with, whether it exists yet, and `usedBy`: the user's other jobs that already used the site, so the agent signs in instead of making a second account |
 | `fill_password` | Type the site's password into the focused password field; on first use make a new unique password and store it with the email. Never returns it |
 | `use_reserve_address` | Move a site that refused the address to the reserve address with a new password; once |
 | `get_verification` | The links (to the job's own site only) and codes in mail from the system's sender to the account address since a time at most 30 minutes back; nothing else of the mail |
@@ -1014,7 +1021,7 @@ any run in the last 30 days, and classifies each one:
 
 The rules are plain patterns over subject and text in English and German (no model),
 since a class decides a tracker status. The status is set only through the tracker
-module (`src/tracker/tracker.ts`); an older reply that arrives late
+ledger; an older reply that arrives late
 never undoes the status a newer rejection or invite set, and a write that failed is
 recorded on the reply and tried again by the next call, without opening the mail again.
 
@@ -1443,11 +1450,11 @@ comes to need you and a submitted application are said above the prompt.
 | `record_portal_postings` (agents) | `task_id`, `postings` | Takes in postings read on a portal as any source's |
 | `report_portal` (agents) | `task_id`, `outcome`, `block`, `reason` | Closes a portal task, read or blocked |
 | `set_shares` (yours only) | `preset`, `shares`, `budgets` | Sets the share of the batch and the budget of each kind of source, or takes a country's shares |
-| `import_ledger` | `reason` | Takes the tracker and the history of earlier runs into the ledger |
+| `import_ledger` | `reason` | Takes the history of earlier runs into the ledger |
 | `list_ledger` | `job_id` | Every entry of the ledger and where the import stands; with `job_id`, that entry and its events |
 | `get_board` | none | The newest run as one picture: what each source gave, the jobs at each stage and who is working on which |
 | `list_needs_you` | none | Every job that waits for you, where it stopped and why |
-| `list_applications` | none | The tracker: every application with its status, contacts, notes, follow-up date, deadline and why it is due |
+| `list_applications` | none | Every application with its status, contacts, notes, follow-up date, deadline and why it is due |
 | `update_application` | `job_id`, `status`, `contacts`, `notes`, `follow_up`, `deadline`, `reason` | Records what happened after applying; only what is given changes |
 | `read_replies` | `reason` | Asks the service to read the mailbox for replies now |
 | `list_replies` | none | The replies read, the application each answers, those to place, and when the mailbox was last read |
@@ -1456,7 +1463,7 @@ comes to need you and a submitted application are said above the prompt.
 | `edit_letter` | `job_id`, `paragraphs`, `approve`, `reason` | Yours only: rewrites the letter of a job that waits for approval, rebuilds and checks it |
 | `add_application` | `company`, `role`, `url`, `status`, `reason` | Adds an application you made yourself; refused when the ledger has the role |
 | `run_retention` (yours only) | none | Deletes the artefacts that are due, and says which |
-| `export_data` | `folder` | Writes the ledger, the events and the tracker to a folder as JSON and CSV |
+| `export_data` | `folder` | Writes the ledger and the events to a folder as JSON and CSV |
 | `list_facts` | none | The approved version of the profile and of every story card, and whether your file now says something else |
 | `get_fact` | `path`, `version` | One version's text, what it changed and every version before it |
 | `import_facts` (yours only) | none | Seeds an empty database with the profile and every story card from your data folder; refused once any is kept |
@@ -1570,7 +1577,7 @@ what is wrong and what to do.
 | Check | Passes when |
 |---|---|
 | `profile` | the profile has its logistics and skills |
-| `tracker` | the tracker opens |
+| `tracker` | no `tracker.yml` of an earlier version is left unread |
 | `model` | `model.api` and `model.models` are set; the endpoint is not called |
 | `pipeline token` | the token is in the Keychain (`otium.pipeline-token`) or handed over in the environment |
 | `portal <name>` | for each job board in the settings: `otium login` saw it signed in within the last 48 hours |
@@ -1640,14 +1647,16 @@ The ledger keeps one entry per role you have been in touch with, in `otium.db`. 
 same by its posting's web address, or by company and role as discovery matches them, so a board
 that spells a company differently does not make a second entry.
 
-`import_ledger` reads the tracker (every row, archived ones too) and, from the first pipeline's
-state database (`AUTOPILOT_STATE_DB`), the jobs a live run submitted, handed to you or released,
-and every job whose Submit was clicked. It reports the rows read and stored per store. A store is
-marked as replaced only when it was found and every row read is in the ledger; otherwise the
-report names the rows left out and why. Repeating the import adds no duplicates, and takes over
-statuses the tracker changed since. Neither store is changed.
+It is the only list of applications: the dashboard, the core's commands and `otium tracker` read and
+write it. The tracker table of earlier versions is moved into it once, when the database opens, and
+left in place as a backup; an `applications/tracker.yml` is taken in and renamed
+`tracker.yml.imported`.
 
-`add_application` also writes the application to the tracker, which stays your full record.
+`import_ledger` reads, from the first pipeline's state database (`AUTOPILOT_STATE_DB`), the jobs a
+live run submitted, handed to you or released, and every job whose Submit was clicked. It reports
+the rows read and stored. The store is marked as replaced only when it was found and every row read
+is in the ledger; otherwise the report names the rows left out and why. Repeating the import adds no
+duplicates, and the store is not changed.
 
 ### Live run
 
@@ -1672,11 +1681,10 @@ batch, and the boards that could not be read. Which sources are read is set unde
 The dashboard's **Needs you** page lists the jobs that wait for you, each with Approve or Hand back (with a note) and Skip: the commands
 `approve_job`, `hand_back_job` and `skip_job`.
 
-**Applications** is the tracker view of the ledger: every entry that is `Submitted`, `Applied`,
+**Applications** lists the ledger's applications: every entry that is `Submitted`, `Applied`,
 `Replied`, `Interviewing`, `Offer`, `Rejected`, `Ghosted` or `Withdrawn`, yours and Otium's.
 `update_application` sets a status (all of these but `Submitted`), contacts, notes, a follow-up
-date and a deadline; each thing that changes is an event, and the status and note are written to the tracker too.
-Read the tracker (`import_ledger`) takes in what was written into the tracker since. The list is
+date and a deadline; each thing that changes is an event. The list is
 searched and filtered by status and by who applied. An application is due, and listed under
 **Due now**, when its follow-up date has come (`follow_up`), when its deadline is within 3 days or
 past (`deadline`), or when it is still `Submitted` or `Applied`, has no follow-up date and
@@ -1761,8 +1769,8 @@ filled in, after the approval, so there is nothing of them to edit here.
 
 ### Export
 
-`export_data` writes `ledger`, `events` and `tracker`, each as `.json` and `.csv`, with every entry,
-event and tracker row, archived ones too. `folder` is an absolute path to a new or empty folder, so
+`export_data` writes `ledger` and `events`, each as `.json` and `.csv`, with every entry and event,
+archived entries too. `folder` is an absolute path to a new or empty folder, so
 that nothing is overwritten; without it a new folder under `exports/` in the user data directory is
 used. The files are readable by you only, and hold nothing of the settings or the Keychain. In the
 CSV a value that a spreadsheet would run as a formula starts with `'`; the JSON has it as it is.

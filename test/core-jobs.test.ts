@@ -12,7 +12,6 @@ import { openCore, type Core } from "../src/core/core.ts";
 import { openCoreDatabase, transaction } from "../src/core/db.ts";
 import { addSourced, advance, park, STAGES, type Stage } from "../src/core/stages.ts";
 import type { Change } from "../src/core/runs.ts";
-import { Tracker } from "../src/tracker/tracker.ts";
 import { startCore } from "./core-kit.ts";
 
 const NOW = "2026-11-15T20:00:00.000Z";
@@ -110,11 +109,11 @@ test("a job dropped because its posting closed is closed", async (t) => {
 });
 
 test("a job dropped as already applied is in the ledger as applied, and in the tracker", async (t) => {
-  const { core, data } = setUp(t, (c) => jobAt(c, "Acme", "selected"));
+  const { core } = setUp(t, (c) => jobAt(c, "Acme", "selected"));
   const r = await give(core, "drop_job", { job_id: "job-1", reason: "confirmation mail of 3 November", cause: "already_applied" });
   assert.equal(r["job"].status, "Applied");
   assert.equal(r["progress"].state, "skipped");
-  assert.deepEqual(Tracker.use(data, (x) => x.list().map((e) => [e.company, e.status])), [["Acme", "Applied"]]);
+  assert.deepEqual((await give(core, "list_applications", {}))["applications"].map((a: any) => [a.company, a.status, a.channel]), [["Acme", "Applied", "manual"]]);
 });
 
 test("a ledger entry that never entered the stages cannot be moved", async (t) => {

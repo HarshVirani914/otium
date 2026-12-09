@@ -2,18 +2,21 @@
 // is kept on an application after applying, with an event for each change.
 
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { openCore, type Who } from "../src/core/core.ts";
 import { Settings } from "../src/settings/store.ts";
-import { Tracker } from "../src/tracker/tracker.ts";
 import { tailoringCore } from "./core-tasks-kit.ts";
 
-function core(t: TestContext) {
+function core(t: TestContext, tracker?: string) {
   const data = mkdtempSync(join(tmpdir(), "otium-tracker-"));
+  if (tracker) {
+    mkdirSync(join(data, "applications"));
+    writeFileSync(join(data, "applications", "tracker.yml"), tracker);
+  }
   const opened = openCore(data, () => new Date("2026-12-02T10:00:00.000Z"), { stateDb: join(data, "none.db") });
   t.after(() => {
     opened.close();
@@ -24,7 +27,7 @@ function core(t: TestContext) {
 }
 
 test("a status, contact, note and follow-up date changed on an application each append an event", async (t) => {
-  const { give, data } = core(t);
+  const { give } = core(t);
   const job = (await give("add_application", { company: "Acme", role: "ML Intern" }))["job"];
   const changed = (await give("update_application", { job_id: job.id, status: "Replied", contacts: "Kim, recruiter", notes: "call on Friday", follow_up: "2026-12-05", reason: "they wrote" }))["job"];
   assert.deepEqual([changed.status, changed.contacts, changed.notes, changed.followUp], ["Replied", "Kim, recruiter", "call on Friday", "2026-12-05"]);
@@ -40,20 +43,16 @@ test("a status, contact, note and follow-up date changed on an application each 
   );
   await give("update_application", { job_id: job.id, notes: "call on Friday", follow_up: "" });
   assert.deepEqual((await events()).slice(4).map((e: any) => [e.kind, e.change.from, e.change.to]), [["job_follow_up_changed", "2026-12-05", ""]]);
-  const [row] = Tracker.use(data, (tracker) => tracker.list());
-  assert.deepEqual([row?.status, row?.notes], ["Replied", "call on Friday"]);
   await give("import_ledger");
   assert.equal((await give("list_applications"))["applications"][0].status, "Replied");
 });
 
 test("applications made by hand are listed next to Otium's, with the tracker's notes", async (t) => {
-  const { give, data } = core(t);
-  Tracker.use(data, (tracker) => {
-    tracker.upsert({ company: "Beta", role: "Data Student", status: "Submitted", channel: "autopilot", notes: "sent overnight" });
-    tracker.upsert({ company: "Gamma", role: "AI Intern", status: "Ghosted" });
-    tracker.upsert({ company: "Delta", role: "Research Intern", status: "Drafting" });
-  });
-  await give("import_ledger");
+  const { give } = core(t, [
+    "- { company: Beta, role: Data Student, status: Submitted, channel: autopilot, notes: sent overnight }",
+    "- { company: Gamma, role: AI Intern, status: Ghosted }",
+    "- { company: Delta, role: Research Intern, status: Drafting }",
+  ].join("\n"));
   await give("add_application", { company: "Acme", role: "ML Intern" });
   const listed = (await give("list_applications"))["applications"];
   assert.deepEqual(
@@ -62,6 +61,25 @@ test("applications made by hand are listed next to Otium's, with the tracker's n
   );
   const drafting = (await give("list_ledger"))["jobs"].find((j: any) => j.company === "Delta");
   await assert.rejects(give("update_application", { job_id: drafting.id, status: "Offer" }), { message: `Job ${drafting.id} is not an application: the ledger has it as Drafting.` });
+});
+
+test("tracker rows with their own folders stay separate entries when they share an address or a near title", async (t) => {
+  const { give } = core(t, [
+    "- { company: Acme, role: Data Engineer, status: Rejected, folder: applications/A, source_url: 'https://www.linkedin.com/jobs/' }",
+    "- { company: Beta, role: ML Intern, status: Applied, folder: applications/B, source_url: 'https://www.linkedin.com/jobs/' }",
+    "- { company: Gamma, role: Senior Backend Engineer, status: Rejected, folder: applications/G1 }",
+    "- { company: Gamma, role: Senior Backend Engineer Python, status: Interviewing, folder: applications/G2 }",
+  ].join("\n"));
+  const listed = (await give("list_ledger"))["jobs"];
+  assert.deepEqual(
+    listed.map((j: any) => [j.company, j.role, j.status, j.folder]).sort(),
+    [
+      ["Acme", "Data Engineer", "Rejected", "applications/A"],
+      ["Beta", "ML Intern", "Applied", "applications/B"],
+      ["Gamma", "Senior Backend Engineer", "Rejected", "applications/G1"],
+      ["Gamma", "Senior Backend Engineer Python", "Interviewing", "applications/G2"],
+    ].sort(),
+  );
 });
 
 test("what needs you lists each waiting job with why, until it is handed back or skipped", async (t) => {

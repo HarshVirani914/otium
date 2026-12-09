@@ -59,6 +59,7 @@ const REFUSALS: [setup: string[], command: string, input: Record<string, unknown
 const USER_REFUSALS: [command: string, input: Record<string, unknown>][] = [
   ["list_job_documents", { job_id: "job-9" }],
   ["get_job_document", { job_id: "job-9", file: "cv.pdf" }],
+  ["list_job_accounts", { job_id: "job-9" }],
   ["approve_provisional", { item_id: "nobody" }],
   ["reject_provisional", { item_id: "nobody" }],
   ["save_answer", { question: "", answer: "x" }],

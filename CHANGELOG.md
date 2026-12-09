@@ -20,10 +20,17 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
   for you**: set `agent.wake_minutes` to 0 to keep starting the agent by hand.
 - **"Waiting for an agent"** shows on the Needs you page and in the job sheet after Approve, Hand back or
   Retry when no agent holds a task, with a button to start the picked agent.
+- **Which job used which portal account.** Every account step the agent takes (`account_made`, `account_signed_in`, `account_rejected`) is now an event on the job, with the site, the login email and whether the site confirmed it; before, none was recorded, so the dashboard could not tell which jobs had an account. The job sheet and the Needs you card show "Account on site: email, made date, confirmed yes/no" with a Show password button (the existing click-guarded vault login), and the Portal accounts page lists the jobs that used each site. The account is on the job as soon as `fill_password` makes it, so a job that stops at a CAPTCHA still shows it. Never a password in an event.
+- **The agent signs in instead of making a second account.** `get_account` also says which of the user's other jobs already used the site, and when (`usedBy`).
 
 ### Changed
 
 - The run skill ends its session after 10 quiet minutes with the run left open, since the service starts an agent again when a task waits; the run is closed only when told to or when no job can still become a task. The headless prompt says the same.
+- **One list of applications.** The tracker and the ledger became one: `otium tracker`, the dashboard and the
+  core read and write the same entries, so a change shows everywhere at once. Your tracker rows are moved
+  over once and the old table stays as a backup. `otium tracker clean --delete` now deletes the folders and
+  keeps each entry, archived, so that no run applies to the role again. `export_data` no longer writes
+  `tracker.json` and `tracker.csv`, and the Applications page has no "Read the tracker" button.
 
 ## [0.8.0] - 2026-12-07
 
