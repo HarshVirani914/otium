@@ -275,7 +275,15 @@ export function selectLetter(
   const { items } = data.library();
   const item = (id: string): LibraryItem | undefined => items.get(id);
   const jdTerms = jdTermsOf(data, jd);
-  const approvedFor = (kind: string): LibraryItem[] => [...items.values()].filter((i) => i.approved && i.kind === kind && i.for_app === app);
+  // An approved item with no text in the letter's language cannot be used, and one such item must not stop the letter.
+  const inLang = (i: LibraryItem): boolean => Boolean((i as unknown as Record<string, unknown>)[lang]);
+  const noText: string[] = [];
+  const usable = (i: LibraryItem): boolean => {
+    if (inLang(i)) return true;
+    noText.push(i.id);
+    return false;
+  };
+  const approvedFor = (kind: string): LibraryItem[] => [...items.values()].filter((i) => i.approved && i.kind === kind && i.for_app === app && usable(i));
   // Company layer: one opening built from the company's own words or the JD's idea of
   // the role, plus bridges that end a story paragraph.
   const company = approvedFor("letter-company");
@@ -284,7 +292,7 @@ export function selectLetter(
   const SP = sel.letter.story_paragraphs;
   const maxStories = opening.length ? SP.max_with_opening ?? SP.max : SP.max;
   // The letter only tells stories the CV also shows.
-  const stories = [...items.values()].filter((i) => i.approved && i.kind === "letter-stories" && i.story !== null && shownStories.has(i.story));
+  const stories = [...items.values()].filter((i) => i.approved && i.kind === "letter-stories" && i.story !== null && shownStories.has(i.story) && usable(i));
   const picked = ranked(data, stories, angle, jdTerms, A.letter.prefer, (s) => s.score >= sel.min_score).slice(0, maxStories);
   const customs = approvedFor("letter-custom");
   // Adaptability: one quiet sentence with evidence when the fit check found a must-have
@@ -292,7 +300,7 @@ export function selectLetter(
   const adaptPrefer = sel.letter.adaptability?.prefer ?? [];
   const adaptSkipped = (sel.letter.adaptability?.skip_for_apps ?? []).includes(app);
   const adapt = needsAdaptability && !adaptSkipped
-    ? adaptPrefer.map(item).filter((i): i is LibraryItem => Boolean(i?.approved && i.kind === "letter-adaptability")).slice(0, 1)
+    ? adaptPrefer.map(item).filter((i): i is LibraryItem => Boolean(i?.approved && i.kind === "letter-adaptability" && usable(i))).slice(0, 1)
     : [];
   // start_text ("April or May 2027") wins over the formatted date when the user gave a range.
   if (!jd.start_date && !jd.start_text) throw new Error("job_posting.md: start_date is missing — ask the user for the start date");
@@ -364,6 +372,7 @@ export function selectLetter(
     ...(customs.length ? [`- Application-specific lines: ${customs.map((x) => `\`${x.id}\``).join(", ")}`] : []),
     `- Story paragraphs (only stories shown on the CV, max ${maxStories}): ${picked.map((p) => `\`${p.id}\` (${p.score}: ${why(p)})`).join(", ")}`,
     `- Adaptability: ${adapt[0] ? `\`${adapt[0].id}\` (a must-have is not shown on the CV)` : adaptSkipped ? "skipped for this application (config letter.adaptability.skip_for_apps)" : needsAdaptability ? "none approved (see config letter.adaptability)" : "not needed"}`,
+    ...(noText.length ? [`- Left out, no ${lang === "de" ? "German" : "English"} text: ${[...new Set(noText)].map((id) => `\`${id}\``).join(", ")} (add a \`${lang}:\` text to use ${noText.length === 1 ? "it" : "them"})`] : []),
     ...(dropped.length ? [`- Dropped to stay under ${sel.letter.words.max} words: ${dropped.map((d) => `\`${d}\``).join(", ")}`] : []),
     `- Logistics: \`${logisticsId}\` (location case ${loc}), start ${start} (the user's answer); permit ${permitId ? `\`${permitId}\`` : "none"}`,
     `- Closing: \`${sel.letter.closing}\`; salutation "${greeting}"${jd.contact?.name ? "" : " (no contact person given)"}`,
