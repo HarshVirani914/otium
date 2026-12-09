@@ -1463,7 +1463,7 @@ comes to need you and a submitted application are said above the prompt.
 | `get_board` | none | The newest run as one picture: what each source gave, the jobs at each stage and who is working on which |
 | `list_needs_you` | none | Every job that waits for you, where it stopped and why |
 | `list_applications` | none | Every application with its status, contacts, notes, follow-up date, deadline and why it is due |
-| `update_application` | `job_id`, `status`, `contacts`, `notes`, `follow_up`, `deadline`, `reason` | Records what happened after applying; only what is given changes |
+| `update_application` | `job_id`, `status`, `contacts`, `notes`, `follow_up`, `deadline`, `reason` | Records what happened after applying; only what is given changes. A Skipped role may be set to Applied if it was applied to anyway |
 | `read_replies` | `reason` | Asks the service to read the mailbox for replies now |
 | `list_replies` | none | The replies read, the application each answers, those to place, and when the mailbox was last read |
 | `get_reply` | `reply_id` | Reads one reply's subject and text from the mailbox now (none is stored; cut at 6000 characters) |

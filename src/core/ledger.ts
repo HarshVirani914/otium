@@ -396,7 +396,12 @@ export interface Followed {
  */
 export function updateApplication(c: Change, id: string, changes: Followed): LedgerJob {
   const before = ledgerJob(c.db, id);
-  if (!isApplication(before.status)) throw new Refusal(`Job ${id} is not an application: the ledger has it as ${before.status}.`);
+  // A skip does not prove nothing was sent: an application proven afterwards (a confirmation mail
+  // that came late) must be recordable, so a skipped role may be set to an application status.
+  const correcting = before.status === "Skipped" && changes.status !== undefined;
+  if (!isApplication(before.status) && !correcting) {
+    throw new Refusal(`Job ${id} is not an application: the ledger has it as ${before.status}. If it was applied to anyway, set its status to Applied (allowed for a Skipped role); if it never was, there is nothing to update.`);
+  }
   if (changes.status !== undefined) setStatus(c, id, changes.status);
   for (const field of ["contacts", "notes", "followUp", "deadline"] as const) {
     const value = changes[field];

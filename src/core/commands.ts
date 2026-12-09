@@ -515,7 +515,7 @@ export const COMMANDS: readonly Command[] = [
   onJob("approve_job", "Approve a job", "Say yes to a job that waits for your approval: held by the gate, or about to be submitted. It goes on from the stage where it stopped.", approveJob),
   onJob("skip_job", "Skip a job", "Pass on a job. It is not worked on again.", skipJob),
   onJob("retry_job", "Retry a job", "Send a retrying job on from the stage where it stopped.", retryJob),
-  onJob("hand_back_job", "Hand a job back", "Give a job that needed the user back, to go on from the stage where it stopped. The reason is the note.", handBackJob),
+  onJob("hand_back_job", "Hand a job back", "Resume a job that was waiting for the user, once they have done their part: it goes on from the stage where it stopped. The reason is the note. To give a job to the user, an agent reports its task needs_you; it does not call this.", handBackJob),
   changing({
     name: "drop_job",
     title: "Drop a job",

@@ -78,13 +78,13 @@ test("retry resumes a retrying job at the stage where it stopped", async (t) => 
 test("hand back resumes a job that needs the user, keeping the note", async (t) => {
   const { core } = setUp(t, (c) => park(c, jobAt(c, "Acme", "applying"), "needs_you", "captcha"));
   assert.equal((await record(core, "job-1"))["job"].status, "NeedsYou");
-  await assert.rejects(() => give(core, "retry_job", { job_id: "job-1" }), { message: "Job job-1 is needs_you, not retrying. Only a retrying job is retried." });
+  await assert.rejects(() => give(core, "retry_job", { job_id: "job-1" }), { message: /^Job job-1 is needs_you, not retrying\. Only a retrying job is retried; .*hand_back_job/ });
 
   const r = await give(core, "hand_back_job", { job_id: "job-1", reason: "solved it" });
   assert.equal(r["progress"].state, "applying");
   assert.equal(r["job"].status, "Drafting");
   assert.equal(r["events"].findLast((e: any) => e.kind === "job_handed_back").reason, "solved it");
-  await assert.rejects(() => give(core, "hand_back_job", { job_id: "job-1" }), { message: "Job job-1 is applying, not waiting for you. Only a job that needs you is handed back." });
+  await assert.rejects(() => give(core, "hand_back_job", { job_id: "job-1" }), { message: /^Job job-1 is applying, not waiting for you\. Only a job that needs you is handed back; .*retry_job/ });
 });
 
 test("skip ends a job, and nothing brings it back", async (t) => {

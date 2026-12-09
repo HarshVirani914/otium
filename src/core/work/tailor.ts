@@ -22,7 +22,9 @@ import { readLetter, writeLetter, type Paragraph } from "../../tailoring/letter.
 import { appendItem, classify, ITEM_KINDS, loadLibrary, ProvisionalError, validate, type Classification, type ProposedItem } from "../../tailoring/provisional.ts";
 import { errorMessage } from "../../util/error.ts";
 import type { Places } from "../command.ts";
+import { folderOfPosting } from "../application-folders.ts";
 import { userPaths } from "../facts.ts";
+import { keepFiles } from "../ledger.ts";
 import { environmentOf } from "../preflight/preflight.ts";
 import { Refusal } from "../refusal.ts";
 import { findRun, type Change } from "../runs.ts";
@@ -75,14 +77,16 @@ const handed = z.strictObject({
 const numbers = (t: Task): [run: number, job: number] => [Number(t.runId.slice(4)), Number(t.jobId.slice(4))];
 
 /** The job's application folder in this run, made at the first claim. */
-function folderOf(c: Change, task: Task, dataDir: string, company: string, title: string): string {
+function folderOf(c: Change, task: Task, dataDir: string, company: string, title: string, urls: string[]): string {
   const row = c.db.prepare("SELECT folder FROM core_applications WHERE job = ?").get(numbers(task)[1]) as { folder: string } | undefined;
   if (row) return row.folder;
   const applications = join(dataDir, "applications");
   const taken = new Set((c.db.prepare("SELECT folder FROM core_applications").all() as { folder: string }[]).map((r) => r.folder));
-  const folder = folderName(company, title, applications, taken);
+  const folder = folderOfPosting(dataDir, { company, role: title, urls }, taken) ?? folderName(company, title, applications, taken);
   mkdirSync(join(applications, folder), { recursive: true });
   c.db.prepare("INSERT INTO core_applications (run, job, folder) VALUES (?, ?, ?)").run(...numbers(task), folder);
+  // The ledger row is how anything else finds the documents.
+  keepFiles(c, task.jobId, { folder: join("applications", folder) });
   return folder;
 }
 
@@ -206,7 +210,7 @@ function proposeItem(c: Change, task: Task, applying: Applying, item: ProposedIt
 
 function handOut(c: Change, task: Task, applying: Applying): z.infer<typeof handed> {
   const { posting, score } = postingOfJob(c.db, task.runId, task.jobId);
-  const folder = folderOf(c, task, applying.paths.dataDir, posting.company, posting.title);
+  const folder = folderOf(c, task, applying.paths.dataDir, posting.company, posting.title, [posting.applyUrl]);
   const intake = intakeFor({ runStartedAt: findRun(c.db, task.runId).startedAt, logistics: applying.logistics, postingLanguage: "en", coverLetter: true, contact: null });
   return {
     title: posting.title,

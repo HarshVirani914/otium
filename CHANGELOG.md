@@ -6,6 +6,19 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-09
+
+### Fixed
+
+- **One folder per posting.** A posting that came back in a later run got a new job number and so a new `applications/` folder with a `_2`, `_3` suffix (Fiege had three, Pleil five). Tailoring now looks for the folder an earlier run made for the same posting, by its address or by company and a near-identical role, and goes on in it. The old PDFs are replaced; earlier versions of your uploads are untouched.
+- **A job's documents are found from the ledger.** Tailoring writes the folder on the job's ledger row, so the dashboard lists a job's CV and letter even after the run that made them is gone.
+- **A skipped role that was applied to anyway can be set to Applied** with `update_application`. It was refused ("not an application"), so a proof that arrived after a skip (Mercedes) could not be recorded.
+- **Clearer refusals for `hand_back_job` and `retry_job`.** Each now says which tool fits the job's state, and the `hand_back_job` description says it is for resuming a job after the user acted; an agent gives a job to the user with `report_task` needs_you.
+
+### Added
+
+- `scripts/tidy-application-folders.ts` lists the folders that hold the same posting and, with `--apply`, moves the older ones to `applications/_archive/`. Folders the ledger points at are never moved, nothing is deleted.
+
 ## [0.9.2] - 2026-12-09
 
 ### Fixed
