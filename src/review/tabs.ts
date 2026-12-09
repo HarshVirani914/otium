@@ -29,6 +29,7 @@ export class BrowserUnreachable extends Error {}
 export class PlaywrightTabs implements TabControl {
   readonly #url: URL;
   #client: Client | null = null;
+  #transport: StreamableHTTPClientTransport | null = null;
 
   /** `upstream` is Playwright MCP's origin, for example http://browser:8931. */
   constructor(upstream: string) {
@@ -43,6 +44,12 @@ export class PlaywrightTabs implements TabControl {
     await this.#call("browser_tabs", { action: "select", index });
   }
 
+  /** Opens `url` in a new tab, which becomes this session's current tab and comes to the front. */
+  async open(url: string): Promise<void> {
+    await this.#call("browser_tabs", { action: "new" });
+    await this.#call("browser_navigate", { url });
+  }
+
   async closeTab(index: number): Promise<void> {
     await this.#call("browser_tabs", { action: "close", index });
   }
@@ -52,8 +59,11 @@ export class PlaywrightTabs implements TabControl {
   }
 
   async close(): Promise<void> {
+    // Ending the MCP session lets the browser drop the context it made for it.
+    await this.#transport?.terminateSession().catch(() => undefined);
     await this.#client?.close().catch(() => undefined);
     this.#client = null;
+    this.#transport = null;
   }
 
   async #call(name: string, args: Record<string, unknown>): Promise<string> {
@@ -73,8 +83,10 @@ export class PlaywrightTabs implements TabControl {
   async #connect(): Promise<Client> {
     if (this.#client) return this.#client;
     const client = new Client({ name: "autopilot-review", version: "0.1.0" });
-    await client.connect(new StreamableHTTPClientTransport(this.#url));
+    const transport = new StreamableHTTPClientTransport(this.#url);
+    await client.connect(transport);
     this.#client = client;
+    this.#transport = transport;
     return client;
   }
 }

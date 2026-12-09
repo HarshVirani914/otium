@@ -6,6 +6,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
+import type { LeftTab } from "./attempts.ts";
 import { appendEvent, type Who } from "./events.ts";
 import { Refusal } from "./refusal.ts";
 
@@ -31,6 +32,8 @@ export interface Change {
   who: Who;
   reason: string;
   at: string;
+  /** The page the agent's browser shows now, where the service has the browser; parking a job from applying records it as the tab left for the user. */
+  tab?: (() => LeftTab | null) | undefined;
 }
 
 type Row = { number: number; status: RunStatus; dry_run: number; paused: string | null; left_out: string; started_at: string; updated_at: string };

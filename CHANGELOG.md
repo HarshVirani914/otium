@@ -8,6 +8,10 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ### Added
 
+- **Open in the agent's browser.** On the Needs you page and in a job's sheet the main button now brings the
+  job's page to the front of the agent's own browser window, where the logins and the half-filled form are
+  (`show_tab`, also `otium show_tab --job_id job-48`). It selects the tab left for you, or opens the job's posting
+  in a new tab when it is gone, and works with no agent running. "Open in this browser" stays as a small link.
 - **The service starts your agent when work waits for one.** If a run is open and not paused, a task an
   agent could claim now is queued, no agent holds a lease and none has called the core for 3 minutes, the
   service starts the agent you picked, once, and waits 10 minutes before it tries again; each attempt is
@@ -22,6 +26,12 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
   Retry when no agent holds a task, with a button to start the picked agent.
 - **Which job used which portal account.** Every account step the agent takes (`account_made`, `account_signed_in`, `account_rejected`) is now an event on the job, with the site, the login email and whether the site confirmed it; before, none was recorded, so the dashboard could not tell which jobs had an account. The job sheet and the Needs you card show "Account on site: email, made date, confirmed yes/no" with a Show password button (the existing click-guarded vault login), and the Portal accounts page lists the jobs that used each site. The account is on the job as soon as `fill_password` makes it, so a job that stops at a CAPTCHA still shows it. Never a password in an event.
 - **The agent signs in instead of making a second account.** `get_account` also says which of the user's other jobs already used the site, and when (`usedBy`).
+
+### Fixed
+
+- **A page left for you is no longer closed by the agent.** When a job goes to you from applying, the page it
+  stood on is recorded (only a page the agent read within ten minutes in its open session), and while the job
+  needs you the browser proxy refuses to close that tab, navigate it away or act on it, saying why. The agent is told to open a new tab; the tab is the agent's again once the job moves on.
 
 ### Changed
 

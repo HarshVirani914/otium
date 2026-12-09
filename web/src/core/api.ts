@@ -163,6 +163,8 @@ export interface JobRecord {
   job: Application
   progress: { state: string; why: string | null; approval: "asked" | "given" | null } | null
   stages: { stage: string; tookIn: Record<string, unknown>; produced: Record<string, unknown>; at: string }[]
+  /** What applying recorded; its `leftTab` is the page left open for the user, when there is one. */
+  application: { leftTab: { url: string; title: string } | null } | null
   events: Event[]
 }
 
@@ -260,6 +262,7 @@ export const core = {
   postings: () => give<{ postings: Posting[] }>("list_postings"),
   jobAccounts: (jobId?: string) => give<{ uses: AccountUse[] }>("list_job_accounts", jobId ? { job_id: jobId } : {}),
   needsYou: () => give<{ jobs: Waiting[] }>("list_needs_you"),
+  showTab: (jobId: string) => give<{ job_id: string; shown: "tab" | "posting"; url: string }>("show_tab", { job_id: jobId }),
   decide: (command: JobCommand, jobId: string, note: string) => give(command, { job_id: jobId, ...noted(note) }),
   drop: (jobId: string, cause: string, note: string) => give("drop_job", { job_id: jobId, cause, ...noted(note) }),
   letter: (jobId: string) => give<{ paragraphs: Paragraph[]; editable: boolean }>("get_letter", { job_id: jobId }),

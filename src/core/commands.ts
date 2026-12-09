@@ -13,7 +13,9 @@ import { SITES, type Site } from "../pacing/config.ts";
 import { Settings } from "../settings/store.ts";
 
 import { boardOf, boardShape } from "./board.ts";
-import { boardsOf, jobsHeldByBoards } from "./boards.ts";
+import { applyOrigins } from "../applying/runbook.ts";
+import { siteOfUrl } from "../boards/sites.ts";
+import { boardsHeld, boardsOf, jobsHeldByBoards } from "./boards.ts";
 import { carryOver } from "./carry.ts";
 import { ANSWER_COMMANDS } from "./answer-commands.ts";
 import { JOB_ACCOUNT_COMMANDS } from "./job-accounts.ts";
@@ -36,6 +38,7 @@ import { environmentOf, preflightShape, refusalOf, runPreflight } from "./prefli
 import { readRunHistory, type Reading } from "./old-stores.ts";
 import { Refusal } from "./refusal.ts";
 import { approveJob, DROP_CAUSES, dropJob, handBackJob, jobRecord, jobsWaiting, recordShape, retryJob, skipJob, waitingShape } from "./stages.ts";
+import { shownShape, showingOf, showTab } from "./show-tab.ts";
 import { shareShape, sharesEdit, sharesInput, sharesOf } from "./shares.ts";
 import { addBoard, findBoard, listedBoards, previewBoard, previewShape, removeBoard } from "./own-boards.ts";
 import { addSearch, changeSearch, savedSearches, savedSearchShape, withSettings } from "./portal-searches.ts";
@@ -703,6 +706,23 @@ export const COMMANDS: readonly Command[] = [
       const { dataDir, env } = factPlaces(places);
       return { schedule: readSchedule(dataDir, env) };
     },
+  }),
+  working({
+    name: "show_tab",
+    title: "Show the job's page in the agent's browser",
+    description: "Bring the tab left for the user on a job to the front of the agent's own browser window, where its logins and half-filled form are; when it is not open there, open the job's posting in a new tab. Works with no agent running.",
+    givenBy: "user",
+    input: z.strictObject({ job_id: jobId }),
+    output: shownShape,
+    start: (change, input, places) => {
+      const { env } = factPlaces(places);
+      return showingOf(change.db, input.job_id, env["AUTOPILOT_BROWSER_UPSTREAM"], (posting) => {
+        const site = siteOfUrl(posting, applyOrigins(env));
+        return site && boardsHeld(boardsOf(places), change.at).stopped.includes(site) ? `${site} is left alone for now (a board stop is in force), so its posting is not opened in the agent's browser.` : null;
+      });
+    },
+    work: (showing) => showTab(showing),
+    finish: (_change, _input, _showing, shown: z.infer<typeof shownShape>) => shown,
   }),
   working({
     name: "start_agent",

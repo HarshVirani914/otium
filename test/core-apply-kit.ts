@@ -29,6 +29,7 @@ export function fakeBrowser(): FakeBrowser {
       return { isError: false, text: `AUTOPILOT_PAGE_${Buffer.from(JSON.stringify(page)).toString("base64")}`, images: [] };
     },
     scrub: async (text) => text,
+    currentTab: () => (page.url === "about:blank" ? null : { url: page.url, title: "Application" }),
   };
 }
 
@@ -59,9 +60,9 @@ export async function tailorNext(give: TaskKit["give"], musts = ["Python experie
 }
 
 /** A run whose jobs are tailored and staged without asking, with a browser for the applying agent. */
-export async function applyingCore(t: TestContext, options: { batch?: number } = {}) {
+export async function applyingCore(t: TestContext, options: { batch?: number; /** A browser in place of the fake one, such as the real proxy. */ browser?: PageBrowser } = {}) {
   const browser = fakeBrowser();
-  const kit = await tailoringCore(t, { batch: options.batch ?? 1, env: { AUTOPILOT_CV_SCRIPT: FAKE_CV }, browser });
+  const kit = await tailoringCore(t, { batch: options.batch ?? 1, env: { AUTOPILOT_CV_SCRIPT: FAKE_CV }, browser: options.browser ?? browser });
   await readyToStage(kit.data);
   setSetting(kit.data, "pipeline.approval.new_system", false);
   const jobId = await tailorNext(kit.give);

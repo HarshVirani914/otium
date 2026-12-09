@@ -6,6 +6,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 
 import type { BrowserGuard } from "../boards/guard.ts";
+import type { HeldTab } from "../core/left-tabs.ts";
+import { samePage } from "../core/left-tabs.ts";
 import { NO_FOCUS_KEEPER, type FocusKeeper } from "./focus.ts";
 import { CHECK_PROBE, HAND_OVER, humanCheckRefusal } from "./human-check.ts";
 import { failureHint, pageView, readView } from "./page-view.ts";
@@ -33,6 +35,9 @@ export const AGENT_TOOLS: ReadonlySet<string> = new Set([
   "browser_navigate_back", "browser_take_screenshot", "browser_snapshot", "browser_click", "browser_drag",
   "browser_hover", "browser_select_option", "browser_tabs", "browser_wait_for",
 ]);
+
+/** How long after its last look at a page the agent's tab still counts as the one it is working in. */
+export const TAB_FRESH_MS = 10 * 60_000;
 
 /** How long one browser call may take: under the 120 s Hermes waits. */
 const CALL_TIMEOUT_MS = 110_000;
@@ -134,12 +139,16 @@ export class BrowserProxy {
   readonly #seen = new Map<string, Seen>();
   /** The agent's calls, one after another. */
   #queue: Promise<unknown> = Promise.resolve();
+  readonly #held: () => HeldTab[];
+  /** The page the agent's tab showed when it last looked, for the core to record when a job goes to the user. */
+  #lastTab: { tab: { url: string; title: string }; session: string; at: number } | null = null;
 
   /**
    * `upstream` is Playwright MCP's origin (http://browser:8931); `secrets` lists the
    * passwords to remove; `guard` refuses calls the job-board rules forbid (src/boards/guard.ts);
    * `hold` returns why agents may not use the browser at all now (The user holds a tab, the
-   * run was stopped; src/review/handoff.ts), or null.
+   * run was stopped; src/review/handoff.ts), or null. `held` lists the tabs left for the user,
+   * which the agent may neither close nor navigate away.
    */
   constructor(
     upstream: string,
@@ -147,7 +156,9 @@ export class BrowserProxy {
     guard: BrowserGuard | null = null,
     hold: () => string | null = () => null,
     focus: FocusKeeper = NO_FOCUS_KEEPER,
+    held: () => HeldTab[] = () => [],
   ) {
+    this.#held = held;
     this.#focus = focus;
     this.#upstream = upstream.replace(/\/+$/, "");
     this.#secrets = secrets;
@@ -157,6 +168,17 @@ export class BrowserProxy {
 
   get url(): string | null {
     return this.#url;
+  }
+
+  /**
+   * The page the agent's tab showed when it last looked, for the core to record when a job
+   * goes to the user. Only from the agent session that is open now and used within
+   * TAB_FRESH_MS: a page read by an earlier session or yesterday is not this job's.
+   */
+  currentTab(): { url: string; title: string } | null {
+    const last = this.#lastTab;
+    if (!last || last.session !== this.#session?.id || Date.now() - last.at > TAB_FRESH_MS) return null;
+    return last.tab;
   }
 
   async listen(port: number, host: string): Promise<string> {
@@ -283,6 +305,7 @@ export class BrowserProxy {
     if (method === "DELETE" && sessionId) {
       this.#seen.delete(sessionId);
       if (this.#session?.id === sessionId) this.#session = null;
+      if (this.#lastTab?.session === sessionId) this.#lastTab = null;
     }
     return this.#forward(res, method, path, headers, body);
   }
@@ -315,6 +338,11 @@ export class BrowserProxy {
     }
     const refusal = this.#guard?.(name, args, seen.page) ?? humanCheckRefusal(name, args, seen.page);
     if (refusal) return refuse(res, [request], refusal);
+    // A click, a key or a typed Enter on the page left for the user could send or reset it.
+    const onHeld = JUDGED.has(name) && seen.page.url !== null ? this.#held().find((h) => samePage(h.url, seen.page.url as string)) : undefined;
+    if (onHeld) return refuse(res, [request], heldMessage(onHeld, `${name} was not done on it`));
+    const kept = await this.#keptTabRefusal(session, name, args);
+    if (kept) return refuse(res, [request], kept);
     if (name === "browser_take_screenshot") {
       const probe = await this.#call(session, "browser_evaluate", { function: CHECK_PROBE });
       const result = textOf(probe.message);
@@ -345,6 +373,7 @@ export class BrowserProxy {
         current = after.page;
         text = `${name === "browser_tabs" ? text : withoutPageSections(text)}\n${pageView(OPENS_PAGE.has(name) ? null : seen.shown, current)}`.trim();
         seen.page = seen.shown = current;
+        this.#remember(session, current);
       } else if (after.text) {
         text = `${text}\n${after.text}`.trim();
       }
@@ -352,6 +381,7 @@ export class BrowserProxy {
       const whole = args["target"] === undefined && args["depth"] === undefined;
       current = isError ? null : readPage(text);
       if (current && whole) seen.page = seen.shown = current;
+      if (current) this.#remember(session, current);
       text = readView(text);
     } else {
       text = readView(text);
@@ -360,6 +390,35 @@ export class BrowserProxy {
     const content: { type: string; [key: string]: unknown }[] = [{ type: "text", text }];
     if (name === "browser_take_screenshot") content.push(...(called.message.result.content ?? []).filter((c) => c.type === "image"));
     answer(res, { jsonrpc: "2.0", id: request.id, result: { content, isError } });
+  }
+
+  #remember(session: Session, page: Page): void {
+    const tab = tabOf(page);
+    this.#lastTab = tab ? { tab, session: session.id, at: Date.now() } : null;
+  }
+
+  /**
+   * Why a call may not touch the tab it would act on: it is left for the user, whose job still
+   * needs them. Only closing a tab and going to another address or back can lose the page.
+   * Fails closed when the tabs cannot be listed.
+   */
+  async #keptTabRefusal(session: Session, name: string, args: Record<string, unknown>): Promise<string | null> {
+    const closes = name === "browser_tabs" && args["action"] === "close";
+    const leaves = name === "browser_navigate" || name === "browser_navigate_back";
+    if (!closes && !leaves) return null;
+    const held = this.#held();
+    if (held.length === 0) return null;
+    const listed = await this.#call(session, "browser_tabs", { action: "list" });
+    const text = textOf(listed.message);
+    if (listed.status !== 200 || listed.message?.result?.isError === true) {
+      return `Refused by the autopilot: the open tabs could not be listed, so ${name} was not done: a tab may be left for the user.`;
+    }
+    const tabs = parseTabs(text);
+    const index = typeof args["index"] === "number" ? args["index"] : tabs.find((t) => t.current)?.index;
+    const target = tabs.find((t) => t.index === index);
+    const hit = target && held.find((h) => samePage(h.url, target.url));
+    if (!hit) return null;
+    return heldMessage(hit, closes ? "it is not closed" : "it is not navigated away");
   }
 
   /** The page the session's tab shows now, redacted; no page while a file chooser or dialog is open. */
@@ -468,6 +527,15 @@ interface RpcRequest {
 interface Called {
   status: number;
   message: RpcMessage | undefined;
+}
+
+function heldMessage(held: HeldTab, what: string): string {
+  return `Refused by the autopilot: this tab (${held.url}) is left for the user: ${held.job} needs them, and its half-filled form and login are in it; ${what} until the job leaves "needs you". Open a new tab (browser_tabs new) and go on there.`;
+}
+
+/** What the core records of a tab: its address and, when the answer names it, its title. */
+function tabOf(page: Page): { url: string; title: string } | null {
+  return page.url ? { url: page.url, title: /^- Page Title: (.*)$/m.exec(page.header)?.[1]?.trim() ?? "" } : null;
 }
 
 function argsOf(request: RpcRequest): Record<string, unknown> {

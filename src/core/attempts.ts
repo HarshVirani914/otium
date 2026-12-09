@@ -32,6 +32,10 @@ export const proofShape = z.strictObject({
 });
 export type Proof = z.infer<typeof proofShape>;
 
+/** The browser tab an application was left in when it went to the user. */
+export const leftTabShape = z.strictObject({ url: z.string(), title: z.string() });
+export type LeftTab = z.infer<typeof leftTabShape>;
+
 export interface Attempt {
   /** The task the counted pages belong to; another task counts afresh. */
   task: string;
@@ -43,9 +47,11 @@ export interface Attempt {
   answers: Answered[];
   /** The required questions the answer bank lacked when asked. */
   unanswered: string[];
+  /** The tab left open for the user while the job needs them at applying; null when none was recorded. */
+  leftTab: LeftTab | null;
 }
 
-const NONE: Attempt = { task: "", steps: [], submitClickedAt: null, dryRun: null, proof: null, answers: [], unanswered: [] };
+const NONE: Attempt = { task: "", steps: [], submitClickedAt: null, dryRun: null, proof: null, answers: [], unanswered: [], leftTab: null };
 
 /** What is recorded for a job, empty before anything is. */
 export function attemptOf(db: DatabaseSync, jobId: string): Attempt {
