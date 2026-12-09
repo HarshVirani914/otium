@@ -6,6 +6,21 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ## [Unreleased]
 
+### Added
+
+- **The service starts your agent when work waits for one.** If a run is open and not paused, a task is
+  queued, no agent holds a lease and none has asked for a task for 3 minutes, the service starts the agent
+  you picked, once, and waits 10 minutes before it tries again; the start is recorded as an `agent_started`
+  event by `pipeline`. The settings are `agent.start`, `agent.wake_minutes` (`0` turns it off) and
+  `agent.cooldown_minutes`. The Run page's agent pick is now the `agent.start` setting instead of a browser
+  setting; one kept in your browser is moved over once.
+- **"Waiting for an agent"** shows on the Needs you page and in the job sheet after Approve, Hand back or
+  Retry when no agent holds a task, with a button to start the picked agent.
+
+### Changed
+
+- The run skill keeps waiting while the run is open and closes only when told to or when no job can still become a task.
+
 ## [0.8.0] - 2026-12-07
 
 The first tagged release since 0.5.0: it also brings what 0.6.0, 0.6.1 and 0.7.0 below list. After updating,

@@ -14,6 +14,9 @@ import { targetOf, type HeadlessHarness, type Target } from "./plugins.ts";
 export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export type Day = (typeof DAYS)[number];
 
+/** The launcher script Hermes is started through. */
+export const LAUNCHER = new URL("../../scripts/otium.sh", import.meta.url).pathname;
+
 const LABEL = "dev.otium.core-run";
 const SKILL = "otium-run";
 const SERVER = "otium";

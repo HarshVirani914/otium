@@ -42,10 +42,11 @@ Each command renews its lease; `renew_task` renews it when work takes long betwe
   building. Any other skip is a question to the user, so still build the application.
   The `apply` skill holds the judgement rules. Then `report_task` with outcome done.
 - **An apply task**: section 3.
-- **No task**: `wait` 30 to 60 seconds and call `next_task` again. While the answer says it
-  is still sourcing or the run is paused (the model is unreachable), go on waiting however
-  long it takes. Otherwise call `get_board`: while jobs are still on their way to a task,
-  go on waiting. When nothing there has changed for five minutes, go to section 4.
+- **No task**: `wait` 30 to 60 seconds and call `next_task` again, for as long as the run is
+  open: a quiet spell is not the end, since the user may approve a job at any time and an
+  approved job is a new task. Go to section 4 only when the user tells you to, or when
+  `get_board` shows no job that can still become a task (sourcing is over and nothing is on its
+  way to a task or waits for the user). Never end your session without section 4.
 
 `report_task` outcomes other than done need a `reason`: failed (an error; the core tries the
 job again later), needs_you (only the user can do it), closed (the posting takes no more

@@ -223,6 +223,10 @@ export const DEFINITIONS: readonly SettingDef[] = [
   }),
   env("agent.command", "AUTOPILOT_AGENT_COMMAND", { type: "text" }, "Agent", "Agent command", "The command the agent starts with, when not on the usual path.", "", { restart: false, cliOnly: true }),
 
+  env("agent.start", "AUTOPILOT_AGENT_START", { type: "choice", options: ["none", "claude", "codex", "hermes"] }, "Agent", "Agent the dashboard starts", "Started by the Start buttons, and by the service when work waits and no agent asks for it. None means you start the agent yourself.", "none", { restart: false }),
+  env("agent.wake_minutes", "AUTOPILOT_AGENT_WAKE_MINUTES", { type: "int", min: 0, max: 1440 }, "Agent", "Start the agent after (minutes)", "While a run is open and a task waits, the service starts the agent above once no agent has asked for work for this long. 0 never starts one.", 3, { restart: false }),
+  env("agent.cooldown_minutes", "AUTOPILOT_AGENT_COOLDOWN_MINUTES", { type: "int", min: 1, max: 1440 }, "Agent", "Wait between starts (minutes)", "After the agent is started, the service waits this long before it starts one again.", 10, { restart: false }),
+
   env("model.api", "AUTOPILOT_MODEL_API", { type: "text", placeholder: "https://openrouter.ai/api/v1" }, "Model", "Endpoint", "An OpenAI-compatible endpoint. The key is in the Keychain.", "", { secretOf: "model-key", check: (v) => httpUrl(v, false) }),
   env("model.models", "AUTOPILOT_MODEL_MODELS", { type: "terms" }, "Model", "Models", "Tried in this order.", []),
   env("model.vision_models", "AUTOPILOT_MODEL_VISION_MODELS", { type: "terms" }, "Model", "Vision models", "Models that read screenshots, tried in this order.", []),

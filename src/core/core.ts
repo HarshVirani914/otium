@@ -18,6 +18,8 @@ import { openCoreDatabase, transaction } from "./db.ts";
 import type { ModelWatch } from "./model-watch.ts";
 import type { Notify } from "./notices.ts";
 import { orchestrate } from "./orchestrator.ts";
+import type { AgentActivity, LaunchAgent } from "./agent-wake.ts";
+import { LAUNCHER, startAgent } from "./schedule.ts";
 import type { Who } from "./events.ts";
 import { Refusal } from "./refusal.ts";
 import { latestRun, type Change, type Run } from "./runs.ts";
@@ -73,6 +75,8 @@ export interface CoreOptions {
   model?: ModelWatch | undefined;
   /** Where the user is told what happens while they are away; only the process that orchestrates gives one. */
   notify?: Notify | undefined;
+  /** Starts the agent the user picked when work waits for one; the default starts the real harness, a test gives its own. */
+  launchAgent?: LaunchAgent | undefined;
 }
 
 /** Opens the core over a user data directory; `now` is the clock events and runs are stamped with. */
@@ -88,6 +92,8 @@ export function openCore(dataDir: string, now: () => Date = () => new Date(), op
     accounts: options.vault ? { vault: options.vault, mail: options.mail } : undefined,
   };
   const db = openCoreDatabase(dataDir);
+  const activity: AgentActivity = { lastCall: now() };
+  const launch: LaunchAgent = options.launchAgent ?? ((harness, dryRun, env) => void startAgent(harness, dryRun, dataDir, env, LAUNCHER));
   carryAnswers(db, places.env["AUTOPILOT_ANSWERS"] || join(dataDir, "answers.yml"));
   return {
     commands: (who) =>
@@ -103,6 +109,7 @@ export function openCore(dataDir: string, now: () => Date = () => new Date(), op
       const command = COMMANDS.find((c) => c.name === name);
       if (!command) throw new Refusal(`There is no command ${name}.`);
       if (!may(command, who)) throw new Refusal(`${name} is not yours to give.`);
+      if (who.startsWith("agent:")) activity.lastCall = now();
       const parsed = command.input.safeParse(input ?? {});
       if (!parsed.success) throw new Refusal(`${name}: ${parsed.error.issues.map(problem).join("; ")}`);
       const value = parsed.data as never;
@@ -121,7 +128,7 @@ export function openCore(dataDir: string, now: () => Date = () => new Date(), op
     },
     latestRun: () => latestRun(db),
     easyApplyHold: () => easyApplyHold(db, places.env["AUTOPILOT_STAGING"] || "runs/staging"),
-    orchestrate: (everyMs) => orchestrate(db, places, now, everyMs, options.model, options.mail, options.notify),
+    orchestrate: (everyMs) => orchestrate(db, places, now, everyMs, options.model, options.mail, options.notify, { activity, launch }),
     close: () => db.close(),
   };
 }

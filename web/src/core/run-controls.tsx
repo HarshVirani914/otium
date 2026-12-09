@@ -10,25 +10,9 @@ import { Confirm } from "@/components/confirm"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { core, type Preflight, type Run } from "@/core/api"
+import { AGENTS, useAgent } from "@/core/agent"
 import { stageWords } from "@/core/words"
 import { usePoll } from "@/lib/use-poll"
-
-const AGENTS = [
-  { value: "claude", label: "Claude Code" },
-  { value: "codex", label: "Codex" },
-  { value: "hermes", label: "Hermes" },
-  { value: "none", label: "I start the agent myself" },
-]
-const AGENT_KEY = "otium.agent"
-
-/** The agent the Start buttons launch, kept in this browser. */
-function useAgent(): [string, (agent: string) => void] {
-  const [agent, set] = useState(() => {
-    const kept = typeof localStorage === "undefined" ? null : localStorage.getItem(AGENT_KEY)
-    return AGENTS.some((a) => a.value === kept) ? (kept as string) : "none"
-  })
-  return [agent, (next) => (set(next), localStorage.setItem(AGENT_KEY, next))]
-}
 
 /** How long a run may have no agent holding a task before the page says so. */
 const IDLE_MS = 45_000
@@ -87,7 +71,7 @@ export function RunControls({ run, onChanged }: { run: Run | null; onChanged: ()
       <div className="flex flex-wrap items-center gap-2">
         {!open ? (
           <>
-            <Choice label="Agent the Start buttons launch" className="w-56" value={agent} options={AGENTS} onChange={setAgent} />
+            <Choice label="Agent the Start buttons launch" className="w-56" value={agent} options={AGENTS} onChange={(next) => void setAgent(next)} />
             <Button variant="outline" disabled={busy !== null} onClick={() => void act("dry", () => start(true))}>
               {icon("dry", FlaskConicalIcon)}
               Start a dry run

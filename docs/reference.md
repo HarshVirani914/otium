@@ -294,6 +294,9 @@ to by hand. `pipeline.approval.new_system` was an on/off setting: on reads as
 | `agent.kind` | hermes | Agent. The agent Start, Resume and Apply now run in. |
 | `agent.model` | (empty) | Agent model. For Claude Code or Codex; empty is the agent's own default. |
 | `agent.effort` | (empty) | Agent effort. For Claude Code or Codex; empty is the agent's own default. |
+| `agent.start` | none | Agent the dashboard starts. Started by the Start buttons, the Waiting for an agent button and the service itself; `none` means you start the agent yourself. Env `AUTOPILOT_AGENT_START`. |
+| `agent.wake_minutes` | 3 | Start the agent after (minutes). While a run is open and not paused, a task waits and no agent holds a lease or has asked for a task for this long, the service starts the `agent.start` agent and records an `agent_started` event by `pipeline`. `0` never starts one. Env `AUTOPILOT_AGENT_WAKE_MINUTES`. |
+| `agent.cooldown_minutes` | 10 | Wait between starts (minutes). After any `agent_started` event, the service waits this long before it starts an agent again. Env `AUTOPILOT_AGENT_COOLDOWN_MINUTES`. |
 | `agent.command` | (empty) | Agent command. The command the agent starts with, when not on the usual path. |
 
 ### Model

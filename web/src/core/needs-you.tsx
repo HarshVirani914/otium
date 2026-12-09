@@ -5,6 +5,7 @@ import { useState } from "react"
 import { CheckIcon, Undo2Icon, XIcon } from "lucide-react"
 
 import { core, type Waiting } from "@/core/api"
+import { WaitingForAgent } from "@/core/agent"
 import { Letter } from "@/core/letter"
 import { PostingLink } from "@/core/posting-link"
 import { NoticeAlert, errorText, type Notice } from "@/components/frame"
@@ -17,11 +18,13 @@ import { Textarea } from "@/components/ui/textarea"
 export function CoreNeedsYou({ jobs, onDecided }: { jobs: Waiting[]; onDecided: () => Promise<void> }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [notice, setNotice] = useState<Notice>(null)
+  const [decided, setDecided] = useState(false)
 
   const decide = async (item: Waiting, command: Parameters<typeof core.decide>[0], note: string, said: string) => {
     setBusy(`${command}:${item.job.id}`)
     try {
       await core.decide(command, item.job.id, note)
+      setDecided(true)
       setNotice({ tone: "info", title: said, text: `${item.job.company}, ${item.job.role}` })
     } catch (error) {
       setNotice({ tone: "error", title: "That did not work", text: errorText(error) })
@@ -34,6 +37,7 @@ export function CoreNeedsYou({ jobs, onDecided }: { jobs: Waiting[]; onDecided: 
   return (
     <div className="flex max-w-4xl flex-col gap-4">
       <NoticeAlert notice={notice} />
+      {decided && notice?.tone === "info" ? <WaitingForAgent /> : null}
       {jobs.length > 0 ? (
         <ul className="flex flex-col gap-4" aria-label="Jobs waiting for your decision">
           {jobs.map((item) => (

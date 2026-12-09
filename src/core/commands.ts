@@ -25,7 +25,7 @@ import { addDocument, documentListShape, documentOf, exportDocuments, hasDocumen
 import { exportFacts, factDetailShape, factOf, factShape, importFacts, listFacts, restoreFact, saveFact } from "./facts.ts";
 import { addByHand, applicationShape, applications, APPLICATION_STATUSES, updateApplication, importOldStores, importShape, imports, jobShape, ledgerJob, ledgerJobs, reportShape } from "./ledger.ts";
 import { finishEdit, letterOf, makeEdit, paragraphShape, startEdit, type Edited } from "./letter.ts";
-import { DAYS, readSchedule, removeSchedule, setSchedule, startAgent, type Schedule } from "./schedule.ts";
+import { DAYS, LAUNCHER, readSchedule, removeSchedule, setSchedule, startAgent, type Schedule } from "./schedule.ts";
 import { HARNESSES, harnessConnects, listHarnesses, skillsStillUsed } from "./harnesses.ts";
 import { HEADLESS_HARNESSES, installPlugin, PLUGIN_HARNESSES, removePlugin, targetOf, type Installed } from "./plugins.ts";
 import { remindersFor } from "./reminders.ts";
@@ -89,9 +89,6 @@ function factPlaces(places: Places): { dataDir: string; env: Record<string, stri
     settings.close();
   }
 }
-
-/** The launcher script Hermes is started through. */
-const LAUNCHER = new URL("../../scripts/otium.sh", import.meta.url).pathname;
 
 const scheduleShape = z.strictObject({
   harness: z.enum(HEADLESS_HARNESSES),
