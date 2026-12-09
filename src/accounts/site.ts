@@ -112,6 +112,8 @@ export type Outcome = "signed-up" | "signed-in" | "rejected";
 export interface AccountOutcome extends Account {
   /** What to do now. */
   next: string;
+  /** The email the account had when the site answered, which `email` no longer is once a rejected account is forgotten. */
+  loginEmail: string;
 }
 
 /**
@@ -126,11 +128,12 @@ export async function accountOutcome(deps: SiteDeps, job: () => SiteJob, outcome
   if (!entry) throw new AccountsError(`There is no account for ${site} yet: register with get_account's email and fill_password.`);
   if (outcome !== "rejected") {
     await deps.vault.confirm(site);
-    return { ...(await describe(deps, site)), next: "Go on with the application." };
+    return { ...(await describe(deps, site)), next: "Go on with the application.", loginEmail: entry.email };
   }
   if (entry.resetting) {
     return {
       ...(await describe(deps, site)),
+      loginEmail: entry.email,
       next: `The site rejected the password after a reset too: ${held.handOver}. The user sets the password with otium vault set ${site}.`,
     };
   }
@@ -138,12 +141,14 @@ export async function accountOutcome(deps: SiteDeps, job: () => SiteJob, outcome
     await deps.vault.forget(site);
     return {
       ...(await describe(deps, site)),
+      loginEmail: entry.email,
       next:
         "The account was never confirmed, so its registration did not go through: register again with this email and fill_password. If the site says the address is already registered, use its forgot-password link instead: get_verification for the mail, open its link, then fill_password with new_password true in the new password field and its confirmation.",
     };
   }
   return {
     ...(await describe(deps, site)),
+    loginEmail: entry.email,
     next: "Reset the password: the site's forgot-password link with this email, get_verification for the mail, open its link, then fill_password with new_password true in the new password field and its confirmation. Sign in and call account_outcome signed-in.",
   };
 }

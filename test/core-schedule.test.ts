@@ -126,9 +126,25 @@ test("an agent is started now in the background, the way the schedule starts one
   assert.match(m.harness(), /Use the otium-run skill\. Start a dry run/, "it is asked for a dry run unless told otherwise");
   assert.ok(existsSync(started["log"]));
 
-  await done(http, "start_agent", { harness: "codex", dry_run: false });
+  await done(http, "start_agent", { harness: "codex", dry_run: false, force: true });
   for (let i = 0; i < 100 && !m.harness().includes("codex"); i++) await new Promise((r) => setTimeout(r, 50));
   assert.match(m.harness(), /codex exec .*Start a run and work it/);
   assert.equal((await mcp.give("start_agent", { harness: "claude" })).refused !== null, true, "an agent may not start agents");
   assert.equal((await http.give("start_agent", { harness: "nobody" })).refused !== null, true);
+});
+
+test("an agent started by hand or by the service has its own worker id and never rewrites the schedule's script", async (t) => {
+  const m = machine(t);
+  const { http } = await startCore(t, { env: m.env });
+  await done(http, "set_schedule", { harness: "claude", days: ["mon"], time: "22:30", dry_run: true });
+  const before = (await done(http, "get_schedule"))["schedule"];
+  assert.equal(before.dryRun, true);
+  const text = readFileSync(before.wrapper, "utf8");
+  await done(http, "start_agent", { harness: "claude", dry_run: false, force: true });
+  for (let i = 0; i < 100 && m.harness() === ""; i++) await new Promise((r) => setTimeout(r, 50));
+  assert.match(m.harness(), /Your worker id is auto-[0-9a-f]{6}: pass it as worker on every task command/);
+  assert.match(m.harness(), /Leave the run open unless the user told you to close it/);
+  const after = (await done(http, "get_schedule"))["schedule"];
+  assert.equal(after.dryRun, true, "a live start by hand leaves the dry schedule dry");
+  assert.equal(readFileSync(after.wrapper, "utf8"), text, "the schedule's script is not rewritten");
 });

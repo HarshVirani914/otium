@@ -11,6 +11,17 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useLoad, LoadState, Nothing } from "@/components/shared"
+import { core, type AccountUse } from "@/core/api"
+
+const allAccounts = () => core.jobAccounts()
+const STEP = { account_made: "made it", account_signed_in: "signed in", account_rejected: "was rejected" } as const
+
+/** The jobs that used a site, one line each with the newest step. */
+function jobsOf(uses: AccountUse[], site: string): AccountUse[] {
+  const byJob = new Map<string, AccountUse>()
+  for (const u of uses) if (u.site === site) byJob.set(u.job.id, u)
+  return [...byJob.values()]
+}
 
 /** How long a shown password stays on screen. */
 const SHOW_MS = 30_000
@@ -20,6 +31,7 @@ export function VaultPage() {
   const [editing, setEditing] = useState<{ site: string; email: string; password: string; again: string } | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
   const cli = useLoad<VaultView>(vault.vault)
+  const used = useLoad(allAccounts)
   // The passwords on screen, by site; Show all fills it for every account.
   const [shown, setShown] = useState<Record<string, VaultLogin>>({})
   const anyShown = Object.keys(shown).length > 0
@@ -146,6 +158,7 @@ export function VaultPage() {
                     <TableHead>Email</TableHead>
                     <TableHead>Password</TableHead>
                     <TableHead>Created</TableHead>
+                    <TableHead>Jobs</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -207,6 +220,13 @@ export function VaultPage() {
                           </div>
                         </TableCell>
                         <TableCell className="text-muted-foreground">{new Date(s.created).toLocaleString()}</TableCell>
+                        <TableCell className="text-sm">
+                          {jobsOf(used.data?.uses ?? [], s.site).map((u) => (
+                            <div key={u.job.id}>
+                              {u.job.company}, {u.job.role} <span className="text-muted-foreground">({STEP[u.kind]} {new Date(u.at).toLocaleDateString()})</span>
+                            </div>
+                          ))}
+                        </TableCell>
                       </TableRow>
                     )
                   })}

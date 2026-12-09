@@ -59,7 +59,7 @@ export interface TaskKit {
   reopen(): void;
 }
 
-export async function tailoringCore(t: TestContext, options: { /** The profile file the user's first import keeps; "" keeps the example's. */ profile?: string; /** False leaves the facts unimported. */ facts?: boolean; batch?: number; env?: Record<string, string>; browser?: PageBrowser; model?: ModelWatch; notify?: CoreOptions["notify"]; vault?: CoreOptions["vault"]; mail?: CoreOptions["mail"]; portal?: { site: "linkedin" | "xing"; postings: Record<string, unknown>[]; alsoRead?: { system: string; board: string }[] } } = {}): Promise<TaskKit> {
+export async function tailoringCore(t: TestContext, options: { /** The profile file the user's first import keeps; "" keeps the example's. */ profile?: string; /** False leaves the facts unimported. */ facts?: boolean; batch?: number; env?: Record<string, string>; browser?: PageBrowser; model?: ModelWatch; notify?: CoreOptions["notify"]; vault?: CoreOptions["vault"]; mail?: CoreOptions["mail"]; launchAgent?: CoreOptions["launchAgent"]; portal?: { site: "linkedin" | "xing"; postings: Record<string, unknown>[]; alsoRead?: { system: string; board: string }[] } } = {}): Promise<TaskKit> {
   const dir = mkdtempSync(join(tmpdir(), "otium-tasks-"));
   const data = join(dir, "data");
   makeReady(data, true, options.profile === "" ? undefined : (options.profile ?? PROFILE), options.facts !== false);
@@ -85,7 +85,7 @@ export async function tailoringCore(t: TestContext, options: { /** The profile f
   };
   openSettings(env, dir).close();
   let clock = Date.parse(NOW);
-  const open = (): Core => openCore(data, () => new Date(clock), { env, stateDb: join(dir, "state.db"), collected: join(dir, "collected.json.gz"), boardSessions: join(dir, "board-sessions.json"), browser: options.browser, model: options.model, notify: options.notify, vault: options.vault, mail: options.mail });
+  const open = (): Core => openCore(data, () => new Date(clock), { env, stateDb: join(dir, "state.db"), collected: join(dir, "collected.json.gz"), boardSessions: join(dir, "board-sessions.json"), browser: options.browser, model: options.model, notify: options.notify, vault: options.vault, mail: options.mail, launchAgent: options.launchAgent });
   let core = open();
   t.after(async () => {
     core.close();

@@ -1,5 +1,5 @@
 // The application folders under applications/ on disk: where one may be touched, moving it
-// to applications/_archive/, deleting it. Pure filesystem; the rows are the Tracker's business.
+// to applications/_archive/, deleting it. Pure filesystem; the entries are the ledger's business.
 
 import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { basename, isAbsolute, join, relative, resolve } from "node:path";

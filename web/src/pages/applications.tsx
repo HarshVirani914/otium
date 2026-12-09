@@ -1,10 +1,10 @@
-// Applications: the tracker view of the ledger. Every application, made by the user or by
+// Applications: the ledger's applications. Every application, made by the user or by
 // Otium, searched and filtered, with those that are due marked; open a row to record what
 // happened since, the contacts, notes, follow-up date and deadline. Everything can be exported.
 
 import { DatePicker } from "@/components/date-picker"
 import { useState } from "react"
-import { DownloadIcon, PlusIcon, RefreshCwIcon } from "lucide-react"
+import { DownloadIcon, PlusIcon } from "lucide-react"
 
 import { core, type Application } from "@/core/api"
 import { PostingLink } from "@/core/posting-link"
@@ -79,10 +79,6 @@ export function ApplicationsPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <PageHeader title="Applications">Every application, yours and Otium's. Change the status right in the row as things happen; open one for contacts, notes and dates.</PageHeader>
         <div className="flex gap-2">
-          <Button variant="outline" disabled={busy} onClick={() => void run(core.importLedger, "Read the tracker again")}>
-            <RefreshCwIcon data-icon="inline-start" />
-            Read the tracker
-          </Button>
           <Button variant="outline" disabled={busy} aria-expanded={exporting} onClick={() => setExporting((e) => !e)}>
             <DownloadIcon data-icon="inline-start" />
             Export
@@ -102,7 +98,7 @@ export function ApplicationsPage() {
         <Empty className="flex-none border">
           <EmptyHeader>
             <EmptyTitle>No application yet</EmptyTitle>
-            <EmptyDescription>Add one you made yourself, or read the tracker to bring in earlier ones.</EmptyDescription>
+            <EmptyDescription>Add one you made yourself. Otium's appear here once a run applies.</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : null}

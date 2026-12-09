@@ -18,22 +18,24 @@ import { siteOfUrl } from "../boards/sites.ts";
 import { boardsHeld, boardsOf, jobsHeldByBoards } from "./boards.ts";
 import { carryOver } from "./carry.ts";
 import { ANSWER_COMMANDS } from "./answer-commands.ts";
+import { JOB_ACCOUNT_COMMANDS } from "./job-accounts.ts";
 import { JOB_DOCUMENT_COMMANDS } from "./job-documents.ts";
 import { PROVISIONAL_COMMANDS } from "./provisional-commands.ts";
 import { changing, reading, working, type Command, type Places } from "./command.ts";
+import { agentBusy, agentSettings } from "./agent-wake.ts";
 import { appendEvent, eventShape, eventsOf } from "./events.ts";
 import { checkFolder, exportTables, writeExport } from "./export.ts";
 import { addDocument, documentListShape, documentOf, exportDocuments, hasDocuments, incoming, listDocuments, pagesOf, perLanguageShape, readForSeed, removeDocument, restoreDocument, seedDocuments, setBuilt, setDocument, setOrder } from "./documents.ts";
 import { exportFacts, factDetailShape, factOf, factShape, importFacts, listFacts, restoreFact, saveFact } from "./facts.ts";
 import { addByHand, applicationShape, applications, APPLICATION_STATUSES, updateApplication, importOldStores, importShape, imports, jobShape, ledgerJob, ledgerJobs, reportShape } from "./ledger.ts";
 import { finishEdit, letterOf, makeEdit, paragraphShape, startEdit, type Edited } from "./letter.ts";
-import { DAYS, readSchedule, removeSchedule, setSchedule, startAgent, type Schedule } from "./schedule.ts";
+import { DAYS, readSchedule, removeSchedule, setSchedule, type Schedule } from "./schedule.ts";
 import { HARNESSES, harnessConnects, listHarnesses, skillsStillUsed } from "./harnesses.ts";
 import { HEADLESS_HARNESSES, installPlugin, PLUGIN_HARNESSES, removePlugin, targetOf, type Installed } from "./plugins.ts";
 import { remindersFor } from "./reminders.ts";
 import { askForMail, mailShape, mailState, replies, replyShape, settleReply } from "./replies.ts";
 import { environmentOf, preflightShape, refusalOf, runPreflight } from "./preflight/preflight.ts";
-import { readRunHistory, readTracker, withTracker, type Reading } from "./old-stores.ts";
+import { readRunHistory, type Reading } from "./old-stores.ts";
 import { Refusal } from "./refusal.ts";
 import { approveJob, DROP_CAUSES, dropJob, handBackJob, jobRecord, jobsWaiting, recordShape, retryJob, skipJob, waitingShape } from "./stages.ts";
 import { shownShape, showingOf, showTab } from "./show-tab.ts";
@@ -93,9 +95,6 @@ function factPlaces(places: Places): { dataDir: string; env: Record<string, stri
   }
 }
 
-/** The launcher script Hermes is started through. */
-const LAUNCHER = new URL("../../scripts/otium.sh", import.meta.url).pathname;
-
 const scheduleShape = z.strictObject({
   harness: z.enum(HEADLESS_HARNESSES),
   days: z.array(z.enum(DAYS)),
@@ -111,6 +110,7 @@ export const COMMANDS: readonly Command[] = [
   ...ANSWER_COMMANDS,
   ...PROVISIONAL_COMMANDS,
   ...JOB_DOCUMENT_COMMANDS,
+  ...JOB_ACCOUNT_COMMANDS,
   changing({
     name: "start_run",
     title: "Start run",
@@ -192,7 +192,7 @@ export const COMMANDS: readonly Command[] = [
     givenBy: "both",
     input: z.strictObject({}),
     output: boardShape,
-    handle: (db, _input, places, now) => boardOf(db, jobsHeldByBoards(db, boardsOf(places), now.toISOString())),
+    handle: (db, _input, places, now) => ({ ...boardOf(db, jobsHeldByBoards(db, boardsOf(places), now.toISOString())), lastAgentCall: places.agent?.activity.lastCall?.toISOString() ?? null }),
   }),
   reading({
     name: "list_sources",
@@ -357,11 +357,11 @@ export const COMMANDS: readonly Command[] = [
     name: "import_ledger",
     title: "Import into the ledger",
     description:
-      "Take the tracker's rows and the history of earlier runs into the ledger, one entry per role. Safe to repeat. Reports the rows read and stored per store, and marks a store as replaced only when every row is stored.",
+      "Take the history of earlier runs into the ledger, one entry per role. Safe to repeat. Reports the rows read and stored per store, and marks a store as replaced only when every row is stored.",
     givenBy: "both",
     input: z.strictObject({ reason }),
     output: z.strictObject({ sources: z.array(reportShape) }),
-    before: (places): Reading[] => [readTracker(places.dataDir), readRunHistory(places.stateDb)],
+    before: (places): Reading[] => [readRunHistory(places.stateDb)],
     handle: (change, _input, readings) => ({ sources: importOldStores(change, readings) }),
   }),
   reading({
@@ -388,7 +388,7 @@ export const COMMANDS: readonly Command[] = [
   reading({
     name: "list_applications",
     title: "Applications",
-    description: "The tracker: every application, made by the user or by Otium, with its status, contacts, notes, follow-up date and deadline, and why it is due when it is.",
+    description: "Every application, made by the user or by Otium, with its status, contacts, notes, follow-up date and deadline, and why it is due when it is.",
     givenBy: "both",
     input: z.strictObject({}),
     output: z.strictObject({ applications: z.array(applicationShape) }),
@@ -409,8 +409,6 @@ export const COMMANDS: readonly Command[] = [
       reason,
     }),
     output: z.strictObject({ job: jobShape }),
-    // The tracker creates its table, and takes in an old tracker.yml, on its own connection.
-    before: (places) => withTracker(places.dataDir, () => undefined),
     handle: (change, input) => ({
       job: updateApplication(change, input.job_id, { status: input.status, contacts: input.contacts, notes: input.notes, followUp: input.follow_up === undefined ? undefined : input.follow_up || null, deadline: input.deadline === undefined ? undefined : input.deadline || null }),
     }),
@@ -443,8 +441,6 @@ export const COMMANDS: readonly Command[] = [
     givenBy: "user",
     input: z.strictObject({ reply_id: z.string().describe("The reply, as list_replies names it."), job_id: jobId.optional(), reason }),
     output: z.strictObject({ reply: replyShape }),
-    // The tracker creates its table, and takes in an old tracker.yml, on its own connection.
-    before: (places) => withTracker(places.dataDir, () => undefined),
     handle: (change, input) => ({ reply: settleReply(change, input.reply_id, input.job_id ?? null) }),
   }),
   changing({
@@ -466,8 +462,6 @@ export const COMMANDS: readonly Command[] = [
       reason,
     }),
     output: z.strictObject({ job: jobShape }),
-    // The tracker creates its table, and takes in an old tracker.yml, on its own connection.
-    before: (places) => withTracker(places.dataDir, () => undefined),
     handle: (change, input) => ({ job: addByHand(change, input) }),
   }),
   reading({
@@ -515,12 +509,10 @@ export const COMMANDS: readonly Command[] = [
     name: "drop_job",
     title: "Drop a job",
     description:
-      "End a job for a reason, which is required. With cause posting_closed the job is closed; with already_applied the ledger and the tracker have the role as Applied.",
+      "End a job for a reason, which is required. With cause posting_closed the job is closed; with already_applied the ledger has the role as Applied.",
     givenBy: "both",
     input: z.strictObject({ job_id: jobId, reason: reason.unwrap().describe("Why, kept on the job and in the event log."), cause: z.enum(DROP_CAUSES).default("other") }),
     output: recordShape,
-    // The tracker creates its table, and takes in an old tracker.yml, on its own connection.
-    before: (places) => withTracker(places.dataDir, () => undefined),
     handle: (change, input) => {
       dropJob(change, input.job_id, input.cause);
       return jobRecord(change.db, input.job_id);
@@ -732,18 +724,23 @@ export const COMMANDS: readonly Command[] = [
     work: (showing) => showTab(showing),
     finish: (_change, _input, _showing, shown: z.infer<typeof shownShape>) => shown,
   }),
-  changing({
+  working({
     name: "start_agent",
     title: "Start an agent",
-    description: "Start Claude Code or Codex headless, or Hermes through the launcher, to work the run now, the same way the schedule starts one. It starts at once and works in the background; open a run first, or let the agent open it.",
+    description: "Start Claude Code or Codex headless, or Hermes through the launcher, to work the run now, the same way the schedule starts one. It starts at once and works in the background; open a run first, or let the agent open it. Refused while an agent was started inside the cooldown or asked for work inside the wake window, unless force is true.",
     givenBy: "user",
-    input: z.strictObject({ harness: z.enum(["claude", "codex", "hermes"]), dry_run: z.boolean().default(true) }),
+    input: z.strictObject({ harness: z.enum(["claude", "codex", "hermes"]), dry_run: z.boolean().default(true), force: z.boolean().default(false) }),
     output: z.strictObject({ harness: z.string(), log: z.string() }),
-    before: (places) => factPlaces(places),
-    handle: (change, input, { dataDir, env }) => {
-      const started = startAgent(input.harness, input.dry_run, dataDir, env, LAUNCHER);
+    start: (change, input, places) => {
+      const settings = agentSettings(places);
+      const busy = input.force || !places.agent ? null : agentBusy(change.db, places.agent.activity, new Date(change.at), settings);
+      if (busy) throw new Refusal(busy);
+      return { harness: input.harness, dryRun: input.dry_run, env: settings.env };
+    },
+    work: async (started, places) => (await places.agent?.launch(started.harness, started.dryRun, started.env)) ?? null,
+    finish: (change, input, _started, result) => {
       appendEvent(change.db, { subject: { kind: "harness", id: input.harness }, kind: "agent_started", who: change.who, reason: change.reason, change: { from: null, to: `${input.harness} ${input.dry_run ? "dry" : "live"}` }, at: change.at });
-      return started;
+      return { harness: input.harness, log: result?.log ?? "" };
     },
   }),
   working({
@@ -842,12 +839,10 @@ export const COMMANDS: readonly Command[] = [
   working({
     name: "export_data",
     title: "Export everything",
-    description: "Write every ledger entry, event and tracker row to a folder as JSON and CSV files. The folder must be new or empty; without one, a new folder under exports in the user data directory. No setting or secret is written.",
+    description: "Write every ledger entry and event to a folder as JSON and CSV files. The folder must be new or empty; without one, a new folder under exports in the user data directory. No setting or secret is written.",
     givenBy: "both",
     input: z.strictObject({ folder: z.string().trim().min(1).max(1000).optional().describe("An absolute path.") }),
-    output: z.strictObject({ folder: z.string(), files: z.array(z.string()), ledger: z.number(), events: z.number(), tracker: z.number() }),
-    // The tracker creates its table, and takes in an old tracker.yml, on its own connection.
-    ready: (places) => withTracker(places.dataDir, () => undefined),
+    output: z.strictObject({ folder: z.string(), files: z.array(z.string()), ledger: z.number(), events: z.number() }),
     start: (change, input, places) => {
       const folder = input.folder ?? join(resolve(places.dataDir), "exports", change.at.replaceAll(":", "-"));
       checkFolder(folder);
@@ -855,8 +850,8 @@ export const COMMANDS: readonly Command[] = [
     },
     work: async ({ folder, tables }) => {
       const files = writeExport(folder, tables);
-      const [ledger, events, tracker] = tables.map((t) => t.rows.length) as [number, number, number];
-      return { folder, files, ledger, events, tracker };
+      const [ledger, events] = tables.map((t) => t.rows.length) as [number, number];
+      return { folder, files, ledger, events };
     },
     finish: (_change, _input, _started, result) => result,
   }),

@@ -21,7 +21,7 @@ import type { Prompter } from "../src/cli/prompter.ts";
 import type { System } from "../src/cli/system.ts";
 import { loadSearch } from "../src/discovery/search.ts";
 import { Settings } from "../src/settings/store.ts";
-import { Tracker } from "../src/tracker/tracker.ts";
+import { ledgerJobs } from "../src/core/ledger.ts";
 
 const REPO = join(import.meta.dirname, "..");
 
@@ -244,7 +244,9 @@ test("a first run sets up everything: data folder, profile, search, mailbox, mod
   assert.ok(!existsSync(join(data, "applications", "ExampleCorp_WerkstudentAI")), "the example application is not copied");
   assert.ok(!existsSync(join(data, "applications", "tracker.yml")), "the example tracker.yml is not copied");
   assert.ok(!existsSync(join(data, "answers.yml")), "the example person's answers are not copied");
-  assert.deepEqual(Tracker.use(data, (t) => t.list({ all: true })), [], "the tracker starts empty");
+  const fresh = openCoreDatabase(data);
+  assert.deepEqual(ledgerJobs(fresh), [], "the tracker starts empty");
+  fresh.close();
   assert.deepEqual([settings.get("search.titles.en"), settings.get("search.titles.de")], [["Data Engineer", "Backend"], ["Dateningenieur"]]);
   assert.equal(loadSearch(settings).parallelBoards, 4, "the rest of the search settings is kept");
 

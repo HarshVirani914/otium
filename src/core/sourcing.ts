@@ -27,7 +27,8 @@ import { appendEvent } from "./events.ts";
 import { userPaths } from "./facts.ts";
 import { importOldStores, ledgerMatcher, type LedgerJob, type Name } from "./ledger.ts";
 import { passAsFresh } from "./open-check.ts";
-import { readRunHistory, readTracker } from "./old-stores.ts";
+import { readRunHistory } from "./old-stores.ts";
+import { moveTracker } from "./tracker-move.ts";
 import { environmentOf } from "./preflight/preflight.ts";
 import { latestRun, type Change } from "./runs.ts";
 import { cancelReads, queueReads, readsPending } from "./portal-reads.ts";
@@ -39,6 +40,7 @@ import type { Source, SourcedPosting } from "./sources/source.ts";
 import * as store from "./sourcing-store.ts";
 import { addSourced, advance } from "./stages.ts";
 import { syncTask } from "./tasks.ts";
+import type { AgentPlaces } from "./agent-wake.ts";
 
 export interface SourcingPlaces {
   dataDir: string;
@@ -47,6 +49,8 @@ export interface SourcingPlaces {
   stateDb: string;
   /** Where the collected set of the scheduled collection is downloaded to. */
   collectedPath: string;
+  /** What agents have done and how one is started; the core gives it, a caller that only sources need not. */
+  agent?: AgentPlaces | undefined;
 }
 
 /** How often a read in progress notices that its run was stopped. */
@@ -132,9 +136,13 @@ export function configuredSources(places: SourcingPlaces, now: Date): Configured
 
 /** Everything a pass needs, read before anything is fetched. Throws when a setting, the profile or an old store cannot be read. */
 function prepare(db: DatabaseSync, places: SourcingPlaces, runId: string, now: () => Date) {
-  // The tracker can be edited by hand, so the ledger takes in what is new.
-  const readings = [readTracker(places.dataDir), readRunHistory(places.stateDb)];
-  transaction(db, () => importOldStores({ db, who: "pipeline", reason: `before ${runId} sources`, at: now().toISOString() }, readings));
+  // A tracker.yml may have been put back since the core opened.
+  const readings = [readRunHistory(places.stateDb)];
+  transaction(db, () => {
+    const moved = moveTracker(db, places.dataDir);
+    importOldStores({ db, who: "pipeline", reason: `before ${runId} sources`, at: now().toISOString() }, readings);
+    return moved;
+  })();
   const settings = Settings.open(places.dataDir);
   try {
     const env = environmentOf(places, settings);

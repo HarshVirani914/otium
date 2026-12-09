@@ -1,6 +1,6 @@
 // The tracker command (src/cv/main.ts tracker), driven as the user runs it against a scratch user data
-// directory, and the tracker module behind it. Ported from the Resumes repository's
-// cv/test/tracker.test.mjs; the storage is otium.db.
+// directory: it reads and writes the ledger the dashboard shows. Ported from the Resumes
+// repository's cv/test/tracker.test.mjs.
 
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
@@ -9,7 +9,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import { Tracker, type TrackerEntry } from "../src/tracker/tracker.ts";
+import { tracked } from "../src/core/by-hand.ts";
+import { openCore } from "../src/core/core.ts";
+import { openCoreDatabase } from "../src/core/db.ts";
+import type { LedgerJob } from "../src/core/ledger.ts";
 
 const MAIN = new URL("../src/cv/main.ts", import.meta.url).pathname;
 
@@ -26,7 +29,24 @@ function run(dir: string, ...args: string[]): { code: number | null; out: string
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 
-const rows = (dir: string): TrackerEntry[] => Tracker.use(dir, (t) => t.list({ all: true }));
+function rows(dir: string): LedgerJob[] {
+  const db = openCoreDatabase(dir);
+  try {
+    return tracked(db, { all: true });
+  } finally {
+    db.close();
+  }
+}
+
+/** One command given to the core over the same directory, as the dashboard gives it. */
+async function dashboard(dir: string, command: string, input: Record<string, unknown> = {}): Promise<Record<string, any>> {
+  const core = openCore(dir, () => new Date(), { stateDb: join(dir, "none.db") });
+  try {
+    return (await core.give(command, input, "dashboard")) as Record<string, any>;
+  } finally {
+    core.close();
+  }
+}
 
 const addAcme = (dir: string, status = "Drafting") =>
   run(dir, "add", "--company", "Acme", "--role", "AI Intern", "--folder", "applications/Acme_AI", "--status", status);
@@ -57,13 +77,6 @@ test("list shows the active rows, and archived ones only with --all", (t) => {
   assert.match(run(dir, "list").out, /Beta — Dev/);
 });
 
-test("the dates are today, and the status date moves only when the status does", (t) => {
-  const dir = dataDir(t);
-  addAcme(dir);
-  const today = new Date().toISOString().slice(0, 10);
-  assert.deepEqual([rows(dir)[0]?.date_added, rows(dir)[0]?.date_status_changed], [today, today]);
-});
-
 test("archive moves the folder to applications/_archive and keeps the row", (t) => {
   const dir = dataDir(t);
   addAcme(dir, "Rejected");
@@ -76,18 +89,74 @@ test("archive moves the folder to applications/_archive and keeps the row", (t) 
   assert.ok(!existsSync(join(dir, "applications", "TRACKER.md")), "there is no generated TRACKER.md any more");
 });
 
-test("clean is a dry run until --yes, and --delete removes rows and folders only inside applications/", (t) => {
+test("clean is a dry run until --yes, and --delete removes folders only inside applications/ and keeps the entries", (t) => {
   const dir = dataDir(t);
   addAcme(dir, "Rejected");
   run(dir, "add", "--company", "Escape", "--role", "R", "--folder", "../outside", "--status", "Rejected");
 
   const dry = run(dir, "clean", "--delete");
   assert.match(dry.out, /Dry run/);
-  assert.equal(rows(dir).length, 2);
+  assert.ok(existsSync(join(dir, "applications", "Acme_AI")));
 
   assert.equal(run(dir, "clean", "--delete", "--yes").code, 0);
-  assert.deepEqual(rows(dir), []);
+  assert.deepEqual(rows(dir).map((r) => [r.company, r.archived, r.folder]), [["Acme", true, ""], ["Escape", true, ""]]);
   assert.ok(!existsSync(join(dir, "applications", "Acme_AI")));
+  assert.match(run(dir, "clean", "--delete").out, /nothing to clean/);
+  assert.doesNotMatch(run(dir, "list").out, /Acme/);
+});
+
+test("a change shows at once on the other side, whichever side made it", async (t) => {
+  const dir = dataDir(t);
+  addAcme(dir, "Applied");
+  const [mine] = (await dashboard(dir, "list_applications"))["applications"];
+  assert.deepEqual([mine.company, mine.status], ["Acme", "Applied"]);
+  assert.equal(run(dir, "set", "Acme_AI", "Interviewing").code, 0);
+  assert.equal((await dashboard(dir, "list_applications"))["applications"][0].status, "Interviewing");
+  await dashboard(dir, "update_application", { job_id: mine.id, status: "Offer" });
+  assert.match(run(dir, "list").out, /^Offer .*Acme — AI Intern/);
+});
+
+test("adding again changes only what is named, and a near title with another folder is refused", (t) => {
+  const dir = dataDir(t);
+  addAcme(dir, "Applied");
+  assert.equal(run(dir, "add", "--company", "Acme", "--role", "AI Intern").code, 0);
+  assert.equal(rows(dir)[0]?.status, "Applied", "an add that names no status leaves it");
+  const near = run(dir, "add", "--company", "Acme GmbH", "--role", "AI Intern (m/w/d)", "--folder", "applications/Acme_Other");
+  assert.equal(near.code, 1);
+  assert.match(near.err, /already has Acme — AI Intern in applications\/Acme_AI/);
+  assert.deepEqual(rows(dir).map((r) => r.folder), ["applications/Acme_AI"]);
+});
+
+test("adding a different role that shares a posting address or a near title changes no other entry", (t) => {
+  const dir = dataDir(t);
+  assert.equal(run(dir, "add", "--company", "Acme", "--role", "Data Engineer", "--url", "https://acme.com/careers/42", "--status", "Applied", "--folder", "applications/Acme_AI").code, 0);
+  const url = run(dir, "add", "--company", "Acme", "--role", "Product Manager", "--url", "https://acme.com/careers/42", "--status", "Rejected");
+  assert.equal(url.code, 1);
+  assert.match(url.err, /Data Engineer/);
+  assert.equal(run(dir, "add", "--company", "Beta", "--role", "Senior Backend Engineer", "--status", "Rejected").code, 0);
+  const near = run(dir, "add", "--company", "Beta", "--role", "Senior Backend Engineer Python", "--status", "Applied");
+  assert.equal(near.code, 1);
+  assert.deepEqual(rows(dir).map((r) => [r.company, r.role, r.status]), [["Acme", "Data Engineer", "Applied"], ["Beta", "Senior Backend Engineer", "Rejected"]]);
+});
+
+test("a folder that cannot be archived leaves its entry as it was", (t) => {
+  const dir = dataDir(t);
+  addAcme(dir, "Rejected");
+  mkdirSync(join(dir, "applications", "_archive", "Acme_AI"), { recursive: true });
+  const res = run(dir, "archive", "Acme_AI");
+  assert.equal(res.code, 1);
+  assert.match(res.err, /already exists/);
+  assert.deepEqual(rows(dir).map((r) => [r.archived, r.folder]), [[false, "applications/Acme_AI"]]);
+});
+
+test("processes opening an unmoved tracker at once move each row once", async (t) => {
+  const dir = dataDir(t);
+  writeFileSync(join(dir, "applications", "tracker.yml"), "- { company: Old, role: Engineer, status: Applied, notes: once }\n");
+  const readers = Array.from({ length: 6 }, () =>
+    new Promise<number | null>((done) => spawn(process.execPath, [MAIN, "tracker", "list"], { env: { ...process.env, AUTOPILOT_DATA: dir }, stdio: "ignore" }).on("close", done)),
+  );
+  assert.deepEqual(await Promise.all(readers), Array(6).fill(0));
+  assert.deepEqual(rows(dir).map((r) => [r.company, r.notes]), [["Old", "once"]]);
 });
 
 test("processes writing at the same time lose no update", async (t) => {
@@ -123,8 +192,8 @@ test("a tracker.yml from before otium.db is imported once, then kept as tracker.
       "",
     ].join("\n"),
   );
-  assert.deepEqual(rows(dir).map((r) => [r.company, r.role, r.status, r.date_added, r.date_status_changed, r.archived, r.channel, r.notes]), [
-    ["Old Corp", "Data Engineer", "Applied", "2026-01-05", "2026-01-09", true, "manual", "from the yml"],
+  assert.deepEqual(rows(dir).map((r) => [r.company, r.role, r.status, r.addedAt.slice(0, 10), r.folder, r.archived, r.channel, r.notes]), [
+    ["Old Corp", "Data Engineer", "Applied", "2026-01-05", "applications/Old_DE", true, "manual", "from the yml"],
   ]);
   assert.ok(!existsSync(yml), "the old file is not read again");
   assert.ok(existsSync(`${yml}.imported`), "it is kept as a backup");

@@ -8,6 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import { errorMessage } from "../util/error.ts";
 import { carryOldRules } from "./document-settings.ts";
+import { moveTracker } from "./tracker-move.ts";
 
 /** Applied in order, each once; a released one is never edited, a change is a new one. */
 const MIGRATIONS: string[] = [
@@ -250,6 +251,10 @@ const MIGRATIONS: string[] = [
    CREATE TRIGGER core_document_settings_no_delete BEFORE DELETE ON core_document_settings BEGIN SELECT RAISE(ABORT, 'a version of the settings is never removed'); END;`,
   // The user's answers to screening questions: one row an entry, its history in the events.
   `CREATE TABLE core_answers (id TEXT PRIMARY KEY, questions TEXT NOT NULL, answer TEXT NOT NULL, who TEXT NOT NULL, at TEXT NOT NULL);`,
+  // The ledger becomes the one list of applications, so it holds what only the tracker did.
+  `ALTER TABLE core_ledger ADD COLUMN folder TEXT NOT NULL DEFAULT '';
+   ALTER TABLE core_ledger ADD COLUMN verdict TEXT NOT NULL DEFAULT '';
+   ALTER TABLE core_ledger ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 /** One write transaction; the lock is taken first so a check and its change cannot be split by another process. */
@@ -283,7 +288,7 @@ export function openCoreDatabase(dataDir: string): DatabaseSync {
   mkdirSync(dataDir, { recursive: true });
   const db = new DatabaseSync(join(dataDir, "otium.db"));
   db.exec("PRAGMA busy_timeout = 10000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
-  transaction(db, () => {
+  const moved = transaction(db, () => {
     db.exec("CREATE TABLE IF NOT EXISTS core_migrations (number INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)");
     const done = Number((db.prepare("SELECT COALESCE(MAX(number), 0) AS n FROM core_migrations").get() as { n: number }).n);
     MIGRATIONS.slice(done).forEach((sql, i) => {
@@ -291,6 +296,8 @@ export function openCoreDatabase(dataDir: string): DatabaseSync {
       db.prepare("INSERT INTO core_migrations (number, applied_at) VALUES (?, ?)").run(done + i + 1, new Date().toISOString());
     });
     carryOldRules(db);
+    return moveTracker(db, dataDir);
   });
+  moved();
   return db;
 }

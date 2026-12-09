@@ -308,7 +308,7 @@ function finish(c: Change, task: Task): { produced: Record<string, unknown>; bac
   const attempt = attemptOf(c.db, task.jobId);
   if (attempt.dryRun === task.runId) return { produced: {}, back: "dry run: stopped before Submit" };
   if (!attempt.proof) throw new Refusal(`Job ${task.jobId} is not applied yet: ${attempt.submitClickedAt ? "record_submission has recorded no proof" : "ready_to_submit has not cleared it"}.`);
-  trackSent(c.db, task.jobId, attempt.proof);
+  trackSent(c, task.jobId, attempt.proof);
   return { produced: { system: staged(c.db, task.jobId).system, submitClickedAt: attempt.submitClickedAt, proof: attempt.proof, answers: attempt.answers } };
 }
 

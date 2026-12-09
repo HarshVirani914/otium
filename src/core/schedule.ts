@@ -4,6 +4,7 @@
 // alone, never chooses a model and never holds the pipeline token.
 
 import { execFile, spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -13,6 +14,9 @@ import { targetOf, type HeadlessHarness, type Target } from "./plugins.ts";
 
 export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export type Day = (typeof DAYS)[number];
+
+/** The launcher script Hermes is started through. */
+export const LAUNCHER = new URL("../../scripts/otium.sh", import.meta.url).pathname;
 
 const LABEL = "dev.otium.core-run";
 const SKILL = "otium-run";
@@ -45,29 +49,33 @@ function places(dataDir: string, env: Env) {
 
 const quote = (word: string): string => `'${word.replaceAll("'", `'\\''`)}'`;
 
-/** What the harness is asked: the same words every night, naming no model. */
-function prompt(dryRun: boolean): string {
-  return `Use the ${SKILL} skill. Start ${dryRun ? "a dry run (start_run with dry_run true), so nothing is ever submitted" : "a run"} and work it until it is over or needs the user, then stop.`;
+/**
+ * What the harness is asked: the same words every night, naming no model. A started agent gets a
+ * worker id of its own, so that it never shares a lease with another session of the same client.
+ */
+function prompt(dryRun: boolean, worker?: string): string {
+  const own = worker ? ` Your worker id is ${worker}: pass it as worker on every task command.` : "";
+  return `Use the ${SKILL} skill. Start ${dryRun ? "a dry run (start_run with dry_run true), so nothing is ever submitted" : "a run"} and work it, or work the one that is open, until the skill says to end your session. Leave the run open unless the user told you to close it.${own}`;
 }
 
-function commandLine(t: Target, dryRun: boolean): string[] {
+function commandLine(t: Target, dryRun: boolean, worker?: string): string[] {
   if (t.harness === "claude") {
-    return [t.command, "-p", prompt(dryRun), "--permission-mode", "dontAsk", "--allowedTools", "mcp__plugin_otium_otium,mcp__plugin_otium_browser,Skill,Read"];
+    return [t.command, "-p", prompt(dryRun, worker), "--permission-mode", "dontAsk", "--allowedTools", "mcp__plugin_otium_otium,mcp__plugin_otium_browser,Skill,Read"];
   }
-  return [t.command, "exec", "--skip-git-repo-check", "--sandbox", "read-only", "-c", 'approval_policy="never"', "-c", `mcp_servers.${SERVER}.default_tools_approval_mode="approve"`, "-c", "mcp_servers.otium-browser.default_tools_approval_mode=\"approve\"", prompt(dryRun)];
+  return [t.command, "exec", "--skip-git-repo-check", "--sandbox", "read-only", "-c", 'approval_policy="never"', "-c", `mcp_servers.${SERVER}.default_tools_approval_mode="approve"`, "-c", "mcp_servers.otium-browser.default_tools_approval_mode=\"approve\"", prompt(dryRun, worker)];
 }
 
-function wrapperText(t: Target, dryRun: boolean, p: ReturnType<typeof places>): string {
+function wrapperText(t: Target, dryRun: boolean, p: ReturnType<typeof places>, worker?: string): string {
   return `#!/bin/bash
-# Written by Otium; launchd runs it. It records how the start ended in last-start.json.
+${worker ? "# Written by Otium for one start by hand or by the service; it deletes itself and is not the schedule's script.\nrm -f -- \"$0\"" : "# Written by Otium; launchd runs it. It records how the start ended in last-start.json."}
 dir=${quote(p.folder)}
 echo "--- $(date '+%Y-%m-%d %H:%M:%S') start" >> "$dir/run.log"
 : "\${AUTOPILOT_PIPELINE_TOKEN:=$(/usr/bin/security find-generic-password -a "$USER" -s otium.pipeline-token -w 2>/dev/null)}"
 export AUTOPILOT_PIPELINE_TOKEN
-${commandLine(t, dryRun).map(quote).join(" ")} >> "$dir/run.log" 2>&1
+${commandLine(t, dryRun, worker).map(quote).join(" ")} >> "$dir/run.log" 2>&1
 code=$?
-printf '{"at":"%s","exit":%d}\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$code" > "$dir/last-start.json"
-exit $code
+${worker ? "" : `printf '{"at":"%s","exit":%d}\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$code" > "$dir/last-start.json"
+`}exit $code
 `;
 }
 
@@ -163,28 +171,34 @@ export async function removeSchedule(dataDir: string, env: Env): Promise<Schedul
 }
 
 /**
- * Starts a harness now, headless, to work the run the same way the schedule does: the same
- * script, run in the background with its output in the schedule's log. Hermes is started by the
- * launcher (`otium run`), which owns its profile. Refused when the harness is not found.
+ * Starts a harness now, headless, to work the run the way the schedule does, with its output in
+ * the schedule's log. It runs a script of its own with a worker id of its own, never the
+ * schedule's script, whose text says whether the schedule is dry or live. Hermes is started by
+ * the launcher (`otium run`), which owns its profile. `exited` settles with the exit code, or
+ * 127 when the process could not start. Refused when the harness is not found.
  */
-export function startAgent(harness: "claude" | "codex" | "hermes", dryRun: boolean, dataDir: string, env: Env, launcher: string): { harness: string; log: string } {
+export function startAgent(harness: "claude" | "codex" | "hermes", dryRun: boolean, dataDir: string, env: Env, launcher: string): { harness: string; log: string; worker: string | null; exited: Promise<number> } {
   const p = places(dataDir, env);
   mkdirSync(p.folder, { recursive: true });
-  let command: string;
   let args: string[];
+  let worker: string | null = null;
   if (harness === "hermes") {
-    command = "/bin/bash";
     args = [launcher, "run", dryRun ? "dry" : "live"];
   } else {
     const target = targetOf(harness, dataDir, env);
-    writeFileSync(p.wrapper(harness), wrapperText(target, dryRun, p));
-    chmodSync(p.wrapper(harness), 0o755);
-    command = "/bin/bash";
-    args = [p.wrapper(harness)];
+    worker = `auto-${randomBytes(3).toString("hex")}`;
+    const script = join(p.folder, `start-${harness}-${worker}.sh`);
+    writeFileSync(script, wrapperText(target, dryRun, p, worker));
+    chmodSync(script, 0o755);
+    args = [script];
   }
   const log = openSync(p.log, "a");
-  const child = spawn(command, args, { cwd: dataDir, env: { ...process.env, ...env } as NodeJS.ProcessEnv, detached: true, stdio: ["ignore", log, log] });
+  const child = spawn("/bin/bash", args, { cwd: dataDir, env: { ...process.env, ...env } as NodeJS.ProcessEnv, detached: true, stdio: ["ignore", log, log] });
+  const exited = new Promise<number>((done) => {
+    child.on("error", () => done(127));
+    child.on("exit", (code) => done(code ?? 1));
+  });
   child.unref();
   closeSync(log);
-  return { harness, log: p.log };
+  return { harness, log: p.log, worker, exited };
 }

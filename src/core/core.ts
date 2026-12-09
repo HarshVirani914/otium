@@ -10,6 +10,7 @@ import { z } from "zod";
 import type { Vault } from "../accounts/vault.ts";
 import type { PageBrowser } from "../applying/page.ts";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { heldTabs, type HeldTab } from "./left-tabs.ts";
 import type { Command } from "./command.ts";
@@ -19,6 +20,8 @@ import { openCoreDatabase, transaction } from "./db.ts";
 import type { ModelWatch } from "./model-watch.ts";
 import type { Notify } from "./notices.ts";
 import { orchestrate } from "./orchestrator.ts";
+import type { AgentActivity, LaunchAgent } from "./agent-wake.ts";
+import { LAUNCHER, startAgent } from "./schedule.ts";
 import type { Who } from "./events.ts";
 import { Refusal } from "./refusal.ts";
 import { latestRun, type Change, type Run } from "./runs.ts";
@@ -76,10 +79,22 @@ export interface CoreOptions {
   model?: ModelWatch | undefined;
   /** Where the user is told what happens while they are away; only the process that orchestrates gives one. */
   notify?: Notify | undefined;
+  /** Starts the agent the user picked when work waits for one; the default starts the real harness, a test gives its own. */
+  launchAgent?: LaunchAgent | undefined;
+}
+
+/** Waits briefly for a started agent: one that ends at once with an error did not start. */
+async function launched(started: ReturnType<typeof startAgent>): Promise<{ log: string }> {
+  const code = await Promise.race([started.exited, sleep(2000).then(() => null)]);
+  if (code !== null && code !== 0) throw new Error(`${started.harness} ended at once with exit code ${code}; see ${started.log}`);
+  return { log: started.log };
 }
 
 /** Opens the core over a user data directory; `now` is the clock events and runs are stamped with. */
 export function openCore(dataDir: string, now: () => Date = () => new Date(), options: CoreOptions = {}): Core {
+  const db = openCoreDatabase(dataDir);
+  const activity: AgentActivity = { lastCall: null, since: now() };
+  const launch: LaunchAgent = options.launchAgent ?? ((harness, dryRun, env) => launched(startAgent(harness, dryRun, dataDir, env, LAUNCHER)));
   const places = {
     dataDir,
     stateDb: options.stateDb ?? "runs/state.db",
@@ -89,8 +104,8 @@ export function openCore(dataDir: string, now: () => Date = () => new Date(), op
     browser: options.browser,
     mail: options.mail,
     accounts: options.vault ? { vault: options.vault, mail: options.mail } : undefined,
+    agent: { activity, launch },
   };
-  const db = openCoreDatabase(dataDir);
   carryAnswers(db, places.env["AUTOPILOT_ANSWERS"] || join(dataDir, "answers.yml"));
   return {
     commands: (who) =>
@@ -106,6 +121,7 @@ export function openCore(dataDir: string, now: () => Date = () => new Date(), op
       const command = COMMANDS.find((c) => c.name === name);
       if (!command) throw new Refusal(`There is no command ${name}.`);
       if (!may(command, who)) throw new Refusal(`${name} is not yours to give.`);
+      if (who.startsWith("agent:")) activity.lastCall = now();
       const parsed = command.input.safeParse(input ?? {});
       if (!parsed.success) throw new Refusal(`${name}: ${parsed.error.issues.map(problem).join("; ")}`);
       const value = parsed.data as never;

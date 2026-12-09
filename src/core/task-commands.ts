@@ -14,7 +14,6 @@ import { checkContext } from "./causes.ts";
 import { changing, working, type Command, type Places } from "./command.ts";
 import { isolated } from "./db.ts";
 import { failJob } from "./failure.ts";
-import { withTracker } from "./old-stores.ts";
 import type { CheckContext } from "./preflight/check.ts";
 import { handRead, PORTAL_COMMANDS, portalPlaces, READ_HOW, readHandedShape } from "./portal-commands.ts";
 import { claimRead } from "./portal-reads.ts";
@@ -234,11 +233,7 @@ export const TASK_COMMANDS: readonly Command[] = [
     givenBy: "agent",
     input: z.strictObject({ ...onTask, outcome: z.enum(OUTCOMES), reason: z.string().trim().min(1).max(500).optional().describe("Required unless done: why.") }),
     output: recordShape,
-    // The tracker creates its table, and takes in an old tracker.yml, on its own connection.
-    before: (places: Places, now: Date) => {
-      withTracker(places.dataDir, () => undefined);
-      return { dataDir: places.dataDir, context: checkContext(places, now) };
-    },
+    before: (places: Places, now: Date) => ({ dataDir: places.dataDir, context: checkContext(places, now) }),
     handle: (change, input, before) => report(change, free(change, input, before.dataDir), input.outcome, input.reason, before.context),
   }),
   ...PORTAL_COMMANDS,

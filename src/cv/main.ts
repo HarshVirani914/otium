@@ -32,7 +32,9 @@ import { CvData } from "./data.ts";
 import { fitCommand } from "./fit.ts";
 import { loadProvisional, promote, reject } from "./provisional.ts";
 import { selectCommand } from "./select.ts";
-import { CHANNELS, Tracker, TRACKER_STATUSES, type Channel, type TrackerEntry, type TrackerStatus } from "../tracker/tracker.ts";
+import { archive, byHand, noteByQuery, one, put, remove, setByQuery, tracked } from "../core/by-hand.ts";
+import type { LedgerJob } from "../core/ledger.ts";
+import { CHANNELS, TRACKER_STATUSES } from "../core/statuses.ts";
 
 type Flags = Record<string, string | true>;
 
@@ -51,84 +53,83 @@ export function parseArgs(args: string[]): { flags: Flags; pos: string[] } {
 
 const flag = (flags: Flags, name: string): string | undefined => (typeof flags[name] === "string" ? (flags[name] as string) : undefined);
 
-function table(entries: TrackerEntry[]): string {
+function table(entries: LedgerJob[]): string {
   if (!entries.length) return "(none)";
   return entries
-    .map((e) => `${e.status.padEnd(12)} ${e.date_added}  ${e.company} — ${e.role}${e.channel === "autopilot" ? "  [autopilot]" : ""}${e.archived ? "  [archived]" : ""}\n${" ".repeat(13)}${e.folder}`)
+    .map((e) => `${e.status.padEnd(12)} ${e.addedAt.slice(0, 10)}  ${e.company} — ${e.role}${e.channel === "autopilot" ? "  [autopilot]" : ""}${e.archived ? "  [archived]" : ""}\n${" ".repeat(13)}${e.folder}`)
     .join("\n");
 }
 
-/** Runs one tracker command against the data directory and returns what it prints. */
+/** Runs one tracker command against the data directory and returns what it prints; throws for a folder that could not be touched. */
 export function tracker(dataDir: string, args: string[]): string {
   const [cmd, ...rest] = args;
   const { flags, pos } = parseArgs(rest);
-  return Tracker.use(dataDir, (t) => {
-    const out: string[] = [];
-    const report = (done: string[], errors: { folder: string; message: string }[], verb: string): void => {
-      for (const f of done) out.push(`✓ ${verb} ${f}`);
-      if (errors.length) throw new Error(errors.map((e) => `${e.folder}: ${e.message}`).join("\n"));
-    };
+  // Reported after the change is kept: one folder that cannot be touched does not undo the others.
+  const report = (heading: string[], done: string[], errors: { folder: string; message: string }[], verb: string): string => {
+    if (errors.length) throw new Error(errors.map((e) => `${e.folder}: ${e.message}`).join("\n"));
+    return [...heading, ...done.map((f) => `✓ ${verb} ${f}`)].join("\n");
+  };
+  const run = byHand(dataDir, (c): (() => string) => {
     switch (cmd) {
       case "list": {
-        let rows = t.list({ all: Boolean(flags["all"]) });
+        let rows = tracked(c.db, { all: Boolean(flags["all"]) });
         const status = flag(flags, "status");
         if (status) rows = rows.filter((e) => status.split(",").includes(e.status));
-        return table(rows);
+        return () => table(rows);
       }
       case "add": {
         const company = flag(flags, "company");
         const role = flag(flags, "role");
         if (!company || !role) throw new Error("add needs --company and --role");
-        t.upsert({
+        put(c, {
           company,
           role,
           folder: flag(flags, "folder"),
-          source_url: flag(flags, "url"),
-          status: (flag(flags, "status") ?? "Drafting") as TrackerStatus,
+          url: flag(flags, "url"),
+          status: flag(flags, "status"),
           verdict: flag(flags, "verdict"),
-          channel: flag(flags, "channel") as Channel | undefined,
+          channel: flag(flags, "channel"),
         });
-        return `✓ ${company} — ${role}`;
+        return () => `✓ ${company} — ${role}`;
       }
       case "set": {
         const [query, status] = pos;
         if (!query || !status) throw new Error(`usage: set <query> <${TRACKER_STATUSES.join("|")}>`);
-        const before = t.one(query);
-        const e = t.setStatus(query, status as TrackerStatus);
-        return `✓ ${e.company} — ${e.role}: ${before.status} → ${e.status}`;
+        const { before, after } = setByQuery(c, query, status);
+        return () => `✓ ${after.company} — ${after.role}: ${before.status} → ${after.status}`;
       }
       case "note": {
         const [query, text] = pos;
         if (!query) throw new Error("usage: note <query> <text>");
-        const e = t.setNote(query, text ?? "");
-        return `✓ note saved for ${e.company}`;
+        const e = noteByQuery(c, query, text ?? "");
+        return () => `✓ note saved for ${e.company}`;
       }
       case "archive": {
-        const r = t.archive([t.one(pos[0] ?? "")]);
-        report(r.moved, r.errors, "archived");
-        return out.join("\n");
+        const r = archive(c, dataDir, [one(c.db, pos[0] ?? "")]);
+        return () => report([], r.moved, r.errors, "archived");
       }
       case "clean": {
         const statuses = (flag(flags, "status") ?? "Rejected").split(",");
-        const targets = t.list({ all: true }).filter((e) => statuses.includes(e.status) && !(e.archived && !flags["delete"]));
-        if (!targets.length) return `nothing to clean (status: ${statuses.join(", ")})`;
-        out.push(`${flags["delete"] ? "DELETE permanently" : "Archive"} ${targets.length} application(s):`, table(targets));
-        if (!flags["yes"]) return [...out, "", "Dry run. Add --yes to do it."].join("\n");
-        if (flags["delete"]) {
-          const r = t.remove(targets);
-          report(r.removed, r.errors, "deleted");
-        } else {
-          const r = t.archive(targets);
-          report(r.moved, r.errors, "archived");
+        const deleting = Boolean(flags["delete"]);
+        // What is already put away has nothing left to move, or to delete once its folder is gone.
+        const targets = tracked(c.db, { all: true }).filter((e) => statuses.includes(e.status) && !(e.archived && (!deleting || e.folder === "")));
+        if (!targets.length) return () => `nothing to clean (status: ${statuses.join(", ")})`;
+        const heading = [`${deleting ? "DELETE permanently" : "Archive"} ${targets.length} application(s):`, table(targets)];
+        if (!flags["yes"]) return () => [...heading, "", "Dry run. Add --yes to do it."].join("\n");
+        if (deleting) {
+          const r = remove(c, dataDir, targets);
+          return () => report(heading, r.removed, r.errors, "deleted");
         }
-        return out.join("\n");
+        const r = archive(c, dataDir, targets);
+        return () => report(heading, r.moved, r.errors, "archived");
       }
       default:
-        return `usage: node src/cv/main.ts tracker <list|add|set|note|archive|clean> …  (see src/cv/main.ts)
+        return () => `usage: node src/cv/main.ts tracker <list|add|set|note|archive|clean> …  (see src/cv/main.ts)
 statuses: ${TRACKER_STATUSES.join(", ")}
 channels: ${CHANNELS.join(", ")}`;
     }
   });
+  return run();
 }
 
 /** Lists, approves (with optional --en / --de edits) or rejects provisional library items. */

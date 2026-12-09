@@ -105,6 +105,7 @@ export interface Board {
   stages: { stage: string; count: number; reached: number; jobs: BoardJob[] }[]
   /** jobId is null for an agent reading a portal, which `site` then names. */
   agents: { stage: string; agent: string; jobId: string | null; site?: string }[]
+  lastAgentCall?: string | null
 }
 
 export interface Sourcing {
@@ -165,6 +166,18 @@ export interface JobRecord {
   /** What applying recorded; its `leftTab` is the page left open for the user, when there is one. */
   application: { leftTab: { url: string; title: string } | null } | null
   events: Event[]
+}
+
+/** A step an agent took on a portal's account for a job; never carries a password. */
+export interface AccountUse {
+  site: string
+  email: string
+  job: { id: string; company: string; role: string }
+  kind: "account_made" | "account_signed_in" | "account_rejected"
+  confirmed: boolean
+  at: string
+  /** When the first job made the account on this site. */
+  made: string | null
 }
 
 export interface FactLine {
@@ -244,9 +257,10 @@ export const core = {
   preflight: () => give<{ preflight: Preflight }>("preflight"),
   start: (dryRun: boolean) => give("start_run", { dry_run: dryRun }),
   run: (command: RunCommand) => give(command),
-  startAgent: (harness: string, dryRun: boolean) => give<{ harness: string; log: string }>("start_agent", { harness, dry_run: dryRun }),
+  startAgent: (harness: string, dryRun: boolean, force = false) => give<{ harness: string; log: string }>("start_agent", { harness, dry_run: dryRun, ...(force ? { force } : {}) }),
   job: (jobId: string) => give<JobRecord>("get_job", { job_id: jobId }),
   postings: () => give<{ postings: Posting[] }>("list_postings"),
+  jobAccounts: (jobId?: string) => give<{ uses: AccountUse[] }>("list_job_accounts", jobId ? { job_id: jobId } : {}),
   needsYou: () => give<{ jobs: Waiting[] }>("list_needs_you"),
   showTab: (jobId: string) => give<{ job_id: string; shown: "tab" | "posting"; url: string }>("show_tab", { job_id: jobId }),
   decide: (command: JobCommand, jobId: string, note: string) => give(command, { job_id: jobId, ...noted(note) }),
@@ -269,7 +283,6 @@ export const core = {
   applications: () => give<{ applications: Application[] }>("list_applications"),
   update: (jobId: string, changes: { status?: string; contacts?: string; notes?: string; follow_up?: string; deadline?: string }) => give<{ job: Application }>("update_application", { job_id: jobId, ...changes }),
   add: (application: { company: string; role: string; url: string }) => give<{ job: Application }>("add_application", application),
-  importLedger: () => give("import_ledger"),
   exportData: (folder: string) => give("export_data", { folder }),
   facts: () => give<{ facts: FactLine[] }>("list_facts"),
   fact: (path: string, version?: number) => give<FactDetail>("get_fact", { path, ...(version ? { version } : {}) }),

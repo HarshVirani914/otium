@@ -42,10 +42,17 @@ Each command renews its lease; `renew_task` renews it when work takes long betwe
   building. Any other skip is a question to the user, so still build the application.
   The `apply` skill holds the judgement rules. Then `report_task` with outcome done.
 - **An apply task**: section 3.
-- **No task**: `wait` 30 to 60 seconds and call `next_task` again. While the answer says it
-  is still sourcing or the run is paused (the model is unreachable), go on waiting however
-  long it takes. Otherwise call `get_board`: while jobs are still on their way to a task,
-  go on waiting. When nothing there has changed for five minutes, go to section 4.
+- **No task**: `wait` 30 to 60 seconds and call `next_task` again. While the answer says it is
+  still sourcing or the run is paused, go on waiting however long it takes. Otherwise, when
+  `get_board` shows nothing new for 10 minutes, end your session with the report of section 4
+  but leave the run open: the service starts an agent again when a task waits, for instance
+  after the user approves a job. Close the run only when the user tells you to, or when no
+  job can still become a task (sourcing is over and nothing is on its way to a task or waits
+  for the user).
+
+If your prompt gives a worker id, pass it as `worker` on every task command (`next_task`,
+`renew_task`, `report_task` and the commands of a task), so that no other session of your
+client shares your lease.
 
 `report_task` outcomes other than done need a `reason`: failed (an error; the core tries the
 job again later), needs_you (only the user can do it), closed (the posting takes no more
@@ -116,7 +123,8 @@ prompt or warning on a board.
 ## 4. Report and close
 
 Call `get_status` and `list_needs_you`, and tell the user briefly: applied (noting a dry
-run), what waits for them and why, and anything you could not do. Then `stop_run` and
+run), what waits for them and why, and anything you could not do. Then end your session. Only
+when the run is over (the user said so, or no job can still become a task) `stop_run` and
 `close_run`, so that the next run starts fresh; jobs left unfinished carry over to it.
 
 When the user asks to stop, `stop_run` with their `reason`; leave the run open to resume.
