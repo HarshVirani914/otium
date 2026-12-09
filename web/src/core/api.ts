@@ -74,6 +74,17 @@ export interface Application {
   due?: ("follow_up" | "deadline" | "no_reply")[]
   addedAt: string
   updatedAt: string
+  /** The timeline; only the list of applications says. */
+  appliedAt?: string
+  repliedAt?: string | null
+  statusAt?: string
+  history?: { at: string; status: string }[]
+}
+
+/** What an archive, restore or delete did, and which it had to leave as they were. */
+export interface Removal {
+  jobs: string[]
+  errors: { job_id: string; message: string }[]
 }
 
 export interface Waiting {
@@ -280,7 +291,8 @@ export const core = {
   replies: () => give<{ replies: Reply[]; mail: { requestedAt: string | null; readAt: string | null; error: string | null } }>("list_replies"),
   readReplies: () => give("read_replies"),
   settleReply: (replyId: string, jobId?: string) => give("settle_reply", { reply_id: replyId, ...(jobId ? { job_id: jobId } : {}) }),
-  applications: () => give<{ applications: Application[] }>("list_applications"),
+  applications: (archived = false) => give<{ applications: Application[] }>("list_applications", { archived }),
+  removal: (command: "archive_applications" | "restore_applications" | "delete_applications", jobIds: string[]) => give<Removal>(command, { job_ids: jobIds }),
   update: (jobId: string, changes: { status?: string; contacts?: string; notes?: string; follow_up?: string; deadline?: string }) => give<{ job: Application }>("update_application", { job_id: jobId, ...changes }),
   add: (application: { company: string; role: string; url: string }) => give<{ job: Application }>("add_application", application),
   exportData: (folder: string) => give("export_data", { folder }),
