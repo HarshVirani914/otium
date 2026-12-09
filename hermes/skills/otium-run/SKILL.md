@@ -83,7 +83,11 @@ points.
 1. A task `note` is what the user asks of you for this job: follow it, within the runbook.
    When the task shows Submit was already clicked, never click it again: look at the page,
    then `record_submission` or `report_task` needs_you.
-2. Open the apply URL in a new tab (`browser_tabs`, then `browser_navigate`), after
+2. When the task has an `openTab`, the application is already started there: list the tabs
+   (`browser_tabs`), select the one with that address or title and go on in it, looking at the
+   page before anything else. Never open the apply URL again while that tab exists: a second
+   tab starts a second application. Only when the tab is gone, open the apply URL as below.
+   Otherwise open the apply URL in a new tab (`browser_tabs`, then `browser_navigate`), after
    `open_board_page` when it is on a job board, as before every board page. `count_step`
    for every page, the first included; when it says stop, report needs_you.
 3. `resolve_questions` with every screening question, worded exactly as the page shows it,

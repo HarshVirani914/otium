@@ -60,7 +60,16 @@ test("applications made by hand are listed next to Otium's, with the tracker's n
     [["Acme", "Applied", "manual", ""], ["Beta", "Submitted", "autopilot", "sent overnight"], ["Gamma", "Ghosted", "manual", ""]],
   );
   const drafting = (await give("list_ledger"))["jobs"].find((j: any) => j.company === "Delta");
-  await assert.rejects(give("update_application", { job_id: drafting.id, status: "Offer" }), { message: `Job ${drafting.id} is not an application: the ledger has it as Drafting.` });
+  await assert.rejects(give("update_application", { job_id: drafting.id, status: "Offer" }), { message: /^Job job-\d+ is not an application: the ledger has it as Drafting\./ });
+});
+
+test("a skipped role that was applied to anyway can be set to Applied, and nothing else is let through", async (t) => {
+  const { give } = core(t, ["- { company: Epsilon, role: Systems Intern, status: Skipped }", "- { company: Zeta, role: Data Intern, status: Drafting }"].join("\n"));
+  const jobs = (await give("list_ledger"))["jobs"];
+  const skipped = jobs.find((j: any) => j.company === "Epsilon");
+  await assert.rejects(give("update_application", { job_id: skipped.id, notes: "only a note" }), { name: "Refusal" });
+  const { job } = await give("update_application", { job_id: skipped.id, status: "Applied" });
+  assert.equal(job.status, "Applied");
 });
 
 test("tracker rows with their own folders stay separate entries when they share an address or a near title", async (t) => {

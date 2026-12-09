@@ -9,6 +9,7 @@ import { z } from "zod";
 
 import { reading, type Command, type Places } from "./command.ts";
 import { Refusal } from "./refusal.ts";
+import { ledgerJob } from "./ledger.ts";
 import { jobRecord } from "./stages.ts";
 import { applicationFor, applyingPlaces } from "./work/tailor.ts";
 
@@ -18,7 +19,8 @@ const order = (name: string): number => (name === "cv.pdf" ? 0 : name === "cover
 /** The real paths of the job's PDFs by name, the CV and the letter first; none before it is tailored. */
 function pdfsOf(db: DatabaseSync, places: Places, jobId: string): Map<string, string> {
   jobRecord(db, jobId);
-  const folder = applicationFor(db, jobId)?.folder;
+  // The ledger row keeps the folder after the run's record is gone, so an old job still shows its documents.
+  const folder = applicationFor(db, jobId)?.folder ?? ledgerJob(db, jobId).folder.replace(/^applications\//, "");
   if (!folder) return new Map();
   const base = join(applyingPlaces(places).paths.dataDir, "applications");
   let dir: string;

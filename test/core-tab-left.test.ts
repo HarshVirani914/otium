@@ -105,6 +105,9 @@ describe("a job parked from applying", () => {
 
     await kit.give("hand_back_job", { job_id: kit.jobId }, "cli");
     assert.deepEqual(kit.core.leftTabs(), []);
+    // The agent that takes the job again is told which tab the application stands on, so it goes on there.
+    const again = (await kit.give("next_task"))["task"];
+    assert.deepEqual(again.openTab, { url: task.applyUrl, title: "Application" });
   });
 
   test("show_tab opens the posting in a new tab when the tab is gone, and is the user's to give", async (t) => {

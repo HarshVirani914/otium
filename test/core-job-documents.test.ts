@@ -16,6 +16,8 @@ test("the user lists and opens the PDFs written for a job, and only those", asyn
   writeFileSync(join(dir, "cover-letter.pdf"), "%PDF-letter");
   writeFileSync(join(data, "secret.pdf"), "%PDF-secret");
   symlinkSync(join(data, "secret.pdf"), join(dir, "linked.pdf"));
+  const ledger = await give("list_ledger", {}, "dashboard");
+  assert.equal(ledger.jobs.find((j: { id: string }) => j.id === jobId)?.folder, `applications/${folder}`, "tailoring links the folder to the ledger row");
   const { files } = await give("list_job_documents", { job_id: jobId }, "dashboard");
   assert.deepEqual(files.map((f: { file: string }) => f.file), ["cv.pdf", "cover-letter.pdf"]);
   const cv = await give("get_job_document", { job_id: jobId, file: "cv.pdf" }, "dashboard");

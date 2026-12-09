@@ -111,6 +111,8 @@ const handed = z.strictObject({
   dryRun: z.boolean(),
   /** When Submit was clicked in an earlier attempt: then never click it again. */
   submitClickedAt: z.string().nullable(),
+  /** The page this application stood on when it last went to the user: its tab may still be open, and then it is the application to go on in. */
+  openTab: z.strictObject({ url: z.string(), title: z.string() }).nullable(),
   /** What the user said when they last handed the job back; follow it for this job, within the runbook. */
   note: z.string().nullable(),
 });
@@ -154,6 +156,7 @@ function handOut(c: Change, task: Task, form: Form): z.infer<typeof handed> {
     personal,
     dryRun: findRun(c.db, task.runId).dryRun,
     submitClickedAt: attemptOf(c.db, task.jobId).submitClickedAt,
+    openTab: attemptOf(c.db, task.jobId).leftTab,
     note: handBackNote(c.db, task.jobId),
   };
 }
