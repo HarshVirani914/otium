@@ -640,6 +640,28 @@ it has a number or a profile skill no approved library item has, makes a company
 opening, carries German text, or the agent marks it critical. Item ids must be new to
 the library.
 
+#### Logistics paragraph
+
+In both modes `select` builds the letter's logistics paragraph by code, in the letter's language,
+and marks it `logistics: true` in `cover-letter.content.yml`. The `logistics` sentences of
+`library/cover-letter-blocks.yml` are no longer used.
+
+| Says | From |
+|---|---|
+| start date | the posting's `start_date` (the profile's `logistics.earliest_start` rule), or `start_text` |
+| hours in term and in breaks, and the month they are available until | `logistics.weekly_hours` and `logistics.study_end`; a profile with weekly hours is a student's and never says full-time |
+| full-time | only without weekly hours, for a full-time role |
+| commute, relocation or remote | the posting's `city` and `work_mode`, `commute_cities` in `config/selection.yml`, `logistics.relocation.willing` |
+| work permit | the approved library sentence `letter.permit` (`letter.permit_fulltime` for a full-time role) names in `config/selection.yml`; none otherwise |
+
+Where the user falls short (the contract outlasts their availability, the role asks for more hours,
+it is on site somewhere they will not move to), `meta.logistics_gaps` lists it for the writer.
+
+`check-truth` fails a letter without exactly one logistics paragraph, one whose paragraph differs
+from what the profile and the posting give now, and a written letter that states a start date,
+hours, location, permit or availability anywhere else. That last check matches English and German
+phrasings; it cannot catch every way of saying one.
+
 #### Writer mode
 
 With `tailoring.mode` set to `writer` (or `AUTOPILOT_TAILORING_MODE=writer`), every passing
@@ -648,9 +670,12 @@ approved profile without `application_details`, every story of the evidence stor
 version and `job_posting.md` (prompt: `src/tailoring/writer-prompt.md`). It answers with a plan
 and then a letter of about 300 to 400 words in the posting's language. The letter replaces the
 text of `cover-letter.content.yml`, which is marked `meta.written: true`; the plan is kept in
-`plan.md` beside it. `build` and `ats-check` treat it like any letter. `check-truth` still
-checks the CV, which `select` makes as in `rules`, but not a written letter, which has the checks
-below.
+`plan.md` beside it. `build` and `ats-check` treat it like any letter. `check-truth` checks the
+CV, which `select` makes as in `rules`, and of a written letter only its
+[logistics](#logistics-paragraph); its other claims have the checks below.
+
+The writer is shown the logistics paragraph and the gaps and told not to write logistics itself;
+the paragraph is added after its last one.
 
 The application keeps the plan, the letter, the check results, the model, the profile's version and
 each story's id, version and fact ids, and the job's `tailored` stage carries them as `written`, so a later edit
@@ -1592,6 +1617,7 @@ comes to need you and a submitted application are said above the prompt.
 | `approve_story_proposal` (yours only) | `proposal` | Saves a proposed story as its first version |
 | `reject_story_proposal` (yours only) | `proposal`, `why` | Turns a proposed story down; the card stays |
 | `list_skills` | none | Every skill of the profile with its evidence strength, `backed` or `listed_only`, and the facts that back it |
+| `list_story_warnings` | none | Weak evidence: `number_without_source`, `unbacked_skill`, `near_duplicate` (two facts of one story with nearly the same words and the same numbers) and `no_facets` |
 | `save_story` (yours only) | `story`, `based_on`, `note` | Approves a story, whole, as its next version |
 | `import_stories` (yours only) | `folder` | Seeds an empty database with every `evidence/*.yml` of a folder, by default your data folder; refused once any story is kept |
 | `export_stories` (yours only) | `folder` | Writes every story to `evidence/<id>.yml` in a folder, by default your data folder |

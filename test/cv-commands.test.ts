@@ -141,9 +141,8 @@ test("check-truth: a slot value that is not the posting's fails; application_det
   const dir = dataDir(t);
   cv(dir, "select", APP);
   editContent(dir, "cover-letter.content.yml", (doc) => {
-    const blocks = (doc["body"] as { blocks: { slots?: Record<string, string> }[] }).blocks;
-    const logistics = blocks.find((b) => b.slots) as { slots: Record<string, string> };
-    logistics.slots["city"] = "Berlin";
+    const story = (doc["body"] as { blocks: { lib?: string; slots?: Record<string, string> }[] }).blocks.find((b) => b.lib) as { slots?: Record<string, string> };
+    story.slots = { city: "Berlin" };
   });
   assert.match(truth(dir).errors.join("\n"), /slot city is "Berlin", but job_posting.md gives "Nürnberg"/);
 

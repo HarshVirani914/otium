@@ -219,6 +219,11 @@ The rules code runs on a written letter against the facts it was written from: n
 qualifiers, skills and tools, stock phrases, the absence list. Only a letter that passes them goes
 out unread.
 
+**Logistics paragraph**:
+The paragraph of a cover letter that code builds from the profile and the posting: start date,
+hours, location, work permit and availability. Nobody else writes these; the writer may only frame
+a **gap**, where the user falls short of the posting.
+
 **Writer**, **Judge**:
 The two models of tailoring: the writer writes the CV and cover letter, the judge checks each
 claim in them against its facts. The judge can be off.

@@ -21,7 +21,7 @@ import { folderName, frontMatterFor, JD_ENUMS, writeJobPosting, type ParsedPosti
 import { CV_COMMANDS, CV_SCRIPT, runChain, runCv, unfinished, type ChainResult, type CvCommand, type CvResult, type CvRunner } from "../../tailoring/cv.ts";
 import { FIT_STATUSES, FitError, recordFit, VERDICTS, type FitRecord, type Judgement, type Verdict } from "../../tailoring/fit.ts";
 import { intakeFor, type Intake } from "../../tailoring/intake.ts";
-import { dropLetter, hasLetter, putWrittenLetter, readLetter, writeLetter, type Paragraph } from "../../tailoring/letter.ts";
+import { builtLogistics, dropLetter, hasLetter, putWrittenLetter, readLetter, writeLetter, type Paragraph } from "../../tailoring/letter.ts";
 import { appendItem, classify, ITEM_KINDS, loadLibrary, ProvisionalError, validate, type Classification, type ProposedItem } from "../../tailoring/provisional.ts";
 import { checkLetter, type LetterCheck } from "../../tailoring/checks.ts";
 import { writeFromEvidence, type Given, type Written } from "../../tailoring/writer.ts";
@@ -241,10 +241,12 @@ async function runStep(applying: Applying, folder: string, command: CvCommand, e
   }
   try {
     const posting = readFileSync(join(dataDir, "applications", folder, "job_posting.md"), "utf8");
-    const written = await writeFromEvidence({ profile: evidence.profile, stories: evidence.stories, posting }, writer.ask);
+    const written = await writeFromEvidence({ profile: evidence.profile, stories: evidence.stories, posting, logistics: builtLogistics(dataDir, folder) }, writer.ask);
     putWrittenLetter(dataDir, folder, written);
     const { plan, letter, stories } = written;
-    const checks = checkLetter(letter, { profile: evidence.profile, stories: evidence.stories.map((s) => s.story), posting, terms: applying.search.knownTerms, synonyms: synonymsIn(applying.runner.dataDir) });
+    // The logistics paragraph is code's, with a permit sentence no fact holds; check-truth checks it.
+    const own = [written.salutation, ...written.paragraphs.filter((p) => p !== written.logistics), written.closing].join("\n\n");
+    const checks = checkLetter(own, { profile: evidence.profile, stories: evidence.stories.map((s) => s.story), posting, terms: applying.search.knownTerms, synonyms: synonymsIn(applying.runner.dataDir) });
     const failures = checks.flatMap((c) => c.failures);
     const said = failures.length === 0 ? "✓ it passes the checks" : failures.map((f) => `· the user is asked: ${f}`).join("\n");
     return {
