@@ -9,6 +9,7 @@ import { SecretsPage } from "@/pages/settings-secrets"
 import { TopicsForm } from "@/pages/settings-topics"
 import { MailPage } from "@/pages/mail-settings"
 import { ModelPage } from "@/pages/model-settings"
+import { TailoringTest } from "@/pages/tailoring-settings"
 import { VaultPage } from "@/core/vault"
 import { SETTINGS_SECTIONS } from "@/routes"
 import { cn } from "cn"
@@ -42,6 +43,7 @@ export function SettingsPage({ tab }: { tab?: string }) {
           </div>
           {section.topics ? <TopicsForm key={kind} topics={section.topics} /> : null}
           {kind === "model" ? <ModelPage /> : null}
+          {kind === "tailoring" ? <TailoringTest /> : null}
           {kind === "mailbox" ? <MailPage /> : null}
           {kind === "vault" ? <VaultPage /> : null}
           {kind === "secrets" ? <SecretsPage /> : null}

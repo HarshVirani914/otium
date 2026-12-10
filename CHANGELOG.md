@@ -8,6 +8,7 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ### Added
 
+- **Writer and judge model settings** (Settings, Tailoring). Choose the model that writes your CVs and cover letters and the one that checks them claim by claim: Claude Code or Codex on your own subscription, or your OpenAI-compatible endpoint. The default writer is Claude Code's `sonnet`, the default judge its small `haiku`; the judge can also be turned off, which leaves the decision to the code checks. A test button shows each model's answer or why there is none, and the page notes when both are the same model. Nothing in a run calls them yet.
 - **A tailoring eval** (`npm run eval`): writes cover letters for a fixed set of past postings with any model command, scores each with checks that need no model (numbers the facts lack, mentions of a requirement you cannot back, stock phrases) and a judge model's rubric, and compares the systems. Cases and results stay in your data directory under `eval/`. `docs/research/tailoring-survey.md` records how other tailoring tools work and what the first run found.
 
 ## [0.9.3] - 2026-12-09
