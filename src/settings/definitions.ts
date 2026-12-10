@@ -108,7 +108,7 @@ const tailoringModel = (role: "writer" | "judge", label: string, what: string, c
   }),
 ];
 
-const tailoringMode: SettingDef = env("tailoring.mode", "AUTOPILOT_TAILORING_MODE", { type: "choice", options: ["rules", "writer"] }, "Tailoring", "Cover letter", "rules: built from your approved library. writer: the writer model writes it from your stories; a letter that passes the checks against them is sent without you, one that fails waits for you in Needs you.", "rules", { restart: false });
+const tailoringMode: SettingDef = env("tailoring.mode", "AUTOPILOT_TAILORING_MODE", { type: "choice", options: ["rules", "writer"] }, "Tailoring", "CV and cover letter", "rules: built from your approved library. writer: the writer model writes the cover letter and the CV's summary and bullets from your stories; what passes the checks against them is sent without you, what fails waits for you in Needs you.", "rules", { restart: false });
 
 const capHelp = (what: string, site: string): string => `The most ${what} on ${site} in any 24 hours. Empty means no cap.`;
 const capLabels = { views: ["job pages", "Job pages"], searches: ["search pages", "Search pages"], applications: ["applications", "Applications"] } as const;

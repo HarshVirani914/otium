@@ -1,5 +1,6 @@
 // A stand-in for the writer model: a command used as AUTOPILOT_CLAUDE_COMMAND that keeps the
-// prompt it was sent and answers with a plan and a letter in the form the writer step asks for.
+// prompts it was sent and answers each in the form asked for: a plan and a letter, or a CV's
+// summary and bullets.
 
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,17 +17,31 @@ My German is native and my English is Fluent (C1). I would be glad to talk it th
 
 Kind regards`;
 
+export const CV = {
+  summary: { text: "Computer science student who builds LLM tools that dispatchers use.", facts: ["northwind/delivery-note-tool"] },
+  sections: [
+    { story: "northwind", bullets: [{ text: "Built a tool that reads delivery notes and fills the shipment form with Python.", facts: ["northwind/delivery-note-tool"] }] },
+    { story: "ticket-triage", bullets: [{ text: "Wrote the pipeline that chunks, embeds and indexes help articles.", facts: ["ticket-triage/indexing"] }] },
+    { story: "price-watch", bullets: [{ text: "Built a bike price tracker.", facts: ["price-watch/web-app"] }] },
+  ],
+};
+
 export interface FakeWriter {
   command: string;
-  /** The last prompt sent, or null when the writer was never called. */
+  /** The last letter prompt sent, or null when no letter was asked for. */
   prompt(): string | null;
+  /** The last CV prompt sent, or null when no CV was asked for. */
+  cvPrompt(): string | null;
 }
 
-/** Writes the fake into `dir`; `script` replaces what it does after reading the prompt. */
-export function fakeWriter(dir: string, script = `cat <<'ANSWER'\nPLAN:\n${PLAN}\n\nLETTER:\n${LETTER}\nANSWER`): FakeWriter {
+/** Writes the fake into `dir`; `script` replaces its answer to a letter prompt, `cv` its answer to a CV prompt. */
+export function fakeWriter(dir: string, script = `cat <<'ANSWER'\nPLAN:\n${PLAN}\n\nLETTER:\n${LETTER}\nANSWER`, cv = `cat <<'ANSWER'\n${JSON.stringify(CV)}\nANSWER`): FakeWriter {
   const command = join(dir, "fake-writer.sh");
   const sent = `${command}.stdin`;
-  writeFileSync(command, `#!/bin/bash\ncat > "${sent}"\n${script}\n`);
+  const sentCv = `${command}.cv`;
+  // The two prompts arrive at once, so each call reads into a file of its own.
+  writeFileSync(command, `#!/bin/bash\nin="${command}.$$"\ncat > "$in"\nif grep -q '^You are writing the summary and bullets of a CV' "$in"; then\nmv "$in" "${sentCv}"\n${cv}\nelse\nmv "$in" "${sent}"\n${script}\nfi\n`);
   chmodSync(command, 0o755);
-  return { command, prompt: () => (existsSync(sent) ? readFileSync(sent, "utf8") : null) };
+  const read = (file: string): string | null => (existsSync(file) ? readFileSync(file, "utf8") : null);
+  return { command, prompt: () => read(sent), cvPrompt: () => read(sentCv) };
 }
