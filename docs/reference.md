@@ -1479,6 +1479,12 @@ comes to need you and a submitted application are said above the prompt.
 | `save_fact` (yours only) | `path`, `content`, `based_on`, `note` | Approves a new text as the next version |
 | `restore_fact` (yours only) | `path`, `version` | Approves an earlier version's text again |
 | `export_facts` (yours only) | `folder` | Writes the approved versions into a folder, by default over your files |
+| `list_stories` | none | Every story kept as evidence, at its newest version |
+| `get_story` | `id`, `version` | One version of a story: its facts, facets and absence list, and every version |
+| `list_skills` | none | Every skill of the profile with its evidence strength, `backed` or `listed_only`, and the facts that back it |
+| `save_story` (yours only) | `story`, `based_on`, `note` | Approves a story, whole, as its next version |
+| `import_stories` (yours only) | `folder` | Seeds an empty database with every `evidence/*.yml` of a folder, by default your data folder; refused once any story is kept |
+| `export_stories` (yours only) | `folder` | Writes every story to `evidence/<id>.yml` in a folder, by default your data folder |
 | `list_documents` | none | The settings of the documents (the names the employer sees, the order of the merged PDF) and every kept PDF with every version |
 | `import_documents` (yours only) | `folder` | Seeds an empty database from a folder of PDFs and the `documents.json` an export wrote beside them; refused once documents are kept |
 | `upload_document` (yours only) | `file`, `content`, `path` | Keeps a PDF as the next version: its content as base64, or a path on this computer |
@@ -1800,6 +1806,35 @@ refused. An agent can read the facts and propose a sentence for one application
 (`propose_provisional`); it cannot write a fact. `export_facts` writes the approved versions back;
 a file it replaces is copied beside it as `<name>.before-export-<time>`. Editing a file by hand
 changes nothing: the database is the only place the facts live.
+
+### Evidence
+
+A story is also kept as evidence: atomic facts that a letter's claims can be traced to. Tailoring
+does not read it yet; it still reads the story cards.
+
+`save_story` takes the whole story, and each save is a new version; none is edited or removed.
+Only you save one. `based_on` is the version you edited (0 for a new story); a save based on a
+version that has moved on is refused.
+
+| Field | What it holds |
+| --- | --- |
+| `id` | The story's name: letters, digits, dots, dashes, underscores |
+| `kind` | `job`, `project` or `study` |
+| `for_whom`, `dates`, `role` | Who it was for, when, and your role (`role` may be `""`) |
+| `team` | `alone` or `with_others` |
+| `facts` | At least one. Each has an `id` that stays the same in later versions, `says` (one true thing, in English), `kind` (`action`, `tool`, `number`, `outcome`, `constraint`, `lesson`), `tools`, `qualifiers` (what must be said with it, such as `co-developed`) |
+| `facts[].number` | For a fact of kind `number` only: `value`, `meaning`, `basis` (`measured` or `estimate`) and `source` (`""` when not known) |
+| `facets` | The ways the story can be told: a `name` and the ids of the `facts` it rests on |
+| `absences` | The absence list: what must never be claimed about the story |
+
+A skill of your profile is `backed` when a fact in the newest version of some story names it in
+`tools`, ignoring case and a version or bracketed detail (`Python 3.12` is `Python`); otherwise
+it is `listed_only`.
+
+`export_stories` writes one `evidence/<id>.yml` per story, with the fields above, at its newest
+version; a file it replaces is copied beside it as `<name>.before-export-<time>`.
+`import_stories` reads them into a database that holds no story yet; if one file cannot be read,
+none is imported.
 
 ### Documents
 

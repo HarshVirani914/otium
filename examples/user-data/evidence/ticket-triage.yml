@@ -1,0 +1,53 @@
+id: ticket-triage
+kind: study
+for_whom: Course project, M.Sc. Computer Science
+dates: 2026-01 to 2026-03
+role: Developer
+team: alone
+facts:
+  - id: triage-agent
+    says: Built a support-ticket triage agent that drafts an answer with sources or routes the ticket to a person.
+    kind: action
+    tools: [LangChain, RAG]
+    qualifiers: [course project]
+  - id: retrieval
+    says: Built retrieval over the help-centre articles.
+    kind: action
+    tools: [LangChain, RAG, PostgreSQL, pgvector]
+  - id: indexing
+    says: Wrote the pipeline that chunks, embeds and indexes the articles.
+    kind: action
+    tools: [Python, pgvector]
+  - id: classifier
+    says: Trained a small machine learning classifier that decides whether the agent answers or routes a ticket.
+    kind: action
+    tools: [Python, scikit-learn]
+  - id: evaluation
+    says: Wrote an evaluation script for the classifier and for the answers (right source cited, answer correct).
+    kind: action
+    tools: [Python]
+  - id: articles
+    says: The help centre holds 200 articles.
+    kind: number
+    number:
+      value: "200"
+      meaning: help-centre articles
+      basis: measured
+      source: the help centre used in the course
+  - id: tickets
+    says: The evaluation runs on 50 hand-checked tickets.
+    kind: number
+    number:
+      value: "50"
+      meaning: hand-checked tickets in the evaluation
+      basis: measured
+      source: the evaluation set
+facets:
+  - name: retrieval
+    facts: [retrieval, indexing, articles]
+  - name: evaluation rigour
+    facts: [classifier, evaluation, tickets]
+  - name: agents
+    facts: [triage-agent, classifier]
+absences:
+  - used in production

@@ -1,0 +1,28 @@
+id: price-watch
+kind: project
+for_whom: Side project
+dates: 2024-05 to 2024-08
+role: Developer
+team: alone
+facts:
+  - id: web-app
+    says: Built a web app that tracks prices of second-hand bikes.
+    kind: action
+    tools: [React, TypeScript, Next.js]
+  - id: alerts
+    says: The app sends an alert when a price drops below a set price.
+    kind: action
+  - id: users
+    says: About 30 friends used the app.
+    kind: number
+    qualifiers: [about, friends]
+    number:
+      value: about 30
+      meaning: friends who used the app
+      basis: estimate
+      source: ""
+facets:
+  - name: web development
+    facts: [web-app, alerts]
+  - name: shipping to users
+    facts: [web-app, users]

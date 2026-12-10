@@ -255,6 +255,22 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE core_ledger ADD COLUMN folder TEXT NOT NULL DEFAULT '';
    ALTER TABLE core_ledger ADD COLUMN verdict TEXT NOT NULL DEFAULT '';
    ALTER TABLE core_ledger ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;`,
+  // The evidence of each story, every version kept whole: its rows are written once and never changed.
+  `CREATE TABLE core_stories (story TEXT NOT NULL, version INTEGER NOT NULL, kind TEXT NOT NULL, for_whom TEXT NOT NULL, dates TEXT NOT NULL, role TEXT NOT NULL, team TEXT NOT NULL, who TEXT NOT NULL, note TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (story, version));
+  CREATE TABLE core_story_facts (story TEXT NOT NULL, version INTEGER NOT NULL, position INTEGER NOT NULL, fact TEXT NOT NULL, says TEXT NOT NULL, kind TEXT NOT NULL, tools TEXT NOT NULL, number_value TEXT, number_meaning TEXT, number_basis TEXT, number_source TEXT, PRIMARY KEY (story, version, fact));
+  CREATE TABLE core_story_qualifiers (story TEXT NOT NULL, version INTEGER NOT NULL, fact TEXT NOT NULL, position INTEGER NOT NULL, qualifier TEXT NOT NULL, PRIMARY KEY (story, version, fact, position));
+  CREATE TABLE core_story_facets (story TEXT NOT NULL, version INTEGER NOT NULL, position INTEGER NOT NULL, name TEXT NOT NULL, facts TEXT NOT NULL, PRIMARY KEY (story, version, name));
+  CREATE TABLE core_story_absences (story TEXT NOT NULL, version INTEGER NOT NULL, position INTEGER NOT NULL, claim TEXT NOT NULL, PRIMARY KEY (story, version, position));
+  CREATE TRIGGER core_stories_no_edit BEFORE UPDATE ON core_stories BEGIN SELECT RAISE(ABORT, 'a version of a story is never edited'); END;
+  CREATE TRIGGER core_stories_no_delete BEFORE DELETE ON core_stories BEGIN SELECT RAISE(ABORT, 'a version of a story is never removed'); END;
+  CREATE TRIGGER core_story_facts_no_edit BEFORE UPDATE ON core_story_facts BEGIN SELECT RAISE(ABORT, 'a version of a story is never edited'); END;
+  CREATE TRIGGER core_story_facts_no_delete BEFORE DELETE ON core_story_facts BEGIN SELECT RAISE(ABORT, 'a version of a story is never removed'); END;
+  CREATE TRIGGER core_story_qualifiers_no_edit BEFORE UPDATE ON core_story_qualifiers BEGIN SELECT RAISE(ABORT, 'a version of a story is never edited'); END;
+  CREATE TRIGGER core_story_qualifiers_no_delete BEFORE DELETE ON core_story_qualifiers BEGIN SELECT RAISE(ABORT, 'a version of a story is never removed'); END;
+  CREATE TRIGGER core_story_facets_no_edit BEFORE UPDATE ON core_story_facets BEGIN SELECT RAISE(ABORT, 'a version of a story is never edited'); END;
+  CREATE TRIGGER core_story_facets_no_delete BEFORE DELETE ON core_story_facets BEGIN SELECT RAISE(ABORT, 'a version of a story is never removed'); END;
+  CREATE TRIGGER core_story_absences_no_edit BEFORE UPDATE ON core_story_absences BEGIN SELECT RAISE(ABORT, 'a version of a story is never edited'); END;
+  CREATE TRIGGER core_story_absences_no_delete BEFORE DELETE ON core_story_absences BEGIN SELECT RAISE(ABORT, 'a version of a story is never removed'); END;`,
 ];
 
 /** One write transaction; the lock is taken first so a check and its change cannot be split by another process. */

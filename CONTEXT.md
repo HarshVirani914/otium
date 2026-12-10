@@ -37,6 +37,31 @@ A structured record of one project, job or course of study, the source every cla
 about it must trace back to.
 _Avoid_: project summary
 
+**Story**:
+One job, project or course of study kept as evidence: its facts, facets and absence list. Every
+change is a new version only the user approves.
+_Avoid_: evidence record
+
+**Evidence**:
+The stories as the core keeps them, the single facts a letter's claims are traced to.
+
+**Fact**:
+One true thing about a story, with an id that stays the same across the story's versions.
+_Avoid_: claim (a claim is what a letter says, and rests on facts)
+
+**Qualifier**:
+Words that must go with a fact, such as "co-developed" or "in testing"; leaving them out claims
+more than is true.
+
+**Facet**:
+One way a story can be told, naming the facts it rests on. A suggestion, not a limit.
+
+**Absence list**:
+What must never be claimed about a story.
+
+**Evidence strength**:
+Whether a skill of the profile is backed by at least one fact or listed only.
+
 **Fact version**:
 One approved text of the profile or of a story card, as the core keeps it. Only the user
 approves one; none is edited or removed, and tailoring reads the newest.

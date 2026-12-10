@@ -6,6 +6,10 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ## [Unreleased]
 
+### Added
+
+- **Evidence store.** A story can now be kept as single facts with stable ids, each with its tools, qualifiers ("co-developed", "in testing") and, for a number, its value, meaning, basis and source; with facets (the ways the story can be told) and an absence list. Every save is a new version and only you save. New commands: `list_stories`, `get_story`, `save_story`, `list_skills` (each profile skill as backed by a fact or listed only), `export_stories` and `import_stories` (`evidence/<id>.yml`). The example user has its stories in this shape. Tailoring still reads the story cards.
+
 ## [0.9.3] - 2026-12-09
 
 ### Fixed
