@@ -8,7 +8,7 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ### Added
 
-- **Writer and judge model settings** (Settings, Tailoring). Choose the model that writes your CVs and cover letters and the one that checks them: Claude Code or Codex on your own subscription, or your OpenAI-compatible endpoint. The default writer is Claude Code's `sonnet`, the default judge its `opus`. A test button shows each model's answer or why there is none, and the page warns when both are the same model. Nothing in a run calls them yet.
+- **Writer and judge model settings** (Settings, Tailoring). Choose the model that writes your CVs and cover letters and the one that checks them claim by claim: Claude Code or Codex on your own subscription, or your OpenAI-compatible endpoint. The default writer is Claude Code's `sonnet`, the default judge its small `haiku`; the judge can also be turned off, which leaves the decision to the code checks. A test button shows each model's answer or why there is none, and the page notes when both are the same model. Nothing in a run calls them yet.
 
 ## [0.9.3] - 2026-12-09
 

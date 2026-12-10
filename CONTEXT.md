@@ -181,8 +181,8 @@ Writing a job's application folder: fit check, selection, truth check, build, AT
 _Avoid_: drafting (the job state is `drafting`; the activity is tailoring)
 
 **Writer**, **Judge**:
-The two models of tailoring: the writer writes the CV and cover letter, the judge, a different
-model, checks them.
+The two models of tailoring: the writer writes the CV and cover letter, the judge checks each
+claim in them against its facts. The judge can be off.
 
 **Command**:
 One action on a run, a job, a source or a setting, the same whether the dashboard, the CLI or an

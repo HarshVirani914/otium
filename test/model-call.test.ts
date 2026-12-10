@@ -3,13 +3,13 @@
 // dashboard's test button over both.
 
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 
 import { macSystem, SERVICES, type System } from "../src/cli/system.ts";
-import { callModel, ModelCallError, modelChoice, sameModelWarning } from "../src/core/model-call.ts";
+import { callModel, ModelCallError, modelChoice, sameModelNote } from "../src/core/model-call.ts";
 import { tailoringView, testTailoringModel } from "../src/review/connections.ts";
 import type { ControlConfig } from "../src/review/control-config.ts";
 import { FakeModel } from "./fake-model.ts";
@@ -50,13 +50,25 @@ const failsWith = (reason: string, message: RegExp) => (error: unknown) => {
 test("by default the writer and judge are two different Claude Code models", () => {
   const { cfg } = rig();
   assert.deepEqual(modelChoice(cfg.settings, "writer"), { provider: "claude", model: "sonnet" });
-  assert.deepEqual(modelChoice(cfg.settings, "judge"), { provider: "claude", model: "opus" });
-  assert.equal(sameModelWarning(cfg.settings), null);
+  assert.deepEqual(modelChoice(cfg.settings, "judge"), { provider: "claude", model: "haiku" });
+  assert.equal(sameModelNote(cfg.settings), null);
 });
 
-test("choosing one model for both warns", () => {
+test("one model for both is allowed, with a note", () => {
   const { cfg } = rig({ "tailoring.judge_model": "sonnet" });
-  assert.match(tailoringView(cfg).warning ?? "", /same model \(Claude Code, sonnet\)/);
+  assert.match(tailoringView(cfg).note ?? "", /same model as the writer/);
+});
+
+test("a judge that is off is never called, and the test button says so", async () => {
+  const claude = fake("never", "echo called");
+  const { cfg, deps } = rig({ "tailoring.judge": "off", "tailoring.judge_model": "sonnet" }, { claude });
+  assert.deepEqual(modelChoice(cfg.settings, "judge"), { provider: "off", model: "" });
+  assert.equal(tailoringView(cfg).note, null);
+  await assert.rejects(callModel("judge", "x", deps), failsWith("off", /judge is off/));
+  const result = await testTailoringModel(cfg, { role: "judge" });
+  assert.deepEqual([result.ok, result.reason], [false, "off"]);
+  assert.ok(!existsSync(`${claude}.args`), "nothing was run");
+  assert.throws(() => cfg.settings.apply({ set: { "tailoring.writer": "off" } }, "cli"), /one of claude, codex, endpoint/);
 });
 
 test("an empty model name follows the provider", () => {

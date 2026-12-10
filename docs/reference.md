@@ -310,11 +310,13 @@ to by hand. `pipeline.approval.new_system` was an on/off setting: on reads as
 ### Tailoring
 
 Two models tailor a CV and cover letter: the **writer** writes them and the **judge** checks them.
-Each runs either in a harness on this computer (Claude Code or Codex, signed in with your own
+The judge checks single claims against their facts, so a small model is enough. It is optional:
+`off` pays for no second model and leaves the decision to the code checks. Each runs either in a harness on this computer (Claude Code or Codex, signed in with your own
 subscription, so no API key is needed) or on the OpenAI-compatible endpoint of `model.api`, whose
 key is in the Keychain. A change applies to the next call. Settings, Tailoring has a button that
 sends each a short prompt and shows the answer or why there is none (not signed in, no answer in
-time, request refused, empty answer), and warns when both are the same model.
+time, request refused, empty answer) or says the judge is off. One model for both is allowed; the
+page notes that another one catches more.
 
 A harness is run headless with the prompt on its input, in an empty folder, with no saved session
 and without your hooks, plugins, instructions or MCP servers. Claude Code gets no tools; Codex
@@ -326,8 +328,8 @@ the test button after 2.
 | --- | --- | --- |
 | `tailoring.writer` | claude | Writer. `claude`, `codex` or `endpoint`. |
 | `tailoring.writer_model` | (empty) | Writer model. Empty means `sonnet` on claude, Codex's own default on codex, and the first of `model.models` on endpoint. |
-| `tailoring.judge` | claude | Judge. `claude`, `codex` or `endpoint`. |
-| `tailoring.judge_model` | (empty) | Judge model. Empty means `opus` on claude, Codex's own default on codex, and the first of `model.models` on endpoint. |
+| `tailoring.judge` | claude | Judge. `claude`, `codex`, `endpoint` or `off`. |
+| `tailoring.judge_model` | (empty) | Judge model. Empty means `haiku` on claude, Codex's own default on codex, and the first of `model.models` on endpoint. |
 
 ### Mailbox
 

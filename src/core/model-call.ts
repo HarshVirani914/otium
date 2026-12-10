@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { Provider } from "../agents/models.ts";
+import type { JudgeProvider } from "../agents/models.ts";
 import { isLocalEndpoint } from "../cli/probes.ts";
 import { SERVICES, type System } from "../cli/system.ts";
 import type { Settings } from "../settings/store.ts";
@@ -17,13 +17,13 @@ import { HARNESS_LABELS, targetOf, type HeadlessHarness } from "./plugins.ts";
 export const ROLES = ["writer", "judge"] as const;
 export type Role = (typeof ROLES)[number];
 
-/** What Claude Code is asked for when the settings name no model: the writer that stayed within the facts, and another to check it. */
-const CLAUDE_MODEL: Record<Role, string> = { writer: "sonnet", judge: "opus" };
+/** What Claude Code is asked for when the settings name no model: the writer that stayed within the facts, and a small one to check it claim by claim. */
+const CLAUDE_MODEL: Record<Role, string> = { writer: "sonnet", judge: "haiku" };
 
-/** The model a role uses. An empty `model` is the harness's own default. */
-export type ModelChoice = { provider: Provider; model: string };
+/** The model a role uses. An empty `model` is the harness's own default. Only the judge can be `off`: a caller looks before it calls. */
+export type ModelChoice = { provider: JudgeProvider; model: string };
 
-export type Failure = "not_found" | "not_set_up" | "not_signed_in" | "timeout" | "refused" | "empty" | "failed";
+export type Failure = "off" | "not_found" | "not_set_up" | "not_signed_in" | "timeout" | "refused" | "empty" | "failed";
 
 export class ModelCallError extends Error {
   readonly reason: Failure;
@@ -49,7 +49,8 @@ const TIMEOUT_MS = 600_000;
 
 /** The role's model as the settings say, with what an empty name stands for filled in. Read on every call, so a change applies at once. */
 export function modelChoice(settings: CallDeps["settings"], role: Role): ModelChoice {
-  const provider = settings.get(`tailoring.${role}`) as Provider;
+  const provider = settings.get(`tailoring.${role}`) as JudgeProvider;
+  if (provider === "off") return { provider, model: "" };
   const named = String(settings.get(`tailoring.${role}_model`));
   if (named) return { provider, model: named };
   if (provider === "claude") return { provider, model: CLAUDE_MODEL[role] };
@@ -58,23 +59,26 @@ export function modelChoice(settings: CallDeps["settings"], role: Role): ModelCh
 }
 
 export function describeChoice({ provider, model }: ModelChoice): string {
+  if (provider === "off") return "Off";
   const where = provider === "endpoint" ? "The endpoint" : HARNESS_LABELS[provider];
   return `${where}, ${model || "its default model"}`;
 }
 
-/** A warning when the judge would be the writer, which cannot catch its own inventions; else null. */
-export function sameModelWarning(settings: CallDeps["settings"]): string | null {
+/** A note when the judge is the writer's own model, which is allowed but catches less; else null. */
+export function sameModelNote(settings: CallDeps["settings"]): string | null {
   const writer = modelChoice(settings, "writer");
   const judge = modelChoice(settings, "judge");
   if (writer.provider !== judge.provider || writer.model !== judge.model) return null;
-  return `The writer and the judge are the same model (${describeChoice(writer)}). A model rarely catches its own inventions: choose another judge.`;
+  return "The judge is the same model as the writer. It still checks each claim in a fresh context, but another model catches more.";
 }
 
 /** Sends `prompt` to the role's model and returns its answer; throws a ModelCallError saying why not. */
 export async function callModel(role: Role, prompt: string, deps: CallDeps): Promise<string> {
   const choice = modelChoice(deps.settings, role);
+  const { provider, model } = choice;
+  if (provider === "off") throw new ModelCallError("off", "The judge is off: the code checks alone decide.");
   const timeoutMs = deps.timeoutMs ?? TIMEOUT_MS;
-  const text = choice.provider === "endpoint" ? await callEndpoint(choice.model, prompt, deps, timeoutMs) : await callHarness(choice.provider, choice.model, prompt, deps.env, timeoutMs);
+  const text = provider === "endpoint" ? await callEndpoint(model, prompt, deps, timeoutMs) : await callHarness(provider, model, prompt, deps.env, timeoutMs);
   if (!text.trim()) throw new ModelCallError("empty", `${describeChoice(choice)} answered with nothing.`);
   return text.trim();
 }
