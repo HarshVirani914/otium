@@ -246,6 +246,29 @@ export interface Story {
   absences: string[]
 }
 
+export interface StoryVersion {
+  version: number
+  at: string
+  who: string
+  note: string
+}
+
+export interface StoryLine extends Pick<Story, "id" | "kind" | "for_whom" | "dates" | "role" | "team">, StoryVersion {}
+
+export interface StoryDetail extends StoryVersion {
+  story: Story
+  /** Every version, the newest first. */
+  versions: StoryVersion[]
+}
+
+export interface StoryWarning {
+  kind: "number_without_source" | "unbacked_skill" | "near_duplicate" | "no_facets"
+  story: string | null
+  facts: string[]
+  skill: string | null
+  text: string
+}
+
 export interface CardLine {
   id: string
   state: "not_moved" | "proposed" | "moved"
@@ -316,6 +339,10 @@ export const core = {
   add: (application: { company: string; role: string; url: string }) => give<{ job: Application }>("add_application", application),
   exportData: (folder: string) => give("export_data", { folder }),
   facts: () => give<{ facts: FactLine[] }>("list_facts"),
+  stories: () => give<{ stories: StoryLine[] }>("list_stories"),
+  story: (id: string, version?: number) => give<StoryDetail>("get_story", { id, ...(version ? { version } : {}) }),
+  storyWarnings: () => give<{ warnings: StoryWarning[] }>("list_story_warnings"),
+  saveStory: (story: Story, basedOn: number, note: string) => give<StoryDetail>("save_story", { story, based_on: basedOn, ...(note ? { note } : {}) }),
   cardMoves: () => give<{ cards: CardLine[] }>("list_card_moves"),
   cardMove: (id: string) => give<CardMove>("get_card_move", { id }),
   approveStory: (proposal: number) => give("approve_story_proposal", { proposal }),
