@@ -307,6 +307,30 @@ to by hand. `pipeline.approval.new_system` was an on/off setting: on reads as
 | `model.models` | (none) | Models. Tried in this order. Needs a restart. |
 | `model.vision_models` | (none) | Vision models. Models that read screenshots, tried in this order. Needs a restart. |
 
+### Tailoring
+
+Two models tailor a CV and cover letter: the **writer** writes them and the **judge** checks them.
+The judge checks single claims against their facts, so a small model is enough. It is optional:
+`off` pays for no second model and leaves the decision to the code checks. Each runs either in a harness on this computer (Claude Code or Codex, signed in with your own
+subscription, so no API key is needed) or on the OpenAI-compatible endpoint of `model.api`, whose
+key is in the Keychain. A change applies to the next call. Settings, Tailoring has a button that
+sends each a short prompt and shows the answer or why there is none (not signed in, no answer in
+time, request refused, empty answer) or says the judge is off. One model for both is allowed; the
+page notes that another one catches more.
+
+A harness is run headless with the prompt on its input, in an empty folder, with no saved session
+and without your hooks, plugins, instructions or MCP servers. Claude Code gets no tools; Codex
+cannot be run without them and gets a read-only sandbox. The command is looked for as for the
+plugins (`AUTOPILOT_CLAUDE_COMMAND`, `AUTOPILOT_CODEX_COMMAND`). A call gives up after 10 minutes,
+the test button after 2.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `tailoring.writer` | claude | Writer. `claude`, `codex` or `endpoint`. |
+| `tailoring.writer_model` | (empty) | Writer model. Empty means `sonnet` on claude, Codex's own default on codex, and the first of `model.models` on endpoint. |
+| `tailoring.judge` | claude | Judge. `claude`, `codex`, `endpoint` or `off`. |
+| `tailoring.judge_model` | (empty) | Judge model. Empty means `haiku` on claude, Codex's own default on codex, and the first of `model.models` on endpoint. |
+
 ### Mailbox
 
 | Key | Default | What it does |
@@ -614,6 +638,44 @@ it has a number or a profile skill no approved library item has, makes a company
 (a `letter-company` or `letter-custom` line, or the company's name), is a letter
 opening, carries German text, or the agent marks it critical. Item ids must be new to
 the library.
+
+#### Tailoring eval
+
+`node src/eval/main.ts` (`npm run eval --`) measures cover letters on a fixed set of past
+postings, so a change to tailoring, or to the model that writes, is compared on evidence. It
+never sends anything. Everything it reads and writes is in the user data directory, under
+`eval/`, because the cases are personal:
+
+- `eval/cases/{id}/case.yml`: `id`, a `label` and `traps`, each a requirement of the posting
+  the user cannot back (`id`, `claim` in words, and a case-insensitive regular expression
+  `pattern` that finds a mention). Beside it `posting.md` and `letters/{system}.md|.txt|.html|.pdf`,
+  one letter per system that wrote one. A `.html` letter is read as the CV build writes it,
+  from the salutation to the signature.
+- `write --system NAME --writer "COMMAND"` asks the writer for a plan and a letter per case
+  (prompt: `src/eval/writer-prompt.md`) and keeps them as `letters/NAME.md` and `plans/NAME.md`.
+- `score --system NAME [--judge "COMMAND"] [--no-judge]` runs the checks and the judge
+  (prompt and rubric: `src/eval/judge-prompt.md`) on every letter of that system and keeps
+  `eval/results/NAME/{id}.json`. The checks find numbers that are in neither the facts nor the
+  posting (dates excepted, and a number only named in `facts_i_must_not_claim` backs nothing),
+  mentions of a trap, stock phrases and the length. The judge lists unsupported claims (a
+  dropped qualifier counts), says for each trap whether the letter claims it, names it as a gap
+  or leaves it out, and scores opening, argument, coverage, worries, company, voice and overall
+  from 1 to 5.
+- `prompts --system NAME` writes the judge's prompt for each letter to `eval/prompts/NAME/{id}.md`,
+  for a judge the eval cannot call (a chat in another provider's app). Save each answer as
+  `eval/answers/{judge}/NAME/{id}.json` and score with `--judge "node src/eval/saved.ts {judge}"`;
+  the eval gives every writer and judge command `EVAL_CASE` and `EVAL_SYSTEM`.
+- `report [--system NAME ...]` compares the systems in `eval/report.md`. A letter is clean when
+  the judge found no unsupported claim and no claimed trap, and the checks no unknown number.
+
+`write` and `score` skip a case that already has its letter or result unless `--force`;
+`--case ID` (repeatable) limits them, and `--timeout` (seconds, default 900) bounds each call.
+The facts are the approved profile and story cards when the store holds them, else the data
+directory's own files. A writer or judge command is any program that reads the prompt on stdin
+and prints the answer; it is split on spaces, with no shell. `node src/eval/chat.ts MODEL`
+asks an OpenAI-compatible endpoint (`--api URL`, else `AUTOPILOT_MODEL_API`) with the model key
+from the Keychain. The judge defaults to `claude -p`, which needs the `claude` command to be
+signed in.
 
 ### Overnight gate
 

@@ -187,4 +187,6 @@ export const control = {
   listModels: (api: string, key?: string) => post<{ ok: boolean; models: string[]; error: string | null }>("/api/model/list", { api, ...(key ? { key } : {}) }),
   testModel: (api: string, model: string, key?: string) => post<{ ok: boolean; ms: number | null; error: string | null; warning: string | null }>("/api/model/test", { api, model, ...(key ? { key } : {}) }),
   testMail: () => post<{ ok: boolean; error: string | null }>("/api/mail/test"),
+  tailoring: () => call<{ models: { role: "writer" | "judge"; label: string }[]; note: string | null }>("/api/tailoring"),
+  testTailoring: (role: "writer" | "judge") => post<{ ok: boolean; ms: number | null; answer: string | null; reason: string | null; error: string | null }>("/api/tailoring/test", { role }),
 }

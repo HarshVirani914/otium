@@ -1,11 +1,12 @@
 // The dashboard's model and mailbox settings: save them into the settings store, list a
-// model endpoint's models, and test the model and the mailbox with one live call each. The
+// model endpoint's models, and test the model, the tailoring models and the mailbox with one live call each. The
 // model key goes to the Keychain and is never read back to the browser. The mailbox password is
 // not handled here: `otium init mail` stores it.
 
 import { listModels, mailboxSignIn, pingModel, contextWarning, isLocalEndpoint, localContext } from "../cli/probes.ts";
 import { macSystem, SERVICES, type System } from "../cli/system.ts";
 import { modelEnv } from "../config/model-env.ts";
+import { callModel, describeChoice, modelChoice, ModelCallError, ROLES, sameModelNote, type Role } from "../core/model-call.ts";
 import { SettingsError, type Edit } from "../settings/store.ts";
 import { loadPipelineConfig } from "../pacing/config.ts";
 import { errorMessage } from "../util/error.ts";
@@ -90,6 +91,28 @@ export async function testModel(cfg: ControlConfig, body: Record<string, unknown
   const r = await pingModel(sys.fetch, api, await modelKey(cfg, api, body["key"]), model);
   const warning = r.ok && isLocalEndpoint(api) ? contextWarning(await localContext(sys.fetch, api, model), model) : null;
   return r.ok ? { ok: true, ms: r.ms, error: null, warning } : { ok: false, ms: null, error: r.error, warning: null };
+}
+
+/** The writer and judge as they would be called now, and the note when they are the same model. */
+export function tailoringView(cfg: ControlConfig): { models: { role: Role; label: string }[]; note: string | null } {
+  return { models: ROLES.map((role) => ({ role, label: describeChoice(modelChoice(cfg.settings, role)) })), note: sameModelNote(cfg.settings) };
+}
+
+/** Long enough for a harness to start and answer a line, short enough to wait for on the page. */
+const TEST_TIMEOUT_MS = 120_000;
+
+/** One short prompt to the saved writer or judge: its answer, or why there is none. */
+export async function testTailoringModel(cfg: ControlConfig, body: Record<string, unknown>, timeoutMs = TEST_TIMEOUT_MS): Promise<{ ok: boolean; ms: number | null; answer: string | null; reason: string | null; error: string | null }> {
+  const role = ROLES.find((r) => r === body["role"]);
+  if (!role) throw new ReviewError(400, "role is writer or judge.");
+  const started = Date.now();
+  try {
+    const answer = await callModel(role, "In one short sentence, say which model you are.", { settings: cfg.settings, env: cfg.env, system: system(cfg), timeoutMs });
+    return { ok: true, ms: Date.now() - started, answer: answer.slice(0, 500), reason: null, error: null };
+  } catch (error) {
+    if (!(error instanceof ModelCallError)) throw error;
+    return { ok: false, ms: null, answer: null, reason: error.reason, error: error.message };
+  }
 }
 
 /** Saves the endpoint, the model names and, when typed, the key. Takes effect when the services start. */
