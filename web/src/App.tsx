@@ -8,6 +8,7 @@ import { LibraryText } from "@/core/library-text-page"
 import { usePoll } from "@/lib/use-poll"
 import { ApplicationsPage } from "@/pages/applications"
 import { FactsPage } from "@/pages/facts"
+import { StoryMovesPage } from "@/pages/story-moves"
 import { SettingsPage } from "@/pages/settings"
 import { SourcesPage } from "@/pages/sources"
 import { AgentsPage } from "@/pages/agents"
@@ -88,6 +89,7 @@ export function App() {
           {route.view === "sources" ? <SourcesPage /> : null}
           {route.view === "applications" ? <ApplicationsPage /> : null}
           {route.view === "facts" ? <FactsPage /> : null}
+          {route.view === "story-moves" ? <StoryMovesPage /> : null}
           {route.view === "answers" ? <Answers /> : null}
           {route.view === "library-text" ? <LibraryText /> : null}
           {route.view === "uploads" ? <UploadsPage /> : null}
