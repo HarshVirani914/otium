@@ -227,6 +227,37 @@ export interface DocumentList {
   order: string[]
 }
 
+export interface Story {
+  id: string
+  kind: "job" | "project" | "study"
+  for_whom: string
+  dates: string
+  role: string
+  team: "alone" | "with_others"
+  facts: {
+    id: string
+    says: string
+    kind: string
+    tools: string[]
+    qualifiers: string[]
+    number?: { value: string; meaning: string; basis: "measured" | "estimate"; source: string }
+  }[]
+  facets: { name: string; facts: string[] }[]
+  absences: string[]
+}
+
+export interface CardLine {
+  id: string
+  state: "not_moved" | "proposed" | "moved"
+}
+
+export interface CardMove extends CardLine {
+  card: string
+  library: { id: string; angles: string[]; en: string; de: string }[]
+  proposal: { proposal: number; story: Story; who: string; at: string } | null
+  rejected: string | null
+}
+
 export interface ProvisionalItem {
   id: string
   kind: string
@@ -285,6 +316,10 @@ export const core = {
   add: (application: { company: string; role: string; url: string }) => give<{ job: Application }>("add_application", application),
   exportData: (folder: string) => give("export_data", { folder }),
   facts: () => give<{ facts: FactLine[] }>("list_facts"),
+  cardMoves: () => give<{ cards: CardLine[] }>("list_card_moves"),
+  cardMove: (id: string) => give<CardMove>("get_card_move", { id }),
+  approveStory: (proposal: number) => give("approve_story_proposal", { proposal }),
+  rejectStory: (proposal: number, why: string) => give("reject_story_proposal", { proposal, ...(why ? { why } : {}) }),
   fact: (path: string, version?: number) => give<FactDetail>("get_fact", { path, ...(version ? { version } : {}) }),
   importFacts: () => give<{ added: { path: string; version: number }[] }>("import_facts"),
   saveFact: (path: string, content: string, basedOn: number, note: string) => give<FactDetail>("save_fact", { path, content, based_on: basedOn, ...(note ? { note } : {}) }),

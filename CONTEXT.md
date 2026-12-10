@@ -42,6 +42,11 @@ One job, project or course of study kept as evidence: its facts, facets and abse
 change is a new version only the user approves.
 _Avoid_: evidence record
 
+**Proposed story**:
+A story an agent made from a story card, waiting for the user to approve or reject it. A card is
+moved once its story is approved.
+_Avoid_: draft
+
 **Evidence**:
 The stories as the core keeps them, the single facts a letter's claims are traced to.
 

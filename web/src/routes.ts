@@ -1,7 +1,7 @@
 // The dashboard's pages as the sidebar shows them. The address's hash is a route id, so a
 // link or a reload keeps the page. One route is one screen: no page splits itself into tabs.
 
-export type Route = { id: string; view: "workflow" | "needs-you" | "sources" | "applications" | "facts" | "answers" | "library-text" | "uploads" | "agents" | "settings"; tab?: string; label: string; group: string }
+export type Route = { id: string; view: "workflow" | "needs-you" | "sources" | "applications" | "facts" | "story-moves" | "answers" | "library-text" | "uploads" | "agents" | "settings"; tab?: string; label: string; group: string }
 
 export const ROUTES: Route[] = [
   { id: "workflow", view: "workflow", label: "Live run", group: "Run" },
@@ -10,6 +10,7 @@ export const ROUTES: Route[] = [
   { id: "sources", view: "sources", label: "Sources", group: "Jobs" },
   { id: "applications", view: "applications", label: "Applications", group: "Jobs" },
   { id: "facts", view: "facts", label: "Profile and stories", group: "Profile and documents" },
+  { id: "story-moves", view: "story-moves", label: "Move story cards", group: "Profile and documents" },
   { id: "answers", view: "answers", label: "Answers", group: "Profile and documents" },
   { id: "library-text", view: "library-text", label: "New library text", group: "Profile and documents" },
   { id: "uploads", view: "uploads", label: "Documents", group: "Profile and documents" },

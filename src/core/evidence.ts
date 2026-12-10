@@ -125,7 +125,7 @@ export function storyOf(db: DatabaseSync, id: string, version?: number): z.infer
 const twice = (values: string[]): string | undefined => values.find((v, i) => values.indexOf(v) !== i);
 
 /** Refuses a story whose parts do not fit together, which its shape alone cannot tell. */
-function check(story: Story): void {
+export function checkStory(story: Story): void {
   const facts = story.facts.map((f) => f.id);
   const fact = twice(facts);
   if (fact !== undefined) throw new Refusal(`Two facts of the story ${story.id} have the id ${fact}.`);
@@ -163,7 +163,7 @@ function add(c: Change, story: Story, note: string): number {
 
 /** Approves a new version of a story; refused when its parts do not fit or it moved on from `basedOn` (0 for a new one). */
 export function saveStory(c: Change, story: Story, basedOn: number, note: string): number {
-  check(story);
+  checkStory(story);
   const version = versionsOf(c.db, story.id)[0]?.version ?? 0;
   if (version !== basedOn) throw new Refusal(`The story ${story.id} is at version ${version}, not ${basedOn}. Read it again and redo your change.`);
   // Both went through the same shape, so their fields are in the same order.
@@ -188,7 +188,7 @@ function read(from: string, name: string): Story {
   const story = storyShape.safeParse(doc);
   if (!story.success) throw new Refusal(`${path}: ${story.error.issues.map((i) => `${i.path.join(".") || "file"}: ${i.message}`).join("; ")}`);
   if (`${story.data.id}.yml` !== name) throw new Refusal(`${path} holds the story ${story.data.id}, so it must be called ${story.data.id}.yml.`);
-  check(story.data);
+  checkStory(story.data);
   return story.data;
 }
 
