@@ -326,7 +326,7 @@ the test button after 2.
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `tailoring.mode` | rules | Cover letter. `rules`: built from your approved library. `writer`: written by the writer model from your stories (see [Writer mode](#writer-mode)) and checked against them; one that fails a check waits for you in Needs you. |
+| `tailoring.mode` | rules | CV and cover letter. `rules`: built from your approved library. `writer`: the cover letter and the CV's summary and bullets are written by the writer model from your stories (see [Writer mode](#writer-mode)) and checked against them; what fails a check waits for you in Needs you. |
 | `tailoring.writer` | claude | Writer. `claude`, `codex` or `endpoint`. |
 | `tailoring.writer_model` | (empty) | Writer model. Empty means `sonnet` on claude, Codex's own default on codex, and the first of `model.models` on endpoint. |
 | `tailoring.judge` | claude | Judge. `claude`, `codex`, `endpoint` or `off`. |
@@ -670,21 +670,41 @@ approved profile without `application_details`, every story of the evidence stor
 version and `job_posting.md` (prompt: `src/tailoring/writer-prompt.md`). It answers with a plan
 and then a letter of about 300 to 400 words in the posting's language. The letter replaces the
 text of `cover-letter.content.yml`, which is marked `meta.written: true`; the plan is kept in
-`plan.md` beside it. `build` and `ats-check` treat it like any letter. `check-truth` checks the
-CV, which `select` makes as in `rules`, and of a written letter only its
-[logistics](#logistics-paragraph); its other claims have the checks below.
+`plan.md` beside it. `build` and `ats-check` treat it like any letter. Of a written letter
+`check-truth` checks only its [logistics](#logistics-paragraph); its other claims have the checks
+below. The [CV](#written-cv) is written at the same time, by a second call to the same model.
 
 The writer is shown the logistics paragraph and the gaps and told not to write logistics itself;
 the paragraph is added after its last one.
 
-The application keeps the plan, the letter, the check results, the model, the profile's version and
-each story's id, version and fact ids, and the job's `tailored` stage carries them as `written`, so a later edit
+The application keeps the plan, the letter, the CV's summary and bullets with their fact ids, the
+check results, the model, the profile's version and each story's id, version and fact ids, and the job's `tailored` stage carries them as `written`, so a later edit
 of a story changes nothing about what was sent.
 
-- No story kept: the letter `select` built from the library stands, and `written` is
+- No story kept: the CV and letter `select` built from the library stand, and `written` is
   `{ "by": "rules", "reason": ... }`.
 - The writer fails (not signed in, no answer within 5 minutes, an answer that is not a plan and a
-  letter): `select` fails with the reason and no letter is left in the folder.
+  letter, or not a CV's summary and bullets): `select` fails with the reason and no letter is left
+  in the folder.
+
+##### Written CV
+
+`select` still chooses the CV's headline, jobs, projects, skills and availability line. The writer
+(prompt: `src/tailoring/cv-writer-prompt.md`) then writes a summary for the job and, for each job,
+project or thesis whose story is in the evidence store, up to as many bullets as `select` had put
+there. A section with no story keeps its library bullets. In `cv.content.yml`, marked
+`meta.written: true`, each written sentence is `{ text, facts }`, a fact being `story-id/fact-id`.
+
+Job titles, employers, degrees, schools and their dates are copied from the profile into that
+file. `check-truth` fails the CV when one of them differs from the profile, when a project gets
+dates of its own, when a written sentence names no fact, when it calls a student full-time, or
+when the summary states logistics.
+
+The written sentences also pass the letter checks below, with every sentence read as one about
+you and without the posting as a source for numbers, plus `trace`: every sentence names at least
+one fact, each fact exists, and a bullet names only facts of its own story. A failure keeps the
+job in Needs you. The results are kept as `written.cv.checks`. Titles or degrees mentioned inside
+a sentence are not read.
 
 ##### Letter checks
 

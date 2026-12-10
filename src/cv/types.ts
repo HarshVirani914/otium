@@ -163,5 +163,8 @@ export interface JobPosting {
   contact?: { name?: string; last_name?: string; gender?: string } | null;
 }
 
-/** A content reference: free text (legacy), or library ids with optional edit and slots. */
-export type TextRef = string | { lib: string | string[]; text?: string; slots?: Record<string, unknown> };
+/**
+ * A content reference: free text (legacy), library ids with optional edit and slots, or a
+ * sentence the writer wrote with the facts it rests on.
+ */
+export type TextRef = string | { lib: string | string[]; text?: string; slots?: Record<string, unknown> } | { lib?: undefined; text: string; facts: string[]; slots?: undefined };

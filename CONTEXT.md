@@ -216,8 +216,11 @@ each key requirement or the gap, the screener's doubts and one through-line. Kep
 
 **Letter checks**:
 The rules code runs on a written letter against the facts it was written from: numbers,
-qualifiers, skills and tools, stock phrases, the absence list. Only a letter that passes them goes
-out unread.
+qualifiers, skills and tools, stock phrases, the absence list. A written CV passes them too, and
+each of its sentences must name facts that exist. Only what passes them goes out unread.
+
+**Locked field**:
+A job title, employer, degree, school or date on a CV: copied from the profile, never reworded.
 
 **Logistics paragraph**:
 The paragraph of a cover letter that code builds from the profile and the posting: start date,

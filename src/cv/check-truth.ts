@@ -10,7 +10,9 @@
 //   - a slot value ({start_date}, {city}, {tool}) that is not what job_posting.md gives
 //   - a letter whose logistics paragraph is not the one code builds for this job
 // A cover letter marked `meta.written` is the writer's own text: here it is checked only for
-// that paragraph, and for logistics stated anywhere else.
+// that paragraph, and for logistics stated anywhere else. A CV marked so may hold the writer's
+// own summary and bullets, each naming its facts; its titles, employers, dates and degrees
+// must be the profile's.
 //
 // Credit: ported from the owner's earlier Resumes repository (MIT, see README).
 
@@ -19,6 +21,7 @@ import { basename, join } from "node:path";
 
 import type { CvData } from "./data.ts";
 import { formatDate, parseDate, readJobPosting } from "./jd.ts";
+import { lockedChanges } from "./locked.ts";
 import { buildLogistics, logisticsClaims } from "./logistics.ts";
 import type { JobPosting, Lang, StoryCard, TextRef } from "./types.ts";
 import { loadYaml } from "./yaml.ts";
@@ -96,7 +99,7 @@ interface Checked {
   learnOnce?: boolean;
 }
 
-type Ref = TextRef | { lib?: undefined; text?: string } | null | undefined;
+type Ref = Exclude<TextRef, { facts: string[] }> | { lib?: undefined; text?: string; slots?: undefined } | null | undefined;
 type LetterBlock = Ref & { logistics?: boolean; text?: string };
 
 const isLogistics = (b: unknown): boolean => typeof b === "object" && b !== null && (b as { logistics?: boolean }).logistics === true;
@@ -213,9 +216,19 @@ export function checkApp(data: CvData, appDir: string): TruthResult {
     });
   }
 
+  /** A sentence of a written CV. Its claims are checked against the evidence by the service, which holds it. */
+  function checkWritten(ref: { text?: unknown; facts?: unknown }, where: string, summary: boolean): void {
+    if (!Array.isArray(ref.facts) || ref.facts.length === 0) errors.push(`${where}: names no fact it rests on`);
+    const said = String(ref.text ?? "");
+    if (data.profile().logistics?.weekly_hours && /full[- ]?time|vollzeit/i.test(said)) errors.push(`${where}: calls a student full-time ("${said}")`);
+    // Only the summary: a bullet about relocating servers says nothing about the user.
+    if (summary) for (const { what, sentence } of logisticsClaims(said)) errors.push(`${where}: states the ${what} ("${sentence}"), and a CV says that in its availability line alone`);
+  }
+
   // ---- CV ----
   type CvFile = {
-    meta?: { lang?: Lang; schema?: number; angle?: string };
+    meta?: { lang?: Lang; schema?: number; angle?: string; written?: boolean };
+    education?: Record<string, unknown>[];
     headline?: Ref; summary?: Ref;
     experience?: { ref: string; bullets?: Ref[] }[];
     projects?: { story?: string; name?: string; bullets?: Ref[] }[];
@@ -229,17 +242,22 @@ export function checkApp(data: CvData, appDir: string): TruthResult {
     const lang = cv.meta?.lang ?? "en";
     if (cv.meta?.schema !== 2) errors.push("cv.content.yml: meta.schema must be 2 (library-based content)");
     checkRef(cv.headline, lang, "headline", ["headline"]);
-    checkRef(cv.summary, lang, "summary", ["summary"]);
+    const cvRef = (ref: Ref, where: string, kinds: string[], story?: string): void => {
+      if (cv.meta?.written && typeof ref === "object" && ref && ref.lib == null) checkWritten(ref as { text?: unknown; facts?: unknown }, where, where === "summary");
+      else checkRef(ref, lang, where, kinds, story);
+    };
+    if (cv.meta?.written) errors.push(...lockedChanges(cv, data.profile(), lang));
+    cvRef(cv.summary, "summary", ["summary"]);
     const angle = cv.meta?.angle ? sel.angles[cv.meta.angle] : undefined;
     for (const e of cv.experience ?? []) {
       const story = data.experienceStory(e.ref, angle?.experience.find((x) => x.ref === e.ref)?.story);
-      (e.bullets ?? []).forEach((b, i) => checkRef(b, lang, `experience ${e.ref} #${i + 1}`, ["bullet"], story));
+      (e.bullets ?? []).forEach((b, i) => cvRef(b, `experience ${e.ref} #${i + 1}`, ["bullet"], story));
     }
     for (const p of cv.projects ?? []) {
       if (!p.story) errors.push(`project "${p.name ?? ""}": needs a story id`);
-      (p.bullets ?? []).forEach((b, i) => checkRef(b, lang, `project ${p.story} #${i + 1}`, ["bullet"], p.story));
+      (p.bullets ?? []).forEach((b, i) => cvRef(b, `project ${p.story} #${i + 1}`, ["bullet"], p.story));
     }
-    (cv.thesis?.bullets ?? []).forEach((b, i) => checkRef(b, lang, `thesis #${i + 1}`, ["bullet"], "thesis"));
+    (cv.thesis?.bullets ?? []).forEach((b, i) => cvRef(b, `thesis #${i + 1}`, ["bullet"], "thesis"));
     for (const g of cv.sidebar?.skills ?? []) for (const s of g.items) if (!inventory.has(String(s).toLowerCase())) errors.push(`skill "${s}" is not in profile.skills`);
     if ((cv.research ?? []).length && cv.meta?.angle !== "research") errors.push("research section is only for research / thesis roles");
     for (const k of ["title", "meta"] as const) if (cv.thesis?.[k]) errors.push(`thesis.${k}: comes from library/bullets/thesis.yml — remove the override`);

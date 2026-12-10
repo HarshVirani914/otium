@@ -23,7 +23,10 @@ const isPlainObject = (v: unknown): v is Obj => v != null && typeof v === "objec
 
 function isTextRef(v: unknown): boolean {
   if (typeof v === "string") return v.trim().length > 0;
-  return isPlainObject(v) && (typeof v["lib"] === "string" || (Array.isArray(v["lib"]) && v["lib"].length > 0));
+  if (!isPlainObject(v)) return false;
+  // The writer's own sentence; whether it may stand is the truth check's.
+  if (v["lib"] == null) return typeof v["text"] === "string" && v["text"].trim().length > 0 && Array.isArray(v["facts"]);
+  return typeof v["lib"] === "string" || (Array.isArray(v["lib"]) && v["lib"].length > 0);
 }
 
 const normSkill = (s: unknown): string => String(s).toLowerCase().replace(/[\s._/-]+/g, "");
