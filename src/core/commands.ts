@@ -676,7 +676,7 @@ export const COMMANDS: readonly Command[] = [
   working({
     name: "upload_document",
     destructive: false,
-    idempotent: true,
+    idempotent: false,
     title: "Upload a document",
     description: "Keep a PDF of at most 10 MB as the next version of a document: its content as base64, or the path of a file on this computer.",
     givenBy: "user",
