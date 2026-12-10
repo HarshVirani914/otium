@@ -17,8 +17,8 @@ export interface Paragraph {
   text: string;
 }
 
-type Block = { lib?: string | string[]; text?: string; slots?: Record<string, unknown>; heading?: string };
-type Content = { meta: { lang: string }; body: { blocks: Block[] } };
+type Block = { lib?: string | string[]; text?: string; slots?: Record<string, unknown>; heading?: string; logistics?: boolean };
+type Content = { meta: { lang: string; logistics_gaps?: string[] }; body: { blocks: Block[] } };
 
 const fileOf = (dataDir: string, folder: string): string => join(dataDir, "applications", folder, "cover-letter.content.yml");
 
@@ -67,6 +67,14 @@ export function writeLetter(dataDir: string, folder: string, changes: { index: n
 /** Whether select made a cover letter for this application. */
 export const hasLetter = (dataDir: string, folder: string): boolean => existsSync(fileOf(dataDir, folder));
 
+/** The logistics paragraph select built for this application, with the gaps it found; throws without one. */
+export function builtLogistics(dataDir: string, folder: string): { text: string; gaps: string[] } {
+  const content = contentOf(dataDir, folder);
+  const text = content?.body.blocks.find((b) => b.logistics)?.text;
+  if (!content || !text) throw new Error("the selected letter has no logistics paragraph");
+  return { text, gaps: content.meta.logistics_gaps ?? [] };
+}
+
 /** Replaces the selected letter's text with a written one, keeping its header, and puts the plan beside it; throws without a letter. */
 export function putWrittenLetter(dataDir: string, folder: string, written: Written): void {
   const content = contentOf(dataDir, folder) as (Content & { recipient?: object; closing?: string; meta: { written?: boolean } }) | null;
@@ -75,7 +83,7 @@ export function putWrittenLetter(dataDir: string, folder: string, written: Writt
   content.meta.written = true;
   content.recipient = { ...content.recipient, salutation_line: written.salutation };
   content.closing = written.closing;
-  content.body.blocks = written.paragraphs.map((text) => ({ text }));
+  content.body.blocks = written.paragraphs.map((text) => (text === written.logistics ? { text, logistics: true } : { text }));
   writeFileSync(fileOf(dataDir, folder), dumpYaml(content));
   writeFileSync(join(dataDir, "applications", folder, "plan.md"), `# Plan\n\n${written.plan}\n`);
 }

@@ -12,7 +12,7 @@ Your team builds ML pipelines, and I built a tool at Northwind that reads delive
 
 I added a test set of 40 labelled delivery notes that runs on every change. I have not run Kubernetes in production yet and would learn it with you.
 
-My German is native and my English is Fluent (C1). I can start in two weeks and work 20 hours a week.
+My German is native and my English is Fluent (C1). I would be glad to talk it through with you.
 
 Kind regards`;
 

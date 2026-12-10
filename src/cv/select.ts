@@ -10,6 +10,7 @@ import { basename, join } from "node:path";
 
 import { hasTerm, type CvData } from "./data.ts";
 import { assessFit } from "./fit.ts";
+import { buildLogistics } from "./logistics.ts";
 import { formatDate, formatMonth, availableUntil, locationCase, parseDate, readJobPosting } from "./jd.ts";
 import type { JobPosting, Lang, LibraryItem } from "./types.ts";
 import { dumpYaml } from "./yaml.ts";
@@ -105,6 +106,8 @@ const why = (s: Scored): string =>
 const jdText = (jd: JobPosting): string => [jd.role, ...(jd.must_haves ?? []), ...(jd.responsibilities ?? []), ...(jd.nice_to_haves ?? [])].join("\n");
 
 type LibRef = { lib: string | string[]; slots?: Record<string, unknown> };
+/** A library paragraph, or the logistics paragraph code built, marked so the truth check finds it. */
+type LetterBlock = LibRef | { text: string; logistics: true };
 
 export interface CvContent {
   meta: { schema: 2; company: string; role: string; lang: Lang; angle: string; template: string; layout?: string | undefined };
@@ -255,12 +258,12 @@ export function salutation(jd: Pick<JobPosting, "company" | "contact">, de: bool
 }
 
 export interface LetterContent {
-  meta: { schema: 2; company: string; role: string; lang: Lang; signature_block: false };
+  meta: { schema: 2; company: string; role: string; lang: Lang; signature_block: false; logistics_gaps: string[] };
   recipient: { org: string; team: string; address: string; salutation_line: string };
   date: string | undefined;
   subject: string;
   sidebar_bewerbung: string[];
-  body: { format: "flat"; blocks: LibRef[] };
+  body: { format: "flat"; blocks: LetterBlock[] };
   closing: string;
 }
 
@@ -315,19 +318,11 @@ export function selectLetter(
   const adapt = needsAdaptability && !adaptSkipped
     ? adaptPrefer.map(item).filter((i): i is LibraryItem => Boolean(i?.approved && i.kind === "letter-adaptability" && usable(i))).slice(0, 1)
     : [];
-  // start_text ("April or May 2027") wins over the formatted date when the user gave a range.
-  if (!jd.start_date && !jd.start_text) throw new Error("job_posting.md: start_date is missing — ask the user for the start date");
+  const logistics = buildLogistics(data, jd, lang);
   const start = jd.start_text ?? formatDate(parseDate(jd.start_date), lang);
   const loc = locationCase(data, jd.city, jd.work_mode);
+  if (loc === "unknown") throw new Error(`location case "${loc}": set city and work_mode in job_posting.md (ask the user when the JD does not say)`);
   const fullTime = jd.role_type === "full-time";
-  const baseLogisticsId = ({ remote: "logistics-remote", commute: "logistics-commute", relocate: "logistics-relocate" } as Record<string, string>)[loc];
-  // Full-time roles use the "-fulltime" variant when the library has an approved one.
-  const ftId = baseLogisticsId && `${baseLogisticsId}-fulltime`;
-  const logisticsId = fullTime && ftId && item(ftId)?.approved ? ftId : baseLogisticsId;
-  // A student permit sentence covers work alongside studies; full-time letters leave it
-  // out unless config letter.permit_fulltime names one.
-  const permitId = fullTime ? sel.letter.permit_fulltime ?? null : sel.letter.permit ?? null;
-  if (!logisticsId) throw new Error(`location case "${loc}": set city and work_mode in job_posting.md (ask the user when the JD does not say)`);
   const de = lang === "de";
   const greeting = salutation(jd, de);
   const roleTypeLabel = ({
@@ -339,15 +334,16 @@ export function selectLetter(
   } as Record<string, string>)[jd.role_type] ?? jd.role_type;
   const hours = data.profile().logistics?.weekly_hours;
   const letter: LetterContent = {
-    meta: { schema: 2, company: jd.company, role: jd.role, lang, signature_block: false },
+    meta: { schema: 2, company: jd.company, role: jd.role, lang, signature_block: false, logistics_gaps: logistics.gaps },
     recipient: { org: jd.company, team: "", address: jd.address ?? "", salutation_line: greeting },
     date: jd.send_date,
     subject: `${de ? "Bewerbung als" : "Application:"} ${jd.role}${jd.job_id ? ` (${de ? "Kennziffer" : "Job ID"} ${jd.job_id})` : ""}`,
     sidebar_bewerbung: [
-      roleTypeLabel,
+      // A student's letter never says full-time of them, and this list reads as theirs.
+      fullTime && hours ? "" : roleTypeLabel,
       jd.city ?? "",
       `Start: ${start}`,
-      fullTime || !hours ? "" : de ? `${hours.semester} Std./Woche (Semester), ${hours.breaks} (vorlesungsfrei)` : `${hours.semester} h/week (semester), ${hours.breaks} (breaks)`,
+      !hours ? "" : de ? `${hours.semester} Std./Woche (Semester), ${hours.breaks} (vorlesungsfrei)` : `${hours.semester} h/week (semester), ${hours.breaks} (breaks)`,
     ].filter(Boolean),
     body: { format: "flat", blocks: [] },
     closing: de ? "Mit freundlichen Grüßen" : "Kind regards,",
@@ -357,18 +353,18 @@ export function selectLetter(
     const b = bridges.find((x) => x.after === item(p.id)?.story);
     return b ? { lib: [p.id, b.id] } : { lib: p.id };
   };
-  const assemble = (): LibRef[] => [
+  const assemble = (): LetterBlock[] => [
     ...opening.map((x) => ({ lib: x.id })),
     ...picked.slice(0, 1).map(storyBlock),
     // approved application-specific lines (library `custom:` with for_app = this folder)
     ...customs.map((x) => ({ lib: x.id })),
     ...picked.slice(1).map(storyBlock),
     ...adapt.map((x) => ({ lib: x.id })),
-    { lib: permitId ? [logisticsId, permitId] : logisticsId, slots: { city: jd.city, start_date: start } },
+    { text: logistics.text, logistics: true },
     { lib: sel.letter.closing },
   ];
   // Stay inside the word limit: drop the weakest supporting story first, then adaptability.
-  const words = (blocks: LibRef[]): number => blocks.map((b) => data.textOf(b, lang)).join(" ").split(/\s+/).filter(Boolean).length;
+  const words = (blocks: LetterBlock[]): number => blocks.map((b) => ("lib" in b ? data.textOf(b, lang) : b.text)).join(" ").split(/\s+/).filter(Boolean).length;
   const dropped: string[] = [];
   let blocks = assemble();
   while (words(blocks) > sel.letter.words.max) {
@@ -388,7 +384,7 @@ export function selectLetter(
     `- Adaptability: ${adapt[0] ? `\`${adapt[0].id}\` (a must-have is not shown on the CV)` : adaptSkipped ? "skipped for this application (config letter.adaptability.skip_for_apps)" : needsAdaptability ? "none approved (see config letter.adaptability)" : "not needed"}`,
     ...(noText.length ? [`- Left out, no ${lang === "de" ? "German" : "English"} text: ${[...new Set(noText)].map((id) => `\`${id}\``).join(", ")} (add a \`${lang}:\` text to use ${noText.length === 1 ? "it" : "them"})`] : []),
     ...(dropped.length ? [`- Dropped to stay under ${sel.letter.words.max} words: ${dropped.map((d) => `\`${d}\``).join(", ")}`] : []),
-    `- Logistics: \`${logisticsId}\` (location case ${loc}), start ${start} (the user's answer); permit ${permitId ? `\`${permitId}\`` : "none"}`,
+    `- Logistics: built from the profile and the posting (location case ${loc}), start ${start}${logistics.gaps.map((g) => `; gap: ${g}`).join("")}`,
     `- Closing: \`${sel.letter.closing}\`; salutation "${greeting}"${jd.contact?.name ? "" : " (no contact person given)"}`,
   ];
   return { letter, log };
@@ -404,7 +400,7 @@ export function availabilityLine(data: CvData, lang: Lang, jd: JobPosting | null
       ? `Start: ${formatDate(parseDate(jd.start_date), lang)}`
       : de ? "Start mit etwa zwei Wochen Vorlauf" : "Start with about two weeks' notice";
   const move = jd && locationCase(data, jd.city, jd.work_mode) === "relocate" ? (de ? `Umzug nach ${jd.city} möglich` : `open to relocating to ${jd.city}`) : null;
-  if (jd?.role_type === "full-time" || !L.weekly_hours) {
+  if (!L.weekly_hours) {
     return [jd?.role_type === "full-time" ? (de ? "Vollzeit" : "Full-time") : null, start, move].filter(Boolean).join(" · ");
   }
   const hours = de

@@ -40,6 +40,7 @@ export interface Profile {
 export interface Logistics {
   /** Where the user lives, for the fit check's location row ("Hof, Bavaria"). */
   current_location?: string;
+  relocation?: { willing?: boolean };
   earliest_start?: { notice_days: number; month_end_cutoff_day: number };
   /** Students: hours a week in the semester and in breaks. Leave out when not a student. */
   weekly_hours?: { semester: number; breaks: number };
