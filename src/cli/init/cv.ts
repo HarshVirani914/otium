@@ -48,7 +48,7 @@ export async function stepCv(w: Wizard): Promise<void> {
     ],
   });
   if (choice === "self") {
-    p.note(`Edit the files in ${shown(w, ctx.paths.dataDir)}: profile/, stories/, library/ and config/selection.yml.\nDelete stories/*.yml and library/bullets/*.yml of the example first. Then run \`otium init cv\` again: the files are read once, and from then on you change your profile and answers in the dashboard.`, "By hand");
+    p.note(`Edit the files in ${shown(w, ctx.paths.dataDir)}: profile/, stories/, library/ and config/selection.yml.\nDelete stories/*.yml, evidence/*.yml and library/bullets/*.yml of the example first. Then run \`otium init cv\` again: the files are read once, and from then on you change your profile and answers in the dashboard.`, "By hand");
     return;
   }
   if (choice === "later") {

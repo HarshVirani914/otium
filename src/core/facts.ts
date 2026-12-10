@@ -19,7 +19,7 @@ import { appendEvent } from "./events.ts";
 import { Refusal } from "./refusal.ts";
 import type { Change } from "./runs.ts";
 
-const PROFILE = "profile/personal_profile.yml";
+export const PROFILE = "profile/personal_profile.yml";
 const STORY = /^stories\/[A-Za-z0-9][A-Za-z0-9._-]*\.yml$/;
 /** Where the approved versions are laid out for what reads files; inside the user data directory. */
 const VIEW = ".approved";

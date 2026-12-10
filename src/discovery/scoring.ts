@@ -25,7 +25,13 @@ export interface ScoreBreakdown {
 
 export class ProfileSkillsError extends Error {}
 
-/** the user's skills: every entry of the profile's `skills` groups, with a short form ("AWS (S3, …)" -> "aws"). */
+/** The names a skill goes by, lowercased: as written and without its detail ("AWS (S3, …)" -> "aws"). */
+export function skillForms(entry: string): string[] {
+  const short = entry.replace(/\s*\(.*\)$/, "").replace(/\s+\d.*$/, "").trim().toLowerCase();
+  return short.length > 1 ? [entry.toLowerCase(), short] : [entry.toLowerCase()];
+}
+
+/** The user's skills: every form of every entry of the profile's `skills` groups; throws ProfileSkillsError without them. */
 export function loadSkills(profilePath: string): string[] {
   let doc: unknown;
   try {
@@ -42,9 +48,7 @@ export function loadSkills(profilePath: string): string[] {
     if (!Array.isArray(list)) continue;
     for (const entry of list) {
       if (typeof entry !== "string") continue;
-      skills.add(entry.toLowerCase());
-      const short = entry.replace(/\s*\(.*\)$/, "").replace(/\s+\d.*$/, "").trim().toLowerCase();
-      if (short.length > 1) skills.add(short);
+      for (const form of skillForms(entry)) skills.add(form);
     }
   }
   return [...skills];
