@@ -16,6 +16,8 @@
   <img alt="Node 26 or newer" src="https://img.shields.io/badge/node-%E2%89%A526-339933">
   <img alt="Platform: macOS" src="https://img.shields.io/badge/platform-macOS-lightgrey">
   <img alt="Status: pre-1.0" src="https://img.shields.io/badge/status-pre--1.0-orange">
+  <img alt="M8ven Score" src="https://m8ven.ai/badge/mcp/harshvirani914/otium">
+
 </p>
 
 <p align="center">
