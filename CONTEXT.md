@@ -210,6 +210,10 @@ the built CV and letter.
 Writing a job's application folder: fit check, selection, truth check, build, ATS check.
 _Avoid_: drafting (the job state is `drafting`; the activity is tailoring)
 
+**Plan**:
+What the writer decides before it writes a letter: what the company needs, the facts that answer
+each key requirement or the gap, the screener's doubts and one through-line. Kept with the letter.
+
 **Writer**, **Judge**:
 The two models of tailoring: the writer writes the CV and cover letter, the judge checks each
 claim in them against its facts. The judge can be off.

@@ -4,7 +4,7 @@ __pycache__/
 .env.*
 runs/
 vault/
-node_modules/
+node_modules
 
 # The user data directory (ADR 0001): profile, CVs, answers, applications. Never commit it.
 user/

@@ -7,7 +7,7 @@ import { z } from "zod";
 import { accountOutcome, fillPassword, getAccount, getVerification, useReserveAddress, VERIFICATION_WINDOW_MINUTES, type Outcome, type SiteDeps, type SiteJob } from "../../accounts/site.ts";
 import { AccountsError } from "../../accounts/vault.ts";
 import { ApplyingError } from "../../applying/runbook.ts";
-import type { Command } from "../command.ts";
+import type { Command, Hints } from "../command.ts";
 import { accountUses, recordAccountStep } from "../job-accounts.ts";
 import { Refusal } from "../refusal.ts";
 import type { Change } from "../runs.ts";
@@ -49,7 +49,7 @@ async function refusing<T>(work: () => Promise<T>): Promise<T> {
 
 export function accountCommands<U>(kit: Toolkit<U>, held: (change: Change, task: Task, user: U) => { accounts: Accounts; job: Omit<SiteJob, "handOver" | "jobId"> }): Command[] {
   const command = <I extends z.ZodRawShape, O extends z.ZodRawShape>(
-    definition: { name: string; title: string; description: string; input: I; output: O },
+    definition: Hints & { name: string; title: string; description: string; input: I; output: O },
     work: (deps: SiteDeps, job: () => SiteJob, input: z.output<z.ZodObject<I>>) => Promise<object>,
     record: (change: Change, task: Task, result: Record<string, unknown>) => object | void = () => undefined,
   ): Command =>
@@ -70,6 +70,9 @@ export function accountCommands<U>(kit: Toolkit<U>, held: (change: Change, task:
     command(
       {
         name: "get_account",
+        destructive: false,
+        idempotent: true,
+        openWorld: true,
         title: "Account for this site",
         description:
           "The candidate account for the site open in the browser, which must be the job's own site. email is the address to sign in or up with, never the user's own. exists false: sign up with it and fill_password. confirmed false: the site has not taken the password yet. After every sign-up or sign-in, say what the site answered with account_outcome. usedBy lists the user's other jobs that already used this site: when it is not empty and exists is true, sign in with the email returned and fill_password, and never sign up a second account. The password is never shown.",
@@ -93,6 +96,9 @@ export function accountCommands<U>(kit: Toolkit<U>, held: (change: Change, task:
     command(
       {
         name: "fill_password",
+        destructive: true,
+        idempotent: true,
+        openWorld: true,
         title: "Type the site's password",
         description:
           "Click into the password field first: this empties it and types the site's password from the vault, making the account's entry on first use (created true: sign up with the email returned). Call it again for a confirm-password field and every later sign-in; on a password-reset form pass new_password true for the new password and again for its confirmation. Refused unless a password field on the job's own site is focused.",
@@ -111,6 +117,9 @@ export function accountCommands<U>(kit: Toolkit<U>, held: (change: Change, task:
     command(
       {
         name: "account_outcome",
+        destructive: true,
+        idempotent: true,
+        openWorld: true,
         title: "What the site said to the password",
         description:
           "After every sign-up or sign-in, with the site's page still open: signed-up when it confirmed the new account or sent its verification mail, signed-in when you are in, rejected when it refused the email and password. Follow next.",
@@ -127,6 +136,9 @@ export function accountCommands<U>(kit: Toolkit<U>, held: (change: Change, task:
     command(
       {
         name: "use_reserve_address",
+        destructive: true,
+        idempotent: true,
+        openWorld: true,
         title: "Use the reserve address",
         description: "Only when the site refuses the account address: move the site's account to the reserve address with a new password, then sign up again with the email returned.",
         input: {},
@@ -137,6 +149,9 @@ export function accountCommands<U>(kit: Toolkit<U>, held: (change: Change, task:
     command(
       {
         name: "get_verification",
+        destructive: false,
+        idempotent: true,
+        openWorld: true,
         title: "Verification link or code",
         description: `The links to the job's own site and the codes in mail to the site's account address from its application system, received from since until now; nothing else of the mail. since is when you sent the form, at most ${VERIFICATION_WINDOW_MINUTES} minutes back. No mail yet: wait a minute and ask again, and report the task needs_you after about ten.`,
         input: { since: z.string().min(1).describe("ISO timestamp.") },

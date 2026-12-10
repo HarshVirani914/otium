@@ -140,6 +140,12 @@ export class PipelineHarness {
     return tools.map((t) => t.name).sort();
   }
 
+  /** Each tool with the annotations it declares, as a harness or a directory reads them. */
+  async toolAnnotations(): Promise<{ name: string; annotations: Record<string, unknown> }[]> {
+    const { tools } = await this.#mustClient().listTools();
+    return tools.map((t) => ({ name: t.name, annotations: { ...t.annotations } }));
+  }
+
   /** Each tool's description, as the agent reads it. */
   async toolDescriptions(): Promise<Record<string, string>> {
     const { tools } = await this.#mustClient().listTools();

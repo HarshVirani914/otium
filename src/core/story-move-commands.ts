@@ -32,6 +32,9 @@ export const STORY_MOVE_COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "propose_story",
+    // A new proposal replaces a waiting one.
+    destructive: true,
+    idempotent: true,
     title: "Propose a story",
     description:
       "Propose the structured story for one story card, for the user to approve; read the card with get_card_move first. Use the card's id. Split what the card says into single facts, give each number its value, meaning, basis (measured or estimate) and source (\"\" when the card does not say), keep words such as \"about\", \"co-developed\" or \"in testing\" as qualifiers, draft one facet for each angle the library sentences take, and copy every item of facts_i_must_not_claim into absences word for word. Write only what the card says. Refused when a number, qualifier or absence item of the card is missing.",
@@ -42,6 +45,8 @@ export const STORY_MOVE_COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "approve_story_proposal",
+    destructive: false,
+    idempotent: true,
     title: "Approve a proposed story",
     description: "Approve a proposed story as it is; it becomes the story's first version in the evidence store.",
     givenBy: "user",
@@ -51,6 +56,8 @@ export const STORY_MOVE_COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "reject_story_proposal",
+    destructive: true,
+    idempotent: true,
     title: "Reject a proposed story",
     description: "Turn a proposed story down; the story card stays as it is.",
     givenBy: "user",

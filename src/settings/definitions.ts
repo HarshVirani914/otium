@@ -108,6 +108,8 @@ const tailoringModel = (role: "writer" | "judge", label: string, what: string, c
   }),
 ];
 
+const tailoringMode: SettingDef = env("tailoring.mode", "AUTOPILOT_TAILORING_MODE", { type: "choice", options: ["rules", "writer"] }, "Tailoring", "Cover letter", "rules: built from your approved library. writer: the writer model writes it from your stories; until its letters are checked against them, each one waits for you in Needs you.", "rules", { restart: false });
+
 const capHelp = (what: string, site: string): string => `The most ${what} on ${site} in any 24 hours. Empty means no cap.`;
 const capLabels = { views: ["job pages", "Job pages"], searches: ["search pages", "Search pages"], applications: ["applications", "Applications"] } as const;
 
@@ -240,6 +242,7 @@ export const DEFINITIONS: readonly SettingDef[] = [
   env("model.models", "AUTOPILOT_MODEL_MODELS", { type: "terms" }, "Model", "Models", "Tried in this order.", []),
   env("model.vision_models", "AUTOPILOT_MODEL_VISION_MODELS", { type: "terms" }, "Model", "Vision models", "Models that read screenshots, tried in this order.", []),
 
+  tailoringMode,
   ...tailoringModel("writer", "Writer", "Writes each CV and cover letter.", "sonnet"),
   ...tailoringModel("judge", "Judge", "Checks each claim the writer made against its facts, so a small model is enough.", "haiku"),
 

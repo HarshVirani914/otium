@@ -16,6 +16,7 @@ export function coreMcpServer(core: Core): Server {
       name: c.name,
       title: c.title,
       description: c.description,
+      annotations: c.annotations,
       inputSchema: c.input as Tool["inputSchema"],
       outputSchema: c.output as Tool["outputSchema"],
     })),

@@ -1,4 +1,5 @@
-// The tailoring eval: writes letters for a fixed set of past postings with a writer command,
+// The tailoring eval: writes letters for a fixed set of past postings with a writer command or
+// with the tailoring writer step itself,
 // scores every system's letters with the checks and a judge, and compares the systems. It
 // measures letters only and never sends anything; the cases and results stay in the user data
 // directory. Commands: write, score, report. Settings: see docs/reference.md.
@@ -8,6 +9,8 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 
 import { dataPaths } from "../config/data-dir.ts";
+import { openCoreDatabase } from "../core/db.ts";
+import { evidenceOf, writeForPosting, type Evidence as Kept } from "../core/work/tailor.ts";
 import { evalDir, letterText, loadCases, loadEvidence, type Case, type Evidence } from "./cases.ts";
 import { check, type Checks } from "./checks.ts";
 import { DIMENSIONS, judgePrompt, parseVerdict, runJudge, type Verdict } from "./judge.ts";
@@ -24,7 +27,7 @@ type Result = {
 };
 
 const USAGE = `usage:
-  node src/eval/main.ts write  --system NAME --writer "COMMAND" [--case ID] [--force]
+  node src/eval/main.ts write  --system NAME (--writer "COMMAND" | --real) [--case ID] [--force]
   node src/eval/main.ts score  --system NAME [--judge "COMMAND"] [--no-judge] [--case ID] [--force]
   node src/eval/main.ts prompts --system NAME [--case ID]
   node src/eval/main.ts report [--system NAME ...]`;
@@ -34,6 +37,7 @@ const { positionals, values } = parseArgs({
   options: {
     system: { type: "string", multiple: true },
     writer: { type: "string" },
+    real: { type: "boolean", default: false },
     judge: { type: "string", default: "claude -p" },
     "no-judge": { type: "boolean", default: false },
     case: { type: "string", multiple: true },
@@ -53,27 +57,51 @@ function oneSystem(): string {
   return systems[0]!;
 }
 
-/** Writes letters/{system}.md for every case that has none, with the writer's plan beside it. */
-async function write(): Promise<void> {
-  const system = oneSystem();
-  if (!values.writer) throw new Error("give --writer, a command that reads the prompt on stdin");
+type Writer = (c: Case) => Promise<{ plan: string; letter: string }>;
+
+/** A writer command given the eval's own prompt, to try a model or a prompt before the step changes. */
+function prototype(command: string, system: string): Writer {
   const evidence = loadEvidence(dataDir);
   const template = readFileSync(new URL("./writer-prompt.md", import.meta.url), "utf8");
-  for (const c of loadCases(dataDir).filter(picked)) {
-    const out = join(c.dir, "letters", `${system}.md`);
-    if (existsSync(out) && !values.force) continue;
+  return async (c) => {
     const prompt = template.replace(/\{\{(\w+)\}\}/g, (whole, key: string) =>
       ({ evidence: evidence.text, must_not_claim: evidence.mustNotClaim.map((m) => `- ${m}`).join("\n") || "(none listed)", posting: c.posting })[key] ?? whole,
     );
+    const answer = await runJudge(command, { EVAL_CASE: c.id, EVAL_SYSTEM: system }, prompt, timeoutMs);
+    const split = answer.search(/^\s*LETTER:\s*$/m);
+    if (split < 0) throw new Error(`the writer's answer has no LETTER: section: ${answer.slice(0, 200)}`);
+    return { plan: answer.slice(0, split).replace(/^\s*PLAN:\s*/m, "").trim(), letter: answer.slice(split).replace(/^\s*LETTER:\s*/m, "").trim() };
+  };
+}
+
+/** The tailoring writer step: the writer setting's model, its prompt and the evidence store. */
+function realStep(): Writer {
+  const db = openCoreDatabase(dataDir);
+  let evidence: Kept;
+  try {
+    evidence = evidenceOf(db);
+  } finally {
+    db.close();
+  }
+  if (evidence.stories.length === 0) throw new Error("no story is kept in the evidence store; import or write your stories first");
+  return (c) => writeForPosting({ dataDir, env: process.env }, evidence, c.posting);
+}
+
+/** Writes letters/{system}.md for every case that has none, with the writer's plan beside it. */
+async function write(): Promise<void> {
+  const system = oneSystem();
+  if (!values.writer === !values.real) throw new Error("give --writer, a command that reads the prompt on stdin, or --real for the tailoring writer step");
+  const writer = values.real ? realStep() : prototype(values.writer!, system);
+  for (const c of loadCases(dataDir).filter(picked)) {
+    const out = join(c.dir, "letters", `${system}.md`);
+    if (existsSync(out) && !values.force) continue;
     const started = Date.now();
     try {
-      const answer = await runJudge(values.writer, { EVAL_CASE: c.id, EVAL_SYSTEM: system }, prompt, timeoutMs);
-      const split = answer.search(/^\s*LETTER:\s*$/m);
-      if (split < 0) throw new Error(`the writer's answer has no LETTER: section: ${answer.slice(0, 200)}`);
+      const { plan, letter } = await writer(c);
       mkdirSync(join(c.dir, "letters"), { recursive: true });
       mkdirSync(join(c.dir, "plans"), { recursive: true });
-      writeFileSync(join(c.dir, "plans", `${system}.md`), answer.slice(0, split).replace(/^\s*PLAN:\s*/m, "").trim() + "\n");
-      writeFileSync(out, answer.slice(split).replace(/^\s*LETTER:\s*/m, "").trim() + "\n");
+      writeFileSync(join(c.dir, "plans", `${system}.md`), plan + "\n");
+      writeFileSync(out, letter + "\n");
       console.log(`${c.id}: written in ${Math.round((Date.now() - started) / 1000)} s`);
     } catch (error) {
       console.error(`${c.id}: ${(error as Error).message}`);

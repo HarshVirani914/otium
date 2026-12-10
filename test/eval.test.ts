@@ -8,6 +8,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
+import { openCoreDatabase, transaction } from "../src/core/db.ts";
+import { importStories } from "../src/core/evidence.ts";
+import { importFacts } from "../src/core/facts.ts";
+import { fakeWriter, PLAN } from "./fake-writer.ts";
+
 const MAIN = new URL("../src/eval/main.ts", import.meta.url).pathname;
 const FAKE = `${process.execPath} ${new URL("./fake-eval-model.ts", import.meta.url).pathname}`;
 const EXAMPLE = new URL("../examples/user-data", import.meta.url).pathname;
@@ -24,7 +29,11 @@ function dataDir(t: TestContext): string {
 }
 
 function evalCli(dir: string, ...args: string[]): { code: number | null; out: string; err: string } {
-  const r = spawnSync(process.execPath, [MAIN, ...args], { env: { ...process.env, AUTOPILOT_DATA: dir }, encoding: "utf8", timeout: 60_000 });
+  return evalWith({}, dir, ...args);
+}
+
+function evalWith(env: Record<string, string>, dir: string, ...args: string[]): { code: number | null; out: string; err: string } {
+  const r = spawnSync(process.execPath, [MAIN, ...args], { env: { ...process.env, AUTOPILOT_DATA: dir, ...env }, encoding: "utf8", timeout: 60_000 });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 
@@ -70,4 +79,27 @@ test("a judge answer that does not fit the rubric fails that case and keeps no r
   const scored = evalCli(dir, "score", "--system", "x", "--judge", "echo {}");
   assert.equal(scored.code, 1);
   assert.match(scored.err, /examplecorp: the judge's answer does not fit the rubric/);
+});
+
+test("--real writes with the tailoring step itself: the writer setting's model, given the evidence store", (t) => {
+  const dir = dataDir(t);
+  const writer = fakeWriter(dir);
+  const env = { AUTOPILOT_CLAUDE_COMMAND: writer.command };
+  const db = openCoreDatabase(dir);
+  try {
+    const change = { db, who: "cli" as const, reason: "the example user", at: new Date().toISOString() };
+    transaction(db, () => importFacts(change, dir, {}));
+    const empty = evalWith(env, dir, "write", "--system", "real", "--real");
+    assert.equal(empty.code, 2);
+    assert.match(empty.err, /no story is kept/);
+    transaction(db, () => importStories(change, dir, undefined));
+  } finally {
+    db.close();
+  }
+  const written = evalWith(env, dir, "write", "--system", "real", "--real");
+  assert.equal(written.code, 0, written.err);
+  const c = join(dir, "eval", "cases", "examplecorp");
+  assert.match(readFileSync(join(c, "letters", "real.md"), "utf8"), /^Dear Hiring Team,[\s\S]*Kind regards\n$/);
+  assert.equal(readFileSync(join(c, "plans", "real.md"), "utf8"), `${PLAN}\n`);
+  assert.match(writer.prompt() ?? "", /delivery-note-tool[\s\S]*ExampleCorp/);
 });

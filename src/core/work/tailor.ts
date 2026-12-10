@@ -2,13 +2,15 @@
 // application folder, and when it is tailored. Owns the application table, and is the core's
 // only way into the tailoring modules, which do the CV and letter work.
 
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { YAMLParseError } from "yaml";
 import { z } from "zod";
 
+import { macSystem } from "../../cli/system.ts";
 import type { DataPaths } from "../../config/data-dir.ts";
+import { withoutApplicationDetails } from "../../cv/check-truth.ts";
 import { activeDealbreakers, DEALBREAKER_WORDS, DEALBREAKERS, type Dealbreaker } from "../../discovery/filters.ts";
 import { loadLogistics, type Logistics } from "../../discovery/logistics.ts";
 import { loadSkills, ProfileSkillsError } from "../../discovery/scoring.ts";
@@ -18,13 +20,16 @@ import { folderName, frontMatterFor, JD_ENUMS, writeJobPosting, type ParsedPosti
 import { CV_COMMANDS, CV_SCRIPT, runChain, runCv, unfinished, type ChainResult, type CvCommand, type CvResult, type CvRunner } from "../../tailoring/cv.ts";
 import { FIT_STATUSES, FitError, recordFit, VERDICTS, type FitRecord, type Judgement, type Verdict } from "../../tailoring/fit.ts";
 import { intakeFor, type Intake } from "../../tailoring/intake.ts";
-import { readLetter, writeLetter, type Paragraph } from "../../tailoring/letter.ts";
+import { dropLetter, hasLetter, putWrittenLetter, readLetter, writeLetter, type Paragraph } from "../../tailoring/letter.ts";
 import { appendItem, classify, ITEM_KINDS, loadLibrary, ProvisionalError, validate, type Classification, type ProposedItem } from "../../tailoring/provisional.ts";
+import { writeFromEvidence, type Given, type Written } from "../../tailoring/writer.ts";
 import { errorMessage } from "../../util/error.ts";
 import type { Places } from "../command.ts";
 import { folderOfPosting } from "../application-folders.ts";
-import { userPaths } from "../facts.ts";
+import { listStories, storyOf } from "../evidence.ts";
+import { factOf, PROFILE, userPaths } from "../facts.ts";
 import { keepFiles } from "../ledger.ts";
+import { callModel, modelChoice, type ModelChoice } from "../model-call.ts";
 import { environmentOf } from "../preflight/preflight.ts";
 import { Refusal } from "../refusal.ts";
 import { findRun, type Change } from "../runs.ts";
@@ -34,6 +39,8 @@ import type { AgentStage } from "./stage.ts";
 
 /** A build starts a browser, so one CV command may take this long. */
 const CV_TIMEOUT_MS = 300_000;
+/** With the four CV commands of a build, still inside a task's lease. */
+const WRITER_TIMEOUT_MS = 300_000;
 
 export interface Applying {
   /** Where a job's staged uploads are made. */
@@ -42,6 +49,8 @@ export interface Applying {
   logistics: Logistics;
   search: SearchConfig;
   runner: CvRunner;
+  /** The model that writes the cover letter; null in rules mode, where select's letter stands. */
+  writer: { model: ModelChoice; ask(prompt: string): Promise<string> } | null;
 }
 
 /** The user data a tailoring command reads, as a run sees it; refused when the profile cannot be read. */
@@ -51,9 +60,21 @@ export function applyingPlaces(places: Places): Applying {
     const env = environmentOf(places, settings);
     const { cvDir, ...paths } = userPaths(places.dataDir, env);
     const runner: CvRunner = { dataDir: cvDir, node: process.execPath, cvScript: env["AUTOPILOT_CV_SCRIPT"] || CV_SCRIPT, timeoutMs: CV_TIMEOUT_MS };
-    return { paths, logistics: loadLogistics(paths.profilePath), search: loadSearch(settings), runner, stagingDir: env["AUTOPILOT_STAGING"] || "runs/staging" };
+    const writer = env["AUTOPILOT_TAILORING_MODE"] === "writer" ? { model: modelChoice(settings, "writer"), ask: (prompt: string) => askWriter(places, prompt) } : null;
+    return { paths, logistics: loadLogistics(paths.profilePath), search: loadSearch(settings), runner, writer, stagingDir: env["AUTOPILOT_STAGING"] || "runs/staging" };
   } catch (error) {
     throw new Refusal(errorMessage(error));
+  } finally {
+    settings.close();
+  }
+}
+
+type WriterPlaces = Pick<Places, "dataDir" | "env">;
+
+async function askWriter(places: WriterPlaces, prompt: string): Promise<string> {
+  const settings = Settings.open(places.dataDir);
+  try {
+    return await callModel("writer", prompt, { settings, env: environmentOf(places as Places, settings), system: macSystem(), timeoutMs: WRITER_TIMEOUT_MS });
   } finally {
     settings.close();
   }
@@ -101,7 +122,14 @@ export interface Application {
   /** The CV command runs, oldest first. */
   commands: { command: CvCommand; exitCode: number; truth?: CvResult["truth"] }[];
   proposals: ({ id: string; kind: string } & Classification)[];
+  /** How the cover letter select last made came to be; null in rules mode and without a letter. */
+  written: Letter | null;
 }
+
+/** A letter the writer wrote, with everything it was given by version, or why writer mode kept the rules letter. */
+export type Letter =
+  | ({ by: "writer"; model: ModelChoice; profileVersion: number } & Pick<Written, "plan" | "letter" | "stories">)
+  | { by: "rules"; reason: string };
 
 /** What tailoring recorded for a job; one record per job, whichever runs worked on it. Null before the first claim. */
 export function applicationFor(db: DatabaseSync, jobId: string): Application | null {
@@ -122,10 +150,11 @@ function applicationFrom(row: Record<string, string | null>): Application {
     fit: parsed(row["fit"]),
     commands: parsed(row["commands"]) ?? [],
     proposals: parsed(row["proposals"]) ?? [],
+    written: parsed(row["written"]),
   };
 }
 
-function keep(c: Change, task: Task, column: "front_matter" | "intake" | "fit" | "commands" | "proposals", value: unknown): void {
+function keep(c: Change, task: Task, column: "front_matter" | "intake" | "fit" | "commands" | "proposals" | "written", value: unknown): void {
   c.db.prepare(`UPDATE core_applications SET ${column} = ? WHERE job = ?`).run(JSON.stringify(value), numbers(task)[1]);
 }
 
@@ -159,6 +188,63 @@ function folderForCv(c: Change, task: Task): string {
 }
 
 const runIn = (applying: Applying, folder: string, command: CvCommand): Promise<CvResult> => runCv(applying.runner, command, folder);
+
+/** What the writer is given from the database, read before the slow work. */
+export interface Evidence {
+  profileVersion: number;
+  profile: string;
+  stories: Given["stories"];
+}
+
+export function evidenceOf(db: DatabaseSync): Evidence {
+  const profile = factOf(db, PROFILE);
+  return {
+    profileVersion: profile.version,
+    profile: withoutApplicationDetails(profile.content),
+    stories: listStories(db).map(({ id }) => {
+      const { story, version } = storyOf(db, id);
+      return { story, version };
+    }),
+  };
+}
+
+/** The writer step on a posting outside any task, as the eval runs it: the writer setting's model, whatever the tailoring mode. Throws with why not. */
+export async function writeForPosting(places: WriterPlaces, evidence: Evidence, posting: string): Promise<Written> {
+  if (evidence.stories.length === 0) throw new Error("no story is kept in the evidence store, so the writer has nothing to write from");
+  return writeFromEvidence({ profile: evidence.profile, stories: evidence.stories, posting }, (prompt) => askWriter(places, prompt));
+}
+
+/** A CV command's result and, when it made the letter anew, how; `written` is absent when the letter was not touched. */
+interface Step {
+  result: CvResult;
+  written?: Letter | null;
+}
+
+/** Runs one CV command; in writer mode a passing select is followed by the writer, whose failure fails the select. */
+async function runStep(applying: Applying, folder: string, command: CvCommand, evidence: Evidence | null): Promise<Step> {
+  const result = await runIn(applying, folder, command);
+  if (command !== "select" || !result.ok) return { result };
+  const { writer } = applying;
+  const { dataDir } = applying.paths;
+  if (!writer || !evidence || !hasLetter(dataDir, folder)) return { result, written: null };
+  if (evidence.stories.length === 0) {
+    const reason = "no story is kept in the evidence store, so the writer has nothing to write from";
+    return { result: { ...result, stdout: `${result.stdout}· rules letter: ${reason}\n` }, written: { by: "rules", reason } };
+  }
+  try {
+    const posting = readFileSync(join(dataDir, "applications", folder, "job_posting.md"), "utf8");
+    const written = await writeFromEvidence({ profile: evidence.profile, stories: evidence.stories, posting }, writer.ask);
+    putWrittenLetter(dataDir, folder, written);
+    const { plan, letter, stories } = written;
+    return {
+      result: { ...result, stdout: `${result.stdout}✓ cover letter written from ${stories.length} stories\n` },
+      written: { by: "writer", model: writer.model, profileVersion: evidence.profileVersion, plan, letter, stories },
+    };
+  } catch (error) {
+    dropLetter(dataDir, folder);
+    return { result: { ...result, ok: false, exitCode: 1, stderr: `✗ The writer could not write the cover letter: ${errorMessage(error)}` }, written: null };
+  }
+}
 
 const addCvRuns = (c: Change, task: Task, runs: { command: CvCommand; exitCode: number }[], truth: CvResult["truth"]): void => recordCvRuns(c.db, task.jobId, runs, truth);
 
@@ -228,10 +314,10 @@ function handOut(c: Change, task: Task, applying: Applying): z.infer<typeof hand
 
 /** What tailoring produced; refused until the posting, the fit and every CV command are there. */
 function finish(c: Change, task: Task): { produced: Record<string, unknown> } {
-  const { folder, frontMatter, fit, commands, proposals } = applicationOf(c, task);
+  const { folder, frontMatter, fit, commands, proposals, written } = applicationOf(c, task);
   const problems = [...(frontMatter ? [] : ["the job posting is not recorded"]), ...(fit ? [] : ["the fit rows and verdict are not recorded"]), ...(fit?.dealbreaker ? [] : unfinished(commands))];
   if (problems.length > 0 || !fit) throw new Refusal(`Job ${task.jobId} is not tailored yet: ${problems.join("; ")}.`);
-  return { produced: { folder: join("applications", folder), verdict: fit.verdict, reason: fit.reason, missing: fit.missing, dealbreaker: fit.dealbreaker ?? null, proposals } };
+  return { produced: { folder: join("applications", folder), verdict: fit.verdict, reason: fit.reason, missing: fit.missing, dealbreaker: fit.dealbreaker ?? null, proposals, ...(written ? { written } : {}) } };
 }
 
 const contactShape = z
@@ -354,6 +440,8 @@ export const tailor: AgentStage<Applying> = {
   kit.quick(
     {
       name: "record_job_posting",
+      destructive: false,
+      idempotent: true,
       title: "Record job posting",
       description:
         "Write the job's job_posting.md (the rules are the apply skill's job-posting reference): the front matter read from the posting, then the posting text verbatim. company, role and url default to the posting's. The intake answers are set by the pipeline. Writing it again replaces the file.",
@@ -365,6 +453,8 @@ export const tailor: AgentStage<Applying> = {
   kit.slow(
     {
       name: "run_cv",
+      destructive: false,
+      idempotent: true,
       title: "Run a cv command",
       description:
         "Run one CV command (fit, select, check-truth, build or ats-check) on the task's application folder. Returns the exit code, what it printed, the folder's files and for check-truth its report. A non-zero exit is a result: fix the cause and run it again. Needs record_job_posting first.",
@@ -372,14 +462,20 @@ export const tailor: AgentStage<Applying> = {
       output: cvOutput,
     },
     {
-      start: (change, task, applying, input) => ({ applying, folder: folderForCv(change, task), command: input.command }),
-      work: ({ applying, folder, command }) => runIn(applying, folder, command),
-      record: (change, task, result: CvResult) => addCvRuns(change, task, [result], result.truth),
+      start: (change, task, applying, input) => ({ applying, folder: folderForCv(change, task), command: input.command, evidence: applying.writer ? evidenceOf(change.db) : null }),
+      work: ({ applying, folder, command, evidence }) => runStep(applying, folder, command, evidence),
+      record: (change, task, { result, written }: Step) => {
+        addCvRuns(change, task, [result], result.truth);
+        if (written !== undefined) keep(change, task, "written", written);
+        return result;
+      },
     },
   ),
   kit.quick(
     {
       name: "record_fit",
+      destructive: false,
+      idempotent: true,
       title: "Record fit rows",
       description:
         'Complete fit.md after run_cv fit passed (the rules are the apply skill\'s fit verdict): decide every must-have row marked "needs judgement" as have, partially or missing, citing the story card field as evidence, and give the verdict with a one-line reason.',
@@ -406,6 +502,8 @@ export const tailor: AgentStage<Applying> = {
   kit.slow(
     {
       name: "build_application",
+      destructive: false,
+      idempotent: true,
       title: "Build the application",
       description:
         "After record_fit: run select, check-truth, build and ats-check on the task's folder in that order, stopping at the first that fails. A failure is a result: fix the cause and call it again.",
@@ -413,15 +511,29 @@ export const tailor: AgentStage<Applying> = {
       output: chainOutput,
     },
     {
-      start: (change, task, applying) => ({ applying, folder: folderForCv(change, task) }),
-      // The lease renewed at the start outlasts the whole chain, each command stopped at its timeout.
-      work: ({ applying, folder }) => runChain((command) => runIn(applying, folder, command)),
-      record: (change, task, result: ChainResult) => addCvRuns(change, task, result.steps, result.truth),
+      start: (change, task, applying) => ({ applying, folder: folderForCv(change, task), evidence: applying.writer ? evidenceOf(change.db) : null }),
+      // The lease renewed at the start outlasts the whole chain, each command and the writer stopped at its timeout.
+      work: async ({ applying, folder, evidence }) => {
+        let written: Step["written"];
+        const chain = await runChain(async (command) => {
+          const step = await runStep(applying, folder, command, evidence);
+          if (step.written !== undefined) written = step.written;
+          return step.result;
+        });
+        return { chain, written };
+      },
+      record: (change, task, { chain, written }: { chain: ChainResult; written: Step["written"] }) => {
+        addCvRuns(change, task, chain.steps, chain.truth);
+        if (written !== undefined) keep(change, task, "written", written);
+        return chain;
+      },
     },
   ),
   kit.quick(
     {
       name: "propose_provisional",
+      destructive: false,
+      idempotent: true,
       title: "Propose a provisional item",
       description:
         "Add a new library sentence for this one application to library/provisional.yml, when the approved library has nothing that says what the posting asks and a story card or the profile backs every fact, number and skill in it (list each in sources). A critical item holds the job for the user. Run select again afterwards.",

@@ -1,13 +1,15 @@
 // The paragraphs of an application's cover letter, as the user reads and edits them. Owns
-// reading and rewriting the body blocks of cover-letter.content.yml; whether the result is
+// reading and rewriting the body blocks of cover-letter.content.yml, and putting a written
+// letter in place of the selected one; whether the result is
 // backed by the facts is the truth check's, and rendering it is the build's.
 
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import { CvData } from "../cv/data.ts";
 import type { TextRef } from "../cv/types.ts";
 import { dumpYaml, loadYaml } from "../cv/yaml.ts";
+import type { Written } from "./writer.ts";
 
 export interface Paragraph {
   index: number;
@@ -61,3 +63,22 @@ export function writeLetter(dataDir: string, folder: string, changes: { index: n
   content.body.blocks = blocks;
   writeFileSync(fileOf(dataDir, folder), dumpYaml(content));
 }
+
+/** Whether select made a cover letter for this application. */
+export const hasLetter = (dataDir: string, folder: string): boolean => existsSync(fileOf(dataDir, folder));
+
+/** Replaces the selected letter's text with a written one, keeping its header, and puts the plan beside it; throws without a letter. */
+export function putWrittenLetter(dataDir: string, folder: string, written: Written): void {
+  const content = contentOf(dataDir, folder) as (Content & { recipient?: object; closing?: string; meta: { written?: boolean } }) | null;
+  if (!content) throw new Error("this application has no cover letter");
+  // The truth check reads this: written text is not made of library items.
+  content.meta.written = true;
+  content.recipient = { ...content.recipient, salutation_line: written.salutation };
+  content.closing = written.closing;
+  content.body.blocks = written.paragraphs.map((text) => ({ text }));
+  writeFileSync(fileOf(dataDir, folder), dumpYaml(content));
+  writeFileSync(join(dataDir, "applications", folder, "plan.md"), `# Plan\n\n${written.plan}\n`);
+}
+
+/** Takes the letter out, so that a build never sends one nothing was written for. */
+export const dropLetter = (dataDir: string, folder: string): void => rmSync(fileOf(dataDir, folder), { force: true });

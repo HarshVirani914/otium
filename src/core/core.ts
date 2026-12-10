@@ -36,6 +36,8 @@ export interface Described {
   title: string;
   description: string;
   changes: boolean;
+  /** The four hints of the MCP tool annotations, under the protocol's names. */
+  annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean };
   input: Record<string, unknown>;
   output: Record<string, unknown>;
 }
@@ -114,6 +116,7 @@ export function openCore(dataDir: string, now: () => Date = () => new Date(), op
         title: c.title,
         description: c.description,
         changes: c.changes,
+        annotations: { readOnlyHint: !c.changes, destructiveHint: c.destructive, idempotentHint: c.idempotent, openWorldHint: c.openWorld ?? false },
         input: schema(c.input, "input"),
         output: schema(c.output, "output"),
       })),

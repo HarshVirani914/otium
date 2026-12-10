@@ -21,7 +21,7 @@ import { ANSWER_COMMANDS } from "./answer-commands.ts";
 import { JOB_ACCOUNT_COMMANDS } from "./job-accounts.ts";
 import { JOB_DOCUMENT_COMMANDS } from "./job-documents.ts";
 import { PROVISIONAL_COMMANDS } from "./provisional-commands.ts";
-import { changing, reading, working, type Command, type Places } from "./command.ts";
+import { changing, reading, working, type Command, type Hints, type Places } from "./command.ts";
 import { agentBusy, agentSettings } from "./agent-wake.ts";
 import { appendEvent, eventShape, eventsOf } from "./events.ts";
 import { EVIDENCE_COMMANDS } from "./evidence-commands.ts";
@@ -68,11 +68,12 @@ const jobId = z.string().describe("The job, for example job-3.");
 const oneJob = z.strictObject({ job_id: jobId, reason });
 
 /** A command that moves one job and answers with its record. */
-function onJob(name: string, title: string, description: string, act: (change: Change, id: string) => void): Command {
+function onJob(name: string, title: string, description: string, hints: Hints, act: (change: Change, id: string) => void): Command {
   return changing({
     name,
     title,
     description,
+    ...hints,
     givenBy: "both",
     input: oneJob,
     output: recordShape,
@@ -117,6 +118,9 @@ export const COMMANDS: readonly Command[] = [
   ...JOB_ACCOUNT_COMMANDS,
   changing({
     name: "start_run",
+    destructive: false,
+    idempotent: true,
+    openWorld: true,
     title: "Start run",
     description:
       "Start a new run, which carries over the jobs earlier runs left unfinished and then sources, scores and selects what fills the batch; get_status shows how far it is. With dry_run true nothing is ever submitted. Refused while a run is running or stopped, and when a required preflight check fails. Portals that are not logged in are left out of the run.",
@@ -143,6 +147,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "stop_run",
+    destructive: false,
+    idempotent: true,
     title: "Stop run",
     description: "Stop the running run. It can then be resumed or closed.",
     givenBy: "both",
@@ -152,6 +158,9 @@ export const COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "resume_run",
+    destructive: false,
+    idempotent: true,
+    openWorld: true,
     title: "Resume run",
     description: "Resume a stopped run; sourcing goes on with the sources not read yet, and one that failed is tried again. A closed run is never resumed.",
     givenBy: "both",
@@ -166,6 +175,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "close_run",
+    destructive: true,
+    idempotent: true,
     title: "Close run",
     description: "Close a stopped run for good, so that it can never be resumed.",
     givenBy: "both",
@@ -213,6 +224,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "set_source",
+    destructive: false,
+    idempotent: true,
     title: "Switch a source",
     description: "Switch a source on or off. A source that is off is not read; switching on also ends a pause and forgets the failures.",
     givenBy: "user",
@@ -228,6 +241,9 @@ export const COMMANDS: readonly Command[] = [
   }),
   working({
     name: "preview_board",
+    destructive: false,
+    idempotent: true,
+    openWorld: true,
     title: "Preview a company board",
     description: "Recognise the application system behind a career page or board address and read the board once. Nothing is saved.",
     givenBy: "user",
@@ -239,6 +255,9 @@ export const COMMANDS: readonly Command[] = [
   }),
   working({
     name: "add_board",
+    destructive: false,
+    idempotent: true,
+    openWorld: true,
     title: "Add a company board",
     description: "List a company board, given by its address or its career page, so that runs read it. A board already listed is refused.",
     givenBy: "user",
@@ -258,6 +277,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   working({
     name: "remove_board",
+    destructive: true,
+    idempotent: true,
     title: "Remove a company board",
     description: "Take a company board out of the settings. A board only the collected set has cannot be removed; switch it off instead.",
     givenBy: "user",
@@ -282,6 +303,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   working({
     name: "add_search",
+    destructive: false,
+    idempotent: true,
     title: "Save a search",
     description: "Save a search on a job portal, which runs then read. The same search is not saved twice.",
     givenBy: "user",
@@ -296,6 +319,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   working({
     name: "set_search",
+    destructive: false,
+    idempotent: true,
     title: "Switch a saved search",
     description: "Switch a saved search on or off.",
     givenBy: "user",
@@ -310,6 +335,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   working({
     name: "remove_search",
+    destructive: true,
+    idempotent: true,
     title: "Remove a saved search",
     description: "Remove a saved search.",
     givenBy: "user",
@@ -324,6 +351,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   working({
     name: "set_shares",
+    destructive: false,
+    idempotent: true,
     title: "Set shares and budgets",
     description: "Set the share of the batch each kind of source fills first and the most fresh postings a run takes from it, or take a country's shares.",
     givenBy: "user",
@@ -359,6 +388,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "import_ledger",
+    destructive: false,
+    idempotent: true,
     title: "Import into the ledger",
     description:
       "Take the history of earlier runs into the ledger, one entry per role. Safe to repeat. Reports the rows read and stored per store, and marks a store as replaced only when every row is stored.",
@@ -400,6 +431,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "update_application",
+    destructive: false,
+    idempotent: true,
     title: "Update an application",
     description: "Set what happened to an application after applying, and keep contacts, notes, a follow-up date and a deadline on it. Only what you give changes. Refused for a role that was never applied to.",
     givenBy: "both",
@@ -419,6 +452,9 @@ export const COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "read_replies",
+    destructive: false,
+    idempotent: true,
+    openWorld: true,
     title: "Read the replies",
     description: "Ask the Otium service to read the mailbox for employer replies now; it also does so by itself. list_replies shows what came of it.",
     givenBy: "both",
@@ -440,6 +476,9 @@ export const COMMANDS: readonly Command[] = [
   }),
   working({
     name: "get_reply",
+    destructive: false,
+    idempotent: true,
+    openWorld: true,
     title: "Read a reply's mail",
     description: "The subject and text of one reply, read from the mailbox now (the core keeps no mail text), so a reply that could not be placed can be read and placed with settle_reply. The text is cut at 6000 characters.",
     givenBy: "both",
@@ -451,6 +490,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "settle_reply",
+    destructive: false,
+    idempotent: true,
     title: "Place a reply",
     description: "Say which application a reply that could not be placed answers, which moves its status as the mail reads; without job_id it answers none. get_reply shows the mail.",
     givenBy: "both",
@@ -460,6 +501,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "add_application",
+    destructive: false,
+    idempotent: true,
     title: "Add an application",
     description: "Add an application the user made themselves, so that no run works on the role. Refused when the ledger already has it.",
     givenBy: "both",
@@ -499,6 +542,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   working({
     name: "edit_letter",
+    destructive: true,
+    idempotent: false,
     title: "Edit a cover letter",
     description: "Rewrite paragraphs of the letter of a job that waits for your approval. The documents are rebuilt and checked against your facts; a wording that adds to them is refused and nothing changes. An empty text takes the paragraph out.",
     givenBy: "user",
@@ -516,12 +561,14 @@ export const COMMANDS: readonly Command[] = [
       return jobRecord(change.db, input.job_id);
     },
   }),
-  onJob("approve_job", "Approve a job", "Say yes to a job that waits for your approval: held by the gate, or about to be submitted. It goes on from the stage where it stopped.", approveJob),
-  onJob("skip_job", "Skip a job", "Pass on a job. It is not worked on again.", skipJob),
-  onJob("retry_job", "Retry a job", "Send a retrying job on from the stage where it stopped.", retryJob),
-  onJob("hand_back_job", "Hand a job back", "Resume a job that was waiting for the user, once they have done their part: it goes on from the stage where it stopped. The reason is the note. To give a job to the user, an agent reports its task needs_you; it does not call this.", handBackJob),
+  onJob("approve_job", "Approve a job", "Say yes to a job that waits for your approval: held by the gate, or about to be submitted. It goes on from the stage where it stopped.", { destructive: false, idempotent: true }, approveJob),
+  onJob("skip_job", "Skip a job", "Pass on a job. It is not worked on again.", { destructive: true, idempotent: true }, skipJob),
+  onJob("retry_job", "Retry a job", "Send a retrying job on from the stage where it stopped.", { destructive: false, idempotent: true }, retryJob),
+  onJob("hand_back_job", "Hand a job back", "Resume a job that was waiting for the user, once they have done their part: it goes on from the stage where it stopped. The reason is the note. To give a job to the user, an agent reports its task needs_you; it does not call this.", { destructive: false, idempotent: true }, handBackJob),
   changing({
     name: "drop_job",
+    destructive: true,
+    idempotent: true,
     title: "Drop a job",
     description:
       "End a job for a reason, which is required. With cause posting_closed the job is closed; with already_applied the ledger has the role as Applied.",
@@ -535,6 +582,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "import_facts",
+    destructive: false,
+    idempotent: true,
     title: "Import profile and stories",
     description: "Seed an empty database with the profile and every story card of the user data directory, as approved versions. Refused once any is kept; no file is changed and none is read again.",
     givenBy: "user",
@@ -563,6 +612,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "save_fact",
+    destructive: false,
+    idempotent: true,
     title: "Save a fact",
     description: "Approve a new text for the profile or a story card as its next version. The user's file is not written.",
     givenBy: "user",
@@ -575,6 +626,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "restore_fact",
+    destructive: false,
+    idempotent: false,
     title: "Restore a fact",
     description: "Approve an earlier version of the profile or a story card again, as a new version.",
     givenBy: "user",
@@ -587,6 +640,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "export_facts",
+    destructive: false,
+    idempotent: true,
     title: "Export profile and stories",
     description: "Write the approved versions into a folder, by default over the files in the user data directory. A file that is replaced is kept beside it.",
     givenBy: "user",
@@ -597,6 +652,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   working({
     name: "import_documents",
+    destructive: false,
+    idempotent: true,
     title: "Import documents",
     description: "Seed an empty database from a folder of PDFs, and the documents.json an export wrote beside them. Refused once documents are kept; nothing in the folder is read again afterwards.",
     givenBy: "user",
@@ -620,6 +677,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   working({
     name: "upload_document",
+    destructive: false,
+    idempotent: false,
     title: "Upload a document",
     description: "Keep a PDF of at most 10 MB as the next version of a document: its content as base64, or the path of a file on this computer.",
     givenBy: "user",
@@ -640,6 +699,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "restore_document",
+    destructive: false,
+    idempotent: true,
     title: "Restore a document",
     description: "Take an earlier version of a document into use again, as a new version.",
     givenBy: "user",
@@ -649,6 +710,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "set_document",
+    destructive: false,
+    idempotent: true,
     title: "Set a document",
     description: "Change how one of the user's PDFs is sent: the name the employer sees, the language of the applications that get it, the role types that get it. Only what is given changes.",
     givenBy: "user",
@@ -666,6 +729,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "set_built_names",
+    destructive: false,
+    idempotent: true,
     title: "Set the names of the built documents",
     description: "Change the name the employer sees the built CV, the built cover letter and the merged PDF as; a name per language as {en, de} is allowed.",
     givenBy: "user",
@@ -678,6 +743,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "set_document_order",
+    destructive: false,
+    idempotent: true,
     title: "Set the order of the merged PDF",
     description: "Order the documents the merged PDF holds: cv, letter and every file name, each once.",
     givenBy: "user",
@@ -690,6 +757,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "remove_document",
+    destructive: true,
+    idempotent: true,
     title: "Remove a document",
     description: "Stop sending a PDF with applications. Its versions stay in the history; uploading it again lists it again.",
     givenBy: "user",
@@ -702,6 +771,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "export_documents",
+    destructive: false,
+    idempotent: true,
     title: "Export documents",
     description: "Write the kept PDFs and their documents.json into a folder, a backup to seed another database from. A file that is replaced is kept beside it.",
     givenBy: "user",
@@ -724,6 +795,9 @@ export const COMMANDS: readonly Command[] = [
   }),
   working({
     name: "show_tab",
+    destructive: false,
+    idempotent: true,
+    openWorld: true,
     title: "Show the job's page in the agent's browser",
     description: "Bring the tab left for the user on a job to the front of the agent's own browser window, where its logins and half-filled form are; when it is not open there, open the job's posting in a new tab. Works with no agent running.",
     givenBy: "user",
@@ -741,6 +815,9 @@ export const COMMANDS: readonly Command[] = [
   }),
   working({
     name: "start_agent",
+    destructive: true,
+    idempotent: false,
+    openWorld: true,
     title: "Start an agent",
     description: "Start Claude Code or Codex headless, or Hermes through the launcher, to work the run now, the same way the schedule starts one. It starts at once and works in the background; open a run first, or let the agent open it. Refused while an agent was started inside the cooldown or asked for work inside the wake window, unless force is true.",
     givenBy: "user",
@@ -760,6 +837,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   working({
     name: "set_schedule",
+    destructive: false,
+    idempotent: true,
     title: "Set the schedule",
     description: "Have launchd start a harness headless on the chosen days at a time to work a run, replacing an earlier schedule of this kind. Hermes's schedule (otium schedule) is separate and left alone. A dry run submits nothing and is the default.",
     givenBy: "user",
@@ -782,6 +861,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   working({
     name: "remove_schedule",
+    destructive: true,
+    idempotent: true,
     title: "Remove the schedule",
     description: "Unload and delete the schedule that starts a harness headless. Hermes's schedule (otium schedule) is separate and left alone.",
     givenBy: "user",
@@ -817,6 +898,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   working({
     name: "check_harness",
+    destructive: false,
+    idempotent: true,
     title: "Check an agent's connection",
     description: "Ask Claude Code whether Otium's plugin connects to the service. Codex cannot be asked and says so.",
     givenBy: "user",
@@ -833,6 +916,8 @@ export const COMMANDS: readonly Command[] = [
     working({
       name,
       title: name === "install_plugin" ? "Install a plugin" : "Remove a plugin",
+      destructive: name === "remove_plugin",
+      idempotent: true,
       description:
         name === "install_plugin"
           ? "Install Otium's skills and the service's address into Claude Code or Codex with the harness's own commands, or copy the skills for OpenCode and show the entry for its config, replacing an earlier install. The pipeline token is written nowhere."
@@ -853,6 +938,8 @@ export const COMMANDS: readonly Command[] = [
   ),
   working({
     name: "export_data",
+    destructive: false,
+    idempotent: false,
     title: "Export everything",
     description: "Write every ledger entry and event to a folder as JSON and CSV files. The folder must be new or empty; without one, a new folder under exports in the user data directory. No setting or secret is written.",
     givenBy: "both",
@@ -872,6 +959,8 @@ export const COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "run_retention",
+    destructive: true,
+    idempotent: true,
     title: "Delete old artefacts",
     description: "Delete what retention says is due: what finished jobs left on the way now, and agent logs, unsent drafts and unselected postings after 15 days. Sent documents and proof of submission stay. The pipeline does this by itself too.",
     givenBy: "user",
