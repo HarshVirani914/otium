@@ -36,12 +36,16 @@ ways a story can be told.
 
 {{posting}}
 
+## The company
+
+{{company_brief}}
+
 ## How to write it
 
 First plan, then write.
 
 The plan:
-1. What this company and team need, from the posting and anything it says about the company.
+1. What this company and team need, from the posting and the notes on the company.
 2. The posting's three or four most important requirements, each with the strongest evidence for
    it (name the fact ids), or "gap".
 3. The doubts a screener will have (location, language level, availability, a missing skill).
@@ -53,6 +57,8 @@ The letter:
   gives one, else a generic greeting.
 - The first paragraph connects the candidate to this company and this role specifically. Do not
   open with "hiermit bewerbe ich mich", "I am excited to apply" or a story with no link to the role.
+- Everything you say about the company is in the posting or in a note on the company. Never
+  state what you only suppose or remember about it.
 - Each paragraph serves the through-line and answers a requirement or a doubt. Do not stack
   unrelated project stories.
 - Plain, specific and in the first person. No filler: no "passionate", "dynamic", "team player",
@@ -71,11 +77,12 @@ LETTER:
 
 CLAIMS:
 (the claim map: what each claim in the letter rests on, one line each)
-- A whole sentence copied word for word from the letter. [story-id/fact-id, posting]
+- A whole sentence copied word for word from the letter. [story-id/fact-id, brief/1, posting]
 
 The claim map lists every sentence that says something about the candidate or the company, or
 gives a number. In the brackets go the ids it rests on: `story-id/fact-id` for a fact of a
-story, `profile` for the profile, `posting` for what the posting says, `logistics` for the
-paragraph added by code. A sentence's numbers must be in what it names, and the qualifiers of
+story, `profile` for the profile, `posting` for what the posting says, `brief/1` and so on for
+a note on the company, `logistics` for the paragraph added by code. A sentence about the
+company names `posting` or a note. A sentence's numbers must be in what it names, and the qualifiers of
 each fact it names must be in the sentence. A sentence with nothing to name must not be in the
 letter. A sentence that only greets, asks for a talk or names a gap needs no line.

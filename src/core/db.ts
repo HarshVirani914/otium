@@ -276,6 +276,9 @@ const MIGRATIONS: string[] = [
   `,
   // Stories agents proposed from story cards, each waiting for the user or already decided.
   `CREATE TABLE core_story_proposals (proposal INTEGER PRIMARY KEY, story TEXT NOT NULL, body TEXT NOT NULL, who TEXT NOT NULL, at TEXT NOT NULL, state TEXT NOT NULL, why TEXT NOT NULL, decided_at TEXT);`,
+  `
+  ALTER TABLE core_applications ADD COLUMN brief TEXT;
+  `,
 ];
 
 /** One write transaction; the lock is taken first so a check and its change cannot be split by another process. */

@@ -127,6 +127,7 @@ const AGENT_REFUSALS: [command: string, input: Record<string, unknown>][] = [
   ["wait", { seconds: 600 }],
   ["renew_task", { task_id: "task-9" }],
   ["record_job_posting", { task_id: "task-9" }],
+  ["record_company_brief", { task_id: "task-9" }],
   ["run_cv", { task_id: "task-9", command: "fit" }],
   ["record_fit", { task_id: "task-9", verdict: "apply", reason: "fits" }],
   ["build_application", { task_id: "task-9" }],
