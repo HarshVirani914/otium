@@ -214,6 +214,11 @@ _Avoid_: drafting (the job state is `drafting`; the activity is tailoring)
 What the writer decides before it writes a letter: what the company needs, the facts that answer
 each key requirement or the gap, the screener's doubts and one through-line. Kept with the letter.
 
+**Letter checks**:
+The rules code runs on a written letter against the facts it was written from: numbers,
+qualifiers, skills and tools, stock phrases, the absence list. Only a letter that passes them goes
+out unread.
+
 **Logistics paragraph**:
 The paragraph of a cover letter that code builds from the profile and the posting: start date,
 hours, location, work permit and availability. Nobody else writes these; the writer may only frame
