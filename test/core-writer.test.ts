@@ -12,9 +12,10 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { parse, stringify } from "yaml";
 
 import { CV_SCRIPT } from "../src/tailoring/cv.ts";
+import { setSetting } from "./core-apply-kit.ts";
 import { startCore, type Surface } from "./core-kit.ts";
 import { FRONT_MATTER } from "./core-tasks-kit.ts";
-import { fakeWriter, PLAN } from "./fake-writer.ts";
+import { fakeWriter, LETTER, PLAN } from "./fake-writer.ts";
 import { NOW, SEARCH } from "./fixture-boards.ts";
 import { FixtureServer } from "./fixture-server.ts";
 
@@ -27,7 +28,7 @@ async function done(surface: Surface, command: string, input: Record<string, unk
 }
 
 /** A run with one selected job, its posting and fit recorded, ready to build. */
-async function ready(t: TestContext, options: { mode?: string; stories?: boolean; script?: string } = {}) {
+async function ready(t: TestContext, options: { mode?: string; stories?: boolean; script?: string; batch?: number } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "otium-writer-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const writer = fakeWriter(dir, options.script);
@@ -44,7 +45,7 @@ async function ready(t: TestContext, options: { mode?: string; stories?: boolean
     greenhouse.reset();
     await greenhouse.stop();
   });
-  const search = stringify({ ...(parse(readFileSync(SEARCH, "utf8")) as Record<string, unknown>), sources: [{ system: "greenhouse", board: "scored" }], batch_size: 1 });
+  const search = stringify({ ...(parse(readFileSync(SEARCH, "utf8")) as Record<string, unknown>), sources: [{ system: "greenhouse", board: "scored" }], batch_size: options.batch ?? 1 });
   const { mcp, cli, data } = await startCore(t, {
     env,
     search,
@@ -58,24 +59,38 @@ async function ready(t: TestContext, options: { mode?: string; stories?: boolean
     const sourcing = (await done(mcp, "get_status"))["sourcing"];
     if (sourcing && sourcing.state !== "sourcing") break;
   }
-  const task = (await done(mcp, "next_task"))["task"];
-  const on = (command: string, input: Record<string, unknown> = {}) => done(mcp, command, { task_id: task.id, ...input });
-  const refusal = async (command: string, input: Record<string, unknown> = {}) => (await mcp.give(command, { task_id: task.id, ...input })).refused ?? "";
-  await on("record_job_posting", { front_matter: FRONT_MATTER });
-  const fit = await on("run_cv", { command: "fit" });
-  assert.equal(fit["ok"], true, fit["stderr"]);
-  const rows = readFileSync(join(data, task.folder, "fit.md"), "utf8");
-  const judgements = FRONT_MATTER.must_haves.filter((m) => rows.includes(m)).map((must) => ({ must, status: "have", evidence: "stories/northwind.yml#what_i_did" }));
-  await on("record_fit", { judgements, verdict: "apply", reason: "fits" });
-  const file = (name: string) => join(data, task.folder, name);
-  const tailored = async () => (await on("report_task", { outcome: "done" }))["stages"].at(-1).produced;
-  return { data, task, on, refusal, file, tailored, writer };
+  /** Takes the next job and brings it to where it can be built; every must-have given is judged met. */
+  const take = async (musts = FRONT_MATTER.must_haves) => {
+    const task = (await done(mcp, "next_task"))["task"];
+    const on = (command: string, input: Record<string, unknown> = {}) => done(mcp, command, { task_id: task.id, ...input });
+    const refusal = async (command: string, input: Record<string, unknown> = {}) => (await mcp.give(command, { task_id: task.id, ...input })).refused ?? "";
+    await on("record_job_posting", { front_matter: { ...FRONT_MATTER, must_haves: musts } });
+    const fit = await on("run_cv", { command: "fit" });
+    assert.equal(fit["ok"], true, fit["stderr"]);
+    const rows = readFileSync(join(data, task.folder, "fit.md"), "utf8");
+    const judgements = musts.filter((m) => rows.includes(m)).map((must) => ({ must, status: "have", evidence: "stories/northwind.yml#what_i_did" }));
+    await on("record_fit", { judgements, verdict: "apply", reason: "fits" });
+    const file = (name: string) => join(data, task.folder, name);
+    const tailored = async () => (await on("report_task", { outcome: "done" }))["stages"].at(-1).produced;
+    return { task, on, refusal, file, tailored };
+  };
+  /** The job's record once the gate has decided about it. */
+  const gated = async (jobId: string) => {
+    for (const end = Date.now() + 20_000; Date.now() < end; await sleep(50)) {
+      const record = await done(mcp, "get_job", { job_id: jobId });
+      const decision = record["stages"].find((s: any) => s.stage === "gated");
+      if (decision) return { progress: record["progress"], decision: decision.produced };
+    }
+    assert.fail(`the gate never decided about ${jobId}`);
+  };
+  return { data, writer, take, gated, cli };
 }
 
 const chain = (result: Record<string, any>) => JSON.stringify(result["steps"]);
 
 test("writer mode: the letter is written from the evidence, built, ATS-checked and kept with what it was written from", async (t) => {
-  const { on, file, tailored, writer } = await ready(t, { mode: "writer" });
+  const { take, writer } = await ready(t, { mode: "writer" });
+  const { on, file, tailored } = await take();
   const built = await on("build_application");
   assert.equal(built["ok"], true, chain(built));
   assert.deepEqual(built["steps"].map((s: any) => s.command), ["select", "check-truth", "build", "ats-check"]);
@@ -101,10 +116,12 @@ test("writer mode: the letter is written from the evidence, built, ATS-checked a
   assert.equal(written.profileVersion, 1);
   assert.deepEqual(written.stories.map((s: any) => [s.id, s.version]), [["northwind", 1], ["price-watch", 1], ["ticket-triage", 1]]);
   assert.deepEqual(written.stories[0].facts, ["delivery-note-tool", "fields-checked", "person-checks", "test-set", "test-set-size", "less-typing", "regressions-caught"]);
+  assert.deepEqual(written.checks, ["numbers", "qualifiers", "skills", "stock_phrases", "absences"].map((check) => ({ check, failures: [] })));
 });
 
 test("rules mode, the default: the letter comes from the library and no model is asked", async (t) => {
-  const { on, file, tailored, writer } = await ready(t);
+  const { take, writer } = await ready(t);
+  const { on, file, tailored } = await take();
   const built = await on("build_application");
   assert.equal(built["ok"], true, chain(built));
   assert.match(readFileSync(file("cover-letter.content.yml"), "utf8"), /lib:/);
@@ -114,7 +131,8 @@ test("rules mode, the default: the letter comes from the library and no model is
 });
 
 test("writer mode with no story kept builds the rules letter and says why", async (t) => {
-  const { on, file, tailored, writer } = await ready(t, { mode: "writer", stories: false });
+  const { take, writer } = await ready(t, { mode: "writer", stories: false });
+  const { on, file, tailored } = await take();
   const selected = await on("run_cv", { command: "select" });
   assert.equal(selected["ok"], true, selected["stderr"]);
   assert.match(selected["stdout"], /rules letter: no story is kept/);
@@ -128,7 +146,8 @@ test("writer mode with no story kept builds the rules letter and says why", asyn
 });
 
 test("writer mode: a model that fails stops the build with its reason, and no letter is left to send", async (t) => {
-  const { on, refusal, file } = await ready(t, { mode: "writer", script: 'echo "Not logged in · Please run /login"; exit 1' });
+  const { take } = await ready(t, { mode: "writer", script: 'echo "Not logged in · Please run /login"; exit 1' });
+  const { on, refusal, file } = await take();
   const built = await on("build_application");
   assert.deepEqual([built["ok"], built["failed"]], [false, "select"]);
   assert.match(built["steps"][0].output, /writer could not write the cover letter: Claude Code is not signed in/);
@@ -137,8 +156,41 @@ test("writer mode: a model that fails stops the build with its reason, and no le
 });
 
 test("writer mode: an answer without a letter is a failure, not a letter", async (t) => {
-  const { on } = await ready(t, { mode: "writer", script: 'echo "I cannot help with that."' });
+  const { take } = await ready(t, { mode: "writer", script: 'echo "I cannot help with that."' });
+  const { on } = await take();
   const built = await on("build_application");
   assert.deepEqual([built["ok"], built["failed"]], [false, "select"]);
   assert.match(built["steps"][0].output, /no LETTER: section/);
+});
+
+const BAD_LETTER = `Dear Hiring Team,
+
+I am passionate about your work and I run Kubernetes every day.
+
+I built a tool that is fully automated and saved 99 hours. 30 people used my bike price app.
+
+Kind regards`;
+
+test("writer mode: a letter that fails its checks waits for the user with every reason, and the next job's passing letter is released unasked", async (t) => {
+  // The first call writes the bad letter, every later one the good one.
+  const script = `if [ ! -f "$0.called" ]; then touch "$0.called"; cat <<'ANSWER'\nPLAN:\nplan\n\nLETTER:\n${BAD_LETTER}\nANSWER\nelse cat <<'ANSWER'\nPLAN:\n${PLAN}\n\nLETTER:\n${LETTER}\nANSWER\nfi`;
+  const { data, take, gated } = await ready(t, { mode: "writer", batch: 2, script });
+  setSetting(data, "pipeline.approval.new_system", "apply");
+  setSetting(data, "pipeline.approval.ask_band", "apply");
+
+  const bad = await take(["Python experience"]);
+  assert.equal((await bad.on("build_application"))["ok"], true);
+  const { written } = await bad.tailored();
+  assert.deepEqual(written.checks.map((c: any) => [c.check, c.failures.length > 0]), [["numbers", true], ["qualifiers", true], ["skills", true], ["stock_phrases", true], ["absences", true]]);
+
+  const good = await take(["Python experience"]);
+  assert.equal((await good.on("build_application"))["ok"], true);
+  await good.tailored();
+
+  const held = await gated(bad.task.jobId);
+  assert.deepEqual([held.progress.state, held.progress.approval], ["needs_you", "asked"]);
+  for (const reason of written.checks.flatMap((c: any) => c.failures)) assert.ok(held.progress.why.includes(reason), `${reason}\nnot in: ${held.progress.why}`);
+
+  const released = await gated(good.task.jobId);
+  assert.deepEqual([released.decision.released, released.decision.reasons, released.progress.approval], [true, [], null]);
 });

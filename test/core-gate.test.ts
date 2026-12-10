@@ -80,12 +80,15 @@ test("the old on and off of the new system's switch still mean ask and apply", (
   settings.close();
 });
 
-test("a cover letter the writer model wrote is held for the user until its checks exist", async () => {
+test("a cover letter the writer model wrote is held only for what its checks found", async () => {
   const { checkReasons } = await import("../src/gate/rules.ts");
   const passed = [
     { command: "check-truth", exitCode: 0, truth: null },
     { command: "ats-check", exitCode: 0 },
   ];
-  assert.deepEqual(checkReasons({ fit: null, commands: passed, proposals: [], written: { by: "rules" } }), []);
-  assert.deepEqual(checkReasons({ fit: null, commands: passed, proposals: [], written: { by: "writer" } }), ["cover letter written by the model, not yet checked against the facts"]);
+  const gate = (written: Parameters<typeof checkReasons>[0]["written"]) => checkReasons({ fit: null, commands: passed, proposals: [], written });
+  assert.deepEqual(gate({ by: "rules" }), []);
+  assert.deepEqual(gate({ by: "writer", checks: [{ check: "numbers", failures: [] }] }), []);
+  assert.deepEqual(gate({ by: "writer", checks: [{ check: "numbers", failures: ["the number 99"] }, { check: "stock_phrases", failures: ["“thrilled”"] }] }), ["cover letter: the number 99", "cover letter: “thrilled”"]);
+  assert.deepEqual(gate({ by: "writer" }), ["cover letter written by the model, not checked against the facts"]);
 });

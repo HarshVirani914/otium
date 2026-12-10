@@ -214,6 +214,11 @@ _Avoid_: drafting (the job state is `drafting`; the activity is tailoring)
 What the writer decides before it writes a letter: what the company needs, the facts that answer
 each key requirement or the gap, the screener's doubts and one through-line. Kept with the letter.
 
+**Letter checks**:
+The rules code runs on a written letter against the facts it was written from: numbers,
+qualifiers, skills and tools, stock phrases, the absence list. Only a letter that passes them goes
+out unread.
+
 **Writer**, **Judge**:
 The two models of tailoring: the writer writes the CV and cover letter, the judge checks each
 claim in them against its facts. The judge can be off.

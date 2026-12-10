@@ -326,7 +326,7 @@ the test button after 2.
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `tailoring.mode` | rules | Cover letter. `rules`: built from your approved library. `writer`: written by the writer model from your stories (see [Writer mode](#writer-mode)); until its letters are checked against them, the gate holds each one for you in Needs you. |
+| `tailoring.mode` | rules | Cover letter. `rules`: built from your approved library. `writer`: written by the writer model from your stories (see [Writer mode](#writer-mode)) and checked against them; one that fails a check waits for you in Needs you. |
 | `tailoring.writer` | claude | Writer. `claude`, `codex` or `endpoint`. |
 | `tailoring.writer_model` | (empty) | Writer model. Empty means `sonnet` on claude, Codex's own default on codex, and the first of `model.models` on endpoint. |
 | `tailoring.judge` | claude | Judge. `claude`, `codex`, `endpoint` or `off`. |
@@ -649,17 +649,35 @@ version and `job_posting.md` (prompt: `src/tailoring/writer-prompt.md`). It answ
 and then a letter of about 300 to 400 words in the posting's language. The letter replaces the
 text of `cover-letter.content.yml`, which is marked `meta.written: true`; the plan is kept in
 `plan.md` beside it. `build` and `ats-check` treat it like any letter. `check-truth` still
-checks the CV, which `select` makes as in `rules`, but not a written letter. Until written letters
-have checks of their own, the gate holds every job with one for the user in Needs you.
+checks the CV, which `select` makes as in `rules`, but not a written letter, which has the checks
+below.
 
-The application keeps the plan, the letter, the model, the profile's version and each story's id,
-version and fact ids, and the job's `tailored` stage carries them as `written`, so a later edit
+The application keeps the plan, the letter, the check results, the model, the profile's version and
+each story's id, version and fact ids, and the job's `tailored` stage carries them as `written`, so a later edit
 of a story changes nothing about what was sent.
 
 - No story kept: the letter `select` built from the library stands, and `written` is
   `{ "by": "rules", "reason": ... }`.
 - The writer fails (not signed in, no answer within 5 minutes, an answer that is not a plan and a
   letter): `select` fails with the reason and no letter is left in the folder.
+
+##### Letter checks
+
+Each written letter is checked by code, with no model, against what the writer was given. A letter
+that passes needs no approval for its text. One that fails keeps its job in Needs you with every
+reason, and the run goes on with the other jobs. The results are kept as `written.checks`, one
+`{ "check": ..., "failures": [...] }` per check:
+
+| Check | A letter fails when |
+| --- | --- |
+| `numbers` | it has a number that is not in the profile (logistics included), a story's facts or the posting. Dates are not checked. |
+| `qualifiers` | a sentence gives a fact's number, or names a tool, without the fact's qualifiers, and every fact with that number or tool has some. An estimate counts as qualified with "about". Common qualifiers are also recognised in German; any other must be said in its own words. |
+| `skills` | a sentence about you (in the first person) names a term of `scoring.must_haves.known_terms` (search settings) that neither the profile nor a fact names, and does not say you lack it. `config/synonyms.yml` counts synonyms. |
+| `stock_phrases` | it uses a filler phrase such as "passionate" or "hiermit bewerbe ich mich". |
+| `absences` | a sentence has the words of an absence-list item, in order and close together, and does not deny it. Text in brackets is not part of the item, and what a fact of another story says is allowed. |
+
+The checks match words. A claim put in other words, a skill that is not a known term or an absence
+item claimed in German passes them.
 
 #### Tailoring eval
 

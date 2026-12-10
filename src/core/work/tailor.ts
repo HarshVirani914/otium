@@ -2,7 +2,7 @@
 // application folder, and when it is tailored. Owns the application table, and is the core's
 // only way into the tailoring modules, which do the CV and letter work.
 
-import { mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { YAMLParseError } from "yaml";
@@ -11,6 +11,7 @@ import { z } from "zod";
 import { macSystem } from "../../cli/system.ts";
 import type { DataPaths } from "../../config/data-dir.ts";
 import { withoutApplicationDetails } from "../../cv/check-truth.ts";
+import { loadYaml } from "../../cv/yaml.ts";
 import { activeDealbreakers, DEALBREAKER_WORDS, DEALBREAKERS, type Dealbreaker } from "../../discovery/filters.ts";
 import { loadLogistics, type Logistics } from "../../discovery/logistics.ts";
 import { loadSkills, ProfileSkillsError } from "../../discovery/scoring.ts";
@@ -22,6 +23,7 @@ import { FIT_STATUSES, FitError, recordFit, VERDICTS, type FitRecord, type Judge
 import { intakeFor, type Intake } from "../../tailoring/intake.ts";
 import { dropLetter, hasLetter, putWrittenLetter, readLetter, writeLetter, type Paragraph } from "../../tailoring/letter.ts";
 import { appendItem, classify, ITEM_KINDS, loadLibrary, ProvisionalError, validate, type Classification, type ProposedItem } from "../../tailoring/provisional.ts";
+import { checkLetter, type LetterCheck } from "../../tailoring/checks.ts";
 import { writeFromEvidence, type Given, type Written } from "../../tailoring/writer.ts";
 import { errorMessage } from "../../util/error.ts";
 import type { Places } from "../command.ts";
@@ -128,7 +130,7 @@ export interface Application {
 
 /** A letter the writer wrote, with everything it was given by version, or why writer mode kept the rules letter. */
 export type Letter =
-  | ({ by: "writer"; model: ModelChoice; profileVersion: number } & Pick<Written, "plan" | "letter" | "stories">)
+  | ({ by: "writer"; model: ModelChoice; profileVersion: number; checks: LetterCheck[] } & Pick<Written, "plan" | "letter" | "stories">)
   | { by: "rules"; reason: string };
 
 /** What tailoring recorded for a job; one record per job, whichever runs worked on it. Null before the first claim. */
@@ -220,6 +222,12 @@ interface Step {
   written?: Letter | null;
 }
 
+/** The user's synonym groups, none without a file; throws when the file is not YAML. */
+function synonymsIn(cvDir: string): string[][] {
+  const file = join(cvDir, "config", "synonyms.yml");
+  return existsSync(file) ? ((loadYaml(file) as { groups?: string[][] } | null)?.groups ?? []) : [];
+}
+
 /** Runs one CV command; in writer mode a passing select is followed by the writer, whose failure fails the select. */
 async function runStep(applying: Applying, folder: string, command: CvCommand, evidence: Evidence | null): Promise<Step> {
   const result = await runIn(applying, folder, command);
@@ -236,9 +244,12 @@ async function runStep(applying: Applying, folder: string, command: CvCommand, e
     const written = await writeFromEvidence({ profile: evidence.profile, stories: evidence.stories, posting }, writer.ask);
     putWrittenLetter(dataDir, folder, written);
     const { plan, letter, stories } = written;
+    const checks = checkLetter(letter, { profile: evidence.profile, stories: evidence.stories.map((s) => s.story), posting, terms: applying.search.knownTerms, synonyms: synonymsIn(applying.runner.dataDir) });
+    const failures = checks.flatMap((c) => c.failures);
+    const said = failures.length === 0 ? "✓ it passes the checks" : failures.map((f) => `· the user is asked: ${f}`).join("\n");
     return {
-      result: { ...result, stdout: `${result.stdout}✓ cover letter written from ${stories.length} stories\n` },
-      written: { by: "writer", model: writer.model, profileVersion: evidence.profileVersion, plan, letter, stories },
+      result: { ...result, stdout: `${result.stdout}✓ cover letter written from ${stories.length} stories\n${said}\n` },
+      written: { by: "writer", model: writer.model, profileVersion: evidence.profileVersion, plan, letter, stories, checks },
     };
   } catch (error) {
     dropLetter(dataDir, folder);
