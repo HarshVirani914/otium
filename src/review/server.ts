@@ -9,6 +9,7 @@
 //   GET  /api/settings...            what the settings pages show; POST saves
 //   GET  /api/secrets, POST ...      which keys are stored; set, delete, rotate
 //   POST /api/model/*, /api/mail/*   try the model endpoint and the mailbox
+//   GET  /api/tailoring, POST .../test   the writer and judge, and one test prompt to either
 //   GET|POST /api/vault...           the portal accounts, a password only when asked for
 
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -18,7 +19,7 @@ import { extname, join, normalize, resolve as resolvePath, sep } from "node:path
 import { touchActivity } from "../service/activity.ts";
 import { Refusal, type Core } from "../core/core.ts";
 import { BodyTooLargeError, readBody } from "../util/http.ts";
-import { listEndpointModels, saveMail, saveModel, secretsView, testMail, testModel } from "./connections.ts";
+import { listEndpointModels, saveMail, saveModel, secretsView, tailoringView, testMail, testModel, testTailoringModel } from "./connections.ts";
 import type { ControlConfig } from "./control-config.ts";
 import { ReviewError } from "./error.ts";
 import { changeSecret, secretsStatus } from "./secrets-api.ts";
@@ -106,7 +107,7 @@ async function handle(opts: ReviewOptions, hosts: Set<string>, req: IncomingMess
   return send(res, 404, { error: "Not found." });
 }
 
-const CONTROL = /^\/api\/(settings(\/(context|secrets|all|preview|apply|history|model|mail))?|secrets(\/(set|delete|rotate))?|model\/(list|test)|mail\/test)$/;
+const CONTROL = /^\/api\/(settings(\/(context|secrets|all|preview|apply|history|model|mail))?|secrets(\/(set|delete|rotate))?|model\/(list|test)|tailoring(\/test)?|mail\/test)$/;
 
 /** The settings pages' routes: the answer, or undefined when no route matches. */
 async function controlRoute(opts: ReviewOptions, method: string, path: string, url: URL, body: Record<string, unknown>): Promise<unknown> {
@@ -127,6 +128,8 @@ async function controlRoute(opts: ReviewOptions, method: string, path: string, u
   if (method === "POST" && path === "/api/settings/mail") return saveMail(cfg, body).then(() => settingsView(cfg));
   if (method === "POST" && path === "/api/model/list") return listEndpointModels(cfg, body);
   if (method === "POST" && path === "/api/model/test") return testModel(cfg, body);
+  if (method === "GET" && path === "/api/tailoring") return tailoringView(cfg);
+  if (method === "POST" && path === "/api/tailoring/test") return testTailoringModel(cfg, body);
   if (method === "POST" && path === "/api/mail/test") return testMail(cfg);
   return undefined;
 }

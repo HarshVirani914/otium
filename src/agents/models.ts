@@ -5,6 +5,10 @@
 
 export type ModelAgent = "claude" | "codex";
 
+/** Where the writer and the judge of tailoring can run: a harness on this computer, or the model endpoint. */
+export const PROVIDERS = ["claude", "codex", "endpoint"] as const;
+export type Provider = (typeof PROVIDERS)[number];
+
 export interface ModelOptions {
   /** Documented aliases offered first; any other value is typed. */
   models: string[];

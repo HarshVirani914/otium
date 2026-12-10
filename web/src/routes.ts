@@ -25,6 +25,7 @@ export const SETTINGS_SECTIONS: { id: string; label: string; about: string; topi
   { id: "work", label: "A run", about: "Search rounds, the time zone, daily caps and pacing", topics: ["A run", "Caps and pacing"] },
   { id: "notifications", label: "Notifications", about: "Silent mode and quiet hours", topics: ["Notifications"] },
   { id: "model", label: "Model", about: "The endpoint, the models and the key" },
+  { id: "tailoring", label: "Tailoring", about: "The model that writes each CV and cover letter, and the one that checks it", topics: ["Tailoring"] },
   { id: "mailbox", label: "Mailbox", about: "The address portal accounts use" },
   { id: "vault", label: "Portal accounts", about: "The logins kept for job portals" },
   { id: "secrets", label: "Keys and passwords", about: "What is stored in your Keychain: shown only as stored or missing" },
