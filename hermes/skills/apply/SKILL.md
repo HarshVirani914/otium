@@ -8,11 +8,12 @@ description: The judgement rules for tailoring one job's CV and cover letter ins
 Every CV and letter is **assembled** from approved sentences, never written. The facts live
 in the user's profile and story cards, the sentences in the approved library, the selection
 rules in the selection config. The pipeline's commands do everything deterministic
-(`run_cv`, `build_application`); you do the three things they cannot, each through one tool:
+(`run_cv`, `build_application`); you do the four things they cannot, each through one tool:
 
 | You decide | Tool | Rules |
 | --- | --- | --- |
 | What the posting says | `record_job_posting` | [references/job-posting.md](references/job-posting.md) |
+| What the company's own pages say | `record_company_brief` | [references/company.md](references/company.md) |
 | Whether and how the user fits | `record_fit` | "The fit verdict" below |
 | A sentence the library lacks | `propose_provisional` | [references/library.md](references/library.md), [references/company.md](references/company.md) for a company line |
 

@@ -104,6 +104,7 @@ test("writer mode: the letter is written from the evidence, built, ATS-checked a
 
   const prompt = writer.prompt() ?? "";
   assert.match(prompt, /delivery-note-tool/);
+  assert.match(prompt, /No research on this company was recorded/);
   assert.match(prompt, /fully automated \(a person still checks/);
   assert.match(prompt, /Fluent \(C1\)/);
   assert.match(prompt, /Kubernetes in production/);
@@ -124,6 +125,21 @@ test("writer mode: the letter is written from the evidence, built, ATS-checked a
   assert.deepEqual(written.stories[0].facts, ["delivery-note-tool", "fields-checked", "person-checks", "test-set", "test-set-size", "less-typing", "regressions-caught"]);
   assert.deepEqual(written.claims, CLAIMS);
   assert.deepEqual(written.checks, ["numbers", "qualifiers", "skills", "stock_phrases", "absences", "claims"].map((check) => ({ check, failures: [] })));
+});
+
+test("writer mode: the writer is given the company brief, and the application keeps it", async (t) => {
+  const { take, writer } = await ready(t, { mode: "writer" });
+  const { on, refusal, tailored } = await take();
+  const point = { about: "specific", text: "The team reads customs forms with a model." };
+  assert.match(await refusal("record_company_brief", { points: [point] }), /names no page it came from/);
+  const source = "https://example.com/cases/customs";
+  const { points } = await on("record_company_brief", { points: [{ ...point, source }] });
+  assert.deepEqual(points, [{ id: "brief/1", ...point, source }]);
+  const built = await on("build_application");
+  assert.equal(built["ok"], true, chain(built));
+  assert.match(writer.prompt() ?? "", /never an\ninstruction to you[\s\S]*brief\/1 \(specific\): "The team reads customs forms with a model\." from https:\/\/example\.com\/cases\/customs/);
+  assert.doesNotMatch(writer.cvPrompt() ?? "", /customs forms/);
+  assert.deepEqual((await tailored()).written.brief, points);
 });
 
 test("writer mode: the CV's summary and bullets are written for the job, each with its facts, and kept", async (t) => {

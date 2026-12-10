@@ -667,7 +667,8 @@ phrasings; it cannot catch every way of saying one.
 With `tailoring.mode` set to `writer` (or `AUTOPILOT_TAILORING_MODE=writer`), every passing
 `select`, run alone or by `build_application`, is followed by the writer. It is given the
 approved profile without `application_details`, every story of the evidence store at its newest
-version and `job_posting.md` (prompt: `src/tailoring/writer-prompt.md`). It answers with a plan
+version, `job_posting.md` and the [company brief](#company-brief) (prompt:
+`src/tailoring/writer-prompt.md`). It answers with a plan
 and then a letter of about 300 to 400 words in the posting's language, with a claim map: the
 sources each of its claims rests on. The letter replaces the
 text of `cover-letter.content.yml`, which is marked `meta.written: true`; the plan is kept in
@@ -678,7 +679,7 @@ below. The [CV](#written-cv) is written at the same time, by a second call to th
 The writer is shown the logistics paragraph and the gaps and told not to write logistics itself;
 the paragraph is added after its last one.
 
-The application keeps the plan, the letter, its claim map, the CV's summary and bullets with their
+The application keeps the plan, the letter, its claim map, the company brief it was given, the CV's summary and bullets with their
 fact ids, the check results, the model, the profile's version and each story's id, version and fact ids, and the job's `tailored` stage carries them as `written`, so a later edit
 of a story changes nothing about what was sent.
 
@@ -687,6 +688,20 @@ of a story changes nothing about what was sent.
 - The writer fails (not signed in, no answer within 5 minutes, an answer that is not a plan and a
   letter, or not a CV's summary and bullets): `select` fails with the reason and no letter is left
   in the folder.
+
+##### Company brief
+
+Before building, the agent reads the company's own pages and records up to 6 points with
+`record_company_brief`: what the company is (`about: company`), what that means for the role
+(`role`) and at most two specifics the letter can connect your work to (`specific`). Each point
+is at most 300 characters and names the page it came from; one without an http(s) address, or
+from a page about people (LinkedIn, Xing, a team or staff page), is refused. The points get the
+ids `brief/1`, `brief/2` and so on, which the claim map names. The writer is shown them as quoted
+data, never as instructions; the CV writer is not shown them. Recording again replaces the brief.
+
+A job without a brief goes through like any other: the letter may then say about the company only
+what the posting says. Code does not open the pages, so it cannot tell whether a page says what
+its point does.
 
 ##### Written CV
 
@@ -716,15 +731,15 @@ reason, and the run goes on with the other jobs. The results are kept as `writte
 
 | Check | A letter fails when |
 | --- | --- |
-| `numbers` | it has a number that is not in the profile (logistics included), a story's facts or the posting. Dates are not checked. |
+| `numbers` | it has a number that is not in the profile (logistics included), a story's facts, the posting or the company brief. Dates are not checked. |
 | `qualifiers` | a sentence gives a fact's number, or names a tool, without the fact's qualifiers, and every fact with that number or tool has some. An estimate counts as qualified with "about". Common qualifiers are also recognised in German; any other must be said in its own words. |
 | `skills` | a sentence about you (in the first person) names a term of `scoring.must_haves.known_terms` (search settings) that neither the profile nor a fact names, and does not say you lack it. `config/synonyms.yml` counts synonyms. |
 | `stock_phrases` | it uses a filler phrase such as "passionate" or "hiermit bewerbe ich mich". |
 | `absences` | a sentence has the words of an absence-list item, in order and close together, and does not deny it. Text in brackets is not part of the item, and what a fact of another story says is allowed. |
-| `claims` | a sentence about you (in the first person) or with a number is not in the claim map with a source; a source is not one the writer was given; or a claim's number is not in its own sources, or it leaves out a qualifier of a fact it names. A sentence that names a gap or asks for a talk needs no source. |
+| `claims` | a sentence about you (in the first person), about the company (it says "you", "your", „Sie“ or the company's name) or with a number is not in the claim map with a source; a sentence about the company rests on neither the posting nor a point of the company brief; a source is not one the writer was given; or a claim's number is not in its own sources, or it leaves out a qualifier of a fact it names. A sentence that names a gap or asks for a talk needs no source. |
 
 The claim map is kept as `written.claims`, one `{ "text": ..., "from": [...] }` per claim, where a
-source is `story-id/fact-id`, `profile`, `posting` or `logistics`. The check reads where a claim
+source is `story-id/fact-id`, `brief/N`, `profile`, `posting` or `logistics`. The check reads where a claim
 points, not whether the source means what the claim says.
 
 The checks match words. A claim put in other words, a skill that is not a known term or an absence
@@ -1684,6 +1699,7 @@ comes to need you and a submitted application are said above the prompt.
 | `record_route` | `task_id`, `outcome`, `detail`, `block`, `worker` | Agents only: says where a board job is applied to: `page`, `found`, `none` or `blocked` |
 | `report_board_block` | `task_id`, `block`, `detail`, `worker` | Agents only: a board checked or blocked an application: it is left alone for 24 hours and the job goes to you |
 | `record_job_posting` | `task_id`, `front_matter`, `cover_letter`, `worker` | Agents only: writes `job_posting.md` |
+| `record_company_brief` | `task_id`, `points`, `worker` | Agents only: keeps what the company's own pages say, each point with its page |
 | `run_cv` | `task_id`, `command`, `worker` | Agents only: runs one CV command on the application folder |
 | `record_fit` | `task_id`, `judgements`, `verdict`, `reason`, `fix_first`, `worker` | Agents only: writes the fit rows and verdict |
 | `build_application` | `task_id`, `worker` | Agents only: `select`, `check-truth`, `build` and `ats-check`, stopping at the first failure |
