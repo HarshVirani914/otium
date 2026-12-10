@@ -32,7 +32,7 @@ ways a story can be told.
 
 {{must_not_claim}}
 
-## The job posting
+{{voice_samples}}## The job posting
 
 {{posting}}
 

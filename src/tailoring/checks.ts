@@ -1,10 +1,12 @@
-// The checks that need no model, which a written cover letter must pass to go out unattended:
-// numbers, qualifiers, skills and tools, stock phrases, the absence list and the writer's claim
-// map, each against the evidence the writer was given. They match words, so a claim put in other
-// words passes them; reading claims for their meaning is not done here.
+// The checks that need no model, which a written cover letter or CV must pass to go out
+// unattended: numbers, qualifiers, skills and tools, stock phrases and the absence list, each
+// against the evidence the writer was given, then the writer's claim map for a letter, and for a
+// CV that each sentence names facts that exist. They match words, so a claim put in other words
+// passes them; reading claims for their meaning is not done here.
 
 import type { Story } from "../core/evidence.ts";
 import { skillForms } from "../discovery/scoring.ts";
+import type { WrittenCv } from "./cv-writer.ts";
 import type { Claim } from "./writer.ts";
 
 export const LETTER_CHECKS = ["numbers", "qualifiers", "skills", "stock_phrases", "absences", "claims"] as const;
@@ -28,6 +30,8 @@ export interface LetterFacts {
   claims: Claim[];
   /** The logistics paragraph the writer was shown, if any. */
   logistics?: string;
+  /** Every sentence is about the user, as on a CV, which is written without "I". */
+  allAboutUser?: boolean;
 }
 
 const MONTHS = "januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember|january|february|march|june|july|october|december";
@@ -141,13 +145,13 @@ const GAP = /\b(not yet|not (?:used|worked|run|built)|have not(?! only)|haven't|
 const DENIED = /\b(not(?! only)|no|never|without|isn't|doesn't|nicht(?! nur)|kein\p{L}*|nie|ohne)\b/iu;
 
 /** Skills the letter claims that the evidence does not name; a sentence about the company, or naming a gap, claims nothing. */
-function unbackedSkills(letter: string, evidence: string, terms: string[], synonyms: string[][]): string[] {
+function unbackedSkills(letter: string, evidence: string, terms: string[], synonyms: string[][], allAboutUser: boolean): string[] {
   const backed = (term: string): boolean => {
     const group = synonyms.find((g) => g.some((s) => s.toLowerCase() === term)) ?? [];
     return [term, ...group].some((t) => says(evidence, t));
   };
   const unbacked = [...new Set(terms.flatMap(skillForms))].filter((t) => !backed(t));
-  const claims = sentences(letter).filter((s) => FIRST_PERSON.test(s) && !GAP.test(s));
+  const claims = sentences(letter).filter((s) => (allAboutUser || FIRST_PERSON.test(s)) && !GAP.test(s));
   return unbacked.flatMap((term) => {
     const claim = claims.find((s) => says(s, term));
     return claim ? [`${term} is in none of your facts: “${claim}”`] : [];
@@ -228,7 +232,7 @@ function untracedClaims(text: string, { profile, stories, posting, logistics, cl
 
 /** Every check of one written letter, in a fixed order, each with what it found. */
 export function checkLetter(letter: string, given: LetterFacts): LetterCheck[] {
-  const { profile, stories, posting, terms, synonyms } = given;
+  const { profile, stories, posting, terms, synonyms, allAboutUser = false } = given;
   const facts = stories.flatMap((s) => s.facts);
   // Not the ids, the sources of numbers or the absence list: none of those backs a claim.
   const told = stories.flatMap((s) => [s.for_whom, s.dates, s.role, ...s.facts.flatMap((f) => [f.says, f.number?.value ?? "", f.number?.meaning ?? "", ...f.tools, ...f.qualifiers])]);
@@ -236,10 +240,38 @@ export function checkLetter(letter: string, given: LetterFacts): LetterCheck[] {
   const found: Record<LetterCheck["check"], string[]> = {
     numbers: unknownNumbers(letter, [profile, ...told, posting]).map((n) => `the number ${n.number} is in none of your facts, your logistics or the posting: “${n.context}”`),
     qualifiers: droppedQualifiers(letter, facts),
-    skills: unbackedSkills(letter, evidence, terms, synonyms),
+    skills: unbackedSkills(letter, evidence, terms, synonyms, allAboutUser),
     stock_phrases: stockPhrasesIn(letter).map((p) => `the stock phrase “${p}”`),
     absences: claimedAbsences(letter, stories),
     claims: untracedClaims(letter, given),
   };
   return LETTER_CHECKS.map((check) => ({ check, failures: found[check] }));
+}
+
+/** One check of a written CV: those of a letter, and `trace`, that each sentence names its facts. */
+export interface CvCheck {
+  check: "trace" | LetterCheck["check"];
+  failures: string[];
+}
+
+/** The summary names facts of any story; a bullet only those of the story it stands under. */
+function untraced(cv: WrittenCv, stories: Story[]): string[] {
+  const idsOf = (story: Story): string[] => story.facts.map((f) => `${story.id}/${f.id}`);
+  const lines = [
+    { line: cv.summary, known: stories.flatMap(idsOf), whose: "your facts" },
+    ...cv.sections.flatMap(({ story, bullets }) => bullets.map((line) => ({ line, known: stories.filter((s) => s.id === story).flatMap(idsOf), whose: `the facts of ${story}` }))),
+  ];
+  return lines.flatMap(({ line, known, whose }) =>
+    line.facts.length === 0
+      ? [`no fact is named for “${line.text}”`]
+      : line.facts.filter((f) => !known.includes(f)).map((f) => `${f} is not one of ${whose}: “${line.text}”`),
+  );
+}
+
+/** Every check of one written CV, in a fixed order. The posting backs nothing here: a CV speaks of the user alone. */
+export function checkCv(cv: WrittenCv, facts: Omit<LetterFacts, "posting" | "allAboutUser" | "claims" | "logistics">): CvCheck[] {
+  const text = [cv.summary, ...cv.sections.flatMap((s) => s.bullets)].map((l) => l.text).join("\n");
+  // A CV has no claim map: each of its sentences names its facts, which `trace` reads.
+  const shared = checkLetter(text, { ...facts, posting: "", claims: [], allAboutUser: true }).filter((c) => c.check !== "claims");
+  return [{ check: "trace", failures: untraced(cv, facts.stories) }, ...shared];
 }

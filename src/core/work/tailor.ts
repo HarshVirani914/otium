@@ -21,9 +21,12 @@ import { folderName, frontMatterFor, JD_ENUMS, writeJobPosting, type ParsedPosti
 import { CV_COMMANDS, CV_SCRIPT, runChain, runCv, unfinished, type ChainResult, type CvCommand, type CvResult, type CvRunner } from "../../tailoring/cv.ts";
 import { FIT_STATUSES, FitError, recordFit, VERDICTS, type FitRecord, type Judgement, type Verdict } from "../../tailoring/fit.ts";
 import { intakeFor, type Intake } from "../../tailoring/intake.ts";
-import { builtLogistics, dropLetter, hasLetter, putWrittenLetter, readLetter, writeLetter, type Paragraph } from "../../tailoring/letter.ts";
+import { builtLogistics, dropLetter, hasLetter, putWrittenLetter, readLetter, writeLetter, type Paragraph, letterLanguage } from "../../tailoring/letter.ts";
 import { appendItem, classify, ITEM_KINDS, loadLibrary, ProvisionalError, validate, type Classification, type ProposedItem } from "../../tailoring/provisional.ts";
-import { checkLetter, type LetterCheck } from "../../tailoring/checks.ts";
+import { checkCv, checkLetter, type CvCheck, type LetterCheck } from "../../tailoring/checks.ts";
+import { writeCvFromEvidence, type WrittenCv } from "../../tailoring/cv-writer.ts";
+import { cvBrief, putWrittenCv } from "../../tailoring/cv-written.ts";
+import { voiceSamples } from "../../tailoring/voice.ts";
 import { writeFromEvidence, type Given, type Written } from "../../tailoring/writer.ts";
 import { errorMessage } from "../../util/error.ts";
 import type { Places } from "../command.ts";
@@ -51,7 +54,7 @@ export interface Applying {
   logistics: Logistics;
   search: SearchConfig;
   runner: CvRunner;
-  /** The model that writes the cover letter; null in rules mode, where select's letter stands. */
+  /** The model that writes the CV and cover letter; null in rules mode, where select's stand. */
   writer: { model: ModelChoice; ask(prompt: string): Promise<string> } | null;
 }
 
@@ -124,13 +127,16 @@ export interface Application {
   /** The CV command runs, oldest first. */
   commands: { command: CvCommand; exitCode: number; truth?: CvResult["truth"] }[];
   proposals: ({ id: string; kind: string } & Classification)[];
-  /** How the cover letter select last made came to be; null in rules mode and without a letter. */
+  /** How the CV and cover letter select last made came to be; null in rules mode. */
   written: Letter | null;
 }
 
-/** A letter the writer wrote, with everything it was given by version, or why writer mode kept the rules letter. */
+/**
+ * What the writer wrote, with everything it was given by version, or why writer mode kept the
+ * rules documents. An application without a cover letter has no plan, letter or letter checks.
+ */
 export type Letter =
-  | ({ by: "writer"; model: ModelChoice; profileVersion: number; checks: LetterCheck[] } & Pick<Written, "plan" | "letter" | "claims" | "stories">)
+  | ({ by: "writer"; model: ModelChoice; profileVersion: number; checks: LetterCheck[]; cv: WrittenCv & { checks: CvCheck[] } } & Pick<Written, "stories"> & Partial<Pick<Written, "plan" | "letter" | "claims">>)
   | { by: "rules"; reason: string };
 
 /** What tailoring recorded for a job; one record per job, whichever runs worked on it. Null before the first claim. */
@@ -216,7 +222,7 @@ export async function writeForPosting(places: WriterPlaces, evidence: Evidence, 
   return writeFromEvidence({ profile: evidence.profile, stories: evidence.stories, posting }, (prompt) => askWriter(places, prompt));
 }
 
-/** A CV command's result and, when it made the letter anew, how; `written` is absent when the letter was not touched. */
+/** A CV command's result and, when it made the documents anew, how; `written` is absent when they were not touched. */
 interface Step {
   result: CvResult;
   written?: Letter | null;
@@ -228,34 +234,56 @@ function synonymsIn(cvDir: string): string[][] {
   return existsSync(file) ? ((loadYaml(file) as { groups?: string[][] } | null)?.groups ?? []) : [];
 }
 
+/** Marks a failure with the document it was writing. */
+const writing = <T>(what: string, work: Promise<T>): Promise<T> =>
+  work.catch((error: unknown) => {
+    throw new Error(`The writer could not write the ${what}: ${errorMessage(error)}`);
+  });
+
 /** Runs one CV command; in writer mode a passing select is followed by the writer, whose failure fails the select. */
 async function runStep(applying: Applying, folder: string, command: CvCommand, evidence: Evidence | null): Promise<Step> {
   const result = await runIn(applying, folder, command);
   if (command !== "select" || !result.ok) return { result };
   const { writer } = applying;
   const { dataDir } = applying.paths;
-  if (!writer || !evidence || !hasLetter(dataDir, folder)) return { result, written: null };
+  if (!writer || !evidence) return { result, written: null };
+  const letterWanted = hasLetter(dataDir, folder);
   if (evidence.stories.length === 0) {
     const reason = "no story is kept in the evidence store, so the writer has nothing to write from";
-    return { result: { ...result, stdout: `${result.stdout}· rules letter: ${reason}\n` }, written: { by: "rules", reason } };
+    return { result: { ...result, stdout: `${result.stdout}· rules ${letterWanted ? "letter" : "CV"}: ${reason}\n` }, written: { by: "rules", reason } };
   }
   try {
     const posting = readFileSync(join(dataDir, "applications", folder, "job_posting.md"), "utf8");
-    const written = await writeFromEvidence({ profile: evidence.profile, stories: evidence.stories, posting, logistics: builtLogistics(dataDir, folder) }, writer.ask);
-    putWrittenLetter(dataDir, folder, written);
-    const { plan, letter, claims, stories } = written;
-    // The logistics paragraph is code's, with a permit sentence no fact holds; check-truth checks it.
-    const own = [written.salutation, ...written.paragraphs.filter((p) => p !== written.logistics), written.closing].join("\n\n");
-    const checks = checkLetter(own, { profile: evidence.profile, stories: evidence.stories.map((s) => s.story), posting, terms: applying.search.knownTerms, synonyms: synonymsIn(applying.runner.dataDir), claims, ...(written.logistics ? { logistics: written.logistics } : {}) });
-    const failures = checks.flatMap((c) => c.failures);
-    const said = failures.length === 0 ? "✓ it passes the checks" : failures.map((f) => `· the user is asked: ${f}`).join("\n");
+    const given = { profile: evidence.profile, stories: evidence.stories, posting };
+    const brief = cvBrief(dataDir, folder, evidence.stories.map((s) => s.story.id));
+    // At once, so that two models' time fits in a task's lease; both are waited for, so none is left running.
+    const [lettered, cved] = await Promise.allSettled([
+      letterWanted ? writing("cover letter", writeFromEvidence({ ...given, voice: voiceSamples(dataDir)[letterLanguage(dataDir, folder)], logistics: builtLogistics(dataDir, folder) }, writer.ask)) : Promise.resolve(null),
+      writing("CV", writeCvFromEvidence({ ...given, ...brief }, writer.ask)),
+    ]);
+    if (lettered.status === "rejected") throw lettered.reason;
+    if (cved.status === "rejected") throw cved.reason;
+    const [letter, cv] = [lettered.value, cved.value];
+    const facts = { profile: evidence.profile, stories: evidence.stories.map((s) => s.story), terms: applying.search.knownTerms, synonyms: synonymsIn(applying.runner.dataDir) };
+    putWrittenCv(dataDir, folder, cv);
+    const cvChecks = checkCv(cv, facts);
+    let checks: LetterCheck[] = [];
+    if (letter) {
+      putWrittenLetter(dataDir, folder, letter);
+      // The logistics paragraph is code's, with a permit sentence no fact holds; check-truth checks it.
+      const own = [letter.salutation, ...letter.paragraphs.filter((p) => p !== letter.logistics), letter.closing].join("\n\n");
+      checks = checkLetter(own, { ...facts, posting, claims: letter.claims, ...(letter.logistics ? { logistics: letter.logistics } : {}) });
+    }
+    const stories = evidence.stories.map(({ version, story }) => ({ id: story.id, version, facts: story.facts.map((f) => f.id) }));
+    const failures = [...checks, ...cvChecks].flatMap((c) => c.failures);
+    const said = failures.length === 0 ? `✓ ${letter ? "they pass" : "it passes"} the checks` : failures.map((f) => `· the user is asked: ${f}`).join("\n");
     return {
-      result: { ...result, stdout: `${result.stdout}✓ cover letter written from ${stories.length} stories\n${said}\n` },
-      written: { by: "writer", model: writer.model, profileVersion: evidence.profileVersion, plan, letter, claims, stories, checks },
+      result: { ...result, stdout: `${result.stdout}✓ CV${letter ? " and cover letter" : ""} written from ${stories.length} stories\n${said}\n` },
+      written: { by: "writer", model: writer.model, profileVersion: evidence.profileVersion, ...(letter ? { plan: letter.plan, letter: letter.letter, claims: letter.claims } : {}), stories, checks, cv: { ...cv, checks: cvChecks } },
     };
   } catch (error) {
     dropLetter(dataDir, folder);
-    return { result: { ...result, ok: false, exitCode: 1, stderr: `✗ The writer could not write the cover letter: ${errorMessage(error)}` }, written: null };
+    return { result: { ...result, ok: false, exitCode: 1, stderr: `✗ ${errorMessage(error)}` }, written: null };
   }
 }
 

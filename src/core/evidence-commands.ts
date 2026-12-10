@@ -1,12 +1,18 @@
 // The commands over the evidence store: list stories, read one, save one as a new version,
-// see which skills a fact backs and where the evidence is weak, export and import. Owns their inputs and who may give them:
+// see which skills a fact backs and where the evidence is weak, list the voice samples, export
+// and import. Owns their inputs and who may give them:
 // reading is anyone's, every change is the user's.
 
 import { z } from "zod";
 
+import { voiceSamples } from "../tailoring/voice.ts";
+import { errorMessage } from "../util/error.ts";
 import { changing, reading, type Command } from "./command.ts";
 import { storyWarningShape, storyWarnings } from "./evidence-warnings.ts";
+import { Refusal } from "./refusal.ts";
 import { exportStories, importStories, listStories, saveStory, skillShape, skillsWithEvidence, storyDetailShape, storyLineShape, storyOf, storyShape } from "./evidence.ts";
+
+const voiceList = z.array(z.strictObject({ text: z.string(), ids: z.array(z.string()), kinds: z.array(z.string()) }));
 
 const folder = z.string().trim().min(1).max(1000).optional().describe("An absolute path; without one, the user data directory.");
 
@@ -46,6 +52,21 @@ export const EVIDENCE_COMMANDS: readonly Command[] = [
     input: z.strictObject({}),
     output: z.strictObject({ warnings: z.array(storyWarningShape) }),
     handle: (db) => ({ warnings: storyWarnings(db) }),
+  }),
+  reading({
+    name: "list_voice_samples",
+    title: "Voice samples",
+    description: "The approved library sentences by language, as examples of the user's tone and level of detail, never material for a document. A sentence kept under several ids is listed once.",
+    givenBy: "both",
+    input: z.strictObject({}),
+    output: z.strictObject({ en: voiceList, de: voiceList }),
+    handle: (_db, _input, { dataDir }) => {
+      try {
+        return voiceSamples(dataDir);
+      } catch (error) {
+        throw new Refusal(`The library cannot be read: ${errorMessage(error)}`);
+      }
+    },
   }),
   changing({
     name: "save_story",

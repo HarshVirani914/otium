@@ -15,7 +15,7 @@ import { CV_SCRIPT } from "../src/tailoring/cv.ts";
 import { setSetting } from "./core-apply-kit.ts";
 import { startCore, type Surface } from "./core-kit.ts";
 import { FRONT_MATTER } from "./core-tasks-kit.ts";
-import { CLAIMS, fakeWriter, LETTER, PLAN } from "./fake-writer.ts";
+import { CLAIMS, CV, fakeWriter, LETTER, PLAN } from "./fake-writer.ts";
 import { NOW, SEARCH } from "./fixture-boards.ts";
 import { FixtureServer } from "./fixture-server.ts";
 
@@ -28,10 +28,10 @@ async function done(surface: Surface, command: string, input: Record<string, unk
 }
 
 /** A run with one selected job, its posting and fit recorded, ready to build. */
-async function ready(t: TestContext, options: { mode?: string; stories?: boolean; script?: string; batch?: number } = {}) {
+async function ready(t: TestContext, options: { mode?: string; stories?: boolean; script?: string; cv?: string; batch?: number } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "otium-writer-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const writer = fakeWriter(dir, options.script);
+  const writer = fakeWriter(dir, options.script, options.cv);
   const greenhouse = new FixtureServer();
   const env = {
     AUTOPILOT_GREENHOUSE_API: `${await greenhouse.start()}/v1`,
@@ -108,6 +108,9 @@ test("writer mode: the letter is written from the evidence, built, ATS-checked a
   assert.match(prompt, /Fluent \(C1\)/);
   assert.match(prompt, /Kubernetes in production/);
   assert.match(prompt, /added word for word[\s\S]*I can work 20 hours a week during term/);
+  assert.match(prompt, /Tone examples, not material[\s\S]*- At Northwind Logistics I work as a working student/);
+  // The posting is English, so no German sample is shown.
+  assert.doesNotMatch(prompt, /Bei Northwind Logistics arbeite ich/);
   // The form-only details (address, salary) never reach the model.
   assert.doesNotMatch(prompt, /Musterstraße|salary_expectation/);
 
@@ -121,6 +124,54 @@ test("writer mode: the letter is written from the evidence, built, ATS-checked a
   assert.deepEqual(written.stories[0].facts, ["delivery-note-tool", "fields-checked", "person-checks", "test-set", "test-set-size", "less-typing", "regressions-caught"]);
   assert.deepEqual(written.claims, CLAIMS);
   assert.deepEqual(written.checks, ["numbers", "qualifiers", "skills", "stock_phrases", "absences", "claims"].map((check) => ({ check, failures: [] })));
+});
+
+test("writer mode: the CV's summary and bullets are written for the job, each with its facts, and kept", async (t) => {
+  const { take, writer } = await ready(t, { mode: "writer" });
+  const { on, file, tailored } = await take();
+  const built = await on("build_application");
+  assert.equal(built["ok"], true, chain(built));
+  const html = readFileSync(file("cv.html"), "utf8");
+  assert.ok(html.includes(CV.summary.text));
+  assert.ok(html.includes(CV.sections[0]!.bullets[0]!.text));
+  assert.match(html, /Working Student Software Development/);
+  const content = parse(readFileSync(file("cv.content.yml"), "utf8"));
+  assert.deepEqual(content.summary, CV.summary);
+  assert.deepEqual(content.experience[0].bullets, CV.sections[0]!.bullets);
+
+  const prompt = writer.cvPrompt() ?? "";
+  assert.match(prompt, /delivery-note-tool/);
+  assert.match(prompt, /ML pipelines|Python/);
+  assert.doesNotMatch(prompt, /Musterstraße|salary_expectation/);
+
+  const { written } = await tailored();
+  assert.deepEqual(written.cv.summary, CV.summary);
+  assert.deepEqual(written.cv.sections[0], CV.sections[0]);
+  assert.deepEqual(written.cv.checks.flatMap((c: any) => c.failures), []);
+});
+
+test("writer mode: a CV bullet resting on no known fact waits for the user", async (t) => {
+  const bad = { ...CV, sections: CV.sections.map((s) => ({ ...s, bullets: [{ text: "Ran Kubernetes for 99 teams.", facts: ["northwind/no-such-fact"] }] })) };
+  const { data, take, gated } = await ready(t, { mode: "writer", cv: `cat <<'ANSWER'\n${JSON.stringify(bad)}\nANSWER` });
+  setSetting(data, "pipeline.approval.new_system", "apply");
+  setSetting(data, "pipeline.approval.ask_band", "apply");
+  const job = await take(["Python experience"]);
+  assert.equal((await job.on("build_application"))["ok"], true);
+  await job.tailored();
+  const held = await gated(job.task.jobId);
+  assert.equal(held.progress.state, "needs_you");
+  assert.match(held.progress.why, /CV: .*northwind\/no-such-fact/);
+  assert.match(held.progress.why, /CV: .*99/);
+  assert.match(held.progress.why, /CV: kubernetes/i);
+});
+
+test("writer mode: an answer without a CV is a failure, not a CV", async (t) => {
+  const { take } = await ready(t, { mode: "writer", cv: 'echo "I cannot help with that."' });
+  const { on, file } = await take();
+  const built = await on("build_application");
+  assert.deepEqual([built["ok"], built["failed"]], [false, "select"]);
+  assert.match(built["steps"][0].output, /writer could not write the CV/);
+  assert.equal(existsSync(file("cover-letter.content.yml")), false);
 });
 
 test("writer mode: a letter that states its own logistics fails the check", async (t) => {

@@ -87,6 +87,11 @@ The approved sentences (bullets, summaries, letter blocks) a CV or letter may be
 from, each in English and German.
 _Avoid_: snippets, content bank
 
+**Voice sample**:
+An approved library sentence read as an example of the user's tone and level of detail. The
+writer reads it and never pastes it; the same sentence under several ids is one sample.
+_Avoid_: template, style example
+
 **Provisional item**:
 A library sentence proposed for one application only, used for it at once and approved or
 rejected by the user later.
@@ -216,12 +221,16 @@ each key requirement or the gap, the screener's doubts and one through-line. Kep
 
 **Letter checks**:
 The rules code runs on a written letter against the facts it was written from: numbers,
-qualifiers, skills and tools, stock phrases, the absence list, the claim map. Only a letter that
+qualifiers, skills and tools, stock phrases, the absence list, the claim map. A written CV passes
+the same ones except the claim map, and each of its sentences must name facts that exist. Only what
 passes them goes out unread.
 
 **Claim map**:
-What the writer says each claim of its text rests on: facts, the profile, the posting or the
+What the writer says each claim of its letter rests on: facts, the profile, the posting or the
 logistics paragraph. A claim with no such source is **untraced**.
+
+**Locked field**:
+A job title, employer, degree, school or date on a CV: copied from the profile, never reworded.
 
 **Logistics paragraph**:
 The paragraph of a cover letter that code builds from the profile and the posting: start date,

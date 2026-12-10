@@ -123,13 +123,15 @@ export class CvData {
    *   "plain string"                      itself (legacy content)
    *   { lib: id } / { lib: [id1, id2] }   library text, several joined with a space
    *   { lib: id, text: "edited" }         the edited text (check-truth checks it)
+   *   { text, facts }                     the writer's own sentence
    *   { ..., slots: { city: "München" } } placeholders filled
    */
   textOf(ref: TextRef | null | undefined, lang: string, where = ""): string {
     if (ref == null) return "";
     if (typeof ref === "string") return ref;
     const { items } = this.library();
-    const ids = Array.isArray(ref.lib) ? ref.lib : [ref.lib];
+    // None for a sentence the writer wrote, which carries its own text.
+    const ids = ref.lib == null ? [] : Array.isArray(ref.lib) ? ref.lib : [ref.lib];
     let text = ref.text;
     if (text == null) {
       text = ids
