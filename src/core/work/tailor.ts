@@ -354,6 +354,8 @@ export const tailor: AgentStage<Applying> = {
   kit.quick(
     {
       name: "record_job_posting",
+      destructive: false,
+      idempotent: true,
       title: "Record job posting",
       description:
         "Write the job's job_posting.md (the rules are the apply skill's job-posting reference): the front matter read from the posting, then the posting text verbatim. company, role and url default to the posting's. The intake answers are set by the pipeline. Writing it again replaces the file.",
@@ -365,6 +367,8 @@ export const tailor: AgentStage<Applying> = {
   kit.slow(
     {
       name: "run_cv",
+      destructive: false,
+      idempotent: true,
       title: "Run a cv command",
       description:
         "Run one CV command (fit, select, check-truth, build or ats-check) on the task's application folder. Returns the exit code, what it printed, the folder's files and for check-truth its report. A non-zero exit is a result: fix the cause and run it again. Needs record_job_posting first.",
@@ -380,6 +384,8 @@ export const tailor: AgentStage<Applying> = {
   kit.quick(
     {
       name: "record_fit",
+      destructive: false,
+      idempotent: true,
       title: "Record fit rows",
       description:
         'Complete fit.md after run_cv fit passed (the rules are the apply skill\'s fit verdict): decide every must-have row marked "needs judgement" as have, partially or missing, citing the story card field as evidence, and give the verdict with a one-line reason.',
@@ -406,6 +412,8 @@ export const tailor: AgentStage<Applying> = {
   kit.slow(
     {
       name: "build_application",
+      destructive: false,
+      idempotent: true,
       title: "Build the application",
       description:
         "After record_fit: run select, check-truth, build and ats-check on the task's folder in that order, stopping at the first that fails. A failure is a result: fix the cause and call it again.",
@@ -422,6 +430,8 @@ export const tailor: AgentStage<Applying> = {
   kit.quick(
     {
       name: "propose_provisional",
+      destructive: false,
+      idempotent: true,
       title: "Propose a provisional item",
       description:
         "Add a new library sentence for this one application to library/provisional.yml, when the approved library has nothing that says what the posting asks and a story card or the profile backs every fact, number and skill in it (list each in sources). A critical item holds the job for the user. Run select again afterwards.",

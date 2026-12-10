@@ -76,6 +76,8 @@ export const PROVISIONAL_COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "approve_provisional",
+    destructive: false,
+    idempotent: true,
     title: "Approve library text",
     description: "Move a proposed sentence into your library as approved text, with your wording of it where you give one.",
     givenBy: "user",
@@ -91,6 +93,8 @@ export const PROVISIONAL_COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "reject_provisional",
+    destructive: true,
+    idempotent: true,
     title: "Reject library text",
     description: "Drop a proposed sentence; it is never used again.",
     givenBy: "user",

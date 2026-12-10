@@ -173,6 +173,9 @@ export const route: AgentStage<Following> = {
     kit.slow(
       {
         name: "record_route",
+        destructive: true,
+        idempotent: false,
+        openWorld: true,
         title: "Record where a job is applied to",
         description: "Say what you came to: page (the employer's job description is on screen), found (the application page is), none (no way to apply; give detail), blocked (the board checks or blocks you; give block and detail). The pipeline reads the page itself.",
         input: { outcome: z.enum(["page", "found", "none", "blocked"]), detail: z.string().trim().min(1).max(500).optional(), block: z.enum(WARNING_KINDS).optional() },

@@ -34,6 +34,8 @@ export const ANSWER_COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "save_answer",
+    destructive: false,
+    idempotent: true,
     title: "Save an answer",
     description: "Save your answer to a screening question into the answer bank: as a new entry, or with id as another wording of that entry. Hand the waiting job back afterwards.",
     givenBy: "user",
@@ -43,6 +45,8 @@ export const ANSWER_COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "edit_answer",
+    destructive: false,
+    idempotent: true,
     title: "Edit an answer",
     description: "Change the answer of an entry, the wordings of the question it covers, or both.",
     givenBy: "user",
@@ -55,6 +59,8 @@ export const ANSWER_COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "remove_answer",
+    destructive: true,
+    idempotent: true,
     title: "Remove an answer",
     description: "Remove an entry; the questions it covered are unknown again.",
     givenBy: "user",
@@ -67,6 +73,8 @@ export const ANSWER_COMMANDS: readonly Command[] = [
   }),
   working({
     name: "import_answers",
+    destructive: false,
+    idempotent: true,
     title: "Import answers",
     description: "Seed an empty answer bank from a file: an answers.yml, or the answers.json an export wrote. Refused once the bank has entries; nothing in the file is read again afterwards.",
     givenBy: "user",
@@ -81,6 +89,8 @@ export const ANSWER_COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "export_answers",
+    destructive: false,
+    idempotent: true,
     title: "Export answers",
     description: "Write the answer bank as answers.json into a folder, a backup to seed another bank from. A file that is replaced is kept beside it.",
     givenBy: "user",

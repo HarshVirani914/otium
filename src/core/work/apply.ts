@@ -346,6 +346,8 @@ export const apply: AgentStage<Form> = {
     kit.quick(
       {
         name: "count_step",
+        destructive: false,
+        idempotent: false,
         title: "Count a page",
         description: "Count one page of the application. stop true means the runbook's step cap is exceeded: report the task needs_you.",
         input: { url: z.string().min(1) },
@@ -356,6 +358,8 @@ export const apply: AgentStage<Form> = {
     kit.quick(
       {
         name: "resolve_questions",
+        destructive: false,
+        idempotent: true,
         title: "Answer screening questions",
         description: "Look up every screening question the form shows in the answer bank. Those it has no wording for come back in write, with the bank: answer them from the user's facts, and report needs_you only when a required one has nothing behind it. A required diversity question the bank lacks is the user's: needs_you.",
         input: { questions: z.array(question).min(1) },
@@ -381,6 +385,8 @@ export const apply: AgentStage<Form> = {
     kit.quick(
       {
         name: "record_form_value",
+        destructive: false,
+        idempotent: true,
         title: "Record a form value",
         description: "Record every value you write into the form, with its source: answers (field is the question), profile (give profile_field), rule (an optional diversity question), story or document (give ref and confidence), written (your own answer to a question the bank lacks; give ref and confidence). A diversity question is only ever answers or rule.",
         input: {
@@ -401,6 +407,9 @@ export const apply: AgentStage<Form> = {
     kit.slow(
       {
         name: "ready_to_submit",
+        destructive: true,
+        idempotent: true,
+        openWorld: true,
         title: "Clear to submit",
         description: "Call right before Submit. submit true: click the real Submit button now, once. false: a dry run; do not click, report the task done. On Easy Apply call it on the review step, which must show the job's own CV. An application on a job board counts against its cap and pacing here.",
         input: {},
@@ -415,6 +424,8 @@ export const apply: AgentStage<Form> = {
     kit.quick(
       {
         name: "report_board_block",
+        destructive: false,
+        idempotent: true,
         title: "A job board blocked you",
         description: "For a CAPTCHA, security check, login prompt or unusual-activity notice on a job board while applying there: the board is left alone for 24 hours and the job goes to the user. Never solve it. The task is over.",
         input: { block: z.enum(WARNING_KINDS), detail: z.string().trim().min(1).max(500) },
@@ -431,6 +442,9 @@ export const apply: AgentStage<Form> = {
     kit.slow(
       {
         name: "record_submission",
+        destructive: false,
+        idempotent: true,
+        openWorld: true,
         title: "Record the submission",
         description: "On the page shown after Submit: the pipeline reads it and takes the proof when it is the system's confirmation. Then report the task done.",
         input: {},
