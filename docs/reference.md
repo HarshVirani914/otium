@@ -326,6 +326,7 @@ the test button after 2.
 
 | Key | Default | What it does |
 | --- | --- | --- |
+| `tailoring.mode` | rules | Cover letter. `rules` or `writer`. |
 | `tailoring.writer` | claude | Writer. `claude`, `codex` or `endpoint`. |
 | `tailoring.writer_model` | (empty) | Writer model. Empty means `sonnet` on claude, Codex's own default on codex, and the first of `model.models` on endpoint. |
 | `tailoring.judge` | claude | Judge. `claude`, `codex`, `endpoint` or `off`. |
