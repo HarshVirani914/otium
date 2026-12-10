@@ -91,6 +91,8 @@ function toolkit<U>(stage: AgentStage<U>): Toolkit<U> {
 // neither stage.
 const openBoardPage = changing({
   name: "open_board_page",
+  destructive: false,
+  idempotent: false,
   title: "Open a job board page",
   description:
     "Call before every page you open on a job board, while following a job or applying to it: it counts the page against the board's cap and pacing, and the browser refuses a page opened without it. A page elsewhere needs no call and counts nothing.",
@@ -177,6 +179,8 @@ const handedShape = z.union(AGENT_STAGES.map((s) => taskShape.extend({ kind: z.l
 export const TASK_COMMANDS: readonly Command[] = [
   changing({
     name: "next_task",
+    destructive: false,
+    idempotent: true,
     title: "Next task",
     description: [
       "Ask for your next task; you hold it under a lease of 30 minutes that every command on it renews. Asking again returns the task you hold. task is null when none waits: while sourcing is true, ask again later.",
@@ -201,6 +205,8 @@ export const TASK_COMMANDS: readonly Command[] = [
   }),
   working({
     name: "wait",
+    destructive: false,
+    idempotent: true,
     title: "Wait",
     description: "Do nothing for a while, then answer: for when next_task has no task for you yet. An agent has no other way to let time pass.",
     givenBy: "agent",
@@ -215,6 +221,8 @@ export const TASK_COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "renew_task",
+    destructive: false,
+    idempotent: true,
     title: "Renew a task",
     description: "Renew the lease of a task you hold, when work on it takes long between commands.",
     givenBy: "agent",
@@ -227,6 +235,8 @@ export const TASK_COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "report_task",
+    destructive: true,
+    idempotent: true,
     title: "Report a task",
     description:
       "Close your task. done is refused until the work is complete; the job then moves to the next stage (a tailor task: tailored, an apply task: applied). Every other outcome needs the reason: failed sets the job aside, to be tried again a few times and then left waiting with your reason, needs_you hands it to the user, closed drops it because the posting takes no more applications.",

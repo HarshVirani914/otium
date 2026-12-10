@@ -23,7 +23,17 @@ export type Places = SourcingPlaces & {
 /** The user's surfaces (dashboard, CLI), agents, or both. */
 export type GivenBy = "user" | "agent" | "both";
 
-export interface Definition {
+/** What a harness may assume before it calls a command that changes state; it asks the user, or retries, by these. */
+export interface Hints {
+  /** It deletes something, ends something for good, or does something outside Otium that cannot be undone. A change whose earlier value is kept is not. */
+  destructive: boolean;
+  /** Giving it again with the same input changes nothing more, a refusal included. */
+  idempotent: boolean;
+  /** It reaches the web or the mailbox; left out, it does not. */
+  openWorld?: boolean;
+}
+
+export interface Definition extends Hints {
   name: string;
   title: string;
   description: string;
@@ -59,9 +69,9 @@ export function changing<I extends z.ZodObject, B = void>(
 
 /** A command that only reads. */
 export function reading<I extends z.ZodObject>(
-  c: Omit<Definition, "input"> & { input: I; handle(db: DatabaseSync, input: z.output<I>, places: Places, now: Date): object },
+  c: Omit<Definition, "input" | "destructive" | "idempotent"> & { input: I; handle(db: DatabaseSync, input: z.output<I>, places: Places, now: Date): object },
 ): Command {
-  return { ...c, changes: false };
+  return { ...c, changes: false, destructive: false, idempotent: true };
 }
 
 /**

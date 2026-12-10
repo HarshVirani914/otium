@@ -108,10 +108,13 @@ export class FakeMailflare {
     const boxId = (address: string) => `box-${address}`;
     const inBox = (id: string) => this.#allowed.find((a) => boxId(a) === id);
 
-    server.registerTool("list_mailboxes", {}, () => out(this.#allowed.map((address) => ({ id: boxId(address), address, displayName: null }))));
+    // All three only read, and what they read is mail from outside.
+    const annotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
+
+    server.registerTool("list_mailboxes", { annotations }, () => out(this.#allowed.map((address) => ({ id: boxId(address), address, displayName: null }))));
     server.registerTool(
       "list_emails",
-      { inputSchema: { mailboxId: z.string(), folder: z.string().default("inbox"), limit: z.number().default(20), cursor: z.string().nullish() } },
+      { annotations, inputSchema: { mailboxId: z.string(), folder: z.string().default("inbox"), limit: z.number().default(20), cursor: z.string().nullish() } },
       async ({ mailboxId, folder, limit, cursor }) => {
         const address = inBox(mailboxId);
         if (!address) return out({ error: "Permission denied" }, true);
@@ -121,7 +124,7 @@ export class FakeMailflare {
         return out({ emails: page.map(listed), nextCursor: start + limit < all.length ? (page.at(-1)?.id ?? null) : null });
       },
     );
-    server.registerTool("get_email", { inputSchema: { mailboxId: z.string(), emailId: z.string() } }, async ({ mailboxId, emailId }) => {
+    server.registerTool("get_email", { annotations, inputSchema: { mailboxId: z.string(), emailId: z.string() } }, async ({ mailboxId, emailId }) => {
       const address = inBox(mailboxId);
       const mail = await this.#mail.get(emailId);
       if (!address || !mail || mail.to.toLowerCase() !== address) return out({ error: "Not found" }, true);

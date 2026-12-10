@@ -14,7 +14,7 @@ import { loadSearch, type SearchConfig } from "../discovery/search.ts";
 import { loadPipelineConfig, WARNING_KINDS, type PipelineConfig } from "../pacing/config.ts";
 import { PacingError, SiteLimits, type SiteView } from "../pacing/limits.ts";
 import { Settings } from "../settings/store.ts";
-import { changing, type Command, type Places } from "./command.ts";
+import { changing, type Command, type Hints, type Places } from "./command.ts";
 import { userPaths } from "./facts.ts";
 import { ledgerMatcher } from "./ledger.ts";
 import { savedSearches, type SavedSearch } from "./portal-searches.ts";
@@ -97,7 +97,7 @@ const loadDays = (user: PortalPlaces): number => Math.min(30, user.search.freshn
 const taskId = z.string().describe("The portal task, for example read-3.");
 const onRead = { task_id: taskId, worker: z.string().regex(/^[A-Za-z0-9._-]{1,40}$/).optional() };
 
-function command<I extends z.ZodRawShape>(c: { name: string; title: string; description: string; input: I; output: z.ZodObject }, act: (change: Change, read: PortalRead, input: z.output<z.ZodObject<I>>, user: PortalPlaces) => object): Command {
+function command<I extends z.ZodRawShape>(c: Hints & { name: string; title: string; description: string; input: I; output: z.ZodObject }, act: (change: Change, read: PortalRead, input: z.output<z.ZodObject<I>>, user: PortalPlaces) => object): Command {
   return changing({
     ...c,
     givenBy: "agent",
@@ -150,6 +150,8 @@ export const PORTAL_COMMANDS: readonly Command[] = [
   command(
     {
       name: "open_portal_page",
+      destructive: false,
+      idempotent: false,
       title: "Open a portal page",
       description: "Call before every page you open on the portal of your task (action search for a results page, view for a job page): it counts the page against the portal's caps and pacing, and the browser refuses a page opened without it. Refused once a cap is reached, while the portal is stopped, or too soon after the last page.",
       input: { action: z.enum(["search", "view"]) },
@@ -160,6 +162,8 @@ export const PORTAL_COMMANDS: readonly Command[] = [
   command(
     {
       name: "check_portal_listings",
+      destructive: false,
+      idempotent: true,
       title: "Which cards to open",
       description: "Give the cards of a results page. Says for each whether its job page is worth opening: not for a title the search settings reject, a posting already read, or a role the ledger already has.",
       input: { cards: z.array(z.strictObject(card)).min(1).max(200) },
@@ -184,6 +188,8 @@ export const PORTAL_COMMANDS: readonly Command[] = [
   command(
     {
       name: "record_portal_postings",
+      destructive: false,
+      idempotent: true,
       title: "Hand over portal postings",
       description: "The postings you read on the portal of your task. Each is checked against the ledger, filtered and scored at once, and a good one may be selected while you read on. stop says why to stop reading.",
       input: { postings: z.array(posting).min(1).max(100) },
@@ -198,6 +204,8 @@ export const PORTAL_COMMANDS: readonly Command[] = [
   command(
     {
       name: "report_portal",
+      destructive: false,
+      idempotent: true,
       title: "Report a portal read",
       description: "Close your portal task: done when you read what there is or were told to stop; blocked, with what blocked you and a reason, for a login wall, a checkpoint, a verification or a warning. A blocked portal is left alone for 24 hours and the others go on.",
       input: { outcome: z.enum(["done", "blocked"]), block: z.enum(WARNING_KINDS).optional(), reason: z.string().trim().min(1).max(500).optional() },
