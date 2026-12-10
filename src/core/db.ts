@@ -271,6 +271,9 @@ const MIGRATIONS: string[] = [
   CREATE TRIGGER core_story_facets_no_delete BEFORE DELETE ON core_story_facets BEGIN SELECT RAISE(ABORT, 'a version of a story is never removed'); END;
   CREATE TRIGGER core_story_absences_no_edit BEFORE UPDATE ON core_story_absences BEGIN SELECT RAISE(ABORT, 'a version of a story is never edited'); END;
   CREATE TRIGGER core_story_absences_no_delete BEFORE DELETE ON core_story_absences BEGIN SELECT RAISE(ABORT, 'a version of a story is never removed'); END;`,
+  `
+  ALTER TABLE core_applications ADD COLUMN written TEXT;
+  `,
 ];
 
 /** One write transaction; the lock is taken first so a check and its change cannot be split by another process. */
