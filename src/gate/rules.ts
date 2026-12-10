@@ -12,6 +12,8 @@ export interface Gated {
   /** The CV command runs, oldest first; truth is what check-truth reported. */
   commands: { command: string; exitCode: number; truth?: CvResult["truth"] }[];
   proposals: { id: string; critical: boolean; reasons: string[] }[];
+  /** How the cover letter came to be; a letter by the writer model is not yet checked against the facts. */
+  written?: { by: string } | null;
 }
 
 /** The overnight rule for one tailored application: the reasons it fails, none when it passes. */
@@ -48,5 +50,7 @@ export function checkReasons(draft: Gated): string[] {
   if (critical.size > 0) {
     reasons.push(`critical new text: ${[...critical].map(([id, why]) => (why ? `${id} (${why})` : id)).join("; ")}`);
   }
+  // Until the checks of written letters exist, the user reads one before it goes out.
+  if (draft.written?.by === "writer") reasons.push("cover letter written by the model, not yet checked against the facts");
   return reasons;
 }

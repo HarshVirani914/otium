@@ -326,6 +326,7 @@ the test button after 2.
 
 | Key | Default | What it does |
 | --- | --- | --- |
+| `tailoring.mode` | rules | Cover letter. `rules`: built from your approved library. `writer`: written by the writer model from your stories (see [Writer mode](#writer-mode)); until its letters are checked against them, the gate holds each one for you in Needs you. |
 | `tailoring.writer` | claude | Writer. `claude`, `codex` or `endpoint`. |
 | `tailoring.writer_model` | (empty) | Writer model. Empty means `sonnet` on claude, Codex's own default on codex, and the first of `model.models` on endpoint. |
 | `tailoring.judge` | claude | Judge. `claude`, `codex`, `endpoint` or `off`. |
@@ -639,6 +640,27 @@ it has a number or a profile skill no approved library item has, makes a company
 opening, carries German text, or the agent marks it critical. Item ids must be new to
 the library.
 
+#### Writer mode
+
+With `tailoring.mode` set to `writer` (or `AUTOPILOT_TAILORING_MODE=writer`), every passing
+`select`, run alone or by `build_application`, is followed by the writer. It is given the
+approved profile without `application_details`, every story of the evidence store at its newest
+version and `job_posting.md` (prompt: `src/tailoring/writer-prompt.md`). It answers with a plan
+and then a letter of about 300 to 400 words in the posting's language. The letter replaces the
+text of `cover-letter.content.yml`, which is marked `meta.written: true`; the plan is kept in
+`plan.md` beside it. `build` and `ats-check` treat it like any letter. `check-truth` still
+checks the CV, which `select` makes as in `rules`, but not a written letter. Until written letters
+have checks of their own, the gate holds every job with one for the user in Needs you.
+
+The application keeps the plan, the letter, the model, the profile's version and each story's id,
+version and fact ids, and the job's `tailored` stage carries them as `written`, so a later edit
+of a story changes nothing about what was sent.
+
+- No story kept: the letter `select` built from the library stands, and `written` is
+  `{ "by": "rules", "reason": ... }`.
+- The writer fails (not signed in, no answer within 5 minutes, an answer that is not a plan and a
+  letter): `select` fails with the reason and no letter is left in the folder.
+
 #### Tailoring eval
 
 `node src/eval/main.ts` (`npm run eval --`) measures cover letters on a fixed set of past
@@ -653,6 +675,9 @@ never sends anything. Everything it reads and writes is in the user data directo
   from the salutation to the signature.
 - `write --system NAME --writer "COMMAND"` asks the writer for a plan and a letter per case
   (prompt: `src/eval/writer-prompt.md`) and keeps them as `letters/NAME.md` and `plans/NAME.md`.
+  With `--real` in place of `--writer`, the tailoring writer step writes them: its own prompt, the
+  `tailoring.writer` model and the evidence store, whatever `tailoring.mode` says. `score` judges
+  against the story cards, so keep cards and stories saying the same while comparing.
 - `score --system NAME [--judge "COMMAND"] [--no-judge]` runs the checks and the judge
   (prompt and rubric: `src/eval/judge-prompt.md`) on every letter of that system and keeps
   `eval/results/NAME/{id}.json`. The checks find numbers that are in neither the facts nor the

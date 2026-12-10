@@ -79,3 +79,13 @@ test("the old on and off of the new system's switch still mean ask and apply", (
   assert.equal(settings.get("pipeline.approval.new_system"), "apply");
   settings.close();
 });
+
+test("a cover letter the writer model wrote is held for the user until its checks exist", async () => {
+  const { checkReasons } = await import("../src/gate/rules.ts");
+  const passed = [
+    { command: "check-truth", exitCode: 0, truth: null },
+    { command: "ats-check", exitCode: 0 },
+  ];
+  assert.deepEqual(checkReasons({ fit: null, commands: passed, proposals: [], written: { by: "rules" } }), []);
+  assert.deepEqual(checkReasons({ fit: null, commands: passed, proposals: [], written: { by: "writer" } }), ["cover letter written by the model, not yet checked against the facts"]);
+});

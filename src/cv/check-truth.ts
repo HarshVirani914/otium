@@ -8,6 +8,7 @@
 //   - "N months" with a number `truth.months` does not allow
 //   - a provisional item used outside the application it was proposed for, or without sources
 //   - a slot value ({start_date}, {city}, {tool}) that is not what job_posting.md gives
+// A cover letter marked `meta.written` is the writer's own text and is not checked here.
 //
 // Credit: ported from the owner's earlier Resumes repository (MIT, see README).
 
@@ -217,8 +218,10 @@ export function checkApp(data: CvData, appDir: string): TruthResult {
 
   // ---- Letter ----
   const lFile = join(appDir, "cover-letter.content.yml");
-  if (existsSync(lFile)) {
-    const l = (loadYaml(lFile) ?? {}) as { meta?: { lang?: Lang }; body?: { blocks?: Ref[]; format?: string } };
+  const l = (existsSync(lFile) ? loadYaml(lFile) ?? {} : null) as { meta?: { lang?: Lang; written?: boolean }; body?: { blocks?: Ref[]; format?: string } } | null;
+  // A letter the writer wrote from evidence has no library items to be held to.
+  if (l?.meta?.written) notes.push("letter: written from evidence, not checked against the library");
+  else if (l) {
     const lang = l.meta?.lang ?? "en";
     const blocks = l.body?.blocks ?? [];
     let logistics = 0;

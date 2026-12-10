@@ -90,7 +90,7 @@ function assess(db: DatabaseSync, runId: string, id: string, ready: Ready): Asse
   const match = fit && breakdown ? matchOf(breakdown, fit, ready.search) : null;
   const judged: Judged =
     application && fit && match
-      ? judge(fit, match, checkReasons({ fit, commands: application.commands, proposals: application.proposals }), ready.search)
+      ? judge(fit, match, checkReasons({ fit, commands: application.commands, proposals: application.proposals, written: application.written }), ready.search)
       : { action: "ask", reasons: ["nothing was recorded of its tailoring"], askBand: null };
   const letter = application?.frontMatter?.["cover_letter"] !== false;
   const cases = casesOf(
