@@ -67,6 +67,13 @@ export function writeLetter(dataDir: string, folder: string, changes: { index: n
 /** Whether select made a cover letter for this application. */
 export const hasLetter = (dataDir: string, folder: string): boolean => existsSync(fileOf(dataDir, folder));
 
+/** The language select chose for this application's letter; throws without a letter. */
+export function letterLanguage(dataDir: string, folder: string): "en" | "de" {
+  const content = contentOf(dataDir, folder);
+  if (!content) throw new Error("this application has no cover letter");
+  return content.meta.lang === "de" ? "de" : "en";
+}
+
 /** The logistics paragraph select built for this application, with the gaps it found; throws without one. */
 export function builtLogistics(dataDir: string, folder: string): { text: string; gaps: string[] } {
   const content = contentOf(dataDir, folder);
