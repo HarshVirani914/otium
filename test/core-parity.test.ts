@@ -51,6 +51,7 @@ const REFUSALS: [setup: string[], command: string, input: Record<string, unknown
   [[], "propose_story", { story: {} }],
   [[], "list_skills", { verbose: true }],
   [[], "list_story_warnings", { verbose: true }],
+  [[], "list_voice_samples", { verbose: true }],
   [[], "get_story", { id: "nobody" }],
   [[], "list_answers", { verbose: true }],
   [[], "list_provisional", { verbose: true }],
@@ -152,7 +153,7 @@ test("MCP, HTTP and the CLI list the same commands with the same inputs", async 
   const listed = async (s: Surface) => (await s.commands()).map((c) => ({ name: c.name, input: c.input })).sort((a, b) => a.name.localeCompare(b.name));
   const all = await listed(mcp);
   const tools = all.filter((c) => !FOR_AGENTS.has(c.name));
-  assert.deepEqual(tools.map((c) => c.name), ["add_application", "approve_job", "close_run", "drop_job", "export_data", "get_board", "get_card_move", "get_fact", "get_job", "get_letter", "get_reply", "get_status", "get_story", "hand_back_job", "import_ledger", "list_answers", "list_applications", "list_card_moves", "list_documents", "list_facts", "list_ledger", "list_needs_you", "list_postings", "list_provisional", "list_replies", "list_searches", "list_skills", "list_sources", "list_stories", "list_story_warnings", "preflight", "propose_story", "read_replies", "resume_run", "retry_job", "settle_reply", "skip_job", "start_run", "stop_run", "update_application"]);
+  assert.deepEqual(tools.map((c) => c.name), ["add_application", "approve_job", "close_run", "drop_job", "export_data", "get_board", "get_card_move", "get_fact", "get_job", "get_letter", "get_reply", "get_status", "get_story", "hand_back_job", "import_ledger", "list_answers", "list_applications", "list_card_moves", "list_documents", "list_facts", "list_ledger", "list_needs_you", "list_postings", "list_provisional", "list_replies", "list_searches", "list_skills", "list_sources", "list_stories", "list_story_warnings", "list_voice_samples", "preflight", "propose_story", "read_replies", "resume_run", "retry_job", "settle_reply", "skip_job", "start_run", "stop_run", "update_application"]);
   assert.deepEqual(all.filter((c) => FOR_AGENTS.has(c.name)).map((c) => c.name), [...FOR_AGENTS].sort());
   const users = await listed(http);
   assert.deepEqual(users.filter((c) => !FOR_USERS.has(c.name)), tools);

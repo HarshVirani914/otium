@@ -87,6 +87,11 @@ The approved sentences (bullets, summaries, letter blocks) a CV or letter may be
 from, each in English and German.
 _Avoid_: snippets, content bank
 
+**Voice sample**:
+An approved library sentence read as an example of the user's tone and level of detail. The
+writer reads it and never pastes it; the same sentence under several ids is one sample.
+_Avoid_: template, style example
+
 **Provisional item**:
 A library sentence proposed for one application only, used for it at once and approved or
 rejected by the user later.

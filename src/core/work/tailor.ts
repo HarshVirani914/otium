@@ -21,11 +21,12 @@ import { folderName, frontMatterFor, JD_ENUMS, writeJobPosting, type ParsedPosti
 import { CV_COMMANDS, CV_SCRIPT, runChain, runCv, unfinished, type ChainResult, type CvCommand, type CvResult, type CvRunner } from "../../tailoring/cv.ts";
 import { FIT_STATUSES, FitError, recordFit, VERDICTS, type FitRecord, type Judgement, type Verdict } from "../../tailoring/fit.ts";
 import { intakeFor, type Intake } from "../../tailoring/intake.ts";
-import { builtLogistics, dropLetter, hasLetter, putWrittenLetter, readLetter, writeLetter, type Paragraph } from "../../tailoring/letter.ts";
+import { builtLogistics, dropLetter, hasLetter, putWrittenLetter, readLetter, writeLetter, type Paragraph, letterLanguage } from "../../tailoring/letter.ts";
 import { appendItem, classify, ITEM_KINDS, loadLibrary, ProvisionalError, validate, type Classification, type ProposedItem } from "../../tailoring/provisional.ts";
 import { checkCv, checkLetter, type CvCheck, type LetterCheck } from "../../tailoring/checks.ts";
 import { writeCvFromEvidence, type WrittenCv } from "../../tailoring/cv-writer.ts";
 import { cvBrief, putWrittenCv } from "../../tailoring/cv-written.ts";
+import { voiceSamples } from "../../tailoring/voice.ts";
 import { writeFromEvidence, type Given, type Written } from "../../tailoring/writer.ts";
 import { errorMessage } from "../../util/error.ts";
 import type { Places } from "../command.ts";
@@ -257,7 +258,7 @@ async function runStep(applying: Applying, folder: string, command: CvCommand, e
     const brief = cvBrief(dataDir, folder, evidence.stories.map((s) => s.story.id));
     // At once, so that two models' time fits in a task's lease; both are waited for, so none is left running.
     const [lettered, cved] = await Promise.allSettled([
-      letterWanted ? writing("cover letter", writeFromEvidence({ ...given, logistics: builtLogistics(dataDir, folder) }, writer.ask)) : Promise.resolve(null),
+      letterWanted ? writing("cover letter", writeFromEvidence({ ...given, voice: voiceSamples(dataDir)[letterLanguage(dataDir, folder)], logistics: builtLogistics(dataDir, folder) }, writer.ask)) : Promise.resolve(null),
       writing("CV", writeCvFromEvidence({ ...given, ...brief }, writer.ask)),
     ]);
     if (lettered.status === "rejected") throw lettered.reason;

@@ -108,6 +108,9 @@ test("writer mode: the letter is written from the evidence, built, ATS-checked a
   assert.match(prompt, /Fluent \(C1\)/);
   assert.match(prompt, /Kubernetes in production/);
   assert.match(prompt, /added word for word[\s\S]*I can work 20 hours a week during term/);
+  assert.match(prompt, /Tone examples, not material[\s\S]*- At Northwind Logistics I work as a working student/);
+  // The posting is English, so no German sample is shown.
+  assert.doesNotMatch(prompt, /Bei Northwind Logistics arbeite ich/);
   // The form-only details (address, salary) never reach the model.
   assert.doesNotMatch(prompt, /Musterstraße|salary_expectation/);
 

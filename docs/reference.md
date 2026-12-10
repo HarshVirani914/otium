@@ -1638,6 +1638,7 @@ comes to need you and a submitted application are said above the prompt.
 | `reject_story_proposal` (yours only) | `proposal`, `why` | Turns a proposed story down; the card stays |
 | `list_skills` | none | Every skill of the profile with its evidence strength, `backed` or `listed_only`, and the facts that back it |
 | `list_story_warnings` | none | Weak evidence: `number_without_source`, `unbacked_skill`, `near_duplicate` (two facts of one story with nearly the same words and the same numbers) and `no_facets` |
+| `list_voice_samples` | none | The approved library sentences by language, each once, with the ids that hold it. In `writer` mode up to 8 in the letter's language show the writer your tone; it copies none of them |
 | `save_story` (yours only) | `story`, `based_on`, `note` | Approves a story, whole, as its next version |
 | `import_stories` (yours only) | `folder` | Seeds an empty database with every `evidence/*.yml` of a folder, by default your data folder; refused once any story is kept |
 | `export_stories` (yours only) | `folder` | Writes every story to `evidence/<id>.yml` in a folder, by default your data folder |
