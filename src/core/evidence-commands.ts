@@ -1,10 +1,11 @@
 // The commands over the evidence store: list stories, read one, save one as a new version,
-// see which skills a fact backs, export and import. Owns their inputs and who may give them:
+// see which skills a fact backs and where the evidence is weak, export and import. Owns their inputs and who may give them:
 // reading is anyone's, every change is the user's.
 
 import { z } from "zod";
 
 import { changing, reading, type Command } from "./command.ts";
+import { storyWarningShape, storyWarnings } from "./evidence-warnings.ts";
 import { exportStories, importStories, listStories, saveStory, skillShape, skillsWithEvidence, storyDetailShape, storyLineShape, storyOf, storyShape } from "./evidence.ts";
 
 const folder = z.string().trim().min(1).max(1000).optional().describe("An absolute path; without one, the user data directory.");
@@ -36,6 +37,15 @@ export const EVIDENCE_COMMANDS: readonly Command[] = [
     input: z.strictObject({}),
     output: z.strictObject({ skills: z.array(skillShape) }),
     handle: (db) => ({ skills: skillsWithEvidence(db) }),
+  }),
+  reading({
+    name: "list_story_warnings",
+    title: "Weak evidence",
+    description: "Where the evidence is weak: a number with no source, a skill of the profile that no fact backs, two facts of a story that say nearly the same, and a story with no facets.",
+    givenBy: "both",
+    input: z.strictObject({}),
+    output: z.strictObject({ warnings: z.array(storyWarningShape) }),
+    handle: (db) => ({ warnings: storyWarnings(db) }),
   }),
   changing({
     name: "save_story",

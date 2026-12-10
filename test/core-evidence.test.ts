@@ -103,6 +103,33 @@ test("a skill is backed when a fact of a story's newest version names it, and li
   assert.equal((await skill("React")).evidence, "listed_only", "an earlier version backs nothing");
 });
 
+test("weak evidence is warned about: a number with no source, near-duplicate facts, no facets and an unbacked skill", async (t) => {
+  const { http, mcp } = await startCore(t);
+  const [booking, bookings] = STORY.facts;
+  const warnings = async (): Promise<any[]> => (await done(mcp, "list_story_warnings"))["warnings"];
+  const of = async (kind: string): Promise<unknown[]> => (await warnings()).filter((w) => w.kind === kind).map((w) => [w.story, w.facts]);
+  const again = { id: "booking-again", says: "Built a repair booking page.", kind: "action", tools: [], qualifiers: [] };
+  await done(http, "save_story", { story: { ...STORY, facts: [booking, bookings, again], facets: [] }, based_on: 0 });
+
+  assert.deepEqual(await of("number_without_source"), [["bike-shop", ["bookings"]]]);
+  assert.deepEqual(await of("near_duplicate"), [["bike-shop", ["booking", "booking-again"]]]);
+  assert.deepEqual(await of("no_facets"), [["bike-shop", []]]);
+  const unbacked = (await warnings()).filter((w) => w.kind === "unbacked_skill").map((w) => w.skill);
+  assert.ok(unbacked.includes("Docker") && !unbacked.includes("React"), unbacked.join(", "));
+
+  // The user fixes each one: the number gets its source, the repeat goes and a facet is added.
+  const sourced = { ...bookings, number: { ...bookings?.number, source: "the booking list" } };
+  await done(http, "save_story", { story: { ...STORY, facts: [booking, sourced] }, based_on: 1 });
+  assert.deepEqual((await warnings()).filter((w) => w.kind !== "unbacked_skill"), []);
+});
+
+test("facts that differ in a number are not near-duplicates", async (t) => {
+  const { http } = await startCore(t);
+  const fact = (id: string, says: string) => ({ id, says, kind: "action", tools: [], qualifiers: [] });
+  await done(http, "save_story", { story: { ...STORY, facts: [fact("a", "Cut the nightly build to 10 minutes."), fact("b", "Cut the nightly build to 40 minutes.")], facets: [{ name: "speed", facts: ["a", "b"] }] }, based_on: 0 });
+  assert.deepEqual((await done(http, "list_story_warnings"))["warnings"].filter((w: any) => w.kind === "near_duplicate"), []);
+});
+
 test("the example user's stories load in the new shape", async (t) => {
   const { http } = await startCore(t);
   const imported = await done(http, "import_stories", { folder: EXAMPLE });
