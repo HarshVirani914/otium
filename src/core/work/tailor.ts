@@ -28,6 +28,7 @@ import { checkCv, checkLetter, type CvCheck, type LetterCheck } from "../../tail
 import { writeCvFromEvidence, type WrittenCv } from "../../tailoring/cv-writer.ts";
 import { cvBrief, putWrittenCv } from "../../tailoring/cv-written.ts";
 import { voiceSamples } from "../../tailoring/voice.ts";
+import { claimsToVerify, verifyClaims, type ClaimVerdict, type Texts } from "../../tailoring/verifier.ts";
 import { writeFromEvidence, type Given, type Written } from "../../tailoring/writer.ts";
 import { errorMessage } from "../../util/error.ts";
 import type { Places } from "../command.ts";
@@ -35,7 +36,7 @@ import { folderOfPosting } from "../application-folders.ts";
 import { listStories, storyOf } from "../evidence.ts";
 import { factOf, PROFILE, userPaths } from "../facts.ts";
 import { keepFiles } from "../ledger.ts";
-import { callModel, modelChoice, type ModelChoice } from "../model-call.ts";
+import { callModel, modelChoice, type ModelChoice, type Role } from "../model-call.ts";
 import { environmentOf } from "../preflight/preflight.ts";
 import { Refusal } from "../refusal.ts";
 import { findRun, type Change } from "../runs.ts";
@@ -47,6 +48,8 @@ import type { AgentStage } from "./stage.ts";
 const CV_TIMEOUT_MS = 300_000;
 /** With the four CV commands of a build, still inside a task's lease. */
 const WRITER_TIMEOUT_MS = 300_000;
+/** One claim and its sources are short, so a verifier that takes longer is stuck. */
+const VERIFIER_TIMEOUT_MS = 120_000;
 
 export interface Applying {
   /** Where a job's staged uploads are made. */
@@ -56,7 +59,14 @@ export interface Applying {
   search: SearchConfig;
   runner: CvRunner;
   /** The model that writes the CV and cover letter; null in rules mode, where select's stand. */
-  writer: { model: ModelChoice; ask(prompt: string): Promise<string> } | null;
+  writer: Model | null;
+  /** The judge model, which checks the written claims one by one; null in rules mode and when the judge is off. */
+  verifier: Model | null;
+}
+
+interface Model {
+  model: ModelChoice;
+  ask(prompt: string): Promise<string>;
 }
 
 /** The user data a tailoring command reads, as a run sees it; refused when the profile cannot be read. */
@@ -66,8 +76,11 @@ export function applyingPlaces(places: Places): Applying {
     const env = environmentOf(places, settings);
     const { cvDir, ...paths } = userPaths(places.dataDir, env);
     const runner: CvRunner = { dataDir: cvDir, node: process.execPath, cvScript: env["AUTOPILOT_CV_SCRIPT"] || CV_SCRIPT, timeoutMs: CV_TIMEOUT_MS };
-    const writer = env["AUTOPILOT_TAILORING_MODE"] === "writer" ? { model: modelChoice(settings, "writer"), ask: (prompt: string) => askWriter(places, prompt) } : null;
-    return { paths, logistics: loadLogistics(paths.profilePath), search: loadSearch(settings), runner, writer, stagingDir: env["AUTOPILOT_STAGING"] || "runs/staging" };
+    const writing = env["AUTOPILOT_TAILORING_MODE"] === "writer";
+    const writer = writing ? { model: modelChoice(settings, "writer"), ask: (prompt: string) => askModel(places, "writer", prompt) } : null;
+    const judge = modelChoice(settings, "judge");
+    const verifier = writing && judge.provider !== "off" ? { model: judge, ask: (prompt: string) => askModel(places, "judge", prompt) } : null;
+    return { paths, logistics: loadLogistics(paths.profilePath), search: loadSearch(settings), runner, writer, verifier, stagingDir: env["AUTOPILOT_STAGING"] || "runs/staging" };
   } catch (error) {
     throw new Refusal(errorMessage(error));
   } finally {
@@ -77,10 +90,11 @@ export function applyingPlaces(places: Places): Applying {
 
 type WriterPlaces = Pick<Places, "dataDir" | "env">;
 
-async function askWriter(places: WriterPlaces, prompt: string): Promise<string> {
+async function askModel(places: WriterPlaces, role: Role, prompt: string): Promise<string> {
   const settings = Settings.open(places.dataDir);
   try {
-    return await callModel("writer", prompt, { settings, env: environmentOf(places as Places, settings), system: macSystem(), timeoutMs: WRITER_TIMEOUT_MS });
+    const timeoutMs = role === "writer" ? WRITER_TIMEOUT_MS : VERIFIER_TIMEOUT_MS;
+    return await callModel(role, prompt, { settings, env: environmentOf(places as Places, settings), system: macSystem(), timeoutMs });
   } finally {
     settings.close();
   }
@@ -134,12 +148,15 @@ export interface Application {
   written: Letter | null;
 }
 
+/** What the verifier said of each claim, or why it could not say. */
+export type Verified = { model: ModelChoice } & ({ verdicts: ClaimVerdict[] } | { failed: string });
+
 /**
  * What the writer wrote, with everything it was given, or why writer mode kept the rules
  * documents. An application without a cover letter has no plan, letter, brief or letter checks.
  */
 export type Letter =
-  | ({ by: "writer"; model: ModelChoice; profileVersion: number; checks: LetterCheck[]; cv: WrittenCv & { checks: CvCheck[] } } & Pick<Written, "stories"> & Partial<Pick<Written, "plan" | "letter" | "claims">> & { brief?: BriefPoint[] })
+  | ({ by: "writer"; model: ModelChoice; profileVersion: number; checks: LetterCheck[]; cv: WrittenCv & { checks: CvCheck[] }; verified?: Verified } & Pick<Written, "stories"> & Partial<Pick<Written, "plan" | "letter" | "claims">> & { brief?: BriefPoint[] })
   | { by: "rules"; reason: string };
 
 /** What tailoring recorded for a job; one record per job, whichever runs worked on it. Null before the first claim. */
@@ -235,7 +252,7 @@ export function evidenceOf(db: DatabaseSync): Evidence {
 /** The writer step on a posting outside any task, as the eval runs it: the writer setting's model, whatever the tailoring mode. Throws with why not. */
 export async function writeForPosting(places: WriterPlaces, evidence: Evidence, posting: string): Promise<Written> {
   if (evidence.stories.length === 0) throw new Error("no story is kept in the evidence store, so the writer has nothing to write from");
-  return writeFromEvidence({ profile: evidence.profile, stories: evidence.stories, posting }, (prompt) => askWriter(places, prompt));
+  return writeFromEvidence({ profile: evidence.profile, stories: evidence.stories, posting }, (prompt) => askModel(places, "writer", prompt));
 }
 
 /** A CV command's result and, when it made the documents anew, how; `written` is absent when they were not touched. */
@@ -255,6 +272,27 @@ const writing = <T>(what: string, work: Promise<T>): Promise<T> =>
   work.catch((error: unknown) => {
     throw new Error(`The writer could not write the ${what}: ${errorMessage(error)}`);
   });
+
+/** Asks the verifier about every claim. Its failure is recorded, not thrown: the gate holds the job for it. */
+async function verify({ model, ask }: Model, texts: Texts): Promise<Verified> {
+  const absences = texts.stories.flatMap((s) => s.absences.map((a) => `${s.id}: ${a}`));
+  try {
+    return { model, verdicts: await verifyClaims(claimsToVerify(texts), absences, ask) };
+  } catch (error) {
+    return { model, failed: errorMessage(error) };
+  }
+}
+
+/** What the build's output says of the checks and the verifier. */
+function saidOf(failures: string[], verified: Verified | undefined, letter: boolean): string {
+  const asked = (reasons: string[]): string => reasons.map((r) => `· the user is asked: ${r}`).join("\n");
+  if (failures.length > 0) return asked(failures);
+  const passed = `✓ ${letter ? "they pass" : "it passes"} the checks`;
+  if (!verified) return passed;
+  if ("failed" in verified) return `${passed}\n${asked([`the verifier could not check the claims: ${verified.failed}`])}`;
+  const unsupported = verified.verdicts.filter((v) => !v.supported);
+  return `${passed}\n${unsupported.length > 0 ? asked(unsupported.map((v) => `“${v.claim}” is not supported: ${v.reason}`)) : `✓ the verifier found all ${verified.verdicts.length} claims supported`}`;
+}
 
 /** Runs one CV command; in writer mode a passing select is followed by the writer, whose failure fails the select. */
 async function runStep(applying: Applying, { folder, frontMatter, brief }: Application, command: CvCommand, evidence: Evidence | null): Promise<Step> {
@@ -293,10 +331,15 @@ async function runStep(applying: Applying, { folder, frontMatter, brief }: Appli
     }
     const stories = evidence.stories.map(({ version, story }) => ({ id: story.id, version, facts: story.facts.map((f) => f.id) }));
     const failures = [...checks, ...cvChecks].flatMap((c) => c.failures);
-    const said = failures.length === 0 ? `✓ ${letter ? "they pass" : "it passes"} the checks` : failures.map((f) => `· the user is asked: ${f}`).join("\n");
+    // A job the checks already hold is read by the user anyway, so no model is paid for it.
+    const verified =
+      applying.verifier && failures.length === 0
+        ? await verify(applying.verifier, { profile: evidence.profile, stories: facts.stories, posting, brief, cv, ...(letter ? { paragraphs: letter.paragraphs, claims: letter.claims } : {}), ...(letter?.logistics ? { logistics: letter.logistics } : {}) })
+        : undefined;
+    const said = saidOf(failures, verified, letter !== null);
     return {
       result: { ...result, stdout: `${result.stdout}✓ CV${letter ? " and cover letter" : ""} written from ${stories.length} stories\n${said}\n` },
-      written: { by: "writer", model: writer.model, profileVersion: evidence.profileVersion, ...(letter ? { plan: letter.plan, letter: letter.letter, claims: letter.claims, brief } : {}), stories, checks, cv: { ...cv, checks: cvChecks } },
+      written: { by: "writer", model: writer.model, profileVersion: evidence.profileVersion, ...(letter ? { plan: letter.plan, letter: letter.letter, claims: letter.claims, brief } : {}), stories, checks, cv: { ...cv, checks: cvChecks }, ...(verified ? { verified } : {}) },
     };
   } catch (error) {
     dropLetter(dataDir, folder);

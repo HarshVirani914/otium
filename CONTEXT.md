@@ -246,7 +246,8 @@ a **gap**, where the user falls short of the posting.
 
 **Writer**, **Judge**:
 The two models of tailoring: the writer writes the CV and cover letter, the judge checks each
-claim in them against its facts. The judge can be off.
+claim in them against its facts. The judge can be off. As the step that does that checking it is
+the **verifier**, and what it says of one claim is a **verdict** (not the fit verdict).
 
 **Command**:
 One action on a run, a job, a source or a setting, the same whether the dashboard, the CLI or an

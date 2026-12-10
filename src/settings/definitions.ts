@@ -101,14 +101,14 @@ const gate = (name: string, label: string, help: string, def: string, more: Part
   doc("pipeline", `approval.${name}`, { type: "choice", options: SWITCHES }, "Gate", label, `${help} apply: goes on; ask: waits for your yes; never: Otium never applies, it is yours.`, def, more);
 
 const tailoringModel = (role: "writer" | "judge", label: string, what: string, claudeModel: string): SettingDef[] => [
-  env(`tailoring.${role}`, `AUTOPILOT_${role.toUpperCase()}`, { type: "choice", options: role === "judge" ? JUDGE_PROVIDERS : PROVIDERS }, "Tailoring", label, `${what} claude or codex: that program on this computer, on your own subscription. endpoint: the one under Model.${role === "judge" ? " off: no judge, the code checks alone decide." : ""}`, "claude", { restart: false }),
+  env(`tailoring.${role}`, `AUTOPILOT_${role.toUpperCase()}`, { type: "choice", options: role === "judge" ? JUDGE_PROVIDERS : PROVIDERS }, "Tailoring", label, `${what} claude or codex: that program on this computer, on your own subscription. endpoint: the one under Model.${role === "judge" ? " off: no judge, the code checks alone decide." : ""}`, role === "judge" ? "off" : "claude", { restart: false }),
   env(`tailoring.${role}_model`, `AUTOPILOT_${role.toUpperCase()}_MODEL`, { type: "text" }, "Tailoring", `${label} model`, `Empty means ${claudeModel} on claude, codex's own default on codex, and the first model under Model on endpoint.`, "", {
     restart: false,
     check: (value) => modelProblem("claude", String(value), ""),
   }),
 ];
 
-const tailoringMode: SettingDef = env("tailoring.mode", "AUTOPILOT_TAILORING_MODE", { type: "choice", options: ["rules", "writer"] }, "Tailoring", "CV and cover letter", "rules: built from your approved library. writer: the writer model writes the cover letter and the CV's summary and bullets from your stories; what passes the checks against them is sent without you, what fails waits for you in Needs you.", "rules", { restart: false });
+const tailoringMode: SettingDef = env("tailoring.mode", "AUTOPILOT_TAILORING_MODE", { type: "choice", options: ["rules", "writer"] }, "Tailoring", "CV and cover letter", "rules: built from your approved library. writer: the writer model writes the cover letter and the CV's summary and bullets from your stories; what passes the checks against them, and the judge unless it is off, is sent without you; what fails waits for you in Needs you.", "rules", { restart: false });
 
 const capHelp = (what: string, site: string): string => `The most ${what} on ${site} in any 24 hours. Empty means no cap.`;
 const capLabels = { views: ["job pages", "Job pages"], searches: ["search pages", "Search pages"], applications: ["applications", "Applications"] } as const;
@@ -244,7 +244,7 @@ export const DEFINITIONS: readonly SettingDef[] = [
 
   tailoringMode,
   ...tailoringModel("writer", "Writer", "Writes each CV and cover letter.", "sonnet"),
-  ...tailoringModel("judge", "Judge", "Checks each claim the writer made against its facts, so a small model is enough.", "haiku"),
+  ...tailoringModel("judge", "Judge", "Checks each claim the writer made against its facts, so a small model is enough. Off unless you turn it on: it also holds many letters that are fine.", "haiku"),
 
   env("mail.provider", "AUTOPILOT_MAIL", { type: "choice", options: ["", "imap", "mailflare", "none"] }, "Mailbox", "Mailbox", "Empty chooses IMAP when its host is set, else Mailflare.", ""),
   env("mail.imap_host", "AUTOPILOT_IMAP_HOST", { type: "text" }, "Mailbox", "IMAP host", "The password is in the Keychain.", "", { secretOf: "imap-password" }),

@@ -47,15 +47,19 @@ const failsWith = (reason: string, message: RegExp) => (error: unknown) => {
   return true;
 };
 
-test("by default the writer and judge are two different Claude Code models", () => {
-  const { cfg } = rig();
+test("by default the judge is off", () => {
+  assert.deepEqual(modelChoice(rig().cfg.settings, "judge"), { provider: "off", model: "" });
+});
+
+test("turned on, the judge is a smaller Claude Code model than the writer", () => {
+  const { cfg } = rig({ "tailoring.judge": "claude" });
   assert.deepEqual(modelChoice(cfg.settings, "writer"), { provider: "claude", model: "sonnet" });
   assert.deepEqual(modelChoice(cfg.settings, "judge"), { provider: "claude", model: "haiku" });
   assert.equal(sameModelNote(cfg.settings), null);
 });
 
 test("one model for both is allowed, with a note", () => {
-  const { cfg } = rig({ "tailoring.judge_model": "sonnet" });
+  const { cfg } = rig({ "tailoring.judge": "claude", "tailoring.judge_model": "sonnet" });
   assert.match(tailoringView(cfg).note ?? "", /same model as the writer/);
 });
 
@@ -142,7 +146,7 @@ test("the test button shows the answer, or why there is none", async () => {
   const ok = await testTailoringModel(good.cfg, { role: "writer" });
   assert.deepEqual([ok.ok, ok.answer, ok.error], [true, "I am a fake.", null]);
 
-  const bad = rig({}, { claude: fake("button-out", 'echo "Not logged in"; exit 1') });
+  const bad = rig({ "tailoring.judge": "claude" }, { claude: fake("button-out", 'echo "Not logged in"; exit 1') });
   const no = await testTailoringModel(bad.cfg, { role: "judge" });
   assert.deepEqual([no.ok, no.reason], [false, "not_signed_in"]);
   assert.match(no.error ?? "", /not signed in/);
