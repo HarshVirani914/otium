@@ -39,6 +39,8 @@ export const EVIDENCE_COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "save_story",
+    destructive: false,
+    idempotent: true,
     title: "Save a story",
     description: "Approve a story, whole, as its next version. A fact that stays keeps its id.",
     givenBy: "user",
@@ -51,6 +53,8 @@ export const EVIDENCE_COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "import_stories",
+    destructive: false,
+    idempotent: true,
     title: "Import stories",
     description: "Seed an empty database with every story file under a folder's evidence/, as approved versions. Refused once any story is kept; no file is changed.",
     givenBy: "user",
@@ -61,6 +65,8 @@ export const EVIDENCE_COMMANDS: readonly Command[] = [
   }),
   changing({
     name: "export_stories",
+    destructive: false,
+    idempotent: true,
     title: "Export stories",
     description: "Write the newest version of every story into a folder's evidence/, one file each. A file that is replaced is kept beside it.",
     givenBy: "user",

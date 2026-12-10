@@ -7,12 +7,12 @@ import type { Posting } from "../../discovery/posting.ts";
 import type { DatabaseSync } from "node:sqlite";
 import type { z } from "zod";
 
-import type { Command, Places } from "../command.ts";
+import type { Command, Hints, Places } from "../command.ts";
 import type { Change } from "../runs.ts";
 import type { Stage } from "../stages.ts";
 import type { Task } from "../tasks.ts";
 
-interface Definition<I> {
+interface Definition<I> extends Hints {
   name: string;
   title: string;
   description: string;
