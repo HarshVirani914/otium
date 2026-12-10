@@ -15,6 +15,7 @@
     "collect": "node src/collect/main.ts",
     "mock-site": "node src/mock-site/main.ts",
     "review": "node src/review/main.ts",
+    "eval": "node src/eval/main.ts",
     "build:web": "npm --prefix web ci && npm --prefix web run build",
     "setup": "node src/cli/main.ts init",
     "doctor": "node src/cli/main.ts doctor"
