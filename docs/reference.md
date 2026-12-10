@@ -326,7 +326,7 @@ the test button after 2.
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `tailoring.mode` | rules | Cover letter. `rules`: built from your approved library. `writer`: written by the writer model from your stories (see [Writer mode](#writer-mode)); not yet checked against them before it is sent. |
+| `tailoring.mode` | rules | Cover letter. `rules`: built from your approved library. `writer`: written by the writer model from your stories (see [Writer mode](#writer-mode)); until its letters are checked against them, the gate holds each one for you in Needs you. |
 | `tailoring.writer` | claude | Writer. `claude`, `codex` or `endpoint`. |
 | `tailoring.writer_model` | (empty) | Writer model. Empty means `sonnet` on claude, Codex's own default on codex, and the first of `model.models` on endpoint. |
 | `tailoring.judge` | claude | Judge. `claude`, `codex`, `endpoint` or `off`. |
@@ -649,7 +649,8 @@ version and `job_posting.md` (prompt: `src/tailoring/writer-prompt.md`). It answ
 and then a letter of about 300 to 400 words in the posting's language. The letter replaces the
 text of `cover-letter.content.yml`, which is marked `meta.written: true`; the plan is kept in
 `plan.md` beside it. `build` and `ats-check` treat it like any letter. `check-truth` still
-checks the CV, which `select` makes as in `rules`, but not a written letter.
+checks the CV, which `select` makes as in `rules`, but not a written letter. Until written letters
+have checks of their own, the gate holds every job with one for the user in Needs you.
 
 The application keeps the plan, the letter, the model, the profile's version and each story's id,
 version and fact ids, and the job's `tailored` stage carries them as `written`, so a later edit
