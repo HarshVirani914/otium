@@ -15,7 +15,7 @@ import { CV_SCRIPT } from "../src/tailoring/cv.ts";
 import { setSetting } from "./core-apply-kit.ts";
 import { startCore, type Surface } from "./core-kit.ts";
 import { FRONT_MATTER } from "./core-tasks-kit.ts";
-import { CLAIMS, CV, fakeWriter, LETTER, PLAN } from "./fake-writer.ts";
+import { CLAIMS, CV, fakeWriter, LETTER, PLAN, SUPPORTED } from "./fake-writer.ts";
 import { NOW, SEARCH } from "./fixture-boards.ts";
 import { FixtureServer } from "./fixture-server.ts";
 
@@ -28,10 +28,10 @@ async function done(surface: Surface, command: string, input: Record<string, unk
 }
 
 /** A run with one selected job, its posting and fit recorded, ready to build. */
-async function ready(t: TestContext, options: { mode?: string; stories?: boolean; script?: string; cv?: string; batch?: number } = {}) {
+async function ready(t: TestContext, options: { mode?: string; stories?: boolean; script?: string; cv?: string; verdict?: string; batch?: number } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "otium-writer-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const writer = fakeWriter(dir, options.script, options.cv);
+  const writer = fakeWriter(dir, options.script, options.cv, options.verdict);
   const greenhouse = new FixtureServer();
   const env = {
     AUTOPILOT_GREENHOUSE_API: `${await greenhouse.start()}/v1`,
@@ -256,4 +256,66 @@ test("writer mode: a letter that fails its checks waits for the user with every 
 
   const released = await gated(good.task.jobId);
   assert.deepEqual([released.decision.released, released.decision.reasons, released.progress.approval], [true, [], null]);
+});
+
+test("writer mode: the verifier is asked about each claim with its own sources, and the verdicts are kept", async (t) => {
+  const { data, take, writer, gated } = await ready(t, { mode: "writer" });
+  setSetting(data, "pipeline.approval.new_system", "apply");
+  setSetting(data, "pipeline.approval.ask_band", "apply");
+  const job = await take(["Python experience"]);
+  assert.equal((await job.on("build_application"))["ok"], true);
+  const { written } = await job.tailored();
+  const lines = [written.cv.summary, ...written.cv.sections.flatMap((s: any) => s.bullets)];
+  assert.deepEqual(written.verified.model, { provider: "claude", model: "haiku" });
+  assert.deepEqual(written.verified.verdicts.map((v: any) => [v.claim, v.supported]), [...CLAIMS, ...lines].map((c) => [c.text, true]));
+  const prompts = writer.verifierPrompts();
+  assert.equal(prompts.length, CLAIMS.length + lines.length);
+  const about = prompts.find((p) => p.includes(`## The sentence\n\n${CLAIMS[1]!.text}`)) ?? "";
+  assert.match(about, /=== northwind\/test-set\n/);
+  assert.doesNotMatch(about, /=== northwind\/delivery-note-tool\n|=== posting/);
+  assert.match(about, /Kubernetes in production/);
+  assert.equal((await gated(job.task.jobId)).decision.released, true);
+});
+
+test("writer mode: a claim the verifier does not find supported waits for the user, and the next job goes out", async (t) => {
+  const verdict = `if grep -q '^I added a test set' "$in" && mkdir "$0.once" 2>/dev/null; then echo '{"reason": "no source gives the number", "supported": false}'; else ${SUPPORTED}; fi`;
+  const { data, take, gated } = await ready(t, { mode: "writer", batch: 2, verdict });
+  setSetting(data, "pipeline.approval.new_system", "apply");
+  setSetting(data, "pipeline.approval.ask_band", "apply");
+  const bad = await take(["Python experience"]);
+  assert.equal((await bad.on("build_application"))["ok"], true);
+  await bad.tailored();
+  const good = await take(["Python experience"]);
+  assert.equal((await good.on("build_application"))["ok"], true);
+  await good.tailored();
+
+  const held = await gated(bad.task.jobId);
+  assert.equal(held.progress.state, "needs_you");
+  assert.match(held.progress.why, /cover letter: the verifier found “I added a test set.*” unsupported: no source gives the number/);
+  assert.equal((await gated(good.task.jobId)).decision.released, true);
+});
+
+test("writer mode: a verifier that fails holds the job, though the documents are built", async (t) => {
+  const { data, take, gated } = await ready(t, { mode: "writer", verdict: 'echo "usage limit reached"; exit 1' });
+  setSetting(data, "pipeline.approval.new_system", "apply");
+  setSetting(data, "pipeline.approval.ask_band", "apply");
+  const job = await take(["Python experience"]);
+  assert.equal((await job.on("build_application"))["ok"], true);
+  const { written } = await job.tailored();
+  assert.match(written.verified.failed, /refused the request: usage limit/);
+  const held = await gated(job.task.jobId);
+  assert.equal(held.progress.state, "needs_you");
+  assert.match(held.progress.why, /the verifier could not check the claims/);
+});
+
+test("writer mode with the judge off asks no verifier, and the checks alone release the job", async (t) => {
+  const { data, take, writer, gated } = await ready(t, { mode: "writer", verdict: "exit 1" });
+  setSetting(data, "tailoring.judge", "off");
+  setSetting(data, "pipeline.approval.new_system", "apply");
+  setSetting(data, "pipeline.approval.ask_band", "apply");
+  const job = await take(["Python experience"]);
+  assert.equal((await job.on("build_application"))["ok"], true);
+  assert.equal("verified" in (await job.tailored())["written"], false);
+  assert.deepEqual(writer.verifierPrompts(), []);
+  assert.equal((await gated(job.task.jobId)).decision.released, true);
 });

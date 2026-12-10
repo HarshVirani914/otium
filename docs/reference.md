@@ -310,7 +310,8 @@ to by hand. `pipeline.approval.new_system` was an on/off setting: on reads as
 ### Tailoring
 
 Two models tailor a CV and cover letter: the **writer** writes them and the **judge** checks them.
-The judge checks single claims against their facts, so a small model is enough. It is optional:
+The judge is the [verifier](#verifier): it checks single claims against their facts, so a small
+model is enough. It is optional:
 `off` pays for no second model and leaves the decision to the code checks. Each runs either in a harness on this computer (Claude Code or Codex, signed in with your own
 subscription, so no API key is needed) or on the OpenAI-compatible endpoint of `model.api`, whose
 key is in the Keychain. A change applies to the next call. Settings, Tailoring has a button that
@@ -326,7 +327,7 @@ the test button after 2.
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `tailoring.mode` | rules | CV and cover letter. `rules`: built from your approved library. `writer`: the cover letter and the CV's summary and bullets are written by the writer model from your stories (see [Writer mode](#writer-mode)) and checked against them; what fails a check waits for you in Needs you. |
+| `tailoring.mode` | rules | CV and cover letter. `rules`: built from your approved library. `writer`: the cover letter and the CV's summary and bullets are written by the writer model from your stories (see [Writer mode](#writer-mode)) and checked against them; what fails a check or the judge waits for you in Needs you. |
 | `tailoring.writer` | claude | Writer. `claude`, `codex` or `endpoint`. |
 | `tailoring.writer_model` | (empty) | Writer model. Empty means `sonnet` on claude, Codex's own default on codex, and the first of `model.models` on endpoint. |
 | `tailoring.judge` | claude | Judge. `claude`, `codex`, `endpoint` or `off`. |
@@ -728,7 +729,23 @@ source is `story-id/fact-id`, `profile`, `posting` or `logistics`. The check rea
 points, not whether the source means what the claim says.
 
 The checks match words. A claim put in other words, a skill that is not a known term or an absence
-item claimed in German passes them.
+item claimed in German passes them; the verifier reads for meaning.
+
+##### Verifier
+
+When the CV and letter pass every check, the judge model reads their claims one at a time, up to
+four at once: each claim of the letter's claim map, and the CV's summary and bullets (prompt:
+`src/tailoring/verifier-prompt.md`). A call holds one claim, the text of the sources it names
+(for the summary also the profile), the paragraph it stands in and every absence-list item, and
+asks whether the sources support it. It does not score style or quality. A claim it does not find
+supported keeps the job in Needs you with its reason, and the run goes on. So does a call that
+fails, gives no verdict or takes more than 2 minutes. The results are kept with the application as
+`written.verified`: the model and either `verdicts`, one `{ where, claim, from, supported, reason }`
+per claim, or `failed` with why.
+
+With `tailoring.judge` set to `off`, no model is asked and the checks alone decide. Nor is one
+asked about a job the checks already hold. The verifier is strict: it also holds some letters that
+have nothing wrong in them.
 
 #### Tailoring eval
 
@@ -759,6 +776,11 @@ never sends anything. Everything it reads and writes is in the user data directo
   for a judge the eval cannot call (a chat in another provider's app). Save each answer as
   `eval/answers/{judge}/NAME/{id}.json` and score with `--judge "node src/eval/saved.ts {judge}"`;
   the eval gives every writer and judge command `EVAL_CASE` and `EVAL_SYSTEM`.
+- `node src/eval/recall.ts NAME [--judge "COMMAND"]` measures the [verifier](#verifier): it asks
+  it (Claude Haiku unless `--judge` names another command) about every sentence of that system's
+  scored letters, with all the facts as sources, and counts how many of the judge's unsupported
+  claims it also finds and how many sentences and letters it flags. Details go to
+  `eval/verifier/NAME.json`.
 - `report [--system NAME ...]` compares the systems in `eval/report.md`. A letter is clean when
   the judge found no unsupported claim and no claimed trap, and the checks no unknown number.
 
