@@ -271,6 +271,8 @@ const MIGRATIONS: string[] = [
   CREATE TRIGGER core_story_facets_no_delete BEFORE DELETE ON core_story_facets BEGIN SELECT RAISE(ABORT, 'a version of a story is never removed'); END;
   CREATE TRIGGER core_story_absences_no_edit BEFORE UPDATE ON core_story_absences BEGIN SELECT RAISE(ABORT, 'a version of a story is never edited'); END;
   CREATE TRIGGER core_story_absences_no_delete BEFORE DELETE ON core_story_absences BEGIN SELECT RAISE(ABORT, 'a version of a story is never removed'); END;`,
+  // Stories agents proposed from story cards, each waiting for the user or already decided.
+  `CREATE TABLE core_story_proposals (proposal INTEGER PRIMARY KEY, story TEXT NOT NULL, body TEXT NOT NULL, who TEXT NOT NULL, at TEXT NOT NULL, state TEXT NOT NULL, why TEXT NOT NULL, decided_at TEXT);`,
 ];
 
 /** One write transaction; the lock is taken first so a check and its change cannot be split by another process. */
