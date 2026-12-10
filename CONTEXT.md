@@ -216,8 +216,12 @@ each key requirement or the gap, the screener's doubts and one through-line. Kep
 
 **Letter checks**:
 The rules code runs on a written letter against the facts it was written from: numbers,
-qualifiers, skills and tools, stock phrases, the absence list. Only a letter that passes them goes
-out unread.
+qualifiers, skills and tools, stock phrases, the absence list, the claim map. Only a letter that
+passes them goes out unread.
+
+**Claim map**:
+What the writer says each claim of its text rests on: facts, the profile, the posting or the
+logistics paragraph. A claim with no such source is **untraced**.
 
 **Logistics paragraph**:
 The paragraph of a cover letter that code builds from the profile and the posting: start date,

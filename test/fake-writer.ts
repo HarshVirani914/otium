@@ -16,6 +16,15 @@ My German is native and my English is Fluent (C1). I would be glad to talk it th
 
 Kind regards`;
 
+/** The claim map of LETTER, as the writer answers it and as it is read back. */
+export const CLAIMS = [
+  { text: "Your team builds ML pipelines, and I built a tool at Northwind that reads delivery notes and fills the shipment form, so dispatchers check 3 fields instead of typing 12.", from: ["posting", "northwind/delivery-note-tool", "northwind/fields-checked"] },
+  { text: "I added a test set of 40 labelled delivery notes that runs on every change.", from: ["northwind/test-set", "northwind/test-set-size"] },
+  { text: "My German is native and my English is Fluent (C1).", from: ["profile"] },
+];
+
+const MAP = CLAIMS.map((c) => `- ${c.text} [${c.from.join(", ")}]`).join("\n");
+
 export interface FakeWriter {
   command: string;
   /** The last prompt sent, or null when the writer was never called. */
@@ -23,7 +32,7 @@ export interface FakeWriter {
 }
 
 /** Writes the fake into `dir`; `script` replaces what it does after reading the prompt. */
-export function fakeWriter(dir: string, script = `cat <<'ANSWER'\nPLAN:\n${PLAN}\n\nLETTER:\n${LETTER}\nANSWER`): FakeWriter {
+export function fakeWriter(dir: string, script = `cat <<'ANSWER'\nPLAN:\n${PLAN}\n\nLETTER:\n${LETTER}\n\nCLAIMS:\n${MAP}\nANSWER`): FakeWriter {
   const command = join(dir, "fake-writer.sh");
   const sent = `${command}.stdin`;
   writeFileSync(command, `#!/bin/bash\ncat > "${sent}"\n${script}\n`);

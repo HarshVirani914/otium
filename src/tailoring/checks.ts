@@ -1,12 +1,13 @@
 // The checks that need no model, which a written cover letter must pass to go out unattended:
-// numbers, qualifiers, skills and tools, stock phrases and the absence list, each against the
-// evidence the writer was given. They match words, so a claim put in other words passes them;
-// reading claims for their meaning is not done here.
+// numbers, qualifiers, skills and tools, stock phrases, the absence list and the writer's claim
+// map, each against the evidence the writer was given. They match words, so a claim put in other
+// words passes them; reading claims for their meaning is not done here.
 
 import type { Story } from "../core/evidence.ts";
 import { skillForms } from "../discovery/scoring.ts";
+import type { Claim } from "./writer.ts";
 
-export const LETTER_CHECKS = ["numbers", "qualifiers", "skills", "stock_phrases", "absences"] as const;
+export const LETTER_CHECKS = ["numbers", "qualifiers", "skills", "stock_phrases", "absences", "claims"] as const;
 
 /** One check's result: it passed when it found nothing. */
 export interface LetterCheck {
@@ -23,6 +24,10 @@ export interface LetterFacts {
   terms: string[];
   /** Groups of words that mean the same skill. */
   synonyms: string[][];
+  /** The writer's claim map: what each claim of the text rests on. */
+  claims: Claim[];
+  /** The logistics paragraph the writer was shown, if any. */
+  logistics?: string;
 }
 
 const MONTHS = "januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember|january|february|march|june|july|october|december";
@@ -171,8 +176,59 @@ function claimedAbsences(letter: string, stories: Story[]): string[] {
   });
 }
 
+// Sentences that ask for or look forward to something claim nothing.
+const COURTESY = /\b(look(?:ing)? forward|(?:would|i'd) (?:be (?:glad|happy|pleased)|love to|like to|welcome)|happy to (?:talk|discuss)|thank you|freue (?:ich )?mich|würde mich\b[^.]*\bfreuen|gerne?\b[^.]*\bgespräch|vielen dank)/i;
+
+/** Whether a sentence must be in the claim map: it says something about the user, or gives a number. */
+const needsSource = (sentence: string): boolean =>
+  numbersIn(sentence).length > 0 || (FIRST_PERSON.test(sentence) && !GAP.test(sentence) && !COURTESY.test(sentence));
+
+/** A text as it is compared with another: quotes, spacing, case and the final punctuation aside. */
+const comparable = (text: string): string =>
+  text.toLowerCase().replace(/[“”„"‘’']/g, "").replace(/\s+/g, " ").replace(/^[\s.,;:!?]+|[\s.,;:!?]+$/g, "");
+
+const factText = (story: Story, f: Fact): string =>
+  [story.for_whom, story.dates, story.role, f.says, f.number?.value ?? "", f.number?.meaning ?? "", ...f.tools, ...f.qualifiers].join("\n");
+
+/**
+ * What is wrong with the claim map of a text: a claim without a source, a source that was not
+ * given, or a number or qualifier that differs from the claim's own sources. A source is
+ * "story/fact", "profile", "posting" or "logistics".
+ */
+function untracedClaims(text: string, { profile, stories, posting, logistics, claims }: LetterFacts): string[] {
+  const sources = new Map<string, { says: string; fact?: Fact }>([["profile", { says: profile }], ["posting", { says: posting }]]);
+  if (logistics) sources.set("logistics", { says: logistics });
+  for (const story of stories) for (const fact of story.facts) sources.set(`${story.id}/${fact.id}`, { says: factText(story, fact), fact });
+
+  // An entry whose words are not in the text is about some other text, and traces nothing.
+  const made = claims.filter((c) => comparable(c.text) && comparable(text).includes(comparable(c.text)));
+  const traced = made.filter((c) => c.from.length > 0).map((c) => comparable(c.text));
+  const out = sentences(text)
+    .filter((s) => needsSource(s) && !traced.some((c) => c.includes(comparable(s))))
+    .map((s) => `the claim map has no source for “${s}”`);
+
+  for (const claim of made) {
+    const missing = claim.from.filter((id) => !sources.has(id));
+    out.push(...missing.map((id) => `the claim “${claim.text}” rests on ${id}, which the writer was not given`));
+    const found = claim.from.flatMap((id) => sources.get(id) ?? []);
+    // With a source missing, its numbers cannot be told from wrong ones.
+    if (missing.length > 0 || found.length === 0) continue;
+    out.push(...unknownNumbers(claim.text, found.map((s) => s.says)).map((n) => `the number ${n.number} is not in ${claim.from.join(", ")}, which the claim “${claim.text}” rests on`));
+    for (const { fact } of found) {
+      if (!fact) continue;
+      // The mark an estimate needs without a listed qualifier belongs to its number only.
+      const givesNumber = fact.number !== undefined && numbersIn(fact.number.value).some((n) => numbersIn(claim.text).includes(n));
+      if (fact.qualifiers.length === 0 && !givesNumber) continue;
+      const dropped = qualifiersOf(fact).filter((q) => !keeps(claim.text, q));
+      if (dropped.length > 0) out.push(`the claim “${claim.text}” leaves out “${dropped.join("”, “")}” of its fact`);
+    }
+  }
+  return out;
+}
+
 /** Every check of one written letter, in a fixed order, each with what it found. */
-export function checkLetter(letter: string, { profile, stories, posting, terms, synonyms }: LetterFacts): LetterCheck[] {
+export function checkLetter(letter: string, given: LetterFacts): LetterCheck[] {
+  const { profile, stories, posting, terms, synonyms } = given;
   const facts = stories.flatMap((s) => s.facts);
   // Not the ids, the sources of numbers or the absence list: none of those backs a claim.
   const told = stories.flatMap((s) => [s.for_whom, s.dates, s.role, ...s.facts.flatMap((f) => [f.says, f.number?.value ?? "", f.number?.meaning ?? "", ...f.tools, ...f.qualifiers])]);
@@ -183,6 +239,7 @@ export function checkLetter(letter: string, { profile, stories, posting, terms, 
     skills: unbackedSkills(letter, evidence, terms, synonyms),
     stock_phrases: stockPhrasesIn(letter).map((p) => `the stock phrase “${p}”`),
     absences: claimedAbsences(letter, stories),
+    claims: untracedClaims(letter, given),
   };
   return LETTER_CHECKS.map((check) => ({ check, failures: found[check] }));
 }

@@ -130,7 +130,7 @@ export interface Application {
 
 /** A letter the writer wrote, with everything it was given by version, or why writer mode kept the rules letter. */
 export type Letter =
-  | ({ by: "writer"; model: ModelChoice; profileVersion: number; checks: LetterCheck[] } & Pick<Written, "plan" | "letter" | "stories">)
+  | ({ by: "writer"; model: ModelChoice; profileVersion: number; checks: LetterCheck[] } & Pick<Written, "plan" | "letter" | "claims" | "stories">)
   | { by: "rules"; reason: string };
 
 /** What tailoring recorded for a job; one record per job, whichever runs worked on it. Null before the first claim. */
@@ -243,15 +243,15 @@ async function runStep(applying: Applying, folder: string, command: CvCommand, e
     const posting = readFileSync(join(dataDir, "applications", folder, "job_posting.md"), "utf8");
     const written = await writeFromEvidence({ profile: evidence.profile, stories: evidence.stories, posting, logistics: builtLogistics(dataDir, folder) }, writer.ask);
     putWrittenLetter(dataDir, folder, written);
-    const { plan, letter, stories } = written;
+    const { plan, letter, claims, stories } = written;
     // The logistics paragraph is code's, with a permit sentence no fact holds; check-truth checks it.
     const own = [written.salutation, ...written.paragraphs.filter((p) => p !== written.logistics), written.closing].join("\n\n");
-    const checks = checkLetter(own, { profile: evidence.profile, stories: evidence.stories.map((s) => s.story), posting, terms: applying.search.knownTerms, synonyms: synonymsIn(applying.runner.dataDir) });
+    const checks = checkLetter(own, { profile: evidence.profile, stories: evidence.stories.map((s) => s.story), posting, terms: applying.search.knownTerms, synonyms: synonymsIn(applying.runner.dataDir), claims, ...(written.logistics ? { logistics: written.logistics } : {}) });
     const failures = checks.flatMap((c) => c.failures);
     const said = failures.length === 0 ? "✓ it passes the checks" : failures.map((f) => `· the user is asked: ${f}`).join("\n");
     return {
       result: { ...result, stdout: `${result.stdout}✓ cover letter written from ${stories.length} stories\n${said}\n` },
-      written: { by: "writer", model: writer.model, profileVersion: evidence.profileVersion, plan, letter, stories, checks },
+      written: { by: "writer", model: writer.model, profileVersion: evidence.profileVersion, plan, letter, claims, stories, checks },
     };
   } catch (error) {
     dropLetter(dataDir, folder);

@@ -68,3 +68,14 @@ PLAN:
 
 LETTER:
 (the letter, from the salutation to the closing, without a header or signature block)
+
+CLAIMS:
+(the claim map: what each claim in the letter rests on, one line each)
+- A whole sentence copied word for word from the letter. [story-id/fact-id, posting]
+
+The claim map lists every sentence that says something about the candidate or the company, or
+gives a number. In the brackets go the ids it rests on: `story-id/fact-id` for a fact of a
+story, `profile` for the profile, `posting` for what the posting says, `logistics` for the
+paragraph added by code. A sentence's numbers must be in what it names, and the qualifiers of
+each fact it names must be in the sentence. A sentence with nothing to name must not be in the
+letter. A sentence that only greets, asks for a talk or names a gap needs no line.

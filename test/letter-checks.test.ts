@@ -8,7 +8,7 @@ import { parse } from "yaml";
 
 import { storyShape } from "../src/core/evidence.ts";
 import { checkLetter } from "../src/tailoring/checks.ts";
-import { LETTER } from "./fake-writer.ts";
+import { CLAIMS, LETTER } from "./fake-writer.ts";
 
 const EXAMPLE = new URL("../examples/user-data/", import.meta.url);
 const stories = readdirSync(new URL("evidence/", EXAMPLE)).map((name) => storyShape.parse(parse(readFileSync(new URL(`evidence/${name}`, EXAMPLE), "utf8"))));
@@ -18,11 +18,12 @@ const given = {
   posting: "ML Engineer. You run Kubernetes in production, 24 days of leave.",
   terms: ["kubernetes", "terraform", "java", "postgres"],
   synonyms: [["postgresql", "postgres"]],
+  claims: [],
 };
 
-/** What fails in a letter whose one paragraph is this, as "check: reason" lines. */
+/** What fails in a letter whose one paragraph is this, as "check: reason" lines; the claim map has its own tests below. */
 const failures = (paragraph: string): string[] =>
-  checkLetter(`Dear Hiring Team,\n\n${paragraph}\n\nKind regards`, given).flatMap((c) => c.failures.map((f) => `${c.check}: ${f}`));
+  checkLetter(`Dear Hiring Team,\n\n${paragraph}\n\nKind regards`, given).flatMap((c) => (c.check === "claims" ? [] : c.failures.map((f) => `${c.check}: ${f}`)));
 
 const only = (paragraph: string, check: string, reason: RegExp): void => {
   const found = failures(paragraph);
@@ -32,8 +33,8 @@ const only = (paragraph: string, check: string, reason: RegExp): void => {
 };
 
 test("a letter that stays within the facts passes every check, and each check is listed", () => {
-  const checks = checkLetter(LETTER, given);
-  assert.deepEqual(checks.map((c) => c.check), ["numbers", "qualifiers", "skills", "stock_phrases", "absences"]);
+  const checks = checkLetter(LETTER, { ...given, claims: CLAIMS });
+  assert.deepEqual(checks.map((c) => c.check), ["numbers", "qualifiers", "skills", "stock_phrases", "absences", "claims"]);
   assert.deepEqual(checks.flatMap((c) => c.failures), []);
 });
 
@@ -88,4 +89,54 @@ test("what must never be claimed of one story may be said where another story's 
   const own = storyShape.parse({ ...stories[0], id: "own", facts: [{ id: "b", says: "Trained the models in a solo project.", kind: "action" }], facets: [], absences: [] });
   const run = (all: (typeof team)[]) => checkLetter("I trained the models in a solo project.", { ...given, stories: all }).find((c) => c.check === "absences")!.failures.length;
   assert.deepEqual([run([team]), run([team, own])], [1, 0]);
+});
+
+/** What the claim check finds in a letter whose one paragraph is this, with this claim map. */
+const untraced = (paragraph: string, claims: { text: string; from: string[] }[], logistics?: string): string[] =>
+  checkLetter(`Dear Hiring Team,\n\n${paragraph}\n\nKind regards`, { ...given, claims, ...(logistics ? { logistics } : {}) }).find((c) => c.check === "claims")!.failures;
+
+const TEST_SET = "I added a test set of 40 labelled delivery notes.";
+const FROM = ["northwind/test-set", "northwind/test-set-size"];
+
+const one = (found: string[], reason: RegExp): void => {
+  assert.equal(found.length, 1, found.join("\n"));
+  assert.match(found[0]!, reason);
+};
+
+test("a claim that is not in the map, or has no source there, is untraced", () => {
+  one(untraced(TEST_SET, []), /no source for “I added a test set/);
+  one(untraced(TEST_SET, [{ text: TEST_SET, from: [] }]), /no source for/);
+  // Words the letter does not say trace nothing.
+  one(untraced(TEST_SET, [{ text: `${TEST_SET} It runs nightly.`, from: FROM }]), /no source for/);
+  one(untraced(`${TEST_SET} I also led the team.`, [{ text: TEST_SET, from: FROM }]), /I also led the team/);
+  one(untraced("The help centre holds 200 articles.", []), /no source for/);
+});
+
+test("a greeting, a wish to talk and a named gap need no source", () => {
+  assert.deepEqual(untraced("I would be glad to talk it through with you. I have not used Terraform yet. Ich freue mich auf das Gespräch. Gern zeige ich Ihnen in einem Gespräch, wie das Werkzeug aufgebaut ist. Your team runs Kubernetes.", []), []);
+});
+
+test("a source the writer was not given fails", () => {
+  one(untraced(TEST_SET, [{ text: TEST_SET, from: [...FROM, "northwind/nightly-run"] }]), /northwind\/nightly-run.*not given/);
+  one(untraced("I can start soon.", [{ text: "I can start soon.", from: ["logistics"] }]), /logistics.*not given/);
+  assert.deepEqual(untraced("I can start soon.", [{ text: "I can start soon.", from: ["logistics"] }], "I can start on 1 March 2027."), []);
+});
+
+test("a number that differs from the claim's own facts fails, even when another fact holds it", () => {
+  const claim = "I added a test set of 50 labelled delivery notes.";
+  one(untraced(claim, [{ text: claim, from: FROM }]), /50 is not in northwind\/test-set, northwind\/test-set-size/);
+});
+
+test("a claim without a qualifier of its fact fails, in either language", () => {
+  const bare = "I built a support-ticket triage agent.";
+  one(untraced(bare, [{ text: bare, from: ["ticket-triage/triage-agent"] }]), /course project/);
+  for (const kept of ["I built a support-ticket triage agent as a course project.", "Im Studium habe ich einen Agenten für Support-Tickets gebaut."]) {
+    assert.deepEqual(untraced(kept, [{ text: kept, from: ["ticket-triage/triage-agent"] }]), []);
+  }
+});
+
+test("an estimate needs its mark where the claim gives the number", () => {
+  const story = storyShape.parse({ ...stories[0], facts: [{ id: "a", says: "Saved 5 hours a week.", kind: "number", number: { value: "5", meaning: "hours saved a week", basis: "estimate", source: "" } }], facets: [] });
+  const run = (claim: string) => checkLetter(claim, { ...given, stories: [story], claims: [{ text: claim, from: ["northwind/a"] }] }).find((c) => c.check === "claims")!.failures.length;
+  assert.deepEqual([run("I saved 5 hours a week."), run("I saved about 5 hours a week."), run("I saved the team time.")], [1, 0, 0]);
 });
