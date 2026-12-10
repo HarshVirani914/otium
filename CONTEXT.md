@@ -221,8 +221,13 @@ each key requirement or the gap, the screener's doubts and one through-line. Kep
 
 **Letter checks**:
 The rules code runs on a written letter against the facts it was written from: numbers,
-qualifiers, skills and tools, stock phrases, the absence list. A written CV passes them too, and
-each of its sentences must name facts that exist. Only what passes them goes out unread.
+qualifiers, skills and tools, stock phrases, the absence list, the claim map. A written CV passes
+the same ones except the claim map, and each of its sentences must name facts that exist. Only what
+passes them goes out unread.
+
+**Claim map**:
+What the writer says each claim of its letter rests on: facts, the profile, the posting or the
+logistics paragraph. A claim with no such source is **untraced**.
 
 **Locked field**:
 A job title, employer, degree, school or date on a CV: copied from the profile, never reworded.

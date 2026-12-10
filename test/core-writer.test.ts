@@ -15,7 +15,7 @@ import { CV_SCRIPT } from "../src/tailoring/cv.ts";
 import { setSetting } from "./core-apply-kit.ts";
 import { startCore, type Surface } from "./core-kit.ts";
 import { FRONT_MATTER } from "./core-tasks-kit.ts";
-import { CV, fakeWriter, LETTER, PLAN } from "./fake-writer.ts";
+import { CLAIMS, CV, fakeWriter, LETTER, PLAN } from "./fake-writer.ts";
 import { NOW, SEARCH } from "./fixture-boards.ts";
 import { FixtureServer } from "./fixture-server.ts";
 
@@ -122,7 +122,8 @@ test("writer mode: the letter is written from the evidence, built, ATS-checked a
   assert.equal(written.profileVersion, 1);
   assert.deepEqual(written.stories.map((s: any) => [s.id, s.version]), [["northwind", 1], ["price-watch", 1], ["ticket-triage", 1]]);
   assert.deepEqual(written.stories[0].facts, ["delivery-note-tool", "fields-checked", "person-checks", "test-set", "test-set-size", "less-typing", "regressions-caught"]);
-  assert.deepEqual(written.checks, ["numbers", "qualifiers", "skills", "stock_phrases", "absences"].map((check) => ({ check, failures: [] })));
+  assert.deepEqual(written.claims, CLAIMS);
+  assert.deepEqual(written.checks, ["numbers", "qualifiers", "skills", "stock_phrases", "absences", "claims"].map((check) => ({ check, failures: [] })));
 });
 
 test("writer mode: the CV's summary and bullets are written for the job, each with its facts, and kept", async (t) => {
@@ -235,7 +236,7 @@ Kind regards`;
 
 test("writer mode: a letter that fails its checks waits for the user with every reason, and the next job's passing letter is released unasked", async (t) => {
   // The first call writes the bad letter, every later one the good one.
-  const script = `if [ ! -f "$0.called" ]; then touch "$0.called"; cat <<'ANSWER'\nPLAN:\nplan\n\nLETTER:\n${BAD_LETTER}\nANSWER\nelse cat <<'ANSWER'\nPLAN:\n${PLAN}\n\nLETTER:\n${LETTER}\nANSWER\nfi`;
+  const script = `if [ ! -f "$0.called" ]; then touch "$0.called"; cat <<'ANSWER'\nPLAN:\nplan\n\nLETTER:\n${BAD_LETTER}\nANSWER\nelse cat <<'ANSWER'\nPLAN:\n${PLAN}\n\nLETTER:\n${LETTER}\n\nCLAIMS:\n${CLAIMS.map((c) => `- ${c.text} [${c.from.join(", ")}]`).join("\n")}\nANSWER\nfi`;
   const { data, take, gated } = await ready(t, { mode: "writer", batch: 2, script });
   setSetting(data, "pipeline.approval.new_system", "apply");
   setSetting(data, "pipeline.approval.ask_band", "apply");
@@ -243,7 +244,7 @@ test("writer mode: a letter that fails its checks waits for the user with every 
   const bad = await take(["Python experience"]);
   assert.equal((await bad.on("build_application"))["ok"], true);
   const { written } = await bad.tailored();
-  assert.deepEqual(written.checks.map((c: any) => [c.check, c.failures.length > 0]), [["numbers", true], ["qualifiers", true], ["skills", true], ["stock_phrases", true], ["absences", true]]);
+  assert.deepEqual(written.checks.map((c: any) => [c.check, c.failures.length > 0]), [["numbers", true], ["qualifiers", true], ["skills", true], ["stock_phrases", true], ["absences", true], ["claims", true]]);
 
   const good = await take(["Python experience"]);
   assert.equal((await good.on("build_application"))["ok"], true);

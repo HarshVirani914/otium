@@ -1,6 +1,6 @@
 // The writer step: puts the profile, the stories and the posting into the writer's prompt, and
-// reads its answer back as a plan and a letter. It owns the prompt and the answer's form; it
-// calls no model of its own, checks no claim and writes no file.
+// reads its answer back as a plan, a letter and its claim map. It owns the prompt and the
+// answer's form; it calls no model of its own, checks no claim and writes no file.
 
 import { readFileSync } from "node:fs";
 import { stringify } from "yaml";
@@ -19,6 +19,14 @@ export interface Given {
   logistics?: { text: string; gaps: string[] };
 }
 
+/** One claim of a written text and the ids of what it rests on. */
+export interface Claim {
+  /** The words as the text says them. */
+  text: string;
+  /** "story/fact", "profile", "posting" or "logistics". */
+  from: string[];
+}
+
 export interface Written {
   plan: string;
   /** The whole letter, greeting to closing. */
@@ -28,6 +36,8 @@ export interface Written {
   closing: string;
   /** The paragraph among them that code built and the writer did not write. */
   logistics: string | null;
+  /** The claim map of the writer's own text; empty when it gave none. */
+  claims: Claim[];
   /** Every story and fact the writer was given, at the version it read. */
   stories: { id: string; version: number; facts: string[] }[];
 }
@@ -62,13 +72,22 @@ export function writerPrompt({ profile, stories, posting, voice = [], logistics 
   return template.replace(/\{\{(\w+)\}\}/g, (whole, key: string) => parts[key] ?? whole);
 }
 
+/** The claim map's lines, each "- sentence [id, id]"; a line without ids keeps none. */
+function claimsIn(section: string): Claim[] {
+  return [...section.matchAll(/^\s*[-*]\s+(.+)$/gm)].map((line) => {
+    const [, text, ids] = /^(.*?)\s*\[([^[\]]*)\][.\s]*$/.exec(line[1]!) ?? [, line[1]!, ""];
+    return { text: text!.trim(), from: ids!.split(",").map((id) => id.trim()).filter(Boolean) };
+  });
+}
+
 /** Writes one letter with `ask`; throws when the answer holds no letter of a greeting, paragraphs and a closing. */
 export async function writeFromEvidence(given: Given, ask: (prompt: string) => Promise<string>): Promise<Written> {
   const answer = await ask(writerPrompt(given));
   const split = answer.search(/^\s*LETTER:\s*$/m);
   if (split < 0) throw new Error(`the writer's answer has no LETTER: section: ${answer.slice(0, 200)}`);
   const plan = answer.slice(0, split).replace(/^\s*PLAN:\s*/m, "").trim();
-  const blocks = answer.slice(split).replace(/^\s*LETTER:\s*/m, "").trim().split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  const [body, map = ""] = answer.slice(split).replace(/^\s*LETTER:\s*/m, "").split(/^\s*CLAIMS:\s*$/m);
+  const blocks = body!.trim().split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
   // A signature under the closing is dropped: the build prints the name itself.
   const end = blocks.findLastIndex((p) => CLOSING.test(p));
   const salutation = blocks[0] ?? "";
@@ -85,6 +104,7 @@ export async function writeFromEvidence(given: Given, ask: (prompt: string) => P
     paragraphs,
     closing,
     logistics,
+    claims: claimsIn(map),
     stories: given.stories.map(({ version, story }) => ({ id: story.id, version, facts: story.facts.map((f) => f.id) })),
   };
 }

@@ -136,7 +136,7 @@ export interface Application {
  * rules documents. An application without a cover letter has no plan, letter or letter checks.
  */
 export type Letter =
-  | ({ by: "writer"; model: ModelChoice; profileVersion: number; checks: LetterCheck[]; cv: WrittenCv & { checks: CvCheck[] } } & Pick<Written, "stories"> & Partial<Pick<Written, "plan" | "letter">>)
+  | ({ by: "writer"; model: ModelChoice; profileVersion: number; checks: LetterCheck[]; cv: WrittenCv & { checks: CvCheck[] } } & Pick<Written, "stories"> & Partial<Pick<Written, "plan" | "letter" | "claims">>)
   | { by: "rules"; reason: string };
 
 /** What tailoring recorded for a job; one record per job, whichever runs worked on it. Null before the first claim. */
@@ -272,14 +272,14 @@ async function runStep(applying: Applying, folder: string, command: CvCommand, e
       putWrittenLetter(dataDir, folder, letter);
       // The logistics paragraph is code's, with a permit sentence no fact holds; check-truth checks it.
       const own = [letter.salutation, ...letter.paragraphs.filter((p) => p !== letter.logistics), letter.closing].join("\n\n");
-      checks = checkLetter(own, { ...facts, posting });
+      checks = checkLetter(own, { ...facts, posting, claims: letter.claims, ...(letter.logistics ? { logistics: letter.logistics } : {}) });
     }
     const stories = evidence.stories.map(({ version, story }) => ({ id: story.id, version, facts: story.facts.map((f) => f.id) }));
     const failures = [...checks, ...cvChecks].flatMap((c) => c.failures);
     const said = failures.length === 0 ? `✓ ${letter ? "they pass" : "it passes"} the checks` : failures.map((f) => `· the user is asked: ${f}`).join("\n");
     return {
       result: { ...result, stdout: `${result.stdout}✓ CV${letter ? " and cover letter" : ""} written from ${stories.length} stories\n${said}\n` },
-      written: { by: "writer", model: writer.model, profileVersion: evidence.profileVersion, ...(letter ? { plan: letter.plan, letter: letter.letter } : {}), stories, checks, cv: { ...cv, checks: cvChecks } },
+      written: { by: "writer", model: writer.model, profileVersion: evidence.profileVersion, ...(letter ? { plan: letter.plan, letter: letter.letter, claims: letter.claims } : {}), stories, checks, cv: { ...cv, checks: cvChecks } },
     };
   } catch (error) {
     dropLetter(dataDir, folder);
