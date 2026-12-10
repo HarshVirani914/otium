@@ -8,6 +8,7 @@ import { stringify } from "yaml";
 import { z } from "zod";
 
 import type { Story } from "../core/evidence.ts";
+import type { BriefPoint } from "./brief.ts";
 import type { WrittenCv } from "./cv-writer.ts";
 import type { Claim } from "./writer.ts";
 
@@ -34,6 +35,8 @@ export interface Texts {
   stories: Story[];
   posting: string;
   logistics?: string;
+  /** The company brief, whose points a claim about the company may name. */
+  brief?: BriefPoint[];
   /** The letter's paragraphs and claim map; absent without a cover letter. */
   paragraphs?: string[];
   claims?: Claim[];
@@ -47,9 +50,10 @@ function factSource(story: Story, fact: Story["facts"][number]): string {
 }
 
 /** Every claim of a written letter and CV, each with its own sources and nothing else. */
-export function claimsToVerify({ profile, stories, posting, logistics, paragraphs = [], claims = [], cv }: Texts): Asked[] {
+export function claimsToVerify({ profile, stories, posting, logistics, brief = [], paragraphs = [], claims = [], cv }: Texts): Asked[] {
   const known = new Map<string, string>([["profile", profile], ["posting", posting]]);
   if (logistics) known.set("logistics", logistics);
+  for (const point of brief) known.set(point.id, point.text);
   for (const story of stories) for (const fact of story.facts) known.set(`${story.id}/${fact.id}`, factSource(story, fact));
   const asked = (where: Asked["where"], text: string, from: string[], context = ""): Asked => ({
     where,

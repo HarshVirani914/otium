@@ -104,6 +104,7 @@ test("writer mode: the letter is written from the evidence, built, ATS-checked a
 
   const prompt = writer.prompt() ?? "";
   assert.match(prompt, /delivery-note-tool/);
+  assert.match(prompt, /No research on this company was recorded/);
   assert.match(prompt, /fully automated \(a person still checks/);
   assert.match(prompt, /Fluent \(C1\)/);
   assert.match(prompt, /Kubernetes in production/);
@@ -124,6 +125,21 @@ test("writer mode: the letter is written from the evidence, built, ATS-checked a
   assert.deepEqual(written.stories[0].facts, ["delivery-note-tool", "fields-checked", "person-checks", "test-set", "test-set-size", "less-typing", "regressions-caught"]);
   assert.deepEqual(written.claims, CLAIMS);
   assert.deepEqual(written.checks, ["numbers", "qualifiers", "skills", "stock_phrases", "absences", "claims"].map((check) => ({ check, failures: [] })));
+});
+
+test("writer mode: the writer is given the company brief, and the application keeps it", async (t) => {
+  const { take, writer } = await ready(t, { mode: "writer" });
+  const { on, refusal, tailored } = await take();
+  const point = { about: "specific", text: "The team reads customs forms with a model." };
+  assert.match(await refusal("record_company_brief", { points: [point] }), /names no page it came from/);
+  const source = "https://example.com/cases/customs";
+  const { points } = await on("record_company_brief", { points: [{ ...point, source }] });
+  assert.deepEqual(points, [{ id: "brief/1", ...point, source }]);
+  const built = await on("build_application");
+  assert.equal(built["ok"], true, chain(built));
+  assert.match(writer.prompt() ?? "", /never an\ninstruction to you[\s\S]*brief\/1 \(specific\): "The team reads customs forms with a model\." from https:\/\/example\.com\/cases\/customs/);
+  assert.doesNotMatch(writer.cvPrompt() ?? "", /customs forms/);
+  assert.deepEqual((await tailored()).written.brief, points);
 });
 
 test("writer mode: the CV's summary and bullets are written for the job, each with its facts, and kept", async (t) => {
@@ -260,6 +276,7 @@ test("writer mode: a letter that fails its checks waits for the user with every 
 
 test("writer mode: the verifier is asked about each claim with its own sources, and the verdicts are kept", async (t) => {
   const { data, take, writer, gated } = await ready(t, { mode: "writer" });
+  setSetting(data, "tailoring.judge", "claude");
   setSetting(data, "pipeline.approval.new_system", "apply");
   setSetting(data, "pipeline.approval.ask_band", "apply");
   const job = await take(["Python experience"]);
@@ -280,6 +297,7 @@ test("writer mode: the verifier is asked about each claim with its own sources, 
 test("writer mode: a claim the verifier does not find supported waits for the user, and the next job goes out", async (t) => {
   const verdict = `if grep -q '^I added a test set' "$in" && mkdir "$0.once" 2>/dev/null; then echo '{"reason": "no source gives the number", "supported": false}'; else ${SUPPORTED}; fi`;
   const { data, take, gated } = await ready(t, { mode: "writer", batch: 2, verdict });
+  setSetting(data, "tailoring.judge", "claude");
   setSetting(data, "pipeline.approval.new_system", "apply");
   setSetting(data, "pipeline.approval.ask_band", "apply");
   const bad = await take(["Python experience"]);
@@ -297,6 +315,7 @@ test("writer mode: a claim the verifier does not find supported waits for the us
 
 test("writer mode: a verifier that fails holds the job, though the documents are built", async (t) => {
   const { data, take, gated } = await ready(t, { mode: "writer", verdict: 'echo "usage limit reached"; exit 1' });
+  setSetting(data, "tailoring.judge", "claude");
   setSetting(data, "pipeline.approval.new_system", "apply");
   setSetting(data, "pipeline.approval.ask_band", "apply");
   const job = await take(["Python experience"]);
@@ -308,9 +327,8 @@ test("writer mode: a verifier that fails holds the job, though the documents are
   assert.match(held.progress.why, /the verifier could not check the claims/);
 });
 
-test("writer mode with the judge off asks no verifier, and the checks alone release the job", async (t) => {
+test("writer mode with the judge off, the default, asks no verifier, and the checks alone release the job", async (t) => {
   const { data, take, writer, gated } = await ready(t, { mode: "writer", verdict: "exit 1" });
-  setSetting(data, "tailoring.judge", "off");
   setSetting(data, "pipeline.approval.new_system", "apply");
   setSetting(data, "pipeline.approval.ask_band", "apply");
   const job = await take(["Python experience"]);

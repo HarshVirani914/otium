@@ -226,8 +226,15 @@ the same ones except the claim map, and each of its sentences must name facts th
 passes them goes out unread.
 
 **Claim map**:
-What the writer says each claim of its letter rests on: facts, the profile, the posting or the
-logistics paragraph. A claim with no such source is **untraced**.
+What the writer says each claim of its letter rests on: facts, the profile, the posting, the
+company brief or the logistics paragraph. A claim with no such source is **untraced**; a claim
+about the company has one only in the posting or the brief.
+
+**Company brief**:
+What an agent read on a company's own pages for one application: what the company is, what that
+means for the role, and specifics a letter can connect the user's evidence to, each with its page.
+Nothing in it is about a person, and none of it is evidence about the user.
+_Avoid_: company research (the activity, not the record)
 
 **Locked field**:
 A job title, employer, degree, school or date on a CV: copied from the profile, never reworded.

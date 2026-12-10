@@ -1,11 +1,13 @@
 // The checks that need no model, which a written cover letter or CV must pass to go out
 // unattended: numbers, qualifiers, skills and tools, stock phrases and the absence list, each
-// against the evidence the writer was given, then the writer's claim map for a letter, and for a
-// CV that each sentence names facts that exist. They match words, so a claim put in other words
+// against the evidence the writer was given, then the writer's claim map for a letter, where a
+// claim about the company must rest on the brief or the posting, and for a CV that each sentence
+// names facts that exist. They match words, so a claim put in other words
 // passes them; reading claims for their meaning is not done here.
 
 import type { Story } from "../core/evidence.ts";
 import { skillForms } from "../discovery/scoring.ts";
+import type { BriefPoint } from "./brief.ts";
 import type { WrittenCv } from "./cv-writer.ts";
 import type { Claim } from "./writer.ts";
 
@@ -22,6 +24,10 @@ export interface LetterFacts {
   profile: string;
   stories: Story[];
   posting: string;
+  /** The company brief the writer was given. */
+  brief?: BriefPoint[];
+  /** The company's name; a sentence naming it is read as one about the company. */
+  company?: string;
   /** Skills and tools to look for in the letter; one the evidence does not name may not be claimed. */
   terms: string[];
   /** Groups of words that mean the same skill. */
@@ -183,9 +189,26 @@ function claimedAbsences(letter: string, stories: Story[]): string[] {
 // Sentences that ask for or look forward to something claim nothing.
 const COURTESY = /\b(look(?:ing)? forward|(?:would|i'd) (?:be (?:glad|happy|pleased)|love to|like to|welcome)|happy to (?:talk|discuss)|thank you|freue (?:ich )?mich|würde mich\b[^.]*\bfreuen|gerne?\b[^.]*\bgespräch|vielen dank)/i;
 
-/** Whether a sentence must be in the claim map: it says something about the user, or gives a number. */
-const needsSource = (sentence: string): boolean =>
-  numbersIn(sentence).length > 0 || (FIRST_PERSON.test(sentence) && !GAP.test(sentence) && !COURTESY.test(sentence));
+// German "Sie" and "Ihr" address the company only when capitalised.
+const TO_COMPANY = [/\b(you|your|you're|you've)\b/i, /(?<![\p{L}])(Sie|Ihr|Ihre[mnrs]?|Ihnen)(?![\p{L}])/u];
+const GREETING = /^(dear|hello|hi|sehr geehrte|liebe|hallo|guten tag)(?![\p{L}])/iu;
+
+/** The name as a letter says it, without the legal form. */
+const shortName = (company: string): string => company.replace(/[\s,]+(gmbh(\s*&\s*co\.?\s*kg)?|ag|se|kg|inc\.?|ltd\.?|llc|b\.v\.)\s*$/i, "").trim();
+
+/** Whether a sentence says something about the company: it speaks to or names it, and is not about the user. */
+function aboutCompany(sentence: string, company: string): boolean {
+  if (FIRST_PERSON.test(sentence) || GAP.test(sentence) || COURTESY.test(sentence) || GREETING.test(sentence) || sentence.endsWith("?")) return false;
+  const name = shortName(company);
+  return TO_COMPANY.some((p) => p.test(sentence)) || (name !== "" && says(sentence, name));
+}
+
+/** Whether a sentence must be in the claim map: it says something about the user or the company, or gives a number. */
+const needsSource = (sentence: string, company: string): boolean =>
+  numbersIn(sentence).length > 0 || (FIRST_PERSON.test(sentence) && !GAP.test(sentence) && !COURTESY.test(sentence)) || aboutCompany(sentence, company);
+
+/** What a claim about the company may rest on: its facts and profile say nothing about it. */
+const ofCompany = (id: string): boolean => id === "posting" || id.startsWith("brief/");
 
 /** A text as it is compared with another: quotes, spacing, case and the final punctuation aside. */
 const comparable = (text: string): string =>
@@ -195,21 +218,27 @@ const factText = (story: Story, f: Fact): string =>
   [story.for_whom, story.dates, story.role, f.says, f.number?.value ?? "", f.number?.meaning ?? "", ...f.tools, ...f.qualifiers].join("\n");
 
 /**
- * What is wrong with the claim map of a text: a claim without a source, a source that was not
- * given, or a number or qualifier that differs from the claim's own sources. A source is
- * "story/fact", "profile", "posting" or "logistics".
+ * What is wrong with the claim map of a text: a claim without a source, a claim about the
+ * company that rests on neither the brief nor the posting, a source that was not given, or a
+ * number or qualifier that differs from the claim's own sources. A source is "story/fact",
+ * "brief/N", "profile", "posting" or "logistics".
  */
-function untracedClaims(text: string, { profile, stories, posting, logistics, claims }: LetterFacts): string[] {
+function untracedClaims(text: string, { profile, stories, posting, brief = [], company = "", logistics, claims }: LetterFacts): string[] {
   const sources = new Map<string, { says: string; fact?: Fact }>([["profile", { says: profile }], ["posting", { says: posting }]]);
   if (logistics) sources.set("logistics", { says: logistics });
+  for (const point of brief) sources.set(point.id, { says: point.text });
   for (const story of stories) for (const fact of story.facts) sources.set(`${story.id}/${fact.id}`, { says: factText(story, fact), fact });
 
   // An entry whose words are not in the text is about some other text, and traces nothing.
   const made = claims.filter((c) => comparable(c.text) && comparable(text).includes(comparable(c.text)));
-  const traced = made.filter((c) => c.from.length > 0).map((c) => comparable(c.text));
-  const out = sentences(text)
-    .filter((s) => needsSource(s) && !traced.some((c) => c.includes(comparable(s))))
-    .map((s) => `the claim map has no source for “${s}”`);
+  const traced = made.filter((c) => c.from.length > 0).map((c) => ({ says: comparable(c.text), from: c.from }));
+  const out = sentences(text).flatMap((s) => {
+    if (!needsSource(s, company)) return [];
+    const covering = traced.filter((c) => c.says.includes(comparable(s)));
+    if (covering.length === 0) return [`the claim map has no source for “${s}”`];
+    if (!aboutCompany(s, company) || covering.some((c) => c.from.some(ofCompany))) return [];
+    return [`the claim about the company rests on nothing in the company brief or the posting: “${s}”`];
+  });
 
   for (const claim of made) {
     const missing = claim.from.filter((id) => !sources.has(id));
@@ -232,13 +261,13 @@ function untracedClaims(text: string, { profile, stories, posting, logistics, cl
 
 /** Every check of one written letter, in a fixed order, each with what it found. */
 export function checkLetter(letter: string, given: LetterFacts): LetterCheck[] {
-  const { profile, stories, posting, terms, synonyms, allAboutUser = false } = given;
+  const { profile, stories, posting, brief = [], terms, synonyms, allAboutUser = false } = given;
   const facts = stories.flatMap((s) => s.facts);
   // Not the ids, the sources of numbers or the absence list: none of those backs a claim.
   const told = stories.flatMap((s) => [s.for_whom, s.dates, s.role, ...s.facts.flatMap((f) => [f.says, f.number?.value ?? "", f.number?.meaning ?? "", ...f.tools, ...f.qualifiers])]);
   const evidence = [profile, ...told].join("\n");
   const found: Record<LetterCheck["check"], string[]> = {
-    numbers: unknownNumbers(letter, [profile, ...told, posting]).map((n) => `the number ${n.number} is in none of your facts, your logistics or the posting: “${n.context}”`),
+    numbers: unknownNumbers(letter, [profile, ...told, posting, ...brief.map((p) => p.text)]).map((n) => `the number ${n.number} is in none of your facts, your logistics, the posting or the company brief: “${n.context}”`),
     qualifiers: droppedQualifiers(letter, facts),
     skills: unbackedSkills(letter, evidence, terms, synonyms, allAboutUser),
     stock_phrases: stockPhrasesIn(letter).map((p) => `the stock phrase “${p}”`),
@@ -269,7 +298,7 @@ function untraced(cv: WrittenCv, stories: Story[]): string[] {
 }
 
 /** Every check of one written CV, in a fixed order. The posting backs nothing here: a CV speaks of the user alone. */
-export function checkCv(cv: WrittenCv, facts: Omit<LetterFacts, "posting" | "allAboutUser" | "claims" | "logistics">): CvCheck[] {
+export function checkCv(cv: WrittenCv, facts: Omit<LetterFacts, "posting" | "brief" | "company" | "allAboutUser" | "claims" | "logistics">): CvCheck[] {
   const text = [cv.summary, ...cv.sections.flatMap((s) => s.bullets)].map((l) => l.text).join("\n");
   // A CV has no claim map: each of its sentences names its facts, which `trace` reads.
   const shared = checkLetter(text, { ...facts, posting: "", claims: [], allAboutUser: true }).filter((c) => c.check !== "claims");

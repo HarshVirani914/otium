@@ -1,11 +1,12 @@
-// The writer step: puts the profile, the stories and the posting into the writer's prompt, and
-// reads its answer back as a plan, a letter and its claim map. It owns the prompt and the
+// The writer step: puts the profile, the stories, the posting and the company brief into the
+// writer's prompt, and reads its answer back as a plan, a letter and its claim map. It owns the prompt and the
 // answer's form; it calls no model of its own, checks no claim and writes no file.
 
 import { readFileSync } from "node:fs";
 import { stringify } from "yaml";
 
 import type { Story } from "../core/evidence.ts";
+import { briefSection, type BriefPoint } from "./brief.ts";
 import { voiceSection, type VoiceSample } from "./voice.ts";
 
 export interface Given {
@@ -13,6 +14,8 @@ export interface Given {
   profile: string;
   stories: { version: number; story: Story }[];
   posting: string;
+  /** What was read on the company's own pages; without it the posting is all the letter may say about the company. */
+  brief?: BriefPoint[];
   /** Sentences in the letter's language that show the user's tone; never material. */
   voice?: VoiceSample[];
   /** The logistics paragraph code built for this job; absent outside an application, where the writer writes them. */
@@ -23,7 +26,7 @@ export interface Given {
 export interface Claim {
   /** The words as the text says them. */
   text: string;
-  /** "story/fact", "profile", "posting" or "logistics". */
+  /** "story/fact", "brief/N", "profile", "posting" or "logistics". */
   from: string[];
 }
 
@@ -59,13 +62,14 @@ function logisticsParts(logistics: Given["logistics"]): Record<string, string> {
 }
 
 /** The prompt for one letter. */
-export function writerPrompt({ profile, stories, posting, voice = [], logistics }: Given): string {
+export function writerPrompt({ profile, stories, posting, brief = [], voice = [], logistics }: Given): string {
   const parts: Record<string, string> = {
     profile: profile.trim(),
     stories: stories.map(({ story: { absences: _, ...story } }) => stringify(story, { lineWidth: 0 }).trim()).join("\n\n---\n\n"),
     must_not_claim: stories.flatMap(({ story }) => story.absences.map((a) => `- ${story.id}: ${a}`)).join("\n") || "(none listed)",
     voice_samples: voiceSection(voice),
     posting: posting.trim(),
+    company_brief: briefSection(brief),
     ...logisticsParts(logistics),
   };
   const template = readFileSync(new URL("./writer-prompt.md", import.meta.url), "utf8");
