@@ -123,7 +123,7 @@ function lost(card: string, story: Story): string[] {
   const missing = [...new Set(said.match(NUMBER) ?? [])].filter((n) => !numbers.has(n)).map((n) => `the number ${n}`);
   for (const [, word, tilde, number] of said.matchAll(BEFORE_NUMBER)) {
     const hedge = (word ?? tilde)!;
-    const kept = facts.some((f) => (f.match(NUMBER) ?? []).includes(number!) && (tilde ? f.includes(tilde) || hasWords(f, "about") : hasWords(f, hedge)));
+    const kept = facts.some((f) => f.match(NUMBER)?.includes(number!) === true && (tilde ? f.includes(tilde) || hasWords(f, "about") : hasWords(f, hedge)));
     if (numbers.has(number!) && !kept) missing.push(`the qualifier “${hedge}” on ${number}`);
   }
   const listed = Array.isArray(doc["qualifiers"]) ? doc["qualifiers"].flatMap(texts).map(plain) : [];
