@@ -6,6 +6,10 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ## [Unreleased]
 
+### Added
+
+- **A tailoring eval** (`npm run eval`): writes cover letters for a fixed set of past postings with any model command, scores each with checks that need no model (numbers the facts lack, mentions of a requirement you cannot back, stock phrases) and a judge model's rubric, and compares the systems. Cases and results stay in your data directory under `eval/`. `docs/research/tailoring-survey.md` records how other tailoring tools work and what the first run found.
+
 ## [0.9.3] - 2026-12-09
 
 ### Fixed
