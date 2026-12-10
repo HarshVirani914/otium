@@ -8,7 +8,9 @@
 //   - "N months" with a number `truth.months` does not allow
 //   - a provisional item used outside the application it was proposed for, or without sources
 //   - a slot value ({start_date}, {city}, {tool}) that is not what job_posting.md gives
-// A cover letter marked `meta.written` is the writer's own text and is not checked here.
+//   - a letter whose logistics paragraph is not the one code builds for this job
+// A cover letter marked `meta.written` is the writer's own text: here it is checked only for
+// that paragraph, and for logistics stated anywhere else.
 //
 // Credit: ported from the owner's earlier Resumes repository (MIT, see README).
 
@@ -17,6 +19,7 @@ import { basename, join } from "node:path";
 
 import type { CvData } from "./data.ts";
 import { formatDate, parseDate, readJobPosting } from "./jd.ts";
+import { buildLogistics, logisticsClaims } from "./logistics.ts";
 import type { JobPosting, Lang, StoryCard, TextRef } from "./types.ts";
 import { loadYaml } from "./yaml.ts";
 
@@ -94,6 +97,9 @@ interface Checked {
 }
 
 type Ref = TextRef | { lib?: undefined; text?: string } | null | undefined;
+type LetterBlock = Ref & { logistics?: boolean; text?: string };
+
+const isLogistics = (b: unknown): boolean => typeof b === "object" && b !== null && (b as { logistics?: boolean }).logistics === true;
 
 export function checkApp(data: CvData, appDir: string): TruthResult {
   const errors: string[] = [];
@@ -184,6 +190,29 @@ export function checkApp(data: CvData, appDir: string): TruthResult {
     });
   }
 
+  /** The logistics paragraph is code's: it is rebuilt here and must be in the letter word for word. */
+  function checkLogistics(blocks: LetterBlock[], lang: Lang, written: boolean): void {
+    const found = blocks.filter(isLogistics);
+    if (found.length !== 1) errors.push(`letter: needs exactly one logistics paragraph (found ${found.length})`);
+    let built: string | null = null;
+    try {
+      if (!jd) throw new Error("job_posting.md cannot be read");
+      built = buildLogistics(data, jd, lang).text;
+    } catch (e) {
+      errors.push(`letter: the logistics cannot be built: ${(e as Error).message}`);
+    }
+    const flat = (s: unknown): string => String(s ?? "").replace(/\s+/g, " ").trim();
+    for (const b of found) {
+      if (built !== null && flat(b.text) !== flat(built)) errors.push(`letter: the logistics paragraph differs from the profile and the posting, which give "${built}"`);
+    }
+    // Library text is the user's own; only free text can invent a start date or hours of its own.
+    if (!written) return;
+    blocks.forEach((b, i) => {
+      if (isLogistics(b) || typeof b !== "object" || !b) return;
+      for (const { what, sentence } of logisticsClaims(String(b.text ?? ""))) errors.push(`letter block ${i + 1}: states the ${what} ("${sentence}"), and logistics belong to the built paragraph alone`);
+    });
+  }
+
   // ---- CV ----
   type CvFile = {
     meta?: { lang?: Lang; schema?: number; angle?: string };
@@ -218,22 +247,22 @@ export function checkApp(data: CvData, appDir: string): TruthResult {
 
   // ---- Letter ----
   const lFile = join(appDir, "cover-letter.content.yml");
-  const l = (existsSync(lFile) ? loadYaml(lFile) ?? {} : null) as { meta?: { lang?: Lang; written?: boolean }; body?: { blocks?: Ref[]; format?: string } } | null;
+  const l = (existsSync(lFile) ? loadYaml(lFile) ?? {} : null) as { meta?: { lang?: Lang; written?: boolean }; body?: { blocks?: LetterBlock[]; format?: string } } | null;
+  if (l) checkLogistics(l.body?.blocks ?? [], l.meta?.lang ?? "en", Boolean(l.meta?.written));
   // A letter the writer wrote from evidence has no library items to be held to.
-  if (l?.meta?.written) notes.push("letter: written from evidence, not checked against the library");
+  if (l?.meta?.written) notes.push("letter: written from evidence, only its logistics are checked");
   else if (l) {
     const lang = l.meta?.lang ?? "en";
     const blocks = l.body?.blocks ?? [];
-    let logistics = 0;
     let learn = 0;
     let adapt = 0;
     let openings = 0;
     blocks.forEach((b, i) => {
-      checkRef(b, lang, `letter block ${i + 1}`, ["letter-stories", "letter-custom", "letter-company", "letter-adaptability", "letter-logistics", "letter-permit", "letter-learn_once", "letter-closings"]);
+      if (isLogistics(b)) return;
+      checkRef(b, lang, `letter block ${i + 1}`, ["letter-stories", "letter-custom", "letter-company", "letter-adaptability", "letter-permit", "letter-learn_once", "letter-closings"]);
       const lib = typeof b === "object" && b ? b.lib : undefined;
       const ids = lib == null ? [] : Array.isArray(lib) ? lib : [lib];
       const of = (kind: string) => ids.map((id) => items.get(id)).filter((it) => it?.kind === kind);
-      logistics += of("letter-logistics").length;
       learn += of("letter-learn_once").length;
       adapt += of("letter-adaptability").length;
       for (const c of [...of("letter-company"), ...of("letter-custom")]) {
@@ -243,7 +272,6 @@ export function checkApp(data: CvData, appDir: string): TruthResult {
         if (c.place === "opening") openings++;
       }
     });
-    if (logistics !== 1) errors.push(`letter: needs exactly one logistics paragraph (found ${logistics})`);
     if (learn > 1) errors.push('letter: the "learn-once" sentence may appear at most once');
     if (adapt > 1) errors.push("letter: at most one adaptability sentence");
     if (openings > 1) errors.push("letter: at most one company opening");

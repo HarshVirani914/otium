@@ -83,6 +83,8 @@ test("writer mode: the letter is written from the evidence, built, ATS-checked a
   const html = readFileSync(file("cover-letter.html"), "utf8");
   assert.match(html, /Dear Hiring Team,/);
   assert.match(html, /I have not run Kubernetes in production yet/);
+  assert.match(html, /I can work 20 hours a week during term/);
+  assert.match(readFileSync(file("cover-letter.content.yml"), "utf8"), /logistics: true/);
   assert.match(readFileSync(file("plan.md"), "utf8"), /Through-line/);
 
   const prompt = writer.prompt() ?? "";
@@ -90,6 +92,7 @@ test("writer mode: the letter is written from the evidence, built, ATS-checked a
   assert.match(prompt, /fully automated \(a person still checks/);
   assert.match(prompt, /Fluent \(C1\)/);
   assert.match(prompt, /Kubernetes in production/);
+  assert.match(prompt, /added word for word[\s\S]*I can work 20 hours a week during term/);
   // The form-only details (address, salary) never reach the model.
   assert.doesNotMatch(prompt, /Musterstraße|salary_expectation/);
 
@@ -97,10 +100,17 @@ test("writer mode: the letter is written from the evidence, built, ATS-checked a
   assert.equal(written.by, "writer");
   assert.deepEqual(written.model, { provider: "claude", model: "sonnet" });
   assert.equal(written.plan, PLAN);
-  assert.match(written.letter, /^Dear Hiring Team,\n\nYour team builds ML pipelines[\s\S]*Kind regards$/);
+  assert.match(written.letter, /^Dear Hiring Team,\n\nYour team builds ML pipelines[\s\S]*I can start on [\s\S]*Kind regards$/);
   assert.equal(written.profileVersion, 1);
   assert.deepEqual(written.stories.map((s: any) => [s.id, s.version]), [["northwind", 1], ["price-watch", 1], ["ticket-triage", 1]]);
   assert.deepEqual(written.stories[0].facts, ["delivery-note-tool", "fields-checked", "person-checks", "test-set", "test-set-size", "less-typing", "regressions-caught"]);
+});
+
+test("writer mode: a letter that states its own logistics fails the check", async (t) => {
+  const { on } = await ready(t, { mode: "writer", script: `printf 'PLAN:\\nx\\n\\nLETTER:\\nDear Hiring Team,\\n\\nI can start full-time in two weeks.\\n\\nKind regards\\n'` });
+  const built = await on("build_application");
+  assert.deepEqual([built["ok"], built["failed"]], [false, "check-truth"], chain(built));
+  assert.match(built["truth"].errors.join("\n"), /logistics belong to the built paragraph/);
 });
 
 test("rules mode, the default: the letter comes from the library and no model is asked", async (t) => {

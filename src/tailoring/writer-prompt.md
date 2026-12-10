@@ -13,7 +13,7 @@ Rules that are never broken:
 - Using a tool is not having built it. Do not borrow the posting's tools or skills as the
   candidate's own. A requirement the candidate cannot back is named honestly as something to
   learn, or left out.
-- Logistics (start date, hours, location, permit) come from the profile and the posting.
+- {{logistics_rule}}
 - Language levels use the profile's wording for the letter's language (`display_de` in a German
   letter, `display` in an English one), never a bare level such as "B2".
 
@@ -57,7 +57,7 @@ The letter:
   unrelated project stories.
 - Plain, specific and in the first person. No filler: no "passionate", "dynamic", "team player",
   "leidenschaftlich", "hochmotiviert".
-- End with the logistics in one short paragraph and a closing line.
+- {{logistics_ending}}
 
 ## Answer
 

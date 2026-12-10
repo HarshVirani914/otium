@@ -1,5 +1,7 @@
 # Cover-letter building blocks, English and German. Flat prose, no headings.
 # A letter is: story paragraphs (stories the CV also shows) -> logistics -> closing.
+# The logistics paragraph is built from your profile and the posting, so it is not written
+# here; the `logistics` entries below are no longer used.
 # Slots are filled by the select command from job_posting.md, never by hand:
 #   {start_date}  the start date the user gave
 #   {city}        the job's city

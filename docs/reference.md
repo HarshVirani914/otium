@@ -640,6 +640,28 @@ it has a number or a profile skill no approved library item has, makes a company
 opening, carries German text, or the agent marks it critical. Item ids must be new to
 the library.
 
+#### Logistics paragraph
+
+In both modes `select` builds the letter's logistics paragraph by code, in the letter's language,
+and marks it `logistics: true` in `cover-letter.content.yml`. The `logistics` sentences of
+`library/cover-letter-blocks.yml` are no longer used.
+
+| Says | From |
+|---|---|
+| start date | the posting's `start_date` (the profile's `logistics.earliest_start` rule), or `start_text` |
+| hours in term and in breaks, and the month they are available until | `logistics.weekly_hours` and `logistics.study_end`; a profile with weekly hours is a student's and never says full-time |
+| full-time | only without weekly hours, for a full-time role |
+| commute, relocation or remote | the posting's `city` and `work_mode`, `commute_cities` in `config/selection.yml`, `logistics.relocation.willing` |
+| work permit | the approved library sentence `letter.permit` (`letter.permit_fulltime` for a full-time role) names in `config/selection.yml`; none otherwise |
+
+Where the user falls short (the contract outlasts their availability, the role asks for more hours,
+it is on site somewhere they will not move to), `meta.logistics_gaps` lists it for the writer.
+
+`check-truth` fails a letter without exactly one logistics paragraph, one whose paragraph differs
+from what the profile and the posting give now, and a written letter that states a start date,
+hours, location, permit or availability anywhere else. That last check matches English and German
+phrasings; it cannot catch every way of saying one.
+
 #### Writer mode
 
 With `tailoring.mode` set to `writer` (or `AUTOPILOT_TAILORING_MODE=writer`), every passing
@@ -648,9 +670,13 @@ approved profile without `application_details`, every story of the evidence stor
 version and `job_posting.md` (prompt: `src/tailoring/writer-prompt.md`). It answers with a plan
 and then a letter of about 300 to 400 words in the posting's language. The letter replaces the
 text of `cover-letter.content.yml`, which is marked `meta.written: true`; the plan is kept in
-`plan.md` beside it. `build` and `ats-check` treat it like any letter. `check-truth` still
-checks the CV, which `select` makes as in `rules`, but not a written letter. Until written letters
-have checks of their own, the gate holds every job with one for the user in Needs you.
+`plan.md` beside it. `build` and `ats-check` treat it like any letter. `check-truth` checks the
+CV, which `select` makes as in `rules`, and of a written letter only its
+[logistics](#logistics-paragraph). Until its other claims have checks of their own, the gate holds
+every job with one for the user in Needs you.
+
+The writer is shown the logistics paragraph and the gaps and told not to write logistics itself;
+the paragraph is added after its last one.
 
 The application keeps the plan, the letter, the model, the profile's version and each story's id,
 version and fact ids, and the job's `tailored` stage carries them as `written`, so a later edit
