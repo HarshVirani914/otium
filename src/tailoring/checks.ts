@@ -112,11 +112,15 @@ const SAME_QUALIFIER = [
   ["friends", "freunde", "freunden"],
   ["pilot", "pilotprojekt", "pilotphase"],
   ["proof of concept", "machbarkeitsstudie"],
+  ["planned", "plan to", "geplant", "plane"],
 ];
 
 function keeps(sentence: string, qualifier: string): boolean {
   const wanted = qualifier.toLowerCase();
-  const group = SAME_QUALIFIER.find((g) => g.includes(wanted)) ?? [wanted];
+  // A qualifier with no listed wording cannot be found in a letter in another language, or in
+  // other words, so asking for it would hold every honest letter; the writer still sees it.
+  const group = SAME_QUALIFIER.find((g) => g.includes(wanted));
+  if (!group) return true;
   return group.some((q) => (q === "~" || q.endsWith(".") ? sentence.toLowerCase().includes(q) : says(sentence, q)));
 }
 
@@ -147,7 +151,7 @@ function droppedQualifiers(letter: string, facts: Fact[]): string[] {
 }
 
 const FIRST_PERSON = /(?<![\p{L}])(i|i'm|i've|i'd|my|me|mine|ich|mein\p{L}*|mir|mich)(?![\p{L}])/iu;
-const GAP = /\b(not yet|not (?:used|worked|run|built)|have not(?! only)|haven't|never|no (?:\p{L}+ )?experience|new to|would learn|will learn|to learn|noch nicht|noch kein\p{L}*|keine? (?:\p{L}+ )?erfahrung|nicht gearbeitet|neu für mich|einarbeiten|erarbeiten|aneignen|lernen|einstieg in|pick(?:ing)? up|ramp(?:ing)? up)\b/iu;
+const GAP = /\b(not yet|not (?:used|worked|run|built)|have not(?! only)|haven't|never|no (?:\p{L}+ )?experience|new to|would learn|will learn|to learn|noch nicht|noch kein\p{L}*|keine? (?:\p{L}+ )?erfahrung|nicht gearbeitet|neu für mich|für mich neu|nicht (?:vollständig|ganz|komplett) abdecken|(?:cannot|can't) (?:fully )?cover|einarbeiten|erarbeiten|aneignen|lernen|einstieg in|pick(?:ing)? up|ramp(?:ing)? up)\b/iu;
 const DENIED = /\b(not(?! only)|no|never|without|isn't|doesn't|nicht(?! nur)|kein\p{L}*|nie|ohne)\b/iu;
 
 /** Skills the letter claims that the evidence does not name; a sentence about the company, or naming a gap, claims nothing. */
