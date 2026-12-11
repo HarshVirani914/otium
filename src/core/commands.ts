@@ -25,6 +25,7 @@ import { changing, reading, working, type Command, type Hints, type Places } fro
 import { agentBusy, agentSettings } from "./agent-wake.ts";
 import { appendEvent, eventShape, eventsOf } from "./events.ts";
 import { EVIDENCE_COMMANDS } from "./evidence-commands.ts";
+import { PROFILE_COMMANDS } from "../profile/commands.ts";
 import { STORY_MOVE_COMMANDS } from "./story-move-commands.ts";
 import { checkFolder, exportTables, writeExport } from "./export.ts";
 import { addDocument, documentListShape, documentOf, exportDocuments, hasDocuments, incoming, listDocuments, pagesOf, perLanguageShape, readForSeed, removeDocument, restoreDocument, seedDocuments, setBuilt, setDocument, setOrder } from "./documents.ts";
@@ -112,6 +113,7 @@ const describeSchedule = (s: Schedule): string => `${s.harness} ${s.dryRun ? "dr
 export const COMMANDS: readonly Command[] = [
   ...ANSWER_COMMANDS,
   ...EVIDENCE_COMMANDS,
+  ...PROFILE_COMMANDS,
   ...STORY_MOVE_COMMANDS,
   ...PROVISIONAL_COMMANDS,
   ...JOB_DOCUMENT_COMMANDS,

@@ -30,6 +30,20 @@
     <p>{{ summary }}</p>
   </section>
 
+  <section class="education">
+    <h2 class="section-label">{{ L.EDUCATION }}</h2>
+    {% for e in education %}
+    <div class="entry">
+      <div class="entry-head">
+        <span class="entry-title">{{ e.degree }}</span>
+        <span class="date-stamp">{{ e.start_date | date }} – {% if e.end_date %}{{ e.end_date | date }}{% elif e.expected_graduation %}{{ e.expected_graduation | date }} ({{ L.expected }}){% else %}{{ L.present }}{% endif %}</span>
+      </div>
+      <div class="entry-org">{{ e.institution }}{% if e.grade %} · {{ e.grade }}{% endif %}</div>
+      {% if e.key_modules.length %}<p class="modules">{{ e.key_modules | join(", ") }}</p>{% endif %}
+    </div>
+    {% endfor %}
+  </section>
+
   {% if experience.length %}
   <section class="experience">
     <h2 class="section-label">{{ L.EXPERIENCE }}</h2>
@@ -50,20 +64,6 @@
     {% include "partials/projects.njk" %}
   </section>
   {% endif %}
-
-  <section class="education">
-    <h2 class="section-label">{{ L.EDUCATION }}</h2>
-    {% for e in education %}
-    <div class="entry">
-      <div class="entry-head">
-        <span class="entry-title">{{ e.degree }}</span>
-        <span class="date-stamp">{{ e.start_date | date }} – {% if e.end_date %}{{ e.end_date | date }}{% elif e.expected_graduation %}{{ e.expected_graduation | date }} ({{ L.expected }}){% else %}{{ L.present }}{% endif %}</span>
-      </div>
-      <div class="entry-org">{{ e.institution }}{% if e.grade %} · {{ e.grade }}{% endif %}</div>
-      {% if e.key_modules.length %}<p class="modules">{{ e.key_modules | join(", ") }}</p>{% endif %}
-    </div>
-    {% endfor %}
-  </section>
 
   {% if sidebar.skills.length %}
   <section class="skills">

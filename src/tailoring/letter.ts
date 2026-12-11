@@ -3,7 +3,7 @@
 // letter in place of the selected one; whether the result is
 // backed by the facts is the truth check's, and rendering it is the build's.
 
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import { CvData } from "../cv/data.ts";
@@ -18,11 +18,15 @@ export interface Paragraph {
 }
 
 type Block = { lib?: string | string[]; text?: string; slots?: Record<string, unknown>; heading?: string; logistics?: boolean };
+
+/** The letter written from the profile, which stands before any selected one. */
+const pageOf = (dataDir: string, folder: string): string => join(dataDir, "applications", folder, "cover-letter.json");
 type Content = { meta: { lang: string; logistics_gaps?: string[] }; body: { blocks: Block[] } };
 
 const fileOf = (dataDir: string, folder: string): string => join(dataDir, "applications", folder, "cover-letter.content.yml");
 
 function contentOf(dataDir: string, folder: string): Content | null {
+  if (existsSync(pageOf(dataDir, folder))) return JSON.parse(readFileSync(pageOf(dataDir, folder), "utf8")) as Content;
   const file = fileOf(dataDir, folder);
   if (!existsSync(file)) return null;
   const content = loadYaml(file) as Content;
@@ -61,7 +65,8 @@ export function writeLetter(dataDir: string, folder: string, changes: { index: n
   });
   if (blocks.length === 0) throw new Error("a letter needs at least one paragraph");
   content.body.blocks = blocks;
-  writeFileSync(fileOf(dataDir, folder), dumpYaml(content));
+  if (existsSync(pageOf(dataDir, folder))) writeFileSync(pageOf(dataDir, folder), JSON.stringify(content, null, 2));
+  else writeFileSync(fileOf(dataDir, folder), dumpYaml(content));
 }
 
 /** Whether select made a cover letter for this application. */

@@ -1,0 +1,89 @@
+// The kit's form fields: a labelled line of text, a block of text that grows, a switch, and a
+// list typed as tags. Each takes a value and reports the new one; none keeps form state.
+
+import { Field, FieldDescription, FieldLabel } from "@ui-sdk/react/field"
+import { Input } from "@ui-sdk/react/input"
+import { Switch, SwitchThumb } from "@ui-sdk/react/switch"
+import { Textarea } from "@ui-sdk/react/textarea"
+import { XIcon } from "lucide-react"
+import { useState } from "react"
+import { cn } from "@/lib/utils"
+
+const control =
+  "w-full rounded-[6px] border border-input bg-transparent px-3 text-sm outline-none transition-colors placeholder:text-muted-foreground/70 hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
+const label = "text-[13px] font-medium text-muted-foreground"
+const hint = "text-[13px] text-muted-foreground"
+
+type Common = { name: string; hint?: string; className?: string }
+
+export function TextField({ name, value, onChange, placeholder, type, hint: help, className }: Common & { value: string; onChange: (v: string) => void; placeholder?: string; type?: string }) {
+  return (
+    <Field className={cn("flex min-w-0 flex-col gap-1", className)}>
+      <FieldLabel className={label}>{name}</FieldLabel>
+      <Input className={cn(control, "h-8")} type={type} value={value} placeholder={placeholder} onValueChange={(v) => onChange(v)} />
+      {help ? <FieldDescription className={hint}>{help}</FieldDescription> : null}
+    </Field>
+  )
+}
+
+export function AreaField({ name, value, onChange, placeholder, hint: help, className }: Common & { value: string; onChange: (v: string) => void; placeholder?: string }) {
+  return (
+    <Field className={cn("flex min-w-0 flex-col gap-1", className)}>
+      <FieldLabel className={label}>{name}</FieldLabel>
+      <Textarea autoResize className={cn(control, "max-h-80 min-h-24 resize-none py-2 leading-6")} value={value} placeholder={placeholder} onValueChange={(v) => onChange(v)} />
+      {help ? <FieldDescription className={hint}>{help}</FieldDescription> : null}
+    </Field>
+  )
+}
+
+export function SwitchField({ name, checked, onChange }: { name: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex h-8 items-center gap-3 text-sm">
+      <Switch checked={checked} onCheckedChange={(v) => onChange(v)} className="flex h-5 w-9 shrink-0 items-center rounded-full bg-input p-0.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring data-checked:bg-primary">
+        <SwitchThumb className="size-4 rounded-full bg-foreground transition-transform data-checked:translate-x-4 data-checked:bg-primary-foreground" />
+      </Switch>
+      {name}
+    </label>
+  )
+}
+
+/** A list of short values: Enter adds what is typed, Backspace in an empty box removes the last. */
+export function TagField({ name, values, onChange, placeholder = "Type and press Enter", hint: help, className }: Common & { values: string[]; onChange: (v: string[]) => void; placeholder?: string }) {
+  const [typed, setTyped] = useState("")
+  const add = () => {
+    const value = typed.trim()
+    if (value && !values.includes(value)) onChange([...values, value])
+    setTyped("")
+  }
+  return (
+    <Field className={cn("flex min-w-0 flex-col gap-1", className)}>
+      <FieldLabel className={label}>{name}</FieldLabel>
+      {values.length > 0 ? (
+        <ul className="flex flex-wrap gap-1 pb-1">
+          {values.map((v) => (
+            <li key={v} className="flex min-h-6 max-w-full items-center gap-1 rounded-[6px] bg-accent py-0.5 pr-1 pl-2 text-[13px]">
+              <span className="min-w-0 break-words">{v}</span>
+              <button type="button" aria-label={`Remove ${v}`} onClick={() => onChange(values.filter((x) => x !== v))} className="grid size-5 shrink-0 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                <XIcon className="size-3" aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <Input
+        className={cn(control, "h-8")}
+        value={typed}
+        placeholder={placeholder}
+        onValueChange={(v) => setTyped(v)}
+        onBlur={add}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault()
+            add()
+          } else if (e.key === "Backspace" && !typed) onChange(values.slice(0, -1))
+        }}
+      />
+      {help ? <FieldDescription className={hint}>{help}</FieldDescription> : null}
+    </Field>
+  )
+}
