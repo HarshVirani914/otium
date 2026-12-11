@@ -1,6 +1,6 @@
 // Applications: the ledger's applications. Every application, made by the user or by
 // Otium, searched and filtered, with those that are due marked; open a row to record what
-// happened since, the contacts, notes, follow-up date and deadline. Everything can be exported.
+// happened since: status, contacts, notes, follow-up date and deadline. Everything can be exported.
 
 import { DatePicker } from "@/components/date-picker"
 import { useState } from "react"
@@ -9,9 +9,8 @@ import { DownloadIcon, PlusIcon } from "lucide-react"
 import { core, type Application } from "@/core/api"
 import { PostingLink } from "@/core/posting-link"
 import { Replies } from "@/core/replies"
-import { NoticeAlert, PageHeader, errorText, type Notice } from "@/components/frame"
+import { NoticeAlert, errorText, type Notice } from "@/components/frame"
 import { Button } from "@/components/ui/button"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -19,15 +18,17 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { usePoll } from "@/lib/use-poll"
+import { Page } from "@/ui/page"
+import { Nothing, Row, Rows, Status, type Tone } from "@/ui/rows"
 
 const STATUSES = ["Applied", "Replied", "Interviewing", "Offer", "Rejected", "Ghosted", "Withdrawn"]
 const label = (status: string) => (status === "Interviewing" ? "Interview" : status)
 const ALL = "all"
 
 const isDue = (a: Application) => (a.due?.length ?? 0) > 0
+const toneOf = (a: Application): Tone => (isDue(a) ? "waiting" : a.status === "Rejected" ? "failed" : ["Applied", "Replied", "Interviewing", "Offer"].includes(a.status) ? "sent" : "quiet")
 
 /** The dates kept on an application, and why it is due; the service decides what is due. */
 function dates(a: Application): string {
@@ -36,7 +37,7 @@ function dates(a: Application): string {
     a.deadline ? `Deadline ${a.deadline}${due.has("deadline") ? " (due)" : ""}` : "",
     a.followUp ? `Follow up ${a.followUp}${due.has("follow_up") ? " (due)" : ""}` : "",
     due.has("no_reply") ? "No reply, follow up" : "",
-  ].filter(Boolean).join("\n")
+  ].filter(Boolean).join(" · ")
 }
 
 export function ApplicationsPage() {
@@ -75,10 +76,12 @@ export function ApplicationsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <PageHeader title="Applications">Every application, yours and Otium's. Change the status right in the row as things happen; open one for contacts, notes and dates.</PageHeader>
-        <div className="flex gap-2">
+    <Page
+      wide
+      title="Applications"
+      about="Every application, yours and Otium's"
+      actions={
+        <>
           <Button variant="outline" disabled={busy} aria-expanded={exporting} onClick={() => setExporting((e) => !e)}>
             <DownloadIcon data-icon="inline-start" />
             Export
@@ -87,21 +90,15 @@ export function ApplicationsPage() {
             <PlusIcon data-icon="inline-start" />
             Add application
           </Button>
-        </div>
-      </div>
+        </>
+      }
+    >
       <NoticeAlert notice={notice ?? (list.error ? { tone: "error", title: "Could not load the applications", text: list.error } : null)} />
       {exporting ? <ExportForm busy={busy} onExport={async (folder) => { if (await run(() => core.exportData(folder), `Exported to ${folder}`)) setExporting(false) }} /> : null}
       {adding ? <AddForm busy={busy} onAdd={async (a) => { if (await run(() => core.add(a), "Added")) setAdding(false) }} /> : null}
       <Replies onChanged={list.refresh} />
       {!list.data && !list.error ? <Skeleton className="h-48" /> : null}
-      {list.data && rows.length === 0 ? (
-        <Empty className="flex-none border">
-          <EmptyHeader>
-            <EmptyTitle>No application yet</EmptyTitle>
-            <EmptyDescription>Add one you made yourself. Otium's appear here once a run applies.</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      ) : null}
+      {list.data && rows.length === 0 ? <Nothing title="No application yet">Add one you made yourself. Otium's appear here once a run applies.</Nothing> : null}
       {rows.length > 0 ? (
         <div className="flex flex-wrap items-center gap-3">
           <Input type="search" aria-label="Search the applications" placeholder="Search company, role, notes" className="max-w-xs" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -127,45 +124,11 @@ export function ApplicationsPage() {
       ) : null}
       {rows.length > 0 && shown.length === 0 ? <p className="text-sm text-muted-foreground">No application matches these filters.</p> : null}
       {shown.length > 0 ? (
-        <div className="overflow-x-auto rounded-lg border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="pl-4">Company</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Applied by</TableHead>
-                <TableHead className="pr-4 text-right">Dates</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {shown.map((a) => (
-                <TableRow key={a.id} className="cursor-pointer" onClick={() => setOpenId(a.id)}>
-                  <TableCell className="pl-4 font-medium">
-                    <Button type="button" variant="link" className="h-auto p-0 text-foreground" onClick={() => setOpenId(a.id)}>{a.company}</Button>
-                  </TableCell>
-                  <TableCell className="max-w-72 truncate text-muted-foreground">{a.role}</TableCell>
-                  <TableCell onClick={(e) => e.stopPropagation()}>
-                    <Select value={a.status} disabled={busy} onValueChange={(v) => v && v !== a.status && void run(() => core.update(a.id, { status: v }), `${a.company}: ${label(v)}`)}>
-                      <SelectTrigger size="sm" className="w-36" aria-label={`Status of ${a.company}, ${a.role}`}>
-                        <SelectValue>{label(a.status)}</SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {[...new Set([a.status, ...STATUSES])].map((s) => (
-                          <SelectItem key={s} value={s}>{label(s)}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">{a.channel === "autopilot" ? "Otium" : "You"}</TableCell>
-                  <TableCell className={`whitespace-pre-line pr-4 text-right font-mono text-xs ${isDue(a) ? "font-semibold text-warning" : "text-muted-foreground"}`}>
-                    {dates(a)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <Rows label="Applications">
+          {shown.map((a) => (
+            <Row key={a.id} title={a.company} detail={a.role} status={<Status tone={toneOf(a)}>{[label(a.status), dates(a)].filter(Boolean).join(" · ")}</Status>} onOpen={() => setOpenId(a.id)} />
+          ))}
+        </Rows>
       ) : null}
       <Sheet open={open !== null} onOpenChange={(o) => !o && setOpenId(null)}>
         <SheetContent className="w-full gap-0 sm:max-w-lg">
@@ -180,7 +143,7 @@ export function ApplicationsPage() {
           ) : null}
         </SheetContent>
       </Sheet>
-    </div>
+    </Page>
   )
 }
 

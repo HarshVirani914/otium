@@ -6,7 +6,7 @@ import { ArrowDownIcon, ArrowUpIcon, DownloadIcon, ExternalLinkIcon, PencilIcon,
 
 import { Choice } from "@/components/choice"
 import { Confirm } from "@/components/confirm"
-import { NoticeAlert, PageHeader, clock, errorText, type Notice } from "@/components/frame"
+import { NoticeAlert, clock, errorText, type Notice } from "@/components/frame"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -63,9 +63,7 @@ export function UploadsPage() {
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <PageHeader title="Documents">
-          The PDFs that go with your applications: upload them, say what the employer sees them as, and who gets them. Your CV and cover letter are built for each job. Every earlier version of a PDF is kept.
-        </PageHeader>
+        <p className="max-w-prose text-sm text-muted-foreground">PDFs that go with your applications, such as transcripts and references. Your CV and cover letter are written for each job.</p>
         <div className="flex flex-wrap gap-2">
           {data && data.files.length > 0 ? (
             <Confirm

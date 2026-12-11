@@ -13,14 +13,14 @@ export function SettingsGroup({ title, aside, children, className }: { title: st
         <h2 className="text-sm font-medium">{title}</h2>
         {aside ? <div className="min-w-0 text-xs text-muted-foreground">{aside}</div> : null}
       </header>
-      <div className="flex flex-col divide-y divide-border border-y">{children}</div>
+      <div className="@container flex flex-col divide-y divide-border border-y">{children}</div>
     </section>
   )
 }
 
 export function SettingRow({ label, hint, htmlFor, children }: { label: string; hint?: ReactNode; htmlFor?: string; children: ReactNode }) {
   return (
-    <div className="grid gap-x-8 gap-y-2 py-4 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-2 py-4 @xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
       <div className="flex flex-col gap-1">
         <label htmlFor={htmlFor} className="text-sm font-medium">
           {label}

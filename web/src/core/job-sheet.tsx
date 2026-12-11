@@ -29,8 +29,6 @@ export function JobDetail({ jobId }: { jobId: string }) {
   return (
     <div className="flex flex-col gap-5 text-sm">
       <div className="flex flex-col gap-1">
-        <p className="text-base font-medium">{job.company}</p>
-        <p className="text-muted-foreground">{job.role}</p>
         {progress ? <p>{stageWords(progress.state)}{progress.why ? `: ${progress.why}` : ""}</p> : null}
         <PostingLink url={job.url} {...(progress?.state === "needs_you" || record.data.application?.leftTab ? { jobId: job.id } : {})} />
       </div>

@@ -1,115 +1,137 @@
-// Sources: what the newest run read, gave and failed on, and every source with
-// its switch. Which boards and searches exist is set under Settings.
+// Settings, Job sources: how a run's jobs are split between the kinds of source, then one row a
+// source with what the last run got from it, what failed and its switch.
 
-import { NoticeAlert, PageHeader } from "@/components/frame"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
-import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { core } from "@/core/api"
+import { useState } from "react"
+import { Switch, SwitchThumb } from "@ui-sdk/react/switch"
+import { TrashIcon } from "lucide-react"
+
+import { AddBoard } from "@/core/add-board"
+import { core, type SourceState } from "@/core/api"
 import { Searches } from "@/core/searches"
 import { Shares } from "@/core/shares"
-import { SourceList } from "@/core/source-list"
+import { Split } from "@/core/split"
 import { stageWords } from "@/core/words"
+import { Confirm } from "@/components/confirm"
+import { NoticeAlert, errorText, type Notice } from "@/components/frame"
+import { Skeleton } from "@/components/ui/skeleton"
 import { usePoll } from "@/lib/use-poll"
+import { TopicsForm } from "@/pages/settings-topics"
+import { Button } from "@/ui/button"
+import { Fold } from "@/ui/fold"
+import { Panel } from "@/ui/panel"
 
 export function SourcesPage() {
+  const list = usePoll(core.sources, 5000)
   const board = usePoll(core.board, 5000)
   const status = usePoll(core.status, 5000)
-  const sources = board.data?.sources ?? []
+  const [panel, setPanel] = useState<"company" | "searches" | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [notice, setNotice] = useState<Notice>(null)
+  if (!list.data) return list.error ? <NoticeAlert notice={{ tone: "error", title: "Could not list the sources", text: list.error }} /> : <Skeleton className="h-64" />
+
+  const act = async (key: string, title: string, work: () => Promise<unknown>) => {
+    setBusy(key)
+    try {
+      await work()
+      setNotice(null)
+      await list.refresh()
+    } catch (error) {
+      setNotice({ tone: "error", title, text: errorText(error) })
+    } finally {
+      setBusy(null)
+    }
+  }
   const sourcing = status.data?.sourcing
-  const error = board.error ?? status.error
+  const got = new Map((board.data?.sources ?? []).map((s) => [s.source, s]))
+  // What gave the most in the last run leads; a source never read keeps its place after.
+  const systems = [...new Set(list.data.sources.map((s) => s.system))].sort((a, b) => (got.get(b)?.found ?? -1) - (got.get(a)?.found ?? -1))
+  const toggle = (s: SourceState, name: string) => (
+    <Switch aria-label={`Read ${name}`} checked={s.state === "on"} disabled={busy === s.key} onCheckedChange={(on) => void act(s.key, "The source was not switched", () => core.setSource(s.key, on))} className="flex h-5 w-9 shrink-0 items-center rounded-full bg-input p-0.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring data-checked:bg-primary">
+      <SwitchThumb className="size-4 rounded-full bg-foreground transition-transform data-checked:translate-x-4 data-checked:bg-primary-foreground" />
+    </Switch>
+  )
 
   return (
-    <div className="flex min-w-0 flex-col gap-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <PageHeader title="Sources">Where runs read their postings, what each source gave and what failed.</PageHeader>
-        <Button variant="outline" render={<a href="#settings/boards" />}>Edit boards and searches</Button>
-      </div>
-      {error ? <NoticeAlert notice={{ tone: "error", title: "Could not load the sources", text: error }} /> : null}
-      {!status.data && !error ? <Skeleton className="h-48" /> : null}
-      {status.data && !sourcing ? (
-        <Empty className="flex-none border">
-          <EmptyHeader>
-            <EmptyTitle>Nothing read yet</EmptyTitle>
-            <EmptyDescription>Start a run on <a href="#workflow">Live run</a>; every run reads its sources fresh.</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      ) : null}
-      {sourcing ? (
-        <>
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {(
-              [
-                ["Sources read", `${sourcing.read} of ${sourcing.sources}`],
-                ["Postings found", sourcing.found],
-                ["Already known", sourcing.known],
-                ["Selected", sourcing.selected],
-              ] as const
-            ).map(([name, value]) => (
-              <div key={name} className="rounded-lg border bg-card p-3">
-                <dt className="text-xs text-muted-foreground">{name}</dt>
-                <dd className="font-mono text-xl tabular-nums">{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="text-sm text-muted-foreground">
-            Reading: {stageWords(sourcing.state).toLowerCase()}. {sourcing.filtered} filtered out, {sourcing.merged} merged as the same job, {sourcing.leftOut} ranked below the batch.
-            {sourcing.error ? ` ${sourcing.error}` : ""}
-          </p>
-        </>
-      ) : null}
-      {sources.length > 0 ? (
-        <div className="overflow-x-auto rounded-lg border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="pl-4">Source</TableHead>
-                <TableHead className="text-right">Found</TableHead>
-                <TableHead className="text-right">Selected</TableHead>
-                <TableHead className="w-1/3 pr-4">Share of the batch</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {sources.map((s) => {
-                const batch = sources.reduce((n, x) => n + x.selected, 0)
-                const share = batch === 0 ? 0 : Math.round((s.selected / batch) * 100)
-                return (
-                  <TableRow key={s.source}>
-                    <TableCell className="pl-4 font-medium">{stageWords(s.source)}</TableCell>
-                    <TableCell className="text-right font-mono">{s.found}</TableCell>
-                    <TableCell className="text-right font-mono">{s.selected}</TableCell>
-                    <TableCell className="pr-4">
-                      <span className="flex items-center gap-2">
-                        <span aria-hidden className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                          <span className="block h-full bg-info" style={{ width: `${share}%` }} />
-                        </span>
-                        <span className="w-10 text-right font-mono text-xs">{share}%</span>
-                      </span>
-                    </TableCell>
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
+    <div className="flex min-w-0 flex-col gap-6">
+      <NoticeAlert notice={notice} />
+      <Split shares={list.data.shares} onSaved={list.refresh} />
+      <section className="flex min-w-0 flex-col gap-3" aria-label="Sources">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-medium">
+            Sources
+            {sourcing && sourcing.found > 0 ? <span className="ml-2 font-normal text-muted-foreground">last run read {sourcing.found.toLocaleString()} postings and picked {sourcing.selected}</span> : null}
+          </h2>
+          <div className="flex gap-2">
+            <Button onClick={() => setPanel("company")}>Add a company</Button>
+            <Button onClick={() => setPanel("searches")}>Job board searches</Button>
+          </div>
         </div>
-      ) : null}
-      {sourcing && sourcing.errors.length > 0 ? (
-        <section className="flex flex-col gap-2 rounded-lg border border-warning p-3 text-sm">
-          <h2 className="font-medium">Boards that could not be read</h2>
-          <ul className="flex flex-col gap-1">
-            {sourcing.errors.map((e) => (
-              <li key={`${e.system}:${e.board}`} className="break-words">
-                <span className="font-medium">{stageWords(e.system)} {e.board}</span>
-                <span className="text-muted-foreground">: {e.error}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-      <Shares />
-      <Searches />
-      <SourceList />
+        <div className="border-b">
+          {systems.map((system) => {
+            const boards = list.data!.sources.filter((s) => s.system === system)
+            const errors = sourcing?.errors.filter((e) => e.system === system) ?? []
+            const paused = boards.filter((s) => s.state === "paused").length
+            const trouble = errors.length > 0 || paused > 0
+            const name = (
+              <span className="flex min-w-0 items-center gap-2">
+                <span aria-hidden className={`size-2 shrink-0 rounded-full ${trouble ? "bg-warning" : boards.some((s) => s.state === "on") ? "bg-success" : "bg-muted-foreground/50"}`} />
+                <span className="truncate">{stageWords(system)}</span>
+                {trouble ? <span className="truncate text-[13px] font-normal text-warning">{errors.length > 0 ? `${errors.length} could not be read fully` : `${paused} paused`}</span> : null}
+              </span>
+            )
+            const result = got.get(system)
+            const gave = result ? `${result.found.toLocaleString()} read · ${result.selected} picked` : "Not read in the last run"
+            const only = boards.length === 1 && boards[0]!.kind === "portal" ? boards[0]! : null
+            if (only)
+              return (
+                <div key={system} className="flex min-h-10 items-center gap-3 border-t pl-6 text-sm font-medium">
+                  <span className="min-w-0 flex-1">{name}</span>
+                  <span className="text-[13px] font-normal text-muted-foreground">{only.why ?? gave}</span>
+                  {toggle(only, stageWords(system))}
+                </div>
+              )
+            return (
+              <Fold key={system} title={name} aside={gave}>
+                <ul className="max-h-80 divide-y overflow-y-auto pl-6">
+                  {boards.map((s) => {
+                    const label = `${stageWords(s.system)} ${s.board}`
+                    const wrong = errors.find((e) => e.board === s.board)?.error ?? s.why ?? s.error
+                    return (
+                      <li key={s.key} className="flex min-h-10 items-center gap-3 py-1 text-sm">
+                        <span className="min-w-0 flex-1">
+                          <span className="block break-words">{s.board}</span>
+                          {wrong ? <span className="block text-[13px] break-words text-muted-foreground">{wrong}</span> : null}
+                        </span>
+                        <span className="text-[13px] text-muted-foreground tabular-nums">{s.postings ?? ""}</span>
+                        {s.removable ? (
+                          <Confirm title={`Remove ${label} from your boards?`} about="Runs will no longer read it." confirm="Remove" onConfirm={() => void act(s.key, "The board was not removed", () => core.removeBoard(s.key))}>
+                            <Button look="quiet" aria-label={`Remove ${label}`} disabled={busy === s.key}>
+                              <TrashIcon aria-hidden />
+                            </Button>
+                          </Confirm>
+                        ) : null}
+                        {toggle(s, label)}
+                      </li>
+                    )
+                  })}
+                </ul>
+              </Fold>
+            )
+          })}
+        </div>
+      </section>
+      <Fold title="Exact shares and limits">
+        <Shares />
+      </Fold>
+      <Panel open={panel !== null} onClose={() => setPanel(null)} title={panel === "company" ? "Add a company" : "Job board searches"} about={panel === "company" ? "Paste the address of its job board" : "What is searched for on each portal"}>
+        {panel === "company" ? <AddBoard onAdded={list.refresh} /> : null}
+        {panel === "searches" ? (
+          <>
+            <Searches />
+            <TopicsForm topics={["Job boards", "Company boards"]} />
+          </>
+        ) : null}
+      </Panel>
     </div>
   )
 }

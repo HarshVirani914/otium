@@ -4,7 +4,6 @@ import { SuggestInput } from "@/components/suggest-input"
 import { useState } from "react"
 import { CheckIcon, DownloadIcon, MessageSquareTextIcon, PencilIcon, Trash2Icon } from "lucide-react"
 import { core, type Answers } from "@/core/api"
-import { PageHeader } from "@/components/frame"
 import { Button } from "@/components/ui/button"
 import { Confirm } from "@/components/confirm"
 import { Input } from "@/components/ui/input"
@@ -15,12 +14,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { useLoad, useAction, NoticeAlert, LoadState, Nothing } from "@/components/shared"
 
 export function Answers() {
-  return (
-    <div className="flex max-w-4xl flex-col gap-5">
-      <PageHeader title="Answers">Questions the application forms asked that your answers do not cover. Answer once and every later run uses it.</PageHeader>
-      <AnswersPage />
-    </div>
-  )
+  return <AnswersPage />
 }
 
 function AnswersPage() {

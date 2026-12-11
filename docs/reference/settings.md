@@ -82,7 +82,7 @@ Defaults are those of a store with nothing set. Topics are the dashboard's.
 | `search.job_boards.keywords` | (none) | Searches. What to search for on each board, one search per entry. Empty reads no board. |
 | `search.job_boards.location` | Deutschland | Place. Where the boards search. |
 | `search.job_boards.posted_within_days` | 7 | Posted within (days). How old a posting may be on the boards. |
-| `search.job_boards.searches` | [] | Saved searches. The searches read on each portal: a list of { site, keywords, location, on }. Until set, every search above on every board. Edit them on the Sources page. |
+| `search.job_boards.searches` | [] | Saved searches. The searches read on each portal: a list of { site, keywords, location, on }. Until set, every search above on every board. Edit them in Settings, under Job sources. |
 | `search.route_board_jobs` | false | Follow board jobs to the employer. Selection follows each top board job to its application form first, so only jobs that can be applied to are tailored. |
 
 ### Company boards
