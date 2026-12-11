@@ -6,236 +6,139 @@
 </p>
 
 <p align="center">
-  An overnight job-application pipeline that runs on your own Mac.<br>
-  It finds relevant jobs, tailors a CV and cover letter for each from facts you approved,
-  applies one by one, and leaves anything it is unsure about for your morning review.
+  <b>Otium applies to jobs for you, from your own Mac, using only facts you approved.</b><br>
+  It finds relevant jobs, writes a CV and cover letter for each, fills in the applications,
+  and hands back anything it is unsure about.
 </p>
 
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green"></a>
   <img alt="Node 26 or newer" src="https://img.shields.io/badge/node-%E2%89%A526-339933">
   <img alt="Platform: macOS" src="https://img.shields.io/badge/platform-macOS-lightgrey">
-  <img alt="Status: pre-1.0" src="https://img.shields.io/badge/status-pre--1.0-orange">
   <img alt="M8ven Score" src="https://m8ven.ai/badge/mcp/harshvirani914/otium">
-
 </p>
 
 <p align="center">
-  <img src="docs/images/demo.gif" alt="A 20-second tour of the dashboard: a run in progress, a job handed back to you, the pipeline table with its filter and a job opened, and the settings page" width="760"><br>
+  <img src="docs/images/demo.gif" alt="A 15-second tour: Otium finds jobs, writes the CV and letter, applies, asks you when unsure, and tracks every application" width="760"><br>
   <sub><a href="docs/media/demo.mp4">Watch the tour as a video</a></sub>
 </p>
-
-<p align="center">
-  <a href="#quick-start">Quick start</a> ·
-  <a href="#how-it-works">How it works</a> ·
-  <a href="#use-your-own-agent">Agents</a> ·
-  <a href="#safety-and-what-it-will-not-do">Safety</a> ·
-  <a href="docs/index.md">Documentation</a> ·
-  <a href="CONTRIBUTING.md">Contributing</a>
-</p>
-
----
-
-## What it is
-
-Applying for jobs is repetitive, and an agent that does it for you must not invent anything
-about you. Otium is built around that rule:
-
-- **It applies, it does not just track.** Every submission comes from facts you approved, with
-  proof kept (the confirmation page, a screenshot, the mail).
-- **Anything uncertain is handed back, never guessed.** A CAPTCHA, a login wall, a question
-  your facts do not answer, or a sentence not in your approved text goes to a *Needs you*
-  list. The pipeline never solves a CAPTCHA and never logs in to a job board for you.
-- **It is local.** Everything runs as plain processes on your Mac, on `127.0.0.1` only. Your
-  data stays in a folder you own and is never part of the repository.
-- **Any agent can drive it.** The pipeline is an [MCP](https://modelcontextprotocol.io) server that
-  owns the run; Hermes Agent is the default driver, and Claude Code, Codex, Antigravity CLI and
-  OpenCode work too.
-
-> **Status:** pre-1.0 and used daily by its author in Germany. macOS only for now. Only
-> Hermes Agent on a hosted model has passed the full [acceptance run](docs/acceptance.md); the other agents are
-> supported but [not yet verified](docs/verified.md). Treat the first nights as supervised.
-
-## Features
-
-| Area | What it does |
-| --- | --- |
-| **Discovery** | Reads public postings from company boards (Greenhouse, Lever, Ashby, SmartRecruiters, Workday, Personio, Recruitee, Join, Workable, softgarden, d.vinci), the Bundesagentur für Arbeit, and, in your own logged-in browser under daily caps, LinkedIn, XING, StepStone and Indeed. Filters, de-duplicates and scores them, then keeps the best batch. |
-| **Tailoring** | Builds a CV and a cover letter per job, with sentences taken only from your approved library or a proposal you approve later. A truth check fails any claim with no source. |
-| **Applying** | Fills application forms in a real Chrome, one job at a time, with a runbook per system (Greenhouse, Workday, Personio, Lever, Ashby, SmartRecruiters, SuccessFactors, LinkedIn Easy Apply, board forms and a generic one). Creates portal accounts and reads verification mail itself. |
-| **Needs you** | CAPTCHAs, logins, unknown questions and critical new text pause that job and appear in the dashboard, with a one-click hand-off into the browser tab. |
-| **Dashboard** | Run, Needs you, Pipeline, Library and answers, past runs and one Settings page for everything you can change (kept by Otium itself, checked before it is saved, with a diff, a reset to default and a history; keys and passwords only as stored or missing), at `http://127.0.0.1:6090`: start, stop or schedule a run, read the morning summary, approve held jobs, answer questions. |
-| **Pacing** | Per-board caps over 24 hours, a run at any hour you choose, random gaps between actions, board stops after a warning, and rotation across boards, so a board does not see a bot. |
-| **Accounts and mail** | Dedicated portal accounts with passwords in an encrypted vault; verification mails read over IMAP or Mailflare; employer replies move applications to Rejected or Interviewing. |
-| **Acceptance run** | A whole night, and the user's morning, against a built-in mock application site, with a pass or fail per criterion. It is how an agent and model get *verified*. |
-
-## Screenshots
-
-The dashboard during a run against the built-in mock site (fictional postings, no real data).
-
-<p align="center">
-  <img src="docs/images/dashboard-tonight.png" alt="Run: the phases from warm up to report with the time each took, one bar of jobs by outcome, and a row per job" width="860">
-</p>
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/images/dashboard-needs-you.png" alt="Needs you: a job flagged for a CAPTCHA, with Resolve, Remove and Done"></td>
-    <td width="50%"><img src="docs/images/dashboard-pipeline.png" alt="Pipeline: every application as a table, filtered by status from the bar above it"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub><b>Needs you</b>: what the agent handed back, and why</sub></td>
-    <td align="center"><sub><b>Pipeline</b>: every application, filterable by status</sub></td>
-  </tr>
-</table>
-
-## How it works
-
-```text
-  collect public postings ──► discovery ──► tailoring ──► overnight gate ──► applying ──► morning review
-  (GitHub Actions, twice       filter,       CV + letter    release only      one job at    submitted, needs you,
-   a day, or this Mac)         dedupe,       per job from   clean matches;    a time in     queued, replies
-                               score         approved text  queue the rest    real Chrome
-```
-
-```text
-                      ┌──────────────────── your Mac, 127.0.0.1 only ────────────────────┐
-   agent (Hermes,     │   pipeline MCP server ── state (SQLite) ── CV and tracker tools   │
-   Claude Code, ...) ─┼─► browser proxy (redacts secrets, blocks CAPTCHAs) ─► Chrome       │
-                      │   review UI (dashboard) ◄── you, in a browser                     │
-                      └───────────────────────────────────────────────────────────────────┘
-```
-
-The agent has no shell, files or web of its own while it works: it calls the pipeline's tools
-and the browser through the proxy, nothing else. The pipeline holds the state, so a crashed
-run resumes where it stopped and never submits twice. See the [architecture overview](docs/architecture.md).
-
-## Requirements
-
-- **macOS** (the launcher uses launchd, the Keychain and `caffeinate`)
-- **Node.js 26 or newer** and **git**
-- **Google Chrome**, plus Chromium for the PDFs and poppler (`init` offers to install what is missing)
-- **An agent** to drive the night: [Hermes Agent](https://github.com/NousResearch/hermes-agent) (default),
-  or Claude Code, Codex, Antigravity CLI or OpenCode
-- **A model endpoint** for Hermes (any OpenAI-compatible endpoint, including a local model with a 64k context),
-  or your own subscription with the other agents
-- **A mailbox** for portal accounts: any IMAP address with plus addressing, or Mailflare (optional)
-
-## Quick start
 
 ```bash
 npm create otium
 ```
 
-That clones Otium into `./otium` and starts the setup wizard. By hand:
+<p align="center">
+  Needs macOS, Node 26+, git, Google Chrome and an AI agent such as Claude Code or Hermes.<br>
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#safety">Safety</a> ·
+  <a href="docs/index.md">Documentation</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
+
+## Quick start
+
+**1. Set up.** `npm create otium` clones Otium into `./otium` and starts a guided setup. It installs
+missing tools, helps you write down your facts, asks what jobs you want, and connects your agent
+and mailbox. Secrets go to the macOS Keychain.
+
+**2. Try it without sending anything.**
 
 ```bash
-git clone https://github.com/HarshVirani914/otium.git
-cd otium
-./otium init
-```
-
-`init` is a guided setup: it installs what is missing, makes your data folder from
-[`examples/user-data`](examples/user-data), helps an agent interview you to write your approved
-CV text, asks what you are looking for, sets up the mailbox, the model and the vault, and checks
-everything. Run it again at any time; each step shows what is set and offers to keep it.
-Secrets go to the macOS Keychain, never to a file. Every other setting is kept by Otium itself, in your data directory, and changed in the dashboard or with `otium settings`: nothing is edited in a YAML or env file.
-
-The last step of `init` puts the `otium` command on your PATH (until then, run it as `./otium` in the checkout; `otium doctor` warns when it is missing). Run `npm create otium` again later to reopen the setup in the same checkout.
-
-Then:
-
-```bash
-otium login        # sign in to the job boards once, in the agent's Chrome
+otium login        # sign in to the job boards once (you type the passwords)
 otium start        # start the services
-otium run dry      # a whole run, at any hour, that stops before every Submit
-otium open         # the dashboard: what needs you, drafts, results
-otium run live     # when the dry run looks right
-otium schedule 08:30 live weekdays   # start a run by itself at that time on those days
-otium quiet on     # silent mode: no notifications until `otium quiet off` (or set quiet hours)
-otium settings set pipeline.caps.linkedin.applications 3   # any setting; the dashboard's Settings page shows them all
-otium doctor       # check the setup, each problem with its fix
+otium run dry      # a whole run that stops before every Submit
+otium open         # the dashboard
 ```
 
-Do the dry run first and read the drafts. `otium help` lists every command. The setup by
-hand is in [docs/setup/prerequisites.md](docs/setup/prerequisites.md).
+The dashboard shows the jobs it picked, the CV and letter for each, and what needs you.
 
-### Is it running?
-
-Bare `otium` shows a status line (`● running: pipeline, browser, review, hermes` or `○ stopped`), and `otium status` lists each service. `otium stop` stops everything and keeps your state; `otium run stop` stops only the running run. For a dot in the macOS menu bar, install [SwiftBar](https://swiftbar.app) (`brew install --cask swiftbar`), open it once to choose a plugin folder, then run `otium menubar install`. The dot is grey when stopped and orange when running, and its menu opens the dashboard, switches silent mode on or off, or stops the run or everything.
-
-### Updating
+**3. Go live** when the drafts look right.
 
 ```bash
-otium update      # pull the newest Otium, reinstall packages and rebuild the dashboard if they changed
+otium run live
+otium schedule 08:30 live weekdays   # optional: start by itself
 ```
 
-`otium doctor` warns when your copy is behind, or when the packages or the dashboard build are older than the code. Running services keep the old code until `otium stop` and `otium start`. `update` needs a git clone on `main` with no edits to tracked files; your data, your settings, `autopilot.env` and `runs/` are never touched.
+New here? Follow [your first dry run](docs/first-run.md).
 
-## Use your own agent
+## Why Otium
 
-Hermes is the default, not a requirement. Choose the agent in the dashboard (Settings) or let `init`
-install Otium into the agents you already use.
+- **It does not make things up.** CVs and letters come from facts you approved. Checks hold back a
+  claim they cannot trace to one.
+- **It applies, not just tracks.** One job at a time in a real Chrome, with proof of each submission
+  kept, and never the same application twice.
+- **It asks when unsure.** A CAPTCHA, a login wall or a question your facts do not answer goes to a
+  **Needs you** list, and you finish that step.
+- **It runs on your machine.** Your files stay in a folder you own, and the services listen only on
+  `127.0.0.1`. The AI model you choose does see your facts and the job postings it works on.
+- **You choose the agent.** Hermes Agent (default), Claude Code, Codex, Antigravity CLI or OpenCode.
 
-| Agent | How it runs a night | Notes |
-| --- | --- | --- |
-| **Hermes Agent** | Started by the launcher or the dashboard, on your model endpoint | Default; the only one with a full acceptance pass |
-| **Claude Code** | Headless from the dashboard, or from Claude Code itself with the plugin | Choose model and effort; only the pipeline and browser tools are allowed |
-| **Codex** | Headless in a read-only sandbox, or from Codex itself | Choose model and effort |
-| **Antigravity CLI** | You start the night in `agy` with the plugin installed | Not started headless: it would approve every tool |
-| **OpenCode** | You start the night in OpenCode with the skills installed | Attended |
+<p align="center">
+  <img src="docs/images/dashboard-tonight.png" alt="A live run in the dashboard: each stage of the pipeline with the number of jobs in it" width="860"><br>
+  <sub>A live run, shown with fictional data.</sub>
+</p>
 
-Details, install commands per platform and the attended guide: [docs/setup/own-agent.md](docs/setup/own-agent.md).
-Running a local model: [docs/setup/local-models.md](docs/setup/local-models.md).
+## How it works
 
-## Safety and what it will not do
+```text
+find postings ──► filter and score ──► write CV + letter ──► check ──► apply ──► your review
+```
 
-- It **never solves a CAPTCHA** and **never logs in to a job board**; both go to you.
-- It **never invents a fact**: sentences come from your approved library; a proposal for one
-  application is flagged and held until you approve it when it matters.
-- It **never writes a diversity or demographic answer** on your behalf.
-- It **submits each application once**, with proof, and a crash cannot cause a second submission.
-- The agent runs **contained**: no terminal, file, code or web tool, a browser only through a
-  redacting proxy that uploads only staged files, read-only skills, and none of your secrets.
-- Services listen on `127.0.0.1` only and refuse any request from a web page.
-- You decide the volume: one batch per run, per-board caps over 24 hours, random gaps.
+| Step | What happens |
+| --- | --- |
+| **Find** | Reads company job boards (Greenhouse, Lever, Ashby, Workday, Personio and more), the German Bundesagentur für Arbeit and, in your own logged-in browser, LinkedIn, XING, StepStone and Indeed. |
+| **Pick** | Filters, removes duplicates, scores, and keeps the best batch (15 jobs by default). |
+| **Write** | Builds a CV and cover letter per job from your approved text. An optional [writer mode](docs/reference/pipeline.md#writer-mode) lets a model word them from your facts. |
+| **Check** | Anything that fails a check waits for your approval. |
+| **Apply** | Fills the form, uploads the documents and keeps the confirmation as proof. |
 
-Read [SECURITY.md](SECURITY.md) for the trust model and how to report a vulnerability. Applying
-automatically can breach a job board's terms of service; you are responsible for how you use it.
+More in the [architecture overview](docs/architecture.md) and the [reference](docs/reference.md).
+
+## Safety
+
+- It **never solves a CAPTCHA** and **never types your job-board password**; both are yours to do.
+- It **never writes a diversity or demographic answer** for you.
+- The agent runs **contained**: no terminal, file, code or web tool, and a browser only through a
+  proxy that hides your secrets.
+- Per-board daily caps and random gaps limit the volume.
+
+Applying automatically can breach a job board's terms of service; you are responsible for how you
+use it. See [SECURITY.md](SECURITY.md) for the trust model and how to report a vulnerability.
+
+## Status
+
+Pre-1.0, used by its author in Germany, macOS only. [Verified](docs/verified.md) with a full
+acceptance run: Hermes Agent and Claude Code. Codex, Antigravity CLI and OpenCode are supported but
+not yet verified. Watch your first runs closely.
+
+## Requirements
+
+- macOS, Node.js 26 or newer, and git
+- Google Chrome (setup offers to install the other tools it needs)
+- An agent: [Hermes Agent](https://github.com/NousResearch/hermes-agent) with any OpenAI-compatible
+  model, or [your own agent](docs/setup/own-agent.md) with its subscription
+- Optional: a mailbox for portal accounts ([mail setup](docs/setup/mail.md))
 
 ## Documentation
 
-| | |
+| I want to | Read |
 | --- | --- |
-| [Documentation index](docs/index.md) | Every guide in one place |
-| [The dashboard](docs/dashboard.md) | A tour of every page |
-| [Architecture](docs/architecture.md) | The parts, the phases of a night, and the state |
-| [Setup guides](docs/setup/prerequisites.md) | Prerequisites, mail, your own agent, local models, keep going |
-| [Reference](docs/reference.md) | Every tool and phase in detail: discovery, tailoring, gate, applying, review, pacing |
-| [Troubleshooting](docs/troubleshooting.md) and [FAQ](docs/faq.md) | Fixes for common problems, and common questions |
-| [Acceptance run](docs/acceptance.md) and [verified list](docs/verified.md) | How an agent and model are checked |
-| [Product spec](docs/spec/otium-v1.md) and [decision records](docs/adr) | Why it is built this way |
-
-## Project layout
-
-```text
-src/            the pipeline: discovery, tailoring, gate, applying, review UI, CLI, accounts, pacing
-web/            the dashboard (React, shadcn/ui)
-runbooks/       one YAML runbook per application system
-hermes/skills/  the run and apply skills every agent reads
-examples/       a fictional user's data directory, to copy
-scripts/        the launcher (scripts/otium.sh)
-test/           node:test suites; the mock application site is in src/mock-site
-docs/           guides, reference, decisions
-```
+| Try it for the first time | [Your first dry run](docs/first-run.md) |
+| Use another agent or a local model | [Your own agent](docs/setup/own-agent.md), [local models](docs/setup/local-models.md) |
+| Fix a problem | [Troubleshooting](docs/troubleshooting.md), [FAQ](docs/faq.md) |
+| Understand it | [Architecture](docs/architecture.md), [reference](docs/reference.md) |
+| See everything | [Documentation index](docs/index.md) |
 
 ## Contributing
 
-Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: it covers the
-development setup, the conventions (TypeScript run directly by Node, targeted tests) and how to
-add an adapter, a runbook or an agent. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
-Report vulnerabilities privately, as [SECURITY.md](SECURITY.md) says.
+Issues and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Credits
+
+<details>
+<summary>Libraries, ported code and data, with their licences</summary>
 
 - The review UI (`web/`) is built with [shadcn/ui](https://github.com/shadcn-ui/ui)
   (MIT License, Copyright (c) 2023 shadcn; its component sources were added to
@@ -329,9 +232,7 @@ Report vulnerabilities privately, as [SECURITY.md](SECURITY.md) says.
   (Apache License 2.0) and templates rendered with
   [Nunjucks](https://github.com/mozilla/nunjucks) (BSD 2-Clause License).
 
-## License
-
-MIT, see [LICENSE](LICENSE).
+</details>
 
 ## License
 

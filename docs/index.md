@@ -7,12 +7,13 @@ Everything else is here, grouped by what you are trying to do.
 
 | Guide | Read it when |
 | --- | --- |
+| [Your first dry run](first-run.md) | You are new: set up, try it without sending anything, then go live |
 | [Prerequisites](setup/prerequisites.md) | You want the setup by hand, or `init` asked for something you do not have |
 | [Mail](setup/mail.md) | You are setting up the mailbox for portal accounts (IMAP or Mailflare) |
 | [CV tools only](setup/cv-tools.md) | You want to tailor and track applications by hand, with no pipeline, browser or model |
 | [Your own agent](setup/own-agent.md) | You want Claude Code, Codex, Antigravity CLI or OpenCode to drive a night |
 | [Local models](setup/local-models.md) | You run a model on this machine (Ollama, llama.cpp) |
-| [The dashboard](dashboard.md) | You want a tour of Tonight, Needs you, Pipeline, Library and answers, History and Settings |
+| [The dashboard](dashboard.md) | You want to know what each page is for |
 | [Troubleshooting](troubleshooting.md) | Something does not work |
 | [FAQ](faq.md) | You have a question about safety, cost or how it decides |
 

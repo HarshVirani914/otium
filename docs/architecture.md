@@ -67,7 +67,7 @@ and the agent just asks for the next task.
 
 There are no phases: each job moves on as soon as it can, and the agent just asks for the next
 task. `scripts/otium.sh run live|dry --core` starts such a run (see the
-[reference](reference.md#running-it) for what it cannot do yet).
+[reference](reference/commands.md#running-it) for what it cannot do yet).
 
 ## Where things live
 
@@ -84,7 +84,7 @@ task. `scripts/otium.sh run live|dry --core` starts such a run (see the
 
 Caps per board over any 24 hours (a run may start at any hour), a random gap between actions on a
 board, board stops after a warning or login wall, and rotation across boards. They are configured in
-`pipeline.yml`; see [pacing in the reference](reference.md#caps-and-pacing).
+`pipeline.yml`; see [pacing in the reference](reference/settings.md#caps-and-pacing).
 
 ## Verification
 

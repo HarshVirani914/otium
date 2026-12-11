@@ -97,7 +97,7 @@ hermes/skills/   the run and apply skills every agent reads
    URL). Follow an existing one such as `lever.ts` or `recruitee.ts`; no API key, no login.
 2. Register it in `src/discovery/adapters.ts` and in the board systems the registry knows (`src/discovery/registry.ts`).
 3. Test it against recorded responses, as `test/adapters.test.ts` does. Never hit a live site from a test.
-4. Document how the board is addressed in the [reference](docs/reference.md#discovery) and credit any seed list used.
+4. Document how the board is addressed in the [reference](docs/reference/pipeline.md#discovery) and credit any seed list used.
 
 ## Adding an application runbook
 

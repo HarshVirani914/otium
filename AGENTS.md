@@ -42,6 +42,6 @@ Every ticket implementation follows the setup from issue #2:
   owns and what it does not do. Comments say why (a constraint, a trap, a decision), not what
   the code already says. No issue numbers, dates or history in code comments: write the reason
   itself (keep a reference only when the link is the explanation, such as an ADR or a vendor
-  bug). Environment variables and settings go in `docs/reference.md`, not in file headers.
+  bug). Environment variables and settings go in `docs/reference/settings.md`, not in file headers.
   Exported functions get a one-line summary of behaviour and failure. Use the CONTEXT.md terms.
 - When porting code from another project, credit it in the README with its licence.

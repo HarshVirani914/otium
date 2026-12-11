@@ -13,14 +13,11 @@ import { checkScenario } from "../src/acceptance/check-scenario.ts";
 import { FEATURES } from "../src/acceptance/features.ts";
 
 const ROOT = new URL("../", import.meta.url);
-const readme = readFileSync(new URL("docs/reference.md", ROOT), "utf8");
+const readme = readFileSync(new URL("docs/reference/pipeline.md", ROOT), "utf8");
 
-/** The ### headings between "## Pipeline MCP server" and "## Hermes adapter": the pipeline's features. */
+/** The ### headings of the pipeline page: the pipeline's features. */
 function featureSections(): string[] {
-  const start = readme.indexOf("\n## Pipeline MCP server");
-  const end = readme.indexOf("\n## Hermes adapter");
-  assert.ok(start >= 0 && end > start, "docs/reference.md keeps its Pipeline MCP server and Hermes adapter sections");
-  return [...readme.slice(start, end).matchAll(/^### (.+)$/gm)].map((m) => (m[1] as string).trim());
+  return [...readme.matchAll(/^### (.+)$/gm)].map((m) => (m[1] as string).trim());
 }
 
 /** Every criterion id the checker can report, from a live and a dry run with nothing in them. */
