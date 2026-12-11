@@ -1,6 +1,6 @@
 // A stand-in for the writer and judge models: a command used as AUTOPILOT_CLAUDE_COMMAND that
 // keeps the prompts it was sent and answers each in the form asked for: a plan and a letter, a
-// CV's summary and bullets, or the verifier's verdict on one claim.
+// CV's summary and bullets, the review of what the checks marked, or the verifier's verdict.
 
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -47,15 +47,18 @@ export interface FakeWriter {
 
 export const SUPPORTED = `echo '{"reason": "the sources say so", "supported": true}'`;
 
+/** A review that passes everything it is asked about. */
+export const ALL_FINE = `echo '${JSON.stringify({ marks: Array.from({ length: 60 }, (_, i) => ({ n: i + 1, verdict: "fine", reason: "the facts say so" })) })}'`;
+
 /** Writes the fake into `dir`; `script` replaces its answer to a letter prompt, `cv` to a CV prompt, `verdict` to a verifier prompt (which it finds in "$in"). */
-export function fakeWriter(dir: string, script = `cat <<'ANSWER'\nPLAN:\n${PLAN}\n\nLETTER:\n${LETTER}\n\nCLAIMS:\n${MAP}\nANSWER`, cv = `cat <<'ANSWER'\n${JSON.stringify(CV)}\nANSWER`, verdict = SUPPORTED): FakeWriter {
+export function fakeWriter(dir: string, script = `cat <<'ANSWER'\nPLAN:\n${PLAN}\n\nLETTER:\n${LETTER}\n\nCLAIMS:\n${MAP}\nANSWER`, cv = `cat <<'ANSWER'\n${JSON.stringify(CV)}\nANSWER`, verdict = SUPPORTED, review = "echo 'no review'"): FakeWriter {
   const command = join(dir, "fake-writer.sh");
   const sent = `${command}.stdin`;
   const sentCv = `${command}.cv`;
   const sentClaims = `${command}.claims`;
   mkdirSync(sentClaims, { recursive: true });
   // Prompts arrive at once, so each call reads into a file of its own.
-  writeFileSync(command, `#!/bin/bash\nin="${command}.$$"\ncat > "$in"\nif grep -q '^You check one sentence of a job application' "$in"; then\nmv "$in" "${sentClaims}/$$"\nin="${sentClaims}/$$"\n${verdict}\nelif grep -q '^You are writing the summary and bullets of a CV' "$in"; then\nmv "$in" "${sentCv}"\n${cv}\nelse\nmv "$in" "${sent}"\n${script}\nfi\n`);
+  writeFileSync(command, `#!/bin/bash\nin="${command}.$$"\ncat > "$in"\nif grep -q '^You check one sentence of a job application' "$in"; then\nmv "$in" "${sentClaims}/$$"\nin="${sentClaims}/$$"\n${verdict}\nelif grep -q '^You review a job application' "$in"; then\nrm "$in"\n${review}\nelif grep -q '^You are writing the summary and bullets of a CV' "$in"; then\nmv "$in" "${sentCv}"\n${cv}\nelse\nmv "$in" "${sent}"\n${script}\nfi\n`);
   chmodSync(command, 0o755);
   const read = (file: string): string | null => (existsSync(file) ? readFileSync(file, "utf8") : null);
   const verifierPrompts = (): string[] => readdirSync(sentClaims).map((f) => readFileSync(join(sentClaims, f), "utf8"));

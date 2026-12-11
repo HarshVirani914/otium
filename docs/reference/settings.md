@@ -269,7 +269,7 @@ the test button after 2.
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `tailoring.mode` | rules | CV and cover letter. `rules`: built from your approved library. `writer`: the cover letter and the CV's summary and bullets are written by the writer model from your stories (see [Writer mode](pipeline.md#writer-mode)) and checked against them; what fails a check or the judge waits for you in Needs you. |
+| `tailoring.mode` | rules | CV and cover letter. `rules`: built from your approved library. `writer`: the cover letter and the CV's summary and bullets are written by the writer model from your stories (see [Writer mode](pipeline.md#writer-mode)) and checked against them. What the checks mark is read once more by the writer model; what it cannot pass or fix, and what the judge rejects, waits for you in Needs you. |
 | `tailoring.writer` | claude | Writer. `claude`, `codex` or `endpoint`. |
 | `tailoring.writer_model` | (empty) | Writer model. Empty means `sonnet` on claude, Codex's own default on codex, and the first of `model.models` on endpoint. |
 | `tailoring.judge` | off | Judge. `claude`, `codex`, `endpoint` or `off`. Off by default: turned on, it catches invented claims the checks miss, and also holds many letters that are fine. |
