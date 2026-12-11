@@ -4,11 +4,9 @@ import { InboxIcon, OctagonXIcon } from "lucide-react"
 import { Answers } from "@/core/answers-page"
 import { core } from "@/core/api"
 import { CoreNeedsYou } from "@/core/needs-you"
-import { LibraryText } from "@/core/library-text-page"
 import { usePoll } from "@/lib/use-poll"
 import { ApplicationsPage } from "@/pages/applications"
-import { FactsPage } from "@/pages/facts"
-import { StoryMovesPage } from "@/pages/story-moves"
+import { ProfilePage } from "@/pages/profile"
 import { SettingsPage } from "@/pages/settings"
 import { SourcesPage } from "@/pages/sources"
 import { AgentsPage } from "@/pages/agents"
@@ -72,8 +70,12 @@ export function App() {
           <Separator orientation="vertical" className="mr-1 data-vertical:h-4 data-vertical:self-center" />
           <Breadcrumb>
             <BreadcrumbList>
-              <BreadcrumbItem className="hidden md:block">{route.view === "settings" ? "Settings" : route.group}</BreadcrumbItem>
-              <BreadcrumbSeparator className="hidden md:block" />
+              {route.view === "settings" ? (
+                <>
+                  <BreadcrumbItem className="hidden md:block">Settings</BreadcrumbItem>
+                  <BreadcrumbSeparator className="hidden md:block" />
+                </>
+              ) : null}
               <BreadcrumbItem>
                 <BreadcrumbPage>{route.view === "settings" ? (SETTINGS_SECTIONS.find((x) => x.id === route.tab)?.label ?? "What to look for") : route.label}</BreadcrumbPage>
               </BreadcrumbItem>
@@ -88,10 +90,8 @@ export function App() {
           ) : null}
           {route.view === "sources" ? <SourcesPage /> : null}
           {route.view === "applications" ? <ApplicationsPage /> : null}
-          {route.view === "facts" ? <FactsPage /> : null}
-          {route.view === "story-moves" ? <StoryMovesPage /> : null}
+          {route.view === "profile" ? <ProfilePage /> : null}
           {route.view === "answers" ? <Answers /> : null}
-          {route.view === "library-text" ? <LibraryText /> : null}
           {route.view === "uploads" ? <UploadsPage /> : null}
           {route.view === "agents" ? <AgentsPage /> : null}
           {route.view === "settings" ? <SettingsPage tab={route.tab} /> : null}

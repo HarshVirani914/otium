@@ -3,7 +3,7 @@
 //
 // Credit: ported from the owner's earlier Resumes repository (MIT, see README).
 
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -112,6 +112,12 @@ function availabilityBox(profile: Profile, lang: Lang): string[] {
 }
 
 type Row = Obj & { bullets?: TextRef[] };
+
+/** A page the writer saved whole from the profile, which needs no resolving; null without one. */
+export function writtenPage<T>(appDir: string, name: "cv" | "cover-letter"): T | null {
+  const file = join(appDir, `${name}.json`);
+  return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as T) : null;
+}
 
 export function resolveCv(data: CvData, appDir: string, warnings: string[], filename = "cv.content.yml") {
   const contentPath = join(appDir, filename);

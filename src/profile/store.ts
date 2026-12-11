@@ -1,0 +1,31 @@
+// The kept profile: each save is a new version in otium.db. Owns the core_profile table; what a
+// profile holds is profile.ts's.
+
+import type { DatabaseSync } from "node:sqlite";
+
+import { appendEvent } from "../core/events.ts";
+import { Refusal } from "../core/refusal.ts";
+import type { Change } from "../core/runs.ts";
+import { profileShape, type Profile } from "./profile.ts";
+
+export interface Kept {
+  version: number;
+  at: string;
+  profile: Profile;
+}
+
+/** The newest profile, or null before the first save. */
+export function keptProfile(db: DatabaseSync): Kept | null {
+  const row = db.prepare("SELECT version, at, data FROM core_profile ORDER BY version DESC LIMIT 1").get() as { version: number; at: string; data: string } | undefined;
+  return row ? { version: row.version, at: row.at, profile: profileShape.parse(JSON.parse(row.data)) } : null;
+}
+
+/** Saves a new version; refused when `basedOn` is not the newest (0 before the first), so no edit overwrites another unseen. */
+export function saveProfile(c: Change, profile: Profile, basedOn: number): number {
+  const newest = keptProfile(c.db)?.version ?? 0;
+  if (basedOn !== newest) throw new Refusal("The profile changed since you opened it. Load it again, then save.");
+  const version = newest + 1;
+  c.db.prepare("INSERT INTO core_profile (version, data, who, at) VALUES (?, ?, ?, ?)").run(version, JSON.stringify(profileShape.parse(profile)), c.who, c.at);
+  appendEvent(c.db, { subject: { kind: "fact", id: "profile" }, kind: "profile_saved", who: c.who, reason: c.reason, change: { from: newest ? `version ${newest}` : null, to: `version ${version}` }, at: c.at });
+  return version;
+}

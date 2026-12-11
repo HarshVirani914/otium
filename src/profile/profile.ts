@@ -1,0 +1,89 @@
+// The profile: everything Otium knows about the user, as the one form they fill in, and the
+// plain text a model is shown of it. Owns the shape; it stores nothing and reads no file.
+
+import { z } from "zod";
+
+const line = z.string().trim().max(300).default("");
+const long = z.string().trim().max(8000).default("");
+const list = z.array(z.string().trim().min(1).max(300)).max(200).default([]);
+/** Usually "2025-10", but free text such as "since spring 2025" is kept; an empty end means it is still going on. */
+const month = line;
+
+const experience = z.strictObject({ title: line, company: line, location: line, start: month, end: month, what: long, skills: list });
+const project = z.strictObject({ title: line, link: line, start: month, end: month, what: long, skills: list });
+const education = z.strictObject({ degree: line, school: line, location: line, start: month, end: month, grade: line, what: long });
+/** A thesis or a paper: kept apart from projects, so neither is written up as the other. */
+const research = z.strictObject({ title: line, link: line, start: month, end: month, what: long });
+
+/** A certificate or an award, with the page that proves it. */
+const credential = z.strictObject({ name: line, issuer: line, date: month, link: z.string().trim().max(1000).default("") });
+
+export const profileShape = z.strictObject({
+  about: z
+    // `photo` is the picture's path inside the user data directory.
+    .strictObject({ name: line, email: line, phone: line, city: line, headline: line, linkedin: line, github: line, website: line, photo: line })
+    .prefault({}),
+  experience: z.array(experience).max(50).default([]),
+  projects: z.array(project).max(100).default([]),
+  research: z.array(research).max(50).default([]),
+  education: z.array(education).max(30).default([]),
+  skills: list,
+  languages: z.array(z.strictObject({ name: line, level: line })).max(30).default([]),
+  certifications: z.array(credential).max(50).default([]),
+  awards: z.array(credential).max(50).default([]),
+  /** Where and when the user can work. */
+  availability: z
+    .strictObject({
+      startDate: line,
+      hoursPerWeek: line,
+      studentUntil: month,
+      places: list,
+      willRelocate: z.boolean().default(false),
+      workPermit: long,
+    })
+    .prefault({}),
+  /** For application forms only: never shown to a model or put on a CV. */
+  forms: z
+    .strictObject({ street: line, postalCode: line, city: line, country: line, nationality: line, salutation: line, dateOfBirth: line, salary: line })
+    .prefault({}),
+});
+export type Profile = z.output<typeof profileShape>;
+
+const span = (start: string, end: string): string => (!start || start === end ? end : `${start} to ${end || "now"}`);
+const filled = (parts: string[]): string => parts.filter(Boolean).join(", ");
+
+function section(title: string, entries: string[]): string[] {
+  const kept = entries.filter(Boolean);
+  return kept.length ? [`## ${title}\n\n${kept.join("\n\n")}`] : [];
+}
+
+const entry = (heading: string, what: string, skills: string[]): string =>
+  [`### ${heading}`, what, skills.length ? `Skills: ${skills.join(", ")}` : ""].filter(Boolean).join("\n");
+
+/** What a model may know of the user: everything but the form details. */
+export function profileText(p: Profile): string {
+  const a = p.availability;
+  return [
+    `# ${filled([p.about.name, p.about.headline, p.about.city])}`,
+    ...section("Experience", p.experience.map((e) => entry(filled([e.title, e.company, e.location, span(e.start, e.end)]), e.what, e.skills))),
+    ...section("Projects", p.projects.map((e) => entry(filled([e.title, span(e.start, e.end)]), e.what, e.skills))),
+    ...section("Research", p.research.map((r) => entry(filled([r.title, span(r.start, r.end)]), r.what, []))),
+    ...section("Education", p.education.map((e) => entry(filled([e.degree, e.school, e.location, span(e.start, e.end), e.grade]), e.what, []))),
+    ...section("Skills", [p.skills.join(", ")]),
+    ...section("Languages", p.languages.map((l) => `- ${filled([l.name, l.level])}`)),
+    ...section("Certifications", p.certifications.map((c) => `- ${filled([c.name, c.issuer, c.date])}`)),
+    ...section("Awards", p.awards.map((a) => `- ${filled([a.name, a.issuer, a.date])}`)),
+    ...section("Availability", [
+      [
+        a.startDate && `Can start: ${a.startDate}`,
+        a.hoursPerWeek && `Hours a week: ${a.hoursPerWeek}`,
+        a.studentUntil && `Student until: ${a.studentUntil}`,
+        a.places.length > 0 && `Works in: ${a.places.join(", ")}`,
+        `Willing to relocate: ${a.willRelocate ? "yes" : "no"}`,
+        a.workPermit && `Work permit: ${a.workPermit}`,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    ]),
+  ].join("\n\n");
+}

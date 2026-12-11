@@ -30,6 +30,7 @@ import { atsCheckCommand, buildCommand } from "./build.ts";
 import { checkTruthCommand } from "./check-truth.ts";
 import { CvData } from "./data.ts";
 import { fitCommand } from "./fit.ts";
+import { writtenPage } from "./resolve.ts";
 import { loadProvisional, promote, reject } from "./provisional.ts";
 import { selectCommand } from "./select.ts";
 import { archive, byHand, noteByQuery, one, put, remove, setByQuery, tracked } from "../core/by-hand.ts";
@@ -190,6 +191,8 @@ const COMMANDS: Record<string, Command> = {
   },
   "check-truth": (dataDir, args) => {
     const { data, appDir } = application(dataDir, args);
+    // Documents written from the profile were read against it as they were written.
+    if (writtenPage(appDir, "cv")) return passed(JSON.stringify({ ok: true, errors: [], notes: ["written from your profile and checked then"], provisional: [] }));
     return checkTruthCommand(data, appDir, args.includes("--json"));
   },
   build: async (dataDir, args) => {

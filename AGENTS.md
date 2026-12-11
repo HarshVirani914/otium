@@ -45,3 +45,9 @@ Every ticket implementation follows the setup from issue #2:
   bug). Environment variables and settings go in `docs/reference/settings.md`, not in file headers.
   Exported functions get a one-line summary of behaviour and failure. Use the CONTEXT.md terms.
 - When porting code from another project, credit it in the README with its licence.
+
+## ui-sdk
+
+Before using ui-sdk (the dashboard in `web/`), follow the `ui-sdk` skill if it is installed, and
+read `web/node_modules/@ui-sdk/react/docs/llms.txt`. To build a new component, also search
+`web/node_modules/@ui-sdk/react/docs/core.md` by heading, and read `rendering.md` next to it.

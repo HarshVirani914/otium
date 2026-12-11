@@ -12,7 +12,7 @@ import { basename, join } from "node:path";
 
 import type { CvData } from "./data.ts";
 import { DENSITIES, isSingleColumn, labels, pageCount, PdfPrinter, renderDocument, type DocType } from "./render.ts";
-import { resolveCv, resolveLetter } from "./resolve.ts";
+import { resolveCv, resolveLetter, writtenPage, type CvView, type LetterView } from "./resolve.ts";
 import type { Lang } from "./types.ts";
 
 type View = { meta: { lang: Lang; layout?: string | undefined } };
@@ -34,11 +34,13 @@ async function emit(printer: PdfPrinter, type: DocType, view: View, htmlPath: st
 
 /** The build command: writes the HTML and PDF files and returns what it prints. */
 export async function buildCommand(data: CvData, appDir: string, app: string): Promise<string> {
-  if (!existsSync(join(appDir, "cv.content.yml"))) throw new Error(`${app}: no cv.content.yml`);
+  const written = writtenPage<CvView>(appDir, "cv");
+  if (!written && !existsSync(join(appDir, "cv.content.yml"))) throw new Error(`${app}: no cv.content.yml`);
   const warnings: string[] = [];
   const out: string[] = [];
-  const cv = resolveCv(data, appDir, warnings);
-  const letter = resolveLetter(data, appDir, warnings);
+  const cv = written ?? resolveCv(data, appDir, warnings);
+  // A written CV with no written letter has none: an earlier selection's must not go out with it.
+  const letter = written ? writtenPage<LetterView>(appDir, "cover-letter") : resolveLetter(data, appDir, warnings);
   const printer = new PdfPrinter();
   try {
     await emit(printer, "cv", cv, join(appDir, "cv.html"), join(appDir, "cv.pdf"), out);
@@ -66,9 +68,9 @@ export function atsCheck(data: CvData, appDir: string): { errors: string[]; page
     return { errors: ["pdftotext not available — install poppler (brew install poppler, apt install poppler-utils)"], pages: 0, bullets: 0 };
   }
   const text = norm(raw);
-  const view = resolveCv(data, appDir, []);
+  const view = writtenPage<CvView>(appDir, "cv") ?? resolveCv(data, appDir, []);
   const L = labels(view.meta.lang);
-  const expected = [L["SUMMARY"], L["EXPERIENCE"], view.thesis?.bullets.length ? L["THESIS"] : null, view.projects.length ? view.projects_heading || L["PROJECTS"] : null, L["EDUCATION"]]
+  const expected = [L["SUMMARY"], L["EDUCATION"], view.experience.length ? L["EXPERIENCE"] : null, view.thesis?.bullets.length ? L["THESIS"] : null, view.projects.length ? view.projects_heading || L["PROJECTS"] : null]
     .filter((h): h is string => Boolean(h))
     .map((h) => h.toLowerCase());
   // Letter-spaced headings can extract as "EXPER IENC E", so headings match without whitespace.

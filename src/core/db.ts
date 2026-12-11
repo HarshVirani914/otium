@@ -279,6 +279,8 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE core_applications ADD COLUMN brief TEXT;
   `,
+  // The profile as one document per saved version, so an application can name what it was written from.
+  `CREATE TABLE core_profile (version INTEGER PRIMARY KEY, data TEXT NOT NULL, who TEXT NOT NULL, at TEXT NOT NULL);`,
 ];
 
 /** One write transaction; the lock is taken first so a check and its change cannot be split by another process. */

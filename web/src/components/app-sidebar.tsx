@@ -1,11 +1,9 @@
-// The dashboard's navigation: open sections for the run and the jobs, folding sections
-// (with sub-menus) for what is past, what the agent knows and the settings, and a status line
-// at the foot that says whether the services answer and what the run is doing.
+// The dashboard's navigation: one flat list, the daily pages first, what the user tells Otium
+// next and the setup at the foot, above a line that says what the run is doing.
 
-import { BookOpenTextIcon, BotIcon, BriefcaseIcon, ChevronRightIcon, HistoryIcon, InboxIcon, MoonStarIcon, RadarIcon, SlidersHorizontalIcon, WorkflowIcon, type LucideIcon } from "lucide-react"
+import { BotIcon, BriefcaseIcon, FilesIcon, InboxIcon, MessageSquareTextIcon, RadarIcon, SlidersHorizontalIcon, UserRoundIcon, WorkflowIcon, type LucideIcon } from "lucide-react"
 
 import type { Run } from "@/core/api"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import {
   Sidebar,
   SidebarContent,
@@ -17,115 +15,78 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
   SidebarRail,
 } from "@/components/ui/sidebar"
-import { GROUPS, ROUTES, type Route } from "@/routes"
+import { ROUTES, type Route } from "@/routes"
 
-const ICONS: Record<string, LucideIcon> = {
+const ICONS: Record<Route["view"], LucideIcon> = {
   workflow: WorkflowIcon,
   "needs-you": InboxIcon,
-  agents: BotIcon,
-  sources: RadarIcon,
   applications: BriefcaseIcon,
-  "Profile and documents": BookOpenTextIcon,
-  Settings: SlidersHorizontalIcon,
+  profile: UserRoundIcon,
+  answers: MessageSquareTextIcon,
+  uploads: FilesIcon,
+  sources: RadarIcon,
+  agents: BotIcon,
+  settings: SlidersHorizontalIcon,
 }
 
 export function AppSidebar({ route, needsYou, run, unreachable }: { route: Route; needsYou: number; run: Run | null | undefined; unreachable: boolean }) {
+  const group = (name: string, label?: string, className?: string) => (
+    <SidebarGroup className={className}>
+      {label ? <SidebarGroupLabel className="text-[12px] font-normal">{label}</SidebarGroupLabel> : null}
+      <SidebarMenu className="gap-0.5">
+        {ROUTES.filter((r) => r.group === name).map((r) => {
+          const Icon = ICONS[r.view]
+          const active = r.view === route.view
+          return (
+            <SidebarMenuItem key={r.id}>
+              <SidebarMenuButton isActive={active} tooltip={r.label} className="h-8 text-[13px] text-muted-foreground data-active:text-foreground [&_svg]:size-4 [&_svg]:stroke-[1.75]" render={<a href={`#${r.id}`} aria-current={active ? "page" : undefined} />}>
+                <Icon />
+                <span>{r.label}</span>
+              </SidebarMenuButton>
+              {r.view === "needs-you" && needsYou > 0 ? <SidebarMenuBadge className="bg-warning text-warning-foreground tabular-nums">{needsYou}</SidebarMenuBadge> : null}
+            </SidebarMenuItem>
+          )
+        })}
+      </SidebarMenu>
+    </SidebarGroup>
+  )
+
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
-        <a href="#workflow" className="flex items-center gap-2.5 px-2 py-1.5">
-          <svg aria-hidden viewBox="0 0 256 256" className="size-5 shrink-0">
+        <a href="#workflow" className="flex h-8 items-center gap-2 px-2">
+          <svg aria-hidden viewBox="0 0 256 256" className="size-4 shrink-0">
             <path fill="#ff4d1f" d="M12.02 145.77A116 116 0 1 1 243.98 145.77ZM12.54 159.15H243.46A116 116 0 0 1 236.83 188.15H19.17A116 116 0 0 1 12.54 159.15ZM25.09 201.54H230.91A116 116 0 0 1 215.77 223.85H40.23A116 116 0 0 1 25.09 201.54Z" />
           </svg>
-          <span className="text-sm font-semibold group-data-[collapsible=icon]:hidden">Otium</span>
+          <span className="text-sm font-medium group-data-[collapsible=icon]:hidden">Otium</span>
         </a>
       </SidebarHeader>
-      <SidebarContent>
-        {GROUPS.filter((g) => !g.fold && g.label !== "Settings").map((g) => (
-          <SidebarGroup key={g.label}>
-            <SidebarGroupLabel>{g.label}</SidebarGroupLabel>
-            <SidebarMenu>
-              {ROUTES.filter((r) => r.group === g.label).map((r) => {
-                const Icon = ICONS[r.id] ?? MoonStarIcon
-                return (
-                  <SidebarMenuItem key={r.id}>
-                    <SidebarMenuButton isActive={r.id === route.id} tooltip={r.label} render={<a href={`#${r.id}`} aria-current={r.id === route.id ? "page" : undefined} />}>
-                      <Icon />
-                      <span>{r.label}</span>
-                    </SidebarMenuButton>
-                    {r.id === "needs-you" && needsYou > 0 ? <SidebarMenuBadge className="bg-warning text-warning-foreground">{needsYou}</SidebarMenuBadge> : null}
-                  </SidebarMenuItem>
-                )
-              })}
-            </SidebarMenu>
-          </SidebarGroup>
-        ))}
-        <SidebarGroup>
-          <SidebarGroupLabel>More</SidebarGroupLabel>
-          <SidebarMenu>
-            {GROUPS.filter((g) => g.fold).map((g) => {
-              const Icon = ICONS[g.label] ?? HistoryIcon
-              const items = ROUTES.filter((r) => r.group === g.label)
-              const open = route.group === g.label
-              return (
-                <Collapsible key={`${g.label}:${open}`} defaultOpen={open} render={<SidebarMenuItem />}>
-                  <CollapsibleTrigger render={<SidebarMenuButton tooltip={g.label} />} className="group/fold">
-                    <Icon />
-                    <span>{g.label}</span>
-                    <ChevronRightIcon className="ml-auto transition-transform group-data-[panel-open]/fold:rotate-90" />
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    <SidebarMenuSub>
-                      {items.map((r) => (
-                        <SidebarMenuSubItem key={r.id}>
-                          <SidebarMenuSubButton isActive={r.id === route.id} render={<a href={`#${r.id}`} aria-current={r.id === route.id ? "page" : undefined} />}>
-                            <span>{r.label}</span>
-                          </SidebarMenuSubButton>
-                        </SidebarMenuSubItem>
-                      ))}
-                    </SidebarMenuSub>
-                  </CollapsibleContent>
-                </Collapsible>
-              )
-            })}
-          </SidebarMenu>
-        </SidebarGroup>
-        <SidebarGroup className="mt-auto">
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton isActive={route.view === "settings"} tooltip="Settings" render={<a href="#settings" aria-current={route.view === "settings" ? "page" : undefined} />}>
-                <SlidersHorizontalIcon />
-                <span>Settings</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarGroup>
+      <SidebarContent className="gap-0">
+        {group("Work")}
+        {group("About you", "About you")}
+        {group("Setup", "Setup", "mt-auto")}
       </SidebarContent>
-      <SidebarFooter>
-        <ServicesLine run={run} unreachable={unreachable} />
+      <SidebarFooter className="border-t">
+        <RunLine run={run} unreachable={unreachable} />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   )
 }
 
-/** Whether the services answer, and what the run is doing; stopping them is otium stop or the menu bar item. */
-function ServicesLine({ run, unreachable }: { run: Run | null | undefined; unreachable: boolean }) {
+/** Whether the services answer, and what the run is doing, in one line. */
+function RunLine({ run, unreachable }: { run: Run | null | undefined; unreachable: boolean }) {
   const running = run?.status === "running"
-  const state = unreachable ? "Services not answering" : run === undefined ? "Checking the services" : running ? (run.paused ? "Run paused: the model is unreachable" : "Run in progress") : run?.status === "stopped" ? "Services running, a run is stopped" : "Services running, no run"
-  const tone = unreachable ? "bg-destructive" : run === undefined ? "bg-muted-foreground" : running ? "bg-primary animate-pulse motion-reduce:animate-none" : "bg-success"
+  const state = unreachable ? "Not answering" : run === undefined ? "Connecting" : running ? (run.paused ? "Run paused, model unreachable" : "Run in progress") : run?.status === "stopped" ? "Run stopped" : "No run"
+  const tone = unreachable ? "bg-destructive" : run === undefined ? "bg-muted-foreground" : running && !run.paused ? "bg-primary animate-pulse motion-reduce:animate-none" : run?.paused ? "bg-warning" : "bg-muted-foreground"
   return (
-    <div className="flex flex-col gap-1 rounded-md border bg-card px-2.5 py-2 text-xs group-data-[collapsible=icon]:hidden" role="status">
-      <span className="flex items-center gap-2 font-medium">
-        <span aria-hidden className={`size-2 shrink-0 rounded-full ${tone}`} />
-        {state}
+    <a href="#workflow" role="status" title="Stop everything with otium stop or the menu bar item" className="flex h-8 items-center gap-2 rounded-md px-2 text-[13px] text-muted-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring">
+      <span className="grid size-4 shrink-0 place-items-center">
+        <span aria-hidden className={`size-2 rounded-full ${tone}`} />
       </span>
-      <span className="text-muted-foreground">Stop everything: <span className="font-mono">otium stop</span> or the menu bar item.</span>
-    </div>
+      <span className="truncate group-data-[collapsible=icon]:hidden">{state}</span>
+    </a>
   )
 }

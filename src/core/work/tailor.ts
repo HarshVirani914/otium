@@ -2,7 +2,7 @@
 // application folder, and when it is tailored. Owns the application table, and is the core's
 // only way into the tailoring modules, which do the CV and letter work.
 
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { YAMLParseError } from "yaml";
@@ -34,6 +34,9 @@ import { writeFromEvidence, type Given, type Written } from "../../tailoring/wri
 import { errorMessage } from "../../util/error.ts";
 import type { Places } from "../command.ts";
 import { folderOfPosting } from "../application-folders.ts";
+import { writeDocuments } from "../../tailoring/documents.ts";
+import type { Profile } from "../../profile/profile.ts";
+import { keptProfile } from "../../profile/store.ts";
 import { listStories, storyOf } from "../evidence.ts";
 import { factOf, PROFILE, userPaths } from "../facts.ts";
 import { keepFiles } from "../ledger.ts";
@@ -233,14 +236,19 @@ const runIn = (applying: Applying, folder: string, command: CvCommand): Promise<
 
 /** What the writer is given from the database, read before the slow work. */
 export interface Evidence {
+  /** The profile the user filled in; once there is one, the documents are written from it alone. */
+  own: Profile | null;
   profileVersion: number;
   profile: string;
   stories: Given["stories"];
 }
 
 export function evidenceOf(db: DatabaseSync): Evidence {
+  const kept = keptProfile(db);
+  if (kept) return { own: kept.profile, profileVersion: kept.version, profile: "", stories: [] };
   const profile = factOf(db, PROFILE);
   return {
+    own: null,
     profileVersion: profile.version,
     profile: withoutApplicationDetails(profile.content),
     stories: listStories(db).map(({ id }) => {
@@ -298,8 +306,64 @@ function saidOf(failures: string[], verified: Verified | undefined, letter: bool
   return `${passed}\n${unsupported.length > 0 ? asked(unsupported.map((v) => `“${v.claim}” is not supported: ${v.reason}`)) : `✓ the verifier found all ${verified.verdicts.length} claims supported`}`;
 }
 
-/** Runs one CV command; in writer mode a passing select is followed by the writer, whose failure fails the select. */
-async function runStep(applying: Applying, { folder, frontMatter, brief }: Application, command: CvCommand, evidence: Evidence | null): Promise<Step> {
+/** Select, once there is a profile: writes the documents from it, with no rules and no library. */
+async function writeFromProfile(applying: Applying, { folder, frontMatter, brief }: Application, writer: Model, profile: Profile, profileVersion: number): Promise<Step> {
+  const { dataDir } = applying.paths;
+  const appDir = join(dataDir, "applications", folder);
+  const answered = (ok: boolean, stdout: string, stderr: string): CvResult => ({
+    command: "select",
+    exitCode: ok ? 0 : 1,
+    ok,
+    stdout,
+    stderr,
+    files: ["cv.json", "cover-letter.json"].filter((n) => existsSync(join(appDir, n))).map((n) => ({ path: join("applications", folder, n), bytes: statSync(join(appDir, n)).size, written: ok })),
+    truth: null,
+  });
+  try {
+    const cvLang = frontMatter?.["cv_lang"] === "de" ? "de" : "en";
+    const lang = frontMatter?.["posting_language"] === "de" ? "de" : "en";
+    const documents = await writeDocuments(
+      appDir,
+      {
+        profile,
+        posting: readFileSync(join(appDir, "job_posting.md"), "utf8"),
+        company: String(frontMatter?.["company"] ?? ""),
+        brief,
+        cvLang,
+        letter: frontMatter?.["cover_letter"] === false ? null : lang,
+        dataDir,
+        date: String(frontMatter?.["send_date"] ?? new Date().toISOString().slice(0, 10)),
+      },
+      (prompt) => writing("documents", writer.ask(prompt)),
+    );
+    const checks: LetterCheck[] = [
+      { check: "numbers", failures: documents.numbers },
+      { check: "claims", failures: documents.problems },
+    ];
+    const failures = checks.flatMap((c) => c.failures);
+    const what = documents.letter ? "CV and cover letter" : "CV";
+    return {
+      result: answered(true, `✓ ${what} written from your profile\n${saidOf(failures, undefined, documents.letter !== null)}\n`, ""),
+      written: {
+        by: "writer",
+        model: writer.model,
+        profileVersion,
+        ...(documents.letter ? { letter: documents.letter, brief } : {}),
+        stories: [],
+        checks,
+        cv: { summary: { text: documents.summary, facts: [] }, sections: documents.sections.map((s) => ({ story: s.id, bullets: s.bullets.map((t) => ({ text: t, facts: [] })) })), checks: [] },
+      },
+    };
+  } catch (error) {
+    for (const name of ["cv.json", "cover-letter.json"]) rmSync(join(appDir, name), { force: true });
+    return { result: answered(false, "", `✗ ${errorMessage(error)}`), written: null };
+  }
+}
+
+/** Runs one CV command; in writer mode select writes the documents, and its writer's failure fails the select. */
+async function runStep(applying: Applying, application: Application, command: CvCommand, evidence: Evidence | null): Promise<Step> {
+  const { folder, frontMatter, brief } = application;
+  if (command === "select" && applying.writer && evidence?.own) return writeFromProfile(applying, application, applying.writer, evidence.own, evidence.profileVersion);
   const result = await runIn(applying, folder, command);
   if (command !== "select" || !result.ok) return { result };
   const { writer } = applying;
