@@ -23,6 +23,7 @@
 //
 // A command prints what it did and exits 0, or prints "✗ <reason>" to stderr and exits 1.
 
+import { rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { dataPaths } from "../config/data-dir.ts";
@@ -187,6 +188,9 @@ const COMMANDS: Record<string, Command> = {
   },
   select: (dataDir, args) => {
     const { data, appDir } = application(dataDir, args);
+    // A page written from the profile stands before a selection and skips its truth check, so
+    // one left from earlier would go out in place of what is selected now.
+    for (const name of ["cv.json", "cover-letter.json"]) rmSync(join(appDir, name), { force: true });
     return passed(selectCommand(data, appDir));
   },
   "check-truth": (dataDir, args) => {
