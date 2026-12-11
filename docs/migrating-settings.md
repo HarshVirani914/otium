@@ -4,7 +4,7 @@ Before this change Otium read `search.yml`, `pipeline.yml`, `companies.yml` and 
 dashboard patched some of them in place. Now every setting is kept by Otium itself, in the `otium.db` in your user
 data directory (the file your tracker is in), and you change it in the dashboard or with `otium settings`. The
 reason is [ADR 0002](adr/0002-settings-in-the-user-database.md); the settings are listed in the
-[reference](reference.md#settings).
+[reference](reference/settings.md#settings).
 
 ## What happens on its own
 

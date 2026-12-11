@@ -1,56 +1,62 @@
 # The dashboard
 
 The review UI at `http://127.0.0.1:6090` (`otium open`). It is local: nothing in it is reachable
-from another site, and it polls only while its tab is visible, so a tab left open does not keep the
-on-demand stack running. The screenshots show a night against the built-in mock site.
+from another site. The screenshots show fictional data.
 
-![Run](images/dashboard-tonight.png)
-
-The sidebar groups the pages; Past runs, Your facts and Settings fold open to their sub-pages. At its
-foot it says whether the services answer and what the run is doing. Stop everything with `otium stop` or
-the menu bar item (the dashboard cannot stop the services it is served by).
-
-> The table below describes the dashboard of the first pipeline and is due for a rewrite.
+## Pages
 
 | Section | Page | What it is for |
 | --- | --- | --- |
-| Run | **Run** | Where the run is: its phases as a stepper with the time each took, and its jobs split by outcome and listed. Start a dry or live night, stop or resume it, and set the daily schedule. Until the model, mailbox, agent, job titles and job-board logins are in place it opens with a **Get ready** checklist that says what is missing and how to fix it. |
-| Run | **Needs you** | Jobs the agent handed back: a CAPTCHA, a login, a question your answers do not cover, or critical new text. **Resolve** opens the job's tab in the agent's Chrome; **Done** hands it back with an optional note and the agent finishes it; **Remove** drops it. |
-| Jobs | **Pipeline** | Every application in your tracker as a table. The bar on top splits them by status and filters them; a column header sorts; the status of a row changes from the row; open one for the documents that were sent. |
-| Jobs | **Held for approval** | Drafted jobs the overnight gate held until you approve them. |
-| Past runs | **Runs** | One row per night: what it sent, what it handed back, how long it took. Pick a night to read its report. |
-| Past runs | **Documents**, **Employer replies** | The CV and letter written for each job (read only), and mail from employers. |
-| Your facts | **Answers**, **New library text** | Answers to screening questions the agent could not fill, and proposed library sentences waiting for your approval. |
-| Settings | **Settings** | One page with a section list: **What to look for** (titles, leave-outs, places, remote regions, freshness, German level), **Job boards** (which boards the browser reads, their searches, place and age, and each board's caps), **Scoring** (weights, choosing early, jobs a run, how fast the boards are read), **A run** (search rounds, time zone, caps and pacing), **Notifications** (silent mode, quiet hours), **Agent**, **Model**, **Mailbox**, **Portal accounts**, **Keys and passwords** (stored or missing, never shown) and **Changes** (the history). |
+| Run | **Live run** | The newest run as a graph of sources and stages, or as columns of jobs, with the run's controls. Open a stage for its jobs, and a job for its path, history and decisions. |
+| Run | **Needs you** | Jobs that wait for your decision: an approval, or a step only you can do. |
+| Run | **Agents** | The agents on this Mac, whether Otium's plugin is installed in each, whether it connects and when it last worked. |
+| Jobs | **Sources** | What the newest run read, found and failed on, and every source with its on/off switch. |
+| Jobs | **Applications** | Every application, yours and Otium's. Search and filter, change a status in the row, open one for contacts, notes and dates, or export them all. |
+| Profile and documents | **Profile and stories** | The facts every application is written from: your profile and your stories. |
+| Profile and documents | **Move story cards** | Each old story card beside the structured story proposed from it, for you to approve or reject. |
+| Profile and documents | **Answers** | Screening questions without an answer, and the answers you saved. |
+| Profile and documents | **New library text** | Sentences an agent wrote for one application that wait for you. |
+| Profile and documents | **Documents** | The PDFs sent with applications, the names the employer sees and their order in the merged PDF. |
+| Settings | **Settings** | Everything you can change, in sections. |
 
-Each section saves to the file that holds its values and is checked the way the pipeline reads it, so a change it would refuse is refused whole and the file stays as it was. A value with a line break is refused, and a stored secret (the model key, the mailbox password) is tied to its server and never shown again. The earlier addresses (`#model`, `#limits`, `#vault` and so on) still open their section.
+The foot of the sidebar says what the run is doing. Stop everything with `otium stop` or the menu
+bar item (the dashboard cannot stop the services it is served by).
 
-Model and mailbox changes are read when the services start, so after saving the page tells you to restart them (`otium stop`, `otium start`, or the menu bar item). Search and night limits apply from the next night.
+## Live run
 
-## Settings
-
-![Settings: job boards and their caps](images/dashboard-model.png)
-
-Every setting is kept by Otium, not in a file. Each section lists its settings with what they do; edit one and
-the server checks it as you type (the same checks the pipeline makes) and shows what would change, old value to
-new, before you save. A refused change saves nothing. A setting that has been changed has a link that resets it
-to its default, and a setting the services read only at start says "needs a restart". Settings, Changes lists every
-change with who made it. The same settings are in the terminal as `otium settings` ([reference](reference.md#settings)).
+![Live run: a graph of the pipeline's stages with the number of jobs in each](images/dashboard-tonight.png)
 
 ## Needs you
 
-![Needs you](images/dashboard-needs-you.png)
+![Needs you: one job asking for approval with its reasons, and one stopped at a CAPTCHA](images/dashboard-needs-you.png)
 
-A flagged job keeps its progress: the URL, the pages gone through, the form values recorded so far and
-whether Submit was clicked. After **Done** the same agent resumes it; if the run has finished, the dashboard
-starts a short apply-only run for it by itself.
+Each job says why it waits.
 
-## Pipeline
+- **Asks for approval:** the reasons are grouped under the cover letter, the CV and what to know
+  before sending. Read or edit the letter, then **Approve** or **Skip**.
+- **Needs you:** something only you can do, such as a CAPTCHA or a login. **Open in the agent's
+  browser**, do your part, then **Hand back** with an optional note. **Skip** drops the job.
 
-![Pipeline](images/dashboard-pipeline.png)
+A flagged job keeps its progress, including whether Submit was clicked, so it is never sent twice.
+
+## Applications
+
+![Applications: a table of every application with its status](images/dashboard-pipeline.png)
+
+## Settings
+
+![Settings: job boards](images/dashboard-model.png)
+
+The sections are What to look for, Job boards, Scoring, Gate, A run, Notifications, Model,
+Tailoring, Mailbox, Portal accounts, Keys and passwords, and Changes. A change is checked before it
+is saved, and a refused change saves nothing. A setting the services read only at start says that it
+needs a restart. **Changes** lists every change with who made it. Keys and passwords are shown only
+as stored or missing.
+
+The same settings are in the terminal as `otium settings` ([reference](reference/settings.md#settings)).
 
 ## On a phone
 
-Run and Needs you also work on a phone on the same network.
+The layout fits a narrow screen.
 
-<p><img src="images/dashboard-tonight-mobile.png" alt="Run on a phone" width="300"></p>
+<p><img src="images/dashboard-tonight-mobile.png" alt="Live run on a narrow screen, as columns" width="300"></p>
