@@ -10,10 +10,15 @@ import { appendEvent, type Who } from "./events.ts";
 import { anyReadOverdue, cancelReads, expireReads, renewReads } from "./portal-reads.ts";
 import { Refusal } from "./refusal.ts";
 import { latestRun, type Change } from "./runs.ts";
+import { park } from "./stages.ts";
 import { freshSince } from "./open-check.ts";
 import { AGENT_STAGES, stageFor } from "./work/list.ts";
 
 export const LEASE_MS = 30 * 60_000;
+/** The longest one task is worked, however often its lease is renewed: past it the agent is going round in circles. */
+const MAX_HELD_MS = 60 * 60_000;
+/** How often a job's stage may time out in one run before the job is set aside. */
+const MAX_TIMEOUTS = 2;
 
 type TaskState = "queued" | "held" | "done" | "failed" | "expired" | "cancelled";
 
@@ -89,8 +94,21 @@ export function cancelTasks(c: Change, runId: string): void {
 
 // A stopped run's tasks cannot be renewed and a paused run's agents have no model, so no lease
 // runs out until the run goes on.
-const overdue = (db: DatabaseSync, at: string): Row[] =>
-  db.prepare("SELECT t.* FROM core_tasks t JOIN core_runs r ON r.number = t.run WHERE r.status = 'running' AND r.paused IS NULL AND t.state = 'held' AND t.expires_at <= ?").all(at) as Row[];
+const heldNow = "SELECT t.* FROM core_tasks t JOIN core_runs r ON r.number = t.run WHERE r.status = 'running' AND r.paused IS NULL AND t.state = 'held'";
+const silent = (db: DatabaseSync, at: string): Row[] => db.prepare(`${heldNow} AND t.expires_at <= ?`).all(at) as Row[];
+
+// Counted from the claim, or from the last resume so that a night stopped is not held against the agent.
+const endless = (db: DatabaseSync, at: string): Row[] =>
+  db
+    .prepare(
+      `${heldNow} AND (SELECT max(e.at) FROM core_events e WHERE e.kind = 'run_resumed' OR (e.kind = 'task_claimed' AND e.reason LIKE 'task-' || t.number || ' claimed %')) <= ?`,
+    )
+    .all(new Date(Date.parse(at) - MAX_HELD_MS).toISOString()) as Row[];
+
+const overdue = (db: DatabaseSync, at: string): Row[] => {
+  const late = silent(db, at);
+  return [...late, ...endless(db, at).filter((r) => !late.some((l) => l.number === r.number))];
+};
 
 /** Starts the leases of a resumed run's held tasks afresh. */
 export function renewTasks(c: Change, runId: string): void {
@@ -101,13 +119,18 @@ export function renewTasks(c: Change, runId: string): void {
 /** Whether any lease has run out, so that a caller need not lock the database to find none. */
 export const anyOverdue = (db: DatabaseSync, at: string): boolean => overdue(db, at).length > 0 || anyReadOverdue(db, at);
 
-/** Closes every task whose lease ran out and queues its job again. */
+/** Closes every task that ran out of time and queues its job again; a job that keeps running out goes to the user instead, so the run moves on. */
 export function expireTasks(c: Change): void {
   const pipeline: Change = { ...c, who: "pipeline" };
   expireReads(c);
+  const late = new Set(silent(c.db, c.at).map((r) => r.number));
   for (const r of overdue(c.db, c.at)) {
-    close(pipeline, r, "expired", "task_expired", `${idOf(r.number)}: the lease of ${r.holder} ran out`);
-    syncTask(pipeline, `job-${r.job}`);
+    const stuck = !late.has(r.number);
+    close(pipeline, r, "expired", "task_expired", stuck ? `${idOf(r.number)}: worked for over an hour without finishing` : `${idOf(r.number)}: the lease of ${r.holder} ran out`);
+    const { times } = c.db.prepare("SELECT count(*) AS times FROM core_tasks WHERE run = ? AND job = ? AND kind = ? AND state = 'expired'").get(r.run, r.job, r.kind) as { times: number };
+    const why = `the ${r.kind} step did not finish${stuck ? " within an hour" : ` ${times} times`}, so it was set aside`;
+    if (stuck || times >= MAX_TIMEOUTS) park({ ...pipeline, reason: why }, `job-${r.job}`, "needs_you", why);
+    else syncTask(pipeline, `job-${r.job}`);
   }
 }
 

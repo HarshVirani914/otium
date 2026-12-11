@@ -42,6 +42,28 @@ test("a lease that runs out returns the job to the queue and refuses the old tas
   await assert.rejects(give("renew_task", { task_id: "task-99" }), { message: "There is no task task-99." });
 });
 
+test("a job whose task runs out twice is set aside instead of handed out again", async (t) => {
+  const { give, pass } = await tailoringCore(t, { batch: 1 });
+  const first = (await give("next_task", {}, "agent:a"))["task"];
+  pass(31);
+  await give("next_task", {}, "agent:a");
+  pass(31);
+  assert.equal((await give("next_task", {}, "agent:a"))["task"], null);
+  assert.equal((await give("get_job", { job_id: first.jobId }))["progress"].state, "needs_you");
+});
+
+test("a task renewed for over an hour is set aside", async (t) => {
+  const { give, pass } = await tailoringCore(t, { batch: 1 });
+  const first = (await give("next_task", {}, "agent:a"))["task"];
+  for (let i = 0; i < 2; i++) {
+    pass(25);
+    await give("renew_task", { task_id: first.id }, "agent:a");
+  }
+  pass(25);
+  assert.equal((await give("next_task", {}, "agent:a"))["task"], null);
+  assert.equal((await give("get_job", { job_id: first.jobId }))["progress"].state, "needs_you");
+});
+
 test("two workers of one agent hold different tasks", async (t) => {
   const { give } = await tailoringCore(t);
   const one = (await give("next_task", { worker: "1" }))["task"];

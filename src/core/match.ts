@@ -79,16 +79,19 @@ export interface Judged {
 
 /**
  * What becomes of a tailored job by its fit and match; `checks` are the reasons what was built
- * may not go out unattended. Only a named dealbreaker or the skip band skips it by itself.
+ * may not go out unattended. `lenient` is the user letting weaker matches go out: missing
+ * must-haves and a fix-first verdict then hold nothing, and a fit check that would skip does,
+ * so no such job waits for anyone. `checks` hold it either way.
  */
-export function judge(fit: Fit, match: Match, checks: string[], search: SearchConfig): Judged {
+export function judge(fit: Fit, match: Match, checks: string[], search: SearchConfig, lenient = false): Judged {
   const skip = (reason: string): Judged => ({ action: "skip", reasons: [reason], askBand: null });
   const asked = (reasons: string[], askBand: string | null): Judged => ({ action: reasons.length > 0 ? "ask" : "release", reasons, askBand });
   if (fit.dealbreaker) return skip(`dealbreaker ${DEALBREAKER_WORDS[fit.dealbreaker]}: ${fit.reason}`);
+  if (fit.verdict === "skip" && lenient) return skip(`the fit check would skip it: ${fit.reason}`);
   if (fit.verdict === "skip") return asked([`the fit check would skip it without naming a dealbreaker: ${fit.reason}`, `match ${match.percent}%${missingOf(match)}`, ...checks], null);
   if (match.band === "skip") return skip(`match ${match.percent}% is below the ask band (${search.match.askFrom}); ${overTolerance(match)}`);
   const band = belowApply(match, search);
   const over = match.withinTolerance ? [] : [`${overTolerance(match)}${band ? "" : missingOf(match)}`];
   const fix = fit.verdict === "fix-first" ? [`fit verdict fix-first: ${fit.reason}${fit.fixFirst ? ` (fix first: ${fit.fixFirst})` : ""}`] : [];
-  return asked([...over, ...fix, ...checks], band);
+  return asked(lenient ? checks : [...over, ...fix, ...checks], band);
 }
