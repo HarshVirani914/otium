@@ -75,18 +75,12 @@ export function ProfilePage() {
   const form = (key: keyof Profile["forms"]) => (v: string) => set("forms", { ...draft.forms, [key]: v })
 
   return (
-    <div className="mx-auto w-full max-w-3xl pb-24">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-medium">Profile</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Every CV and cover letter is written from this</p>
-        </div>
-        {saved.version === 0 ? (
-          <Button onClick={() => give("import_profile").then(show, fail)}>Import my earlier profile</Button>
-        ) : null}
-      </div>
+    <div className="w-full pb-24">
+      {saved.version === 0 ? (
+        <Button onClick={() => give("import_profile").then(show, fail)}>Import my earlier profile</Button>
+      ) : null}
 
-      <div className="mt-8 flex flex-col gap-8">
+      <div className="mt-2 flex flex-col gap-8">
         <Section id="about" title="About you">
           <div className={grid}>
             <TextField name="Name" value={draft.about.name} onChange={about("name")} />

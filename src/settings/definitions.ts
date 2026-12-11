@@ -136,7 +136,7 @@ export const DEFINITIONS: readonly SettingDef[] = [
   doc("search", "job_boards.keywords", { type: "terms" }, "Job boards", "Searches", "What to search for on each board, one search per entry. Empty reads no board.", []),
   doc("search", "job_boards.location", { type: "text", placeholder: "Deutschland" }, "Job boards", "Place", "Where the boards search.", "Deutschland"),
   doc("search", "job_boards.posted_within_days", { type: "int", min: 1, max: 30 }, "Job boards", "Posted within (days)", "How old a posting may be on the boards.", 7),
-  doc("search", "job_boards.searches", { type: "json" }, "Job boards", "Saved searches", "The searches read on each portal: a list of { site, keywords, location, on }. Until set, every search above on every board. Edit them on the Sources page.", []),
+  doc("search", "job_boards.searches", { type: "json" }, "Job boards", "Saved searches", "The searches read on each portal: a list of { site, keywords, location, on }. Until set, every search above on every board. Edit them in Settings, under Job sources.", []),
   doc("search", "route_board_jobs", { type: "bool" }, "Job boards", "Follow board jobs to the employer", "Selection follows each top board job to its application form first, so only jobs that can be applied to are tailored.", false),
 
   doc("search", "sources", { type: "json" }, "Company boards", "Company boards", "The boards read when discovery is not given any: a list of { system, board, company? }.", []),
@@ -162,7 +162,7 @@ export const DEFINITIONS: readonly SettingDef[] = [
   doc("search", "match.ask_from", { type: "int", min: 0, max: 100 }, "Dealbreakers and match", "Ask from this match (%)", "A job from here up to the apply band waits for your yes; below it, a job missing more must-haves than you tolerate is skipped.", 60),
   doc("search", "match.gap_tolerance", { type: "int", min: 0, max: 100 }, "Dealbreakers and match", "Must-haves a job may miss", "A job missing more than this is never applied to without asking.", 2),
 
-  doc("search", "batch_size", { type: "int", min: 1, max: 1000 }, "Scoring and selection", "Jobs a run", "How many jobs a run selects, tailors and applies to.", 15),
+  doc("search", "batch_size", { type: "int", min: 1, max: 1000 }, "A run", "Jobs a run", "How many jobs a run selects, tailors and applies to.", 15),
   doc("search", "early_select_score", { type: "number", min: 0, max: 1, nullable: true }, "Scoring and selection", "Choose early at score", "A job scoring at least this is selected as soon as it is scored, while discovery still reads. Empty selects only at the end.", null, { absentWhenNull: true }),
   ...(
     [

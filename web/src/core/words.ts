@@ -1,7 +1,7 @@
 // The core's names (stages, states, causes) as the dashboard writes them.
 
 /** Names that are not written as their words are. */
-const NAMES: Record<string, string> = { linkedin: "LinkedIn", xing: "XING", stepstone: "StepStone" }
+const NAMES: Record<string, string> = { linkedin: "LinkedIn", xing: "XING", stepstone: "StepStone", checked_open: "Checked it is still open", tailored: "Documents written", gated: "Checked", staged: "Ready to send" }
 
 export const stageWords = (stage: string): string => {
   const name = NAMES[stage]

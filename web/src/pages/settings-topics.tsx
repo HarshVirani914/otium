@@ -170,7 +170,7 @@ export function TopicsForm({ topics }: { topics: string[] }) {
         if (!topic) return null
         return (
           <SettingsGroup key={name} title={name}>
-            {topic.settings.map((item) => {
+            {topic.settings.filter((item) => item.kind.type !== "json").map((item) => {
               const raw = item.key in raws ? (raws[item.key] as Raw) : toRaw(item.kind, item.value)
               const atDefault = same(fromRaw(item.kind, raw), { ok: true, value: item.default })
               const message = problemOf(item.key)

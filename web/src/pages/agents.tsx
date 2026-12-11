@@ -8,7 +8,7 @@ import type { ComponentType, SVGProps } from "react"
 
 import { ClaudeCodeMark, CodexMark, OpenCodeMark } from "@/components/agent-icons"
 import { Confirm } from "@/components/confirm"
-import { NoticeAlert, PageHeader, clock, errorText, type Notice } from "@/components/frame"
+import { NoticeAlert, clock, errorText, type Notice } from "@/components/frame"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -55,7 +55,7 @@ export function AgentsPage() {
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <PageHeader title="Agents">The agents on this Mac that can work a run through Otium's tools. Installing adds Otium's skills and the address of its tools to that agent, and nothing else; you choose the model in the agent itself.</PageHeader>
+      <p className="text-sm text-muted-foreground">The agents on this Mac that can work a run. Installing adds Otium's skills and tools to that agent, nothing else.</p>
       <NoticeAlert notice={notice ?? (list.error ? { tone: "error", title: "Could not look at your agents", text: list.error } : null)} />
       {!list.data && !list.error ? <Skeleton className="h-64" /> : null}
       <div className="grid gap-4 md:grid-cols-2">
