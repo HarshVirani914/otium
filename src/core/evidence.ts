@@ -34,7 +34,7 @@ const factShape = z.strictObject({
   says: z.string().trim().min(1).max(2000).describe("One thing that is true, in English."),
   kind: z.enum(["action", "tool", "number", "outcome", "constraint", "lesson"]),
   tools: z.array(line).max(50).default([]),
-  qualifiers: z.array(line).max(20).default([]).describe('What must be said with the fact, for example "co-developed" or "in testing".'),
+  qualifiers: z.array(line).max(20).default([]).describe('What must be said word for word with the fact so it does not overstate the work, for example "co-developed" or "in testing". Not emphasis, description or sources.'),
   number: numberShape.optional().describe("For a fact of kind number, and only for one."),
 });
 
