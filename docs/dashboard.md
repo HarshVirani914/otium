@@ -33,7 +33,7 @@ A flagged job keeps its progress, including whether Submit was clicked, so it is
 | --- | --- |
 | **Search** | The roles you want, words that rule a job out, places and the German level a posting may ask for, with the rest under More rules. |
 | **Job sources** | How a run's jobs are split between kinds of source, one row a source with what the last run got from it and its switch, and the job board searches. |
-| **Applying** | Jobs a run, what waits for your yes, how documents are written, notifications and the agents on this Mac. |
+| **Applying** | Which applications are sent on their own and which wait for you, and jobs a run. Watched companies, document writing, notifications and agents are folded below. |
 | **Accounts** | The mailbox, portal accounts, and keys and passwords. Keys are shown only as stored or missing. |
 | **Advanced** | The model endpoint, scoring and limits, and every change with who made it. |
 

@@ -2,7 +2,6 @@
 // first few words and edited in a panel; the rules touched rarely are folded away.
 
 import { useState } from "react"
-import { SegmentedControl, SegmentedControlItem } from "@ui-sdk/react/segmented-control"
 
 import { control, type SettingItem } from "@/api"
 import { core } from "@/core/api"
@@ -13,6 +12,7 @@ import { TopicsForm } from "@/pages/settings-topics"
 import { Button } from "@/ui/button"
 import { Fold } from "@/ui/fold"
 import { Panel } from "@/ui/panel"
+import { Segments } from "@/ui/segments"
 
 const TOPICS = ["What to look for", "Places and language", "Dealbreakers and match"]
 const LISTS = [
@@ -100,13 +100,5 @@ function Answer({ title, about, children }: { title: string; about: string; chil
 
 function Levels({ item, onChange }: { item: SettingItem; onChange: (v: string) => void }) {
   if (item.kind.type !== "choice") return null
-  return (
-    <SegmentedControl aria-label="Highest German level a posting may ask for" value={String(item.value)} onValueChange={(v) => onChange(String(v))} className="flex flex-wrap gap-1">
-      {item.kind.options.map((o) => (
-        <SegmentedControlItem key={o} value={o} className="h-8 min-w-10 rounded-[6px] border border-input px-3 text-[13px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-checked:border-foreground data-checked:text-foreground">
-          {o || "Any"}
-        </SegmentedControlItem>
-      ))}
-    </SegmentedControl>
-  )
+  return <Segments label="Highest German level a posting may ask for" value={String(item.value)} options={item.kind.options.map((o) => ({ value: o, label: o || "Any" }))} onChange={onChange} />
 }

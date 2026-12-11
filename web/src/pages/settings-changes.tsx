@@ -1,10 +1,15 @@
 // The settings' change history: which setting changed, from what to what, when, and by whom
 // (the dashboard, the command line, or the first-start import).
 
+import { useState } from "react"
+
 import { control } from "@/api"
 import { NoticeAlert } from "@/components/frame"
 import { Skeleton } from "@/components/ui/skeleton"
 import { usePoll } from "@/lib/use-poll"
+import { Button } from "@/ui/button"
+
+const RECENT = 8
 
 const BY: Record<string, string> = { dashboard: "dashboard", cli: "command line", import: "import of your old files", test: "test" }
 
@@ -17,11 +22,14 @@ function show(value: unknown): string {
 
 export function ChangesPage() {
   const history = usePoll(control.settingsHistory, 0)
+  const [every, setEvery] = useState(false)
   if (!history.data) return history.error ? <NoticeAlert notice={{ tone: "error", title: "Could not load the changes", text: history.error }} /> : <Skeleton className="h-48" />
   if (history.data.entries.length === 0) return <p className="text-sm text-muted-foreground">Nothing has been changed yet. Every change you save here, or with otium settings, is listed with its old value.</p>
+  const { entries } = history.data
   return (
-    <ul className="flex flex-col divide-y divide-border border-y text-sm">
-      {history.data.entries.map((e) => (
+    <div className="flex flex-col items-start gap-2">
+    <ul className="flex w-full flex-col divide-y divide-border border-y text-sm">
+      {(every ? entries : entries.slice(0, RECENT)).map((e) => (
         <li key={e.id} className="flex flex-col gap-1 py-3">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4">
             <span className="font-medium">{e.label}</span>
@@ -35,5 +43,7 @@ export function ChangesPage() {
         </li>
       ))}
     </ul>
+    {!every && entries.length > RECENT ? <Button look="quiet" onClick={() => setEvery(true)}>Show all {entries.length} changes</Button> : null}
+    </div>
   )
 }

@@ -4,6 +4,7 @@
 
 import { VaultPage } from "@/core/vault"
 import { AgentsPage } from "@/pages/agents"
+import { GateSettings } from "@/pages/gate-settings"
 import { MailPage } from "@/pages/mail-settings"
 import { ModelPage } from "@/pages/model-settings"
 import { ChangesPage } from "@/pages/settings-changes"
@@ -26,13 +27,25 @@ export function SettingsPage({ tab }: { tab?: string }) {
         {section.id === "sources" ? <SourcesPage /> : null}
         {section.id === "applying" ? (
           <>
-            <TopicsForm topics={["A run", "Gate", "Tailoring", "Notifications"]} />
-            <Fold title="Test the writing models">
-              <TailoringTest />
-            </Fold>
-            <Fold title="Agents on this Mac">
-              <AgentsPage />
-            </Fold>
+            <GateSettings />
+            <TopicsForm topics={["A run"]} />
+            <div className="border-b">
+              <Fold title="Companies you watch">
+                <TopicsForm topics={["Gate"]} only={["pipeline.approval.watched_companies"]} />
+              </Fold>
+              <Fold title="How CVs and letters are written">
+                <div className="flex flex-col gap-6">
+                  <TopicsForm topics={["Tailoring"]} />
+                  <TailoringTest />
+                </div>
+              </Fold>
+              <Fold title="Notifications">
+                <TopicsForm topics={["Notifications"]} />
+              </Fold>
+              <Fold title="Agents on this Mac">
+                <AgentsPage />
+              </Fold>
+            </div>
           </>
         ) : null}
         {section.id === "accounts" ? (
