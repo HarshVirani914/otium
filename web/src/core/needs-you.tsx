@@ -9,6 +9,7 @@ import { WaitingForAgent } from "@/core/agent"
 import { JobAccounts } from "@/core/job-account"
 import { Letter } from "@/core/letter"
 import { PostingLink } from "@/core/posting-link"
+import { WaitingWhy } from "@/core/waiting-why"
 import { NoticeAlert, errorText, type Notice } from "@/components/frame"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -42,6 +43,7 @@ export function CoreNeedsYou({ jobs, onDecided }: { jobs: Waiting[]; onDecided: 
   return (
     <div className="flex max-w-4xl flex-col gap-4">
       <NoticeAlert notice={notice} />
+      {jobs.length > 1 ? <p className="text-muted-foreground text-sm">{jobs.length} jobs wait for you.</p> : null}
       {decided && notice?.tone === "info" ? <WaitingForAgent /> : null}
       {jobs.length > 0 ? (
         <ul className="flex flex-col gap-4" aria-label="Jobs waiting for your decision">
@@ -70,8 +72,8 @@ function WaitingCard({ item, accounts, busy, onDecide, onDecided }: { item: Wait
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
-        <p>{item.why}</p>
         <PostingLink url={item.job.url} jobId={item.job.id} />
+        <WaitingWhy why={item.why} />
         <JobAccounts uses={accounts} />
         {asks ? <Letter jobId={item.job.id} onDecided={onDecided} /> : null}
         {asks ? null : <Textarea aria-label={`Note on ${item.job.company}`} placeholder="Note for the record (optional)" value={note} onChange={(e) => setNote(e.target.value)} />}
