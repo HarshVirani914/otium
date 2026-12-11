@@ -28,6 +28,7 @@ import { checkCv, checkLetter, type CvCheck, type LetterCheck } from "../../tail
 import { writeCvFromEvidence, type WrittenCv } from "../../tailoring/cv-writer.ts";
 import { cvBrief, putWrittenCv } from "../../tailoring/cv-written.ts";
 import { voiceSamples } from "../../tailoring/voice.ts";
+import { isFinal, marksOf, reviewMarks, rewritten, type Judged } from "../../tailoring/review.ts";
 import { claimsToVerify, verifyClaims, type ClaimVerdict, type Texts } from "../../tailoring/verifier.ts";
 import { writeFromEvidence, type Given, type Written } from "../../tailoring/writer.ts";
 import { errorMessage } from "../../util/error.ts";
@@ -156,7 +157,7 @@ export type Verified = { model: ModelChoice } & ({ verdicts: ClaimVerdict[] } | 
  * documents. An application without a cover letter has no plan, letter, brief or letter checks.
  */
 export type Letter =
-  | ({ by: "writer"; model: ModelChoice; profileVersion: number; checks: LetterCheck[]; cv: WrittenCv & { checks: CvCheck[] }; verified?: Verified } & Pick<Written, "stories"> & Partial<Pick<Written, "plan" | "letter" | "claims">> & { brief?: BriefPoint[] })
+  | ({ by: "writer"; model: ModelChoice; profileVersion: number; checks: LetterCheck[]; cv: WrittenCv & { checks: CvCheck[] }; reviewed?: Review; verified?: Verified } & Pick<Written, "stories"> & Partial<Pick<Written, "plan" | "letter" | "claims">> & { brief?: BriefPoint[] })
   | { by: "rules"; reason: string };
 
 /** What tailoring recorded for a job; one record per job, whichever runs worked on it. Null before the first claim. */
@@ -273,6 +274,9 @@ const writing = <T>(what: string, work: Promise<T>): Promise<T> =>
     throw new Error(`The writer could not write the ${what}: ${errorMessage(error)}`);
   });
 
+/** What the review said of each mark the checks made, or why it could not say. */
+export type Review = { marks: Judged[] } | { failed: string };
+
 /** Asks the verifier about every claim. Its failure is recorded, not thrown: the gate holds the job for it. */
 async function verify({ model, ask }: Model, texts: Texts): Promise<Verified> {
   const absences = texts.stories.flatMap((s) => s.absences.map((a) => `${s.id}: ${a}`));
@@ -317,18 +321,42 @@ async function runStep(applying: Applying, { folder, frontMatter, brief }: Appli
     ]);
     if (lettered.status === "rejected") throw lettered.reason;
     if (cved.status === "rejected") throw cved.reason;
-    const [letter, cv] = [lettered.value, cved.value];
+    let [letter, cv] = [lettered.value, cved.value];
     const facts = { profile: evidence.profile, stories: evidence.stories.map((s) => s.story), terms: applying.search.knownTerms, synonyms: synonymsIn(applying.runner.dataDir) };
-    putWrittenCv(dataDir, folder, cv);
-    const cvChecks = checkCv(cv, facts);
-    let checks: LetterCheck[] = [];
-    if (letter) {
-      putWrittenLetter(dataDir, folder, letter);
+    const company = String(frontMatter?.["company"] ?? "");
+    const check = (letterNow: typeof letter, cvNow: typeof cv): { checks: LetterCheck[]; cvChecks: CvCheck[] } => {
+      const cvChecks = checkCv(cvNow, facts);
+      if (!letterNow) return { checks: [], cvChecks };
       // The logistics paragraph is code's, with a permit sentence no fact holds; check-truth checks it.
-      const own = [letter.salutation, ...letter.paragraphs.filter((p) => p !== letter.logistics), letter.closing].join("\n\n");
-      const company = String(frontMatter?.["company"] ?? "");
-      checks = checkLetter(own, { ...facts, posting, brief, company, claims: letter.claims, ...(letter.logistics ? { logistics: letter.logistics } : {}) });
+      const own = [letterNow.salutation, ...letterNow.paragraphs.filter((p) => p !== letterNow.logistics), letterNow.closing].join("\n\n");
+      return { checks: checkLetter(own, { ...facts, posting, brief, company, claims: letterNow.claims, ...(letterNow.logistics ? { logistics: letterNow.logistics } : {}) }), cvChecks };
+    };
+    let { checks, cvChecks } = check(letter, cv);
+    let reviewed: Review | undefined;
+    const marks = marksOf(checks, cvChecks);
+    if (marks.length > 0) {
+      const lines = [cv.summary, ...cv.sections.flatMap((s) => s.bullets)].map((l) => l.text);
+      const text = [...(letter ? letter.paragraphs : []), ...lines].join("\n\n");
+      try {
+        const judged = await reviewMarks({ profile: evidence.profile, stories: facts.stories, posting, text }, marks, writer.ask);
+        const fix = (s: string): string => rewritten(s, judged);
+        const line = <T extends { text: string }>(l: T): T => ({ ...l, text: fix(l.text) });
+        cv = { ...cv, summary: line(cv.summary), sections: cv.sections.map((s) => ({ ...s, bullets: s.bullets.map(line) })) };
+        if (letter) letter = { ...letter, letter: fix(letter.letter), paragraphs: letter.paragraphs.map((p) => (p === letter!.logistics ? p : fix(p))), claims: letter.claims.map(line) };
+        // Checked again, so that a rewrite cannot bring in a number or a ruled-out claim; what the
+        // review passed or repaired is dropped, and only what it held stays.
+        const again = check(letter, cv);
+        const held = (where: Judged["where"], check: CvCheck["check"]): string[] => judged.filter((j) => j.where === where && j.check === check && j.verdict === "hold").map((j) => j.message);
+        checks = again.checks.map((c) => (isFinal(c.check) ? c : { ...c, failures: held("cover letter", c.check) }));
+        cvChecks = again.cvChecks.map((c) => (isFinal(c.check) ? c : { ...c, failures: held("CV", c.check) }));
+        reviewed = { marks: judged };
+      } catch (error) {
+        // Every mark stands, so the user reads what nobody else could.
+        reviewed = { failed: errorMessage(error) };
+      }
     }
+    putWrittenCv(dataDir, folder, cv);
+    if (letter) putWrittenLetter(dataDir, folder, letter);
     const stories = evidence.stories.map(({ version, story }) => ({ id: story.id, version, facts: story.facts.map((f) => f.id) }));
     const failures = [...checks, ...cvChecks].flatMap((c) => c.failures);
     // A job the checks already hold is read by the user anyway, so no model is paid for it.
@@ -339,7 +367,7 @@ async function runStep(applying: Applying, { folder, frontMatter, brief }: Appli
     const said = saidOf(failures, verified, letter !== null);
     return {
       result: { ...result, stdout: `${result.stdout}✓ CV${letter ? " and cover letter" : ""} written from ${stories.length} stories\n${said}\n` },
-      written: { by: "writer", model: writer.model, profileVersion: evidence.profileVersion, ...(letter ? { plan: letter.plan, letter: letter.letter, claims: letter.claims, brief } : {}), stories, checks, cv: { ...cv, checks: cvChecks }, ...(verified ? { verified } : {}) },
+      written: { by: "writer", model: writer.model, profileVersion: evidence.profileVersion, ...(letter ? { plan: letter.plan, letter: letter.letter, claims: letter.claims, brief } : {}), stories, checks, cv: { ...cv, checks: cvChecks }, ...(reviewed ? { reviewed } : {}), ...(verified ? { verified } : {}) },
     };
   } catch (error) {
     dropLetter(dataDir, folder);

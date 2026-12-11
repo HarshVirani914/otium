@@ -402,6 +402,18 @@ points, not whether the source means what the claim says.
 The checks match words. A claim put in other words, a skill that is not a known term or an absence
 item claimed in German passes them; the verifier reads for meaning.
 
+##### Review of marked sentences
+
+The checks match words, so they also mark honest sentences. When they mark anything, the writer
+model is asked once, about all marks together, with the profile, the stories, what must never be
+claimed and the posting. For each mark it answers `fine` (the mark is dropped), `rewrite` (the
+sentence is replaced in the documents) or `hold` (it stays, and the job waits in Needs you).
+
+A mark of `numbers`, `absences` or `trace` is never sent: those hold the job whatever a model
+says. The rewritten text goes through these three again. A mark the answer leaves out, a rewrite
+whose sentence is not in the text, and a call that fails all count as held. The answer is kept as
+`written.reviewed`.
+
 ##### Verifier
 
 When the CV and letter pass every check, the judge model reads their claims one at a time, up to

@@ -15,7 +15,7 @@ import { CV_SCRIPT } from "../src/tailoring/cv.ts";
 import { setSetting } from "./core-apply-kit.ts";
 import { startCore, type Surface } from "./core-kit.ts";
 import { FRONT_MATTER } from "./core-tasks-kit.ts";
-import { CLAIMS, CV, fakeWriter, LETTER, PLAN, SUPPORTED } from "./fake-writer.ts";
+import { ALL_FINE, CLAIMS, CV, fakeWriter, LETTER, PLAN, SUPPORTED } from "./fake-writer.ts";
 import { NOW, SEARCH } from "./fixture-boards.ts";
 import { FixtureServer } from "./fixture-server.ts";
 
@@ -28,10 +28,10 @@ async function done(surface: Surface, command: string, input: Record<string, unk
 }
 
 /** A run with one selected job, its posting and fit recorded, ready to build. */
-async function ready(t: TestContext, options: { mode?: string; stories?: boolean; script?: string; cv?: string; verdict?: string; batch?: number } = {}) {
+async function ready(t: TestContext, options: { mode?: string; stories?: boolean; script?: string; cv?: string; verdict?: string; review?: string; batch?: number } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "otium-writer-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const writer = fakeWriter(dir, options.script, options.cv, options.verdict);
+  const writer = fakeWriter(dir, options.script, options.cv, options.verdict, options.review);
   const greenhouse = new FixtureServer();
   const env = {
     AUTOPILOT_GREENHOUSE_API: `${await greenhouse.start()}/v1`,
@@ -272,6 +272,29 @@ test("writer mode: a letter that fails its checks waits for the user with every 
 
   const released = await gated(good.task.jobId);
   assert.deepEqual([released.decision.released, released.decision.reasons, released.progress.approval], [true, [], null]);
+});
+
+test("writer mode: what the review passes no longer holds the job", async (t) => {
+  // A letter without a claim map: every sentence is marked, though nothing in it is wrong.
+  const script = `cat <<'ANSWER'\nPLAN:\n${PLAN}\n\nLETTER:\n${LETTER}\nANSWER`;
+  const { data, take, gated } = await ready(t, { mode: "writer", script, review: ALL_FINE });
+  setSetting(data, "pipeline.approval.new_system", "apply");
+  setSetting(data, "pipeline.approval.ask_band", "apply");
+  const job = await take(["Python experience"]);
+  assert.equal((await job.on("build_application"))["ok"], true);
+  const { written } = await job.tailored();
+  assert.ok(written.reviewed.marks.length > 0);
+  assert.deepEqual(written.checks.flatMap((c: any) => c.failures), []);
+  assert.equal((await gated(job.task.jobId)).decision.released, true);
+});
+
+test("writer mode: a review cannot pass an unknown number or a ruled-out claim", async (t) => {
+  const script = `cat <<'ANSWER'\nPLAN:\nplan\n\nLETTER:\n${BAD_LETTER}\nANSWER`;
+  const { take } = await ready(t, { mode: "writer", script, review: ALL_FINE });
+  const job = await take(["Python experience"]);
+  assert.equal((await job.on("build_application"))["ok"], true);
+  const { written } = await job.tailored();
+  assert.deepEqual(written.checks.filter((c: any) => c.failures.length > 0).map((c: any) => c.check), ["numbers", "absences"]);
 });
 
 test("writer mode: the verifier is asked about each claim with its own sources, and the verdicts are kept", async (t) => {
