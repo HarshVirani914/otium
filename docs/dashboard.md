@@ -7,7 +7,7 @@ from another site.
 
 | Page | What it is for |
 | --- | --- |
-| **Today** | The newest run: one row a job with how far it got, the run's controls and its progress. Open a job for its history and decisions. |
+| **Today** | The newest run: how many postings it read, matched, picked and applied to, one row a job with how far it got, and the skipped ones by reason. Open a job for its history and decisions. |
 | **Needs you** | Jobs that wait for your decision: an approval, or a step only you can do. |
 | **Applications** | Every application, yours and Otium's. Search and filter, open one to change its status, contacts, notes and dates, or export them all. |
 | **Profile** | **About you** is what every CV and cover letter is written from. **Answers** holds screening questions and your saved answers. **Documents** holds the PDFs sent with applications. |
@@ -31,8 +31,8 @@ A flagged job keeps its progress, including whether Submit was clicked, so it is
 
 | View | What is in it |
 | --- | --- |
-| **Search** | Titles, places, the German level a posting may ask for and what rules a job out. |
-| **Job sources** | What the newest run read and found, every source with its on/off switch, and the job board searches. |
+| **Search** | The roles you want, words that rule a job out, places and the German level a posting may ask for, with the rest under More rules. |
+| **Job sources** | How a run's jobs are split between kinds of source, one row a source with what the last run got from it and its switch, and the job board searches. |
 | **Applying** | Jobs a run, what waits for your yes, how documents are written, notifications and the agents on this Mac. |
 | **Accounts** | The mailbox, portal accounts, and keys and passwords. Keys are shown only as stored or missing. |
 | **Advanced** | The model endpoint, scoring and limits, and every change with who made it. |

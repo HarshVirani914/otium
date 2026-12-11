@@ -74,8 +74,11 @@ function show(value: unknown): string {
   return text.length > 90 ? `${text.slice(0, 87)}...` : text
 }
 
-export function TopicsForm({ topics }: { topics: string[] }) {
+/** The topics' settings as a form; `only` and `skip` narrow it to some keys. */
+export function TopicsForm({ topics, only, skip }: { topics: string[]; only?: string[]; skip?: string[] }) {
   const all = usePoll(control.settingsAll, 0)
+  // Raw JSON settings have editors of their own or belong to the command line.
+  const wanted = (item: SettingItem) => item.kind.type !== "json" && (!only || only.includes(item.key)) && !skip?.includes(item.key)
   const [raws, setRaws] = useState<Record<string, Raw>>({})
   const [resets, setResets] = useState<string[]>([])
   const [problems, setProblems] = useState<SettingProblem[]>([])
@@ -167,10 +170,10 @@ export function TopicsForm({ topics }: { topics: string[] }) {
       {notice?.tone === "info" && restart ? <RestartNotice /> : null}
       {topics.map((name) => {
         const topic = all.data?.topics.find((t) => t.name === name)
-        if (!topic) return null
+        if (!topic?.settings.some(wanted)) return null
         return (
           <SettingsGroup key={name} title={name}>
-            {topic.settings.filter((item) => item.kind.type !== "json").map((item) => {
+            {topic.settings.filter(wanted).map((item) => {
               const raw = item.key in raws ? (raws[item.key] as Raw) : toRaw(item.kind, item.value)
               const atDefault = same(fromRaw(item.kind, raw), { ok: true, value: item.default })
               const message = problemOf(item.key)

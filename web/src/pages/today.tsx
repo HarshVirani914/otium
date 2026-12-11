@@ -1,5 +1,5 @@
-// Today, the dashboard's home: the newest run's jobs, one row each with how far it got, the
-// run's controls and its progress. Owns the page; a job's history and decisions are in its panel.
+// Today, the dashboard's home: where the newest run's postings went, its jobs with how far each
+// got, and those it skipped, by reason. A job's history and decisions are in its panel.
 
 import { useState } from "react"
 import { Progress, ProgressIndicator, ProgressTrack } from "@ui-sdk/react/progress"
@@ -11,6 +11,7 @@ import { RunControls } from "@/core/run-controls"
 import { stageWords } from "@/core/words"
 import { NoticeAlert } from "@/components/frame"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Fold } from "@/ui/fold"
 import { usePoll } from "@/lib/use-poll"
 import { Page } from "@/ui/page"
 import { Panel } from "@/ui/panel"
@@ -31,6 +32,18 @@ const STANDS: [stage: string, words: string, tone: Tone][] = [
   ["closed", "Posting closed", "quiet"],
 ]
 const SETTLED = new Set(["needs_you", "applied", "skipped", "closed"])
+const DROPPED = new Set(["skipped", "closed"])
+/** The steps a job goes through, for the dots in its row. */
+const STEPS = ["selected", "checked_open", "tailored", "gated", "staged", "applying"]
+
+/** An agent's reason is free text; these are the ones that recur. */
+function reason(why: string | null): string {
+  const text = (why ?? "").toLowerCase()
+  if (text.startsWith("no way to apply")) return "No way to apply"
+  if (text.includes("one application per posting") || text.includes("already applied")) return "Already applied"
+  if (text.includes("closed") || text.includes("no longer")) return "Posting closed"
+  return !text || text === "no reason given" ? "No reason recorded" : "Another reason"
+}
 
 function jobsOf(board: Board) {
   return STANDS.flatMap(([stage, words, tone]) =>
@@ -43,13 +56,11 @@ function jobsOf(board: Board) {
   )
 }
 
-function runLine(board: Board, jobs: number): string {
+function runLine(board: Board): string {
   const run = board.run
   if (!run) return "No run yet"
   const state = run.paused ? `Paused: ${run.paused}` : run.status === "running" ? (board.sourcing === "sourcing" ? "Reading the job sources" : "Running") : run.status === "stopped" ? "Stopped" : "Finished"
-  const found = board.stages.find((s) => s.stage === "sourced")?.count ?? 0
-  const picked = found > 0 ? ` · ${jobs} ${jobs === 1 ? "job" : "jobs"} picked from ${found.toLocaleString()}` : ""
-  return `${state}${run.dryRun ? " · dry run, nothing is sent" : ""}${picked}`
+  return `${state}${run.dryRun ? " · dry run, nothing is sent" : ""}`
 }
 
 export function TodayPage() {
@@ -59,28 +70,80 @@ export function TodayPage() {
   const jobs = data ? jobsOf(data) : []
   const done = jobs.filter((j) => SETTLED.has(j.stage)).length
   const job = jobs.find((j) => j.id === open)
+  const moving = jobs.filter((j) => !DROPPED.has(j.stage))
+  const dropped = jobs.filter((j) => DROPPED.has(j.stage))
+  const reasons = [...new Set(dropped.map((j) => reason(j.why)))]
+  const count = (stage: string) => data?.stages.find((s) => s.stage === stage)?.count ?? 0
+  const row = (j: (typeof jobs)[number]) => (
+    <Row
+      key={j.id}
+      title={j.company}
+      detail={j.role}
+      status={
+        <span className="flex min-w-0 items-center gap-3">
+          {STEPS.includes(j.stage) ? (
+            <span aria-hidden className="flex shrink-0 gap-1">
+              {STEPS.map((s, i) => (
+                <span key={s} className={`size-1 rounded-full ${i <= STEPS.indexOf(j.stage) ? "bg-[#ff4d1f]" : "bg-border"}`} />
+              ))}
+            </span>
+          ) : null}
+          <Status tone={j.tone}>{DROPPED.has(j.stage) ? j.status.replace(/^[^:]+:?\s*/, "") || reason(j.why) : j.status}</Status>
+        </span>
+      }
+      onOpen={() => setOpen(j.id)}
+    />
+  )
 
   return (
-    <Page wide title="Today" about={data ? runLine(data, jobs.length) : "Loading"}>
+    <Page wide title="Today" about={data ? runLine(data) : "Loading"}>
       {board.error ? <NoticeAlert notice={{ tone: "error", title: "Could not load the run", text: board.error }} /> : null}
       {!data && !board.error ? <Skeleton className="h-64" /> : null}
       {data ? <RunControls run={data.run} onChanged={board.refresh} /> : null}
+      {data?.run ? (
+        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {(
+            [
+              ["Read", count("sourced")],
+              ["Matched", count("scored")],
+              ["Picked", jobs.length],
+              ["Applied", count("applied")],
+            ] as const
+          ).map(([name, value]) => (
+            <div key={name} className="rounded-[10px] bg-card px-3 py-2">
+              <dt className="text-[13px] text-muted-foreground">{name}</dt>
+              <dd className="text-xl font-medium tabular-nums">{value.toLocaleString()}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
       {jobs.length > 0 ? (
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center gap-3">
-            <Progress value={done} max={jobs.length} aria-label="Jobs finished in this run" className="flex-1">
-              <ProgressTrack className="h-0.5 overflow-hidden rounded-full bg-border">
-                <ProgressIndicator className="h-full bg-[#ff4d1f] transition-[width]" />
-              </ProgressTrack>
-            </Progress>
-            <span className="text-[13px] text-muted-foreground tabular-nums">{done} of {jobs.length} done</span>
+        <Progress value={done} max={jobs.length} aria-label={`${done} of ${jobs.length} jobs finished`}>
+          <ProgressTrack className="h-0.5 overflow-hidden rounded-full bg-border">
+            <ProgressIndicator className="h-full bg-[#ff4d1f] transition-[width]" />
+          </ProgressTrack>
+        </Progress>
+      ) : null}
+      {moving.length > 0 ? (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-[13px] text-muted-foreground">Jobs · {moving.length}</h2>
+          <Rows label="Jobs in this run">{moving.map(row)}</Rows>
+        </section>
+      ) : null}
+      {dropped.length > 0 ? (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-[13px] text-muted-foreground">Skipped · {dropped.length}</h2>
+          <div className="border-b">
+            {reasons.map((r) => {
+              const these = dropped.filter((j) => reason(j.why) === r)
+              return (
+                <Fold key={r} title={r} aside={these.length}>
+                  <Rows label={r}>{these.map(row)}</Rows>
+                </Fold>
+              )
+            })}
           </div>
-          <Rows label="Jobs in this run">
-            {jobs.map((j) => (
-              <Row key={j.id} title={j.company} detail={j.role} status={<Status tone={j.tone}>{j.status}</Status>} onOpen={() => setOpen(j.id)} />
-            ))}
-          </Rows>
-        </div>
+        </section>
       ) : null}
       {data && jobs.length === 0 ? (
         <Nothing title={data.run?.status === "running" ? "Looking for jobs" : "No jobs yet"}>
