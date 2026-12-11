@@ -70,6 +70,14 @@ test("fit, select and check-truth pass on the example, and selection is determin
   assert.equal(t1.ok, true);
 });
 
+test("a selection removes pages written earlier, so they are not built in its place unchecked", (t) => {
+  const dir = dataDir(t);
+  const pages = ["cv.json", "cover-letter.json"].map((name) => join(dir, APP, name));
+  for (const page of pages) writeFileSync(page, "{}");
+  assert.equal(cv(dir, "select", APP).code, 0);
+  assert.deepEqual(pages.filter((page) => existsSync(page)), []);
+});
+
 test("the letter greets a named contact formally by surname, otherwise the company's team", (t) => {
   const dir = dataDir(t);
   const greeting = (): string => {
