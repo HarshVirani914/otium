@@ -350,7 +350,9 @@ of a story changes nothing about what was sent.
 
 Before building, the agent reads the company's own pages and records up to 6 points with
 `record_company_brief`: what the company is (`about: company`), what that means for the role
-(`role`) and at most two specifics the letter can connect your work to (`specific`). Each point
+(`role`), what the company needs this hire to get done (`need`) and at most two specifics the
+letter can connect your work to (`specific`). The letter opens on the need and how your evidence
+meets it. Each point
 is at most 300 characters and names the page it came from; one without an http(s) address, or
 from a page about people (LinkedIn, Xing, a team or staff page), is refused. The points get the
 ids `brief/1`, `brief/2` and so on, which the claim map names. The writer is shown them as quoted

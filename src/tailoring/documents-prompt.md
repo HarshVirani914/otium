@@ -29,7 +29,8 @@ themselves are not for the reader.
   would need such a disclaimer to be true, choose a different claim.
 - Using a tool is not having built it. Never borrow the posting's tools as the candidate's own. A
   requirement the candidate cannot back is named honestly as something to learn, or left out.
-- Say about the company only what the posting or a note on the company says.
+- Say about the company only what the posting or a note on the company says. Never guess at
+  its weaknesses or problems.
 - No filler: no "passionate", "dynamic", "team player", "leidenschaftlich", "hochmotiviert".
 
 ## The CV

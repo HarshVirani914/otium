@@ -44,16 +44,22 @@ export function searchUrl(site: Site, search: BoardSearch, origins: SiteOrigins 
       url.searchParams.set("location", search.location);
       // Time posted, in seconds.
       url.searchParams.set("f_TPR", `r${days * 86400}`);
+      // Experience level: internship and entry level.
+      url.searchParams.set("f_E", "1,2");
       break;
     case "xing":
       url = new URL("/jobs/search", SITE_ORIGINS.xing);
       url.searchParams.set("keywords", search.keywords);
       url.searchParams.set("location", search.location);
+      // XING has no period in days; a week is the one it takes that fits a fresh search.
+      if (days <= 7) url.searchParams.set("sincePeriod", "LAST_WEEK");
       break;
     case "stepstone":
       url = new URL(`/jobs/${slug(search.keywords)}/in-${slug(search.location)}`, SITE_ORIGINS.stepstone);
       // Published within: StepStone takes 1 or 7 days.
       url.searchParams.set("ag", days <= 1 ? "age_1" : "age_7");
+      // Contract type "Studentenjobs, Werkstudent": without it half the hits are other work.
+      if (/werkstudent|working student/i.test(search.keywords)) url.searchParams.set("ct", "617606");
       break;
     case "indeed":
       url = new URL("/jobs", SITE_ORIGINS.indeed);
