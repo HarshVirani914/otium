@@ -767,10 +767,10 @@ field of application forms keep the profile's own address; the account tools nev
 touch them. When the user allows their own address for the Mailflare key too,
 `classify_replies` and `record_submission` read it as well. `classify_replies` opens only
 mail from the application's system or the company's domain, after the submission. When a
-portal lands on no confirmation page, `record_submission` shows the agent the mail to
-these addresses since the Submit click that is about the application (it names the company,
-or comes from the company's domain, or matches the agent's search of
-sender and subject), and the agent picks the one that confirms it.
+portal lands on no confirmation page, `record_submission` gives the mail to these
+addresses since the Submit click that names the company, comes from its domain or reads as a
+confirmation to a model that has no tools (the judge, or the writer when the judge is off),
+which picks the one that confirms the application. The applying agent never sees mail.
 
 Every `account_outcome` leaves an event on the job: `account_made` (signed-up), `account_signed_in`
 or `account_rejected`. It names the site and the login email (its change from and to) and says

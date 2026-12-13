@@ -182,7 +182,7 @@ rests on. A diversity question is answered only by your answer bank or the "Pref
 rule; a required one the bank lacks waits for you. `get_job` shows the answers and the proof.
 
 Where no confirmation page comes, a confirmation mail since the Submit click is the proof:
-`record_submission` lists the mail about the application and takes the one the agent picks, and a mail that arrives later records a job that was
+`record_submission` has a model without tools pick it from the mail that arrived and takes it, and a mail that arrives later records a job that was
 waiting for you as applied.
 
 ### Preflight

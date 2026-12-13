@@ -28,6 +28,8 @@ import { systemOf } from "./system.ts";
 export interface Mailbox {
   source: MailSource | null;
   senders: Partial<Record<string, string[]>>;
+  /** Reads mail as proof of a submission; absent, the model of the settings does. */
+  judge?: (prompt: string) => Promise<string>;
 }
 
 /** How far back an application is still waited on for a reply. */
