@@ -24,8 +24,14 @@ export function decodePng(base64: string): Buffer {
 
 // Run in the page: its URL and HTML. The answer is base64 so no JSON escaping can break
 // it on the way back; it is decoded and redacted here, not in the proxy.
+// outerHTML stops at a shadow root, so a form built from web components is serialized with its roots.
 const CAPTURE = `() => {
-  const info = { url: String(location.href), html: document.documentElement.outerHTML };
+  const roots = [];
+  const walk = (node) => { for (const e of node.querySelectorAll("*")) if (e.shadowRoot) { roots.push(e.shadowRoot); walk(e.shadowRoot); } };
+  walk(document);
+  const top = document.documentElement;
+  const open = top.outerHTML.slice(0, top.outerHTML.indexOf(">") + 1);
+  const info = { url: String(location.href), html: roots.length ? open + top.getHTML({ shadowRoots: roots }) + "</html>" : top.outerHTML };
   return "AUTOPILOT_PAGE_" + btoa(unescape(encodeURIComponent(JSON.stringify(info))));
 }`;
 

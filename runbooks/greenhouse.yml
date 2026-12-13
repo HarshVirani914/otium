@@ -11,6 +11,12 @@ hosts:
   - boards.greenhouse.io
   - job-boards.eu.greenhouse.io
 
+# Confirmation mail comes from Greenhouse itself, not from the employer's domain. It is the
+# only proof where the form is embedded in the employer's own page.
+mail_from:
+  - "@greenhouse-mail.io"
+  - "@greenhouse.io"
+
 # The open check: a posting is closed when its apply URL answers with one of these
 # statuses, or redirects to a URL with one of these query parameters (Greenhouse sends
 # a closed posting to the board with ?error=true).

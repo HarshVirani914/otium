@@ -60,6 +60,18 @@ test("a board job is followed to the employer's form before it is tailored, and 
   assert.equal((await kit.give("get_job", { job_id: route.jobId }))["progress"].state, "checked_open");
 });
 
+test("a job handed back after too many pages is followed afresh", async (t) => {
+  const kit = await board(t);
+  const first = await next(kit);
+  kit.browser.show("https://freshco.example/careers/ai", EMPLOYER);
+  for (let i = 0; i < 8; i++) await assert.rejects(on(kit, first)("record_route", { outcome: "found" }), /no application form yet/);
+  assert.equal((await on(kit, first)("record_route", { outcome: "found" }))["status"], "needs_you");
+  await kit.give("hand_back_job", { job_id: first.jobId, reason: "the form is open" }, "dashboard");
+  const again = await next(kit);
+  kit.browser.show(ATS);
+  assert.equal((await on(kit, again)("record_route", { outcome: "found" }))["status"], "found");
+});
+
 test("a job with no way to apply is dropped with the cause, and the next best takes its place", async (t) => {
   const kit = await board(t, ["Fresh GmbH", "Second GmbH"]);
   const route = await next(kit);
