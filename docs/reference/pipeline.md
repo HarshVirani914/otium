@@ -765,10 +765,12 @@ agent creates it itself with the dedicated Mailflare address, never with the use
 that mailbox and allows it for the Mailflare key). The CV, the letters and the email
 field of application forms keep the profile's own address; the account tools never
 touch them. When the user allows their own address for the Mailflare key too,
-`classify_replies` and `record_submission` (which takes an employer's confirmation mail
-as proof when a portal lands on no confirmation page) read it as well, under the same
-rules: only mail from the application's system or the company's domain, after the
-submission; until then it is listed as unreadable.
+`classify_replies` and `record_submission` read it as well. `classify_replies` opens only
+mail from the application's system or the company's domain, after the submission. When a
+portal lands on no confirmation page, `record_submission` gives the mail to these
+addresses since the Submit click that names the company, comes from its domain or reads as a
+confirmation to a model that has no tools (the judge, or the writer when the judge is off),
+which picks the one that confirms the application. The applying agent never sees mail.
 
 Every `account_outcome` leaves an event on the job: `account_made` (signed-up), `account_signed_in`
 or `account_rejected`. It names the site and the login email (its change from and to) and says

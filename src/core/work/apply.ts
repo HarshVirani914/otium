@@ -21,9 +21,9 @@ import { FORM_LANGS, loadApplicationDetails, PERSONAL_FIELDS, personalField, ROL
 import { answersOf } from "../answers.ts";
 import { resolveValue, VALUE_SOURCES, type WrittenValue } from "../../answers/resolve.ts";
 import type { Mail } from "../../accounts/mail.ts";
-import { confirmationMail } from "../../replies/confirmation.ts";
+import { pickConfirmation, relatedMails } from "../../replies/confirmation.ts";
 import { answerShape, attemptOf, keepAttempt, proofShape, type Answered, type Attempt, type Proof } from "../attempts.ts";
-import { addressesOf, keepConfirmation, mailsOfJobs, proofMails, trackSent, type Mailbox } from "../replies.ts";
+import { addressesOf, keepConfirmation, proofMails, trackSent, type Mailbox } from "../replies.ts";
 import { capturePage, belongs, decodePng, type PageBrowser } from "../../applying/page.ts";
 import { ApplyingError, applyOrigins, describeSuccess, GENERIC, isSuccess, loadRunbook, rewrite, type Runbook } from "../../applying/runbook.ts";
 import { type DataPaths } from "../../config/data-dir.ts";
@@ -34,6 +34,8 @@ import type { Places } from "../command.ts";
 import { userPaths } from "../facts.ts";
 import { eventsOf } from "../events.ts";
 import { ledgerJob } from "../ledger.ts";
+import { macSystem } from "../../cli/system.ts";
+import { callModel, modelChoice } from "../model-call.ts";
 import { environmentOf } from "../preflight/preflight.ts";
 import { Refusal } from "../refusal.ts";
 import { findRun, type Change } from "../runs.ts";
@@ -53,6 +55,7 @@ interface Form {
   mail: Mailbox | null;
   /** The addresses employer mail is read from, looked up when asked. */
   addresses: () => string[];
+  judge: (prompt: string) => Promise<string>;
 }
 
 function formPlaces(places: Places): Form {
@@ -69,10 +72,25 @@ function formPlaces(places: Places): Form {
       boards: boardsOf(places),
       mail: places.mail ?? null,
       addresses: () => addressesOf(places, new Date()),
+      judge: places.mail?.judge ?? ((prompt) => readByModel(places, prompt)),
       accounts: places.accounts
         ? { vault: places.accounts.vault, browser: places.browser ?? null, mail: places.accounts.mail?.source ?? null, mailFrom: places.accounts.mail?.senders ?? {}, addresses: ((a) => () => a)(loadPipelineConfig(settings).accounts) }
         : null,
     };
+  } finally {
+    settings.close();
+  }
+}
+
+/** How long the model may take to read the mail. */
+const JUDGE_TIMEOUT_MS = 120_000;
+
+/** Asks the settings' judge, or the writer when the judge is off. */
+async function readByModel(places: Places, prompt: string): Promise<string> {
+  const settings = Settings.open(places.dataDir);
+  try {
+    const role = modelChoice(settings, "judge").provider === "off" ? "writer" : "judge";
+    return await callModel(role, prompt, { settings, env: environmentOf(places, settings), system: macSystem(), timeoutMs: JUDGE_TIMEOUT_MS });
   } finally {
     settings.close();
   }
@@ -244,11 +262,10 @@ interface Proving {
   now: Date;
   mail: Mailbox | null;
   addresses: string[];
-  role: string;
   /** Mails that already prove an application, which are never opened again. */
   read: Set<string>;
-  /** The application each mail the reader read was attached to. */
-  attached: Map<string, number>;
+  role: string;
+  judge: (prompt: string) => Promise<string>;
 }
 
 function startProof(c: Change, task: Task, form: Form): Proving {
@@ -267,21 +284,31 @@ function startProof(c: Change, task: Task, form: Form): Proving {
     now: new Date(c.at),
     mail: form.mail,
     addresses: form.mail ? form.addresses() : [],
-    role: ledgerJob(c.db, task.jobId).role,
     read: proofMails(c.db),
-    attached: mailsOfJobs(c.db),
+    role: ledgerJob(c.db, task.jobId).role,
+    judge: form.judge,
   };
 }
 
-/** The employer's confirmation mail since Submit, for a page that is not the system's confirmation. */
-async function mailProof(p: Proving): Promise<Mail | null> {
-  if (!p.mail?.source || p.addresses.length === 0) return null;
-  const senders = p.mail.senders[p.runbook.system] ?? p.runbook.mailFrom ?? [];
+/** The mail since Submit that a model reads as this application's confirmation; refused when none is. Its text stays out of the refusal. */
+async function mailProof(p: Proving, page: string): Promise<Mail> {
+  const none = `${page} is not ${p.runbook.system}'s confirmation (${describeSuccess(p.runbook)}), and no confirmation mail from the employer has arrived since Submit`;
+  const give = "Mail can take a few minutes: wait about two and call record_submission again, for up to ten minutes. If the submission did not go through, or no mail comes, report the task needs_you with what the page shows.";
+  const about = { company: p.company, role: p.role, applyUrl: p.applyUrl };
+  let mails: Mail[] = [];
   try {
-    return await confirmationMail(p.mail.source, { company: p.company, role: p.role, applyUrl: p.applyUrl, senders }, { addresses: p.addresses, since: p.submitted, until: p.now, skip: (id) => p.read.has(id), elsewhere: (id) => p.attached.has(id) && p.attached.get(id) !== Number(p.jobId.slice(4)) });
+    if (p.mail?.source && p.addresses.length > 0) mails = await relatedMails(p.mail.source, about, { addresses: p.addresses, since: p.submitted, until: p.now, skip: (id) => p.read.has(id) });
   } catch (error) {
     throw new Refusal(`The mailbox could not be read for a confirmation mail: ${errorMessage(error)}`);
   }
+  let picked: Mail | null;
+  try {
+    picked = await pickConfirmation(mails, about, p.judge);
+  } catch (error) {
+    throw new Refusal(`The mail could not be read by a model: ${errorMessage(error)}`);
+  }
+  if (!picked) throw new Refusal(`${none}. ${give}`);
+  return picked;
 }
 
 /** Takes the proof through the agent's own browser session, since a model cannot reproduce a page or a screenshot byte for byte. */
@@ -292,10 +319,7 @@ async function takeProof(p: Proving): Promise<Proof> {
     if (!belongs(p, p.runbook, host)) throw new Refusal(`The page open in the browser (${host || page.url}) is not on job ${p.jobId}'s site; proof is taken only there.`);
     const success = isSuccess(p.runbook, page.url, page.html);
     const shown = success.success ? success.by : null;
-    const mail = shown === null ? await mailProof(p) : null;
-    if (shown === null && !mail) {
-      throw new Refusal(`${page.url} is not ${p.runbook.system}'s confirmation (${describeSuccess(p.runbook)}), and no confirmation mail from the employer has arrived since Submit. Mail can take a few minutes: wait about two and call record_submission again, for up to ten minutes. If the submission did not go through, or no mail comes, report the task needs_you with what the page shows.`);
-    }
+    const mail = shown === null ? await mailProof(p, page.url) : null;
     const shot = await p.browser.callTool("browser_take_screenshot", { type: "png", fullPage: true }, { redact: false });
     if (shot.isError || !shot.images[0]) throw new Refusal("The browser gave no screenshot of the page.");
     const png = decodePng(shot.images[0]);
@@ -446,7 +470,7 @@ export const apply: AgentStage<Form> = {
         idempotent: true,
         openWorld: true,
         title: "Record the submission",
-        description: "On the page shown after Submit: the pipeline reads it and takes the proof when it is the system's confirmation. Then report the task done.",
+        description: "On the page shown after Submit: the pipeline reads it and takes the proof when it is the system's confirmation. Otherwise it looks for the confirmation in the mail that arrived since Submit. Then report the task done.",
         input: {},
         output: proofShape,
       },

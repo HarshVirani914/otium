@@ -259,6 +259,8 @@ export function handBackJob(c: Change, id: string): void {
   const { state, approval } = standing(c.db, id);
   if (state === "needs_you" && approval === "asked") throw new Refusal(`Job ${id} waits for your approval. Approve or skip it.`);
   resume(c, id, "needs_you", "job_handed_back", "not waiting for you. Only a job that needs you is handed back; a retrying job goes on with retry_job.");
+  // The pages counted while following it were spent before the user helped.
+  c.db.prepare("UPDATE core_routes SET pages = 0 WHERE job = ?").run(numberOf(id));
 }
 
 export const waitingShape = z.strictObject({ job: jobShape, stoppedAt: z.enum(STAGES), why: z.string(), approval: progressShape.shape.approval });
