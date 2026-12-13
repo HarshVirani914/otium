@@ -10,9 +10,10 @@ The pipeline reads one mailbox for three things:
 
 It only reads. It never sends, moves, deletes or marks mail. It opens a mail only when the
 mail went to the account address, inside the time window, from the application system or
-the employer, with one exception: when a portal shows no confirmation page, the agent reads
-every mail to the account and reserve addresses since the Submit click and picks the
-confirmation. Its model therefore sees those mails.
+the employer, with one exception: when a portal shows no confirmation page, the pipeline
+opens the mail to the account and reserve addresses since the Submit click and shows the
+agent the ones about that application, which it can widen by searching sender and subject.
+Its model sees only those.
 
 `otium init mail` sets up any of these, checks the sign-in and stores the
 password in the Keychain; the steps below are the same by hand. Choose one of three

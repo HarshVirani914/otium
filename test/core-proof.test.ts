@@ -30,7 +30,8 @@ async function applying(t: TestContext) {
   const record = (kit_: TaskKit = kit) => kit_.give("get_job", { job_id: jobId });
   const confirmation = () =>
     inbox.push({ id: "m1", from: "no-reply@greenhouse.io", subject: "Thank you for applying", text: `We have received your application to ${task.company}.` });
-  return { ...kit, browser, jobId, task, on, record, confirmation };
+  const unrelated = () => inbox.push({ id: "m0", from: "friend@example.org", subject: "Dinner on Friday", text: "Are you free?" });
+  return { ...kit, browser, jobId, task, on, record, confirmation, unrelated };
 }
 
 test("every value written into a form is recorded with its source, and get_job shows them", async (t) => {
@@ -51,10 +52,14 @@ test("a diversity question is never written by the agent", async (t) => {
 });
 
 test("with no confirmation page the employer's confirmation mail is the proof", async (t) => {
-  const { on, record, browser, task, confirmation } = await applying(t);
+  const { on, record, browser, task, confirmation, unrelated } = await applying(t);
   await on("ready_to_submit");
   browser.show(task.applyUrl);
   await assert.rejects(on("record_submission"), /no confirmation mail/);
+  unrelated();
+  await assert.rejects(on("record_submission"), (e: Error) => /no confirmation mail/.test(e.message) && !e.message.includes("m0"));
+  await assert.rejects(on("record_submission", { search: "dinner" }), /id m0/);
+  await assert.rejects(on("record_submission", { mail: "m0" }), /no confirmation mail/);
   confirmation();
   await assert.rejects(on("record_submission"), /id m1 \| from no-reply@greenhouse\.io/);
   await assert.rejects(on("record_submission", { mail: "m9" }), /id m1/);
