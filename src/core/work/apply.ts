@@ -35,7 +35,7 @@ import { userPaths } from "../facts.ts";
 import { eventsOf } from "../events.ts";
 import { ledgerJob } from "../ledger.ts";
 import { macSystem } from "../../cli/system.ts";
-import { callModel, modelChoice } from "../model-call.ts";
+import { callModel, ModelCallError, modelChoice } from "../model-call.ts";
 import { environmentOf } from "../preflight/preflight.ts";
 import { Refusal } from "../refusal.ts";
 import { findRun, type Change } from "../runs.ts";
@@ -305,7 +305,8 @@ async function mailProof(p: Proving, page: string): Promise<Mail> {
   try {
     picked = await pickConfirmation(mails, about, p.judge);
   } catch (error) {
-    throw new Refusal(`The mail could not be read by a model: ${errorMessage(error)}`);
+    // Only the kind: a server may echo the request, which holds the mail this refusal must not carry.
+    throw new Refusal(`The mail could not be read by a model (${error instanceof ModelCallError ? error.reason : "failed"}). Call record_submission again, or report the task needs_you.`);
   }
   if (!picked) throw new Refusal(`${none}. ${give}`);
   return picked;
