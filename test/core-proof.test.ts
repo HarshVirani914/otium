@@ -56,7 +56,9 @@ test("with no confirmation page the employer's confirmation mail is the proof", 
   browser.show(task.applyUrl);
   await assert.rejects(on("record_submission"), /no confirmation mail/);
   confirmation();
-  assert.equal((await on("record_submission"))["by"], "mail");
+  await assert.rejects(on("record_submission"), /id m1 \| from no-reply@greenhouse\.io/);
+  await assert.rejects(on("record_submission", { mail: "m9" }), /id m1/);
+  assert.equal((await on("record_submission", { mail: "m1" }))["by"], "mail");
   await on("report_task", { outcome: "done" });
   const done = await record();
   assert.deepEqual([done["progress"].state, done["application"].proof.by, done["application"].proof.mail.from], ["applied", "mail", "no-reply@greenhouse.io"]);

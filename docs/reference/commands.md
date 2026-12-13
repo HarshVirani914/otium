@@ -181,8 +181,8 @@ bank, profile and rule values are looked up again, and one written by the agent 
 rests on. A diversity question is answered only by your answer bank or the "Prefer not to say"
 rule; a required one the bank lacks waits for you. `get_job` shows the answers and the proof.
 
-Where no confirmation page comes, the employer's confirmation mail since the Submit click is the
-proof: `record_submission` takes it, and a mail that arrives later records a job that was
+Where no confirmation page comes, a confirmation mail since the Submit click is the proof:
+`record_submission` lists the mail that arrived and takes the one the agent picks, and a mail that arrives later records a job that was
 waiting for you as applied.
 
 ### Preflight

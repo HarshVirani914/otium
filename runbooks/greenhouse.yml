@@ -11,8 +11,8 @@ hosts:
   - boards.greenhouse.io
   - job-boards.eu.greenhouse.io
 
-# Confirmation mail comes from Greenhouse itself, not from the employer's domain. It is the
-# only proof where the form is embedded in the employer's own page.
+# Confirmation mail comes from Greenhouse itself, not from the employer's domain: a late one
+# is matched to its application by these senders.
 mail_from:
   - "@greenhouse-mail.io"
   - "@greenhouse.io"
