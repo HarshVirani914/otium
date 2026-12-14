@@ -150,11 +150,15 @@ export function postingOfJob(db: DatabaseSync, runId: string, jobId: string): { 
 }
 
 /** The slots of a run's batch that are taken: a job dropped as closed, a repeat or with no way to apply frees its slot. */
+/** Postings of the run that passed every filter, so could be in its batch. */
+export const foundCount = (db: DatabaseSync, runId: string): number =>
+  Number((db.prepare("SELECT COUNT(*) AS n FROM core_postings WHERE run = ? AND outcome IN ('scored', 'selected')").get(numberOf(runId)) as { n: number }).n);
+
 export const selectedCount = (db: DatabaseSync, runId: string): number =>
   Number(
     (
       db
-        .prepare("SELECT COUNT(*) AS n FROM core_postings p LEFT JOIN core_jobs j ON j.number = p.job WHERE p.run = ? AND p.outcome = 'selected' AND COALESCE(j.state, '') <> 'closed' AND COALESCE(j.cause, '') NOT IN ('no_way_to_apply', 'duplicate')")
+        .prepare("SELECT COUNT(*) AS n FROM core_postings p LEFT JOIN core_jobs j ON j.number = p.job WHERE p.run = ? AND p.outcome = 'selected' AND COALESCE(j.state, '') <> 'closed' AND COALESCE(j.cause, '') NOT IN ('no_way_to_apply', 'duplicate') AND NOT (COALESCE(j.state, '') = 'skipped' AND COALESCE(j.stopped_at, '') = 'gated')")
         .get(numberOf(runId)) as { n: number }
     ).n,
   );

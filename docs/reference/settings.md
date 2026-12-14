@@ -155,7 +155,7 @@ decides by it:
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `search.discovery_budget_minutes` | 75 | Reading time (minutes). How long a discovery read may take; sources not read by then carry over to the next run. |
+| `search.discovery_budget_minutes` | 75 | Reading time (minutes). How long a discovery read may take; sources not read by then carry over to the next run. While portals are still being read and fewer postings than `search.batch_size` pass, they get up to three times this. |
 | `search.rate_limit.concurrency` | 2 | Requests at once per host |
 | `search.rate_limit.requests_per_second` | 2 | Requests a second per host |
 | `search.rate_limit.max_attempts` | 3 | Attempts per request |

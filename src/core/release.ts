@@ -216,9 +216,6 @@ export async function releaseJobs(db: DatabaseSync, places: Places, now: () => D
   const ready = prepare(places, now());
   const pipeline = (reason: string): Change => ({ db, who: "pipeline", reason, at: now().toISOString() });
   await checkStale(db, { ...ready.context, runbooksDir: ready.runbooksDir }, runId, now, signal);
-  transaction(db, () => {
-    if (running(db) === runId) refill(db, runId, ready.search.batchSize, now);
-  });
   requeue(db, runId, ready, now);
   for (const job of jobsOf(db, runId, "tailored")) {
     transaction(db, () => {
@@ -226,6 +223,10 @@ export async function releaseJobs(db: DatabaseSync, places: Places, now: () => D
       isolated(db, () => gate(pipeline("gate"), runId, job.id, ready), (failure) => failJob(pipeline(failure), job.id, `the gate failed: ${failure}`, ready.context));
     });
   }
+  // After the gate, so that a job it skipped gives its slot away in the same pass.
+  transaction(db, () => {
+    if (running(db) === runId) refill(db, runId, ready.search.batchSize, now);
+  });
   for (const job of jobsOf(db, runId, "gated")) {
     if (signal.aborted) return;
     await stage(db, places, runId, job.id, ready, now);
