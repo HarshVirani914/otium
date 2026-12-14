@@ -187,7 +187,7 @@ export const DEFINITIONS: readonly SettingDef[] = [
   doc("search", "scoring.angles.keywords", { type: "json" }, "Scoring and selection", "Angles", "A map from an angle's name to the words that show it.", {}),
   doc("search", "dedupe.title_similarity", { type: "number", min: 0, max: 1 }, "Scoring and selection", "Title similarity for duplicates", "Two postings of one company with titles at least this alike are one job.", 0.75),
 
-  doc("search", "discovery_budget_minutes", { type: "number", min: 0.001, max: 10080 }, "Discovery limits", "Reading time (minutes)", "How long a discovery read may take; sources not read by then carry over to the next run.", 75),
+  doc("search", "discovery_budget_minutes", { type: "number", min: 0.001, max: 10080 }, "Discovery limits", "Reading time (minutes)", "How long a discovery read may take; sources not read by then carry over to the next run. While portals are still being read and fewer postings than the jobs a run wants pass, they get up to three times this.", 75),
   rate("concurrency", "Requests at once per host", "", { type: "int", min: 1, max: 1000 }, limits.concurrency),
   rate("requests_per_second", "Requests a second per host", "", { type: "number", min: 0.001, max: 1000 }, limits.requestsPerSecond),
   rate("max_attempts", "Attempts per request", "", { type: "int", min: 1, max: 100 }, limits.maxAttempts),

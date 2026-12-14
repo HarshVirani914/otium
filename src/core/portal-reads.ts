@@ -111,6 +111,9 @@ export function closeRead(c: Change, read: PortalRead, to: "done" | "blocked", r
   move(c, r, to, "portal_read_reported", `${read.id}: ${reason}`);
 }
 
+/** How many portals of the run no one has started on. */
+export const queuedReads = (db: DatabaseSync, runId: string): number => open(db, runId).filter((r) => r.state === "queued").length;
+
 /** Who is reading a portal of a run now. */
 export const readers = (db: DatabaseSync, runId: string): { site: Site; holder: string }[] =>
   open(db, runId)

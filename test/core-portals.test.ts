@@ -53,6 +53,7 @@ test("an agent reads a portal, and its postings are checked, filtered, scored an
   assert.deepEqual([task.kind, task.site, task.searches.map((s: any) => s.keywords)], ["read_portal", "linkedin", ["AI Engineer"]]);
   assert.match(task.searches[0].url, /^https:\/\/www\.linkedin\.com\/jobs\/search\/\?keywords=AI\+Engineer/);
   assert.equal((await done(mcp, "next_task"))["task"].id, task.id, "asking again returns the task held");
+  assert.ok(task.wanted > 0 && task.skills.length > 0, "the task says how many jobs are wanted and what to search for");
 
   const opened = await done(mcp, "open_portal_page", { task_id: task.id, action: "search" });
   assert.equal(opened["searchViews"].used, 1);
@@ -61,6 +62,7 @@ test("an agent reads a portal, and its postings are checked, filtered, scored an
 
   const recorded = await done(mcp, "record_portal_postings", { task_id: task.id, postings: [posting("1", "AI Engineer", "Fresh GmbH"), posting("2", "AI Sales", "Shop GmbH"), posting("3", "AI Engineer", "Known GmbH"), { ...posting("4", "AI Engineer", "Elsewhere"), url: "https://example.com/4" }] });
   assert.deepEqual(recorded["rejected"].map((r: any) => r.entry), ["linkedin 4"]);
+  assert.deepEqual([recorded["found"], recorded["wanted"], recorded["portalsLeft"]], [1, task.wanted, 0]);
   assert.equal((await done(mcp, "get_status"))["sourcing"].state, "sourcing", "sourcing waits for the portal");
   await done(mcp, "report_portal", { task_id: task.id, outcome: "done" });
 

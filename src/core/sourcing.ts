@@ -167,7 +167,8 @@ function prepare(db: DatabaseSync, places: SourcingPlaces, runId: string, now: (
 
 /**
  * Sources the run until every source is read, the batch is full or the time budget is spent,
- * then selects the rest of the batch. Returns without finishing when the run stops or
+ * then selects the rest of the batch. Portals still being read get longer while the run has
+ * found fewer postings than its batch. Returns without finishing when the run stops or
  * `signal` aborts. A failure that stops all sourcing is recorded on the run, not thrown.
  */
 export async function sourceRun(db: DatabaseSync, places: SourcingPlaces, runId: string, now: () => Date, signal: AbortSignal): Promise<void> {
@@ -212,6 +213,9 @@ export function readContext(search: SearchConfig, limiter: HostLimiter, apis: Ad
   };
 }
 
+/** How many time budgets portal reads may take while the run is short of its batch. */
+const LONGEST_READ = 3;
+
 type ReadOutcome = "done" | "batch_full" | "out_of_time" | "halted";
 
 /** Reads the sources, hosts at once and one host's boards in turn, storing each as soon as it is read. */
@@ -235,7 +239,14 @@ async function readSources(pass: Pass, sources: Source[], context: AdapterContex
     over = true;
     ended.resolve(outcome);
   };
-  const deadline = setTimeout(() => end("out_of_time"), search.discoveryBudgetMinutes * 60_000);
+  const budgetMs = search.discoveryBudgetMinutes * 60_000;
+  const outOfTime = (): void => end("out_of_time");
+  // A clock alone would cut an agent off with most of the batch still to find. The extension is
+  // one, so a read that hangs cannot hold the run for ever.
+  let deadline = setTimeout(() => {
+    if (pending() && store.foundCount(db, runId) < search.batchSize) deadline = setTimeout(outOfTime, budgetMs * (LONGEST_READ - 1));
+    else outOfTime();
+  }, budgetMs);
   let left = sources.length;
   /** Ends the pass once nothing is left to read, by the pipeline or by an agent, or the batch is full. */
   const settle = (): void => {

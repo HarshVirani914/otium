@@ -17,14 +17,14 @@ const LIBRARY = new URL("./fixtures/resumes/library", import.meta.url).pathname;
 const ENV = { AUTOPILOT_CV_SCRIPT: new URL("./fixtures/fake-cv.mjs", import.meta.url).pathname };
 
 /** A run of one job, tailored; `musts` are the posting's must-haves, every one of which the fake fit check covers unless it names something the profile lacks. */
-async function tailored(t: TestContext, musts = ["Python experience"]) {
+async function tailored(t: TestContext, musts = ["Python experience"], verdict = "apply") {
   const kit = await tailoringCore(t, { batch: 1, env: ENV });
   cpSync(LIBRARY, join(kit.data, "library"), { recursive: true });
   const task = (await kit.give("next_task"))["task"];
   const on = (command: string, input: Record<string, unknown> = {}) => kit.give(command, { task_id: task.id, ...input });
   await on("record_job_posting", { front_matter: { ...FRONT_MATTER, must_haves: musts } });
   await on("run_cv", { command: "fit" });
-  await on("record_fit", { judgements: [], verdict: "apply", reason: "fits" });
+  await on("record_fit", { judgements: [], verdict, reason: "fits", ...(verdict === "skip" ? { dealbreaker: "german" } : {}) });
   assert.equal((await on("build_application"))["ok"], true);
   await on("report_task", { outcome: "done" });
   return { ...kit, jobId: task.jobId as string };
@@ -48,6 +48,13 @@ function set(data: string, key: string, value: unknown): void {
 }
 
 const stagesOf = (record: Record<string, any>): string[] => record["stages"].map((s: any) => s.stage);
+
+test("a job the gate skips gives its slot to the next best posting", async (t) => {
+  const { give, settle, jobId } = await tailored(t, ["Python experience"], "skip");
+  await settle(jobId, "skipped");
+  const selected = (await give("list_postings"))["postings"].filter((p: any) => p.outcome === "selected");
+  assert.equal(selected.length, 2, "the skipped job and the one that took its slot");
+});
 
 test("a released job is staged into its upload folder, without asking when its system was applied through before", async (t) => {
   const { settle, jobId, data, env } = await tailored(t);

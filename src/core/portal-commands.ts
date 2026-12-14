@@ -18,7 +18,7 @@ import { changing, type Command, type Hints, type Places } from "./command.ts";
 import { userPaths } from "./facts.ts";
 import { ledgerMatcher } from "./ledger.ts";
 import { savedSearches, type SavedSearch } from "./portal-searches.ts";
-import { closeRead, heldRead, type PortalRead } from "./portal-reads.ts";
+import { closeRead, heldRead, queuedReads, type PortalRead } from "./portal-reads.ts";
 import { environmentOf } from "./preflight/preflight.ts";
 import { Refusal } from "./refusal.ts";
 import type { Change } from "./runs.ts";
@@ -77,10 +77,14 @@ export const readHandedShape = z.strictObject({
   expiresAt: z.string(),
   /** The search results pages to read, one for each saved search switched on. */
   searches: z.array(z.strictObject({ keywords: z.string(), location: z.string(), url: z.string() })),
+  /** How many jobs the run is after. */
+  wanted: z.number(),
+  /** What the user can do, to choose further search terms from. */
+  skills: z.array(z.string()),
 });
 
 export const READ_HOW =
-  "A read_portal task: open each search with open_portal_page first (action search), give the cards to check_portal_listings, open only the job pages it says to (open_portal_page with action view before each), hand what you read to record_portal_postings until it says stop, then report_portal. A login wall, a CAPTCHA or any other check is report_portal blocked; never log in or solve one.";
+  "A read_portal task: open each search with open_portal_page first (action search), give the cards to check_portal_listings, open only the job pages it says to (open_portal_page with action view before each), hand what you read to record_portal_postings until it says stop. Read every search. If it then shows found below wanted and portalsLeft 0, search this portal again with up to five other role titles that fit the task's skills. Then report_portal. A login wall, a CAPTCHA or any other check is report_portal blocked; never log in or solve one.";
 
 /** A portal read as it is handed to the agent. */
 export function handRead(read: PortalRead, user: PortalPlaces): z.infer<typeof readHandedShape> {
@@ -88,7 +92,7 @@ export function handRead(read: PortalRead, user: PortalPlaces): z.infer<typeof r
   const searches = user.searches
     .filter((s) => s.site === read.site && s.on)
     .map(({ keywords, location }) => ({ keywords, location, url: searchUrl(read.site, { keywords, location, postedWithinDays: days }, user.origins) }));
-  return { id: read.id, kind: "read_portal", site: read.site, expiresAt: read.expiresAt, searches };
+  return { id: read.id, kind: "read_portal", site: read.site, expiresAt: read.expiresAt, searches, wanted: user.search.batchSize, skills: user.skills };
 }
 
 /** Portals are asked for postings no older than a run keeps, and at most a month. */
@@ -143,6 +147,9 @@ function record(change: Change, site: Site, runId: string, user: PortalPlaces, i
     }),
     rejected,
     stop: portalBatchStop(change.db, runId, user.search),
+    found: store.foundCount(change.db, runId),
+    wanted: user.search.batchSize,
+    portalsLeft: queuedReads(change.db, runId),
   };
 }
 
@@ -197,6 +204,9 @@ export const PORTAL_COMMANDS: readonly Command[] = [
         postings: z.array(z.strictObject({ id: z.string(), outcome: z.string(), reason: z.string().nullable(), jobId: z.string().nullable() })),
         rejected: z.array(z.strictObject({ entry: z.string(), reason: z.string() })),
         stop: z.string().nullable(),
+        found: z.number().describe("Postings of the run so far that pass the search settings."),
+        wanted: z.number(),
+        portalsLeft: z.number().describe("Portals not started on."),
       }),
     },
     (change, read, input, user) => record(change, read.site, read.runId, user, input.postings),
