@@ -207,10 +207,18 @@ export async function getVerification(deps: SiteDeps, job: () => SiteJob, since:
   // The system's senders, and always the portal's own domain: a company's SuccessFactors or Workday
   // sends its passcode from its own domain (hr.company.com), not from the vendor's.
   const senders = [...new Set([...named, `@${registrableDomain(site)}`])];
-  // A site with no account (a form that only asks the application to be confirmed by mail) mailed the address the application used.
-  const email = (await deps.vault.entry(site))?.email ?? deps.addresses().address;
+  // A site with no account (a form that only asks the application to be confirmed by mail) wrote to
+  // the address typed in the form, which is the CV's address, not the account address: both are read.
+  const account = (await deps.vault.entry(site))?.email;
+  const { address, reserve } = deps.addresses();
+  const email = account ?? address;
+  const recipients = account ? [account] : [...new Set([address, reserve].filter((a): a is string => !!a))];
   if (!deps.mail) throw new AccountsError(NO_MAILBOX);
-  const mails = await deps.mail.find({ to: email, since: from, until: now, from: (address) => fromSender(senders, address) });
+  const found = new Map<string, Awaited<ReturnType<MailSource["find"]>>[number]>();
+  for (const to of recipients) {
+    for (const m of await deps.mail.find({ to, since: from, until: now, from: (sender) => fromSender(senders, sender) })) found.set(m.id ?? `${m.receivedAt}${m.subject}`, m);
+  }
+  const mails = [...found.values()].sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
   return {
     site,
     email,

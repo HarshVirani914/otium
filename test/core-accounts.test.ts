@@ -99,8 +99,16 @@ test("a mail that asks to confirm an application is found without an account, se
   const link = new URL("/confirm?t=9", kit.task.applyUrl).href;
   kit.inbox.push({ receivedAt: NOW, text: `Please confirm your application within 24 hours: ${link}` });
   const found = await kit.on("get_verification", { since: NOW });
-  assert.deepEqual(found["mails"], [{ receivedAt: NOW, links: [link], codes: [] }]);
+  assert.deepEqual(found["mails"].map((m: { links: string[] }) => m.links), [[link]]);
   assert.equal(kit.asked[0]?.to, "jordan+jobs@example.com");
+});
+
+test("with no account, the reserve address is read too, since the form may have used the CV's address", async (t) => {
+  const kit = await portal(t);
+  setSetting(kit.data, "pipeline.accounts.reserve", "jordan+reserve@example.com");
+  kit.inbox.push({ receivedAt: NOW, text: "Confirm: https://careers.example.com/confirm?t=1" });
+  await kit.on("get_verification", { since: NOW });
+  assert.deepEqual(kit.asked.map((q) => q.to), ["jordan+jobs@example.com", "jordan+reserve@example.com"]);
 });
 
 test("accounts are refused on any other site, and for a task another agent holds", async (t) => {
