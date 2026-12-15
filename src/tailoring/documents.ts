@@ -74,7 +74,7 @@ export function documentsPrompt({ profile, posting, brief, cvLang, letter }: Doc
     company_brief: briefSection(brief),
     cv_language: language(cvLang),
     letter_task: letter
-      ? `Write it in ${language(letter)}, about 250 to 350 words. German uses "Sie". Open with what this hire is needed for (a need in the company notes, else the posting's main task) and how this candidate's evidence meets it, answer the main requirements with evidence, name one honest gap if there is a clear one, and end with start date, hours and location as far as the posting asks. Plain, specific, first person.`
+      ? `Write it in ${language(letter)}, about 250 to 350 words. German uses "Sie". Open with what this hire is needed for (a need in the company notes, else the posting's main task) and how this candidate's evidence meets it, answer the main requirements with evidence, name one honest gap if there is a clear one, and end with start date, hours and location as far as the posting asks. Plain, specific, first person. No web address, demo link, GitHub or LinkedIn handle anywhere in it: the CV carries the contact links.`
       : "This application takes no cover letter: set `letter` to null.",
   });
 }
