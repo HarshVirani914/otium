@@ -117,6 +117,12 @@ points.
 5. `ready_to_submit` right before Submit. When it says submit, click the real Submit button
    exactly once, keep the page open, `record_submission`, then `report_task` done. When it
    says this is a dry run, do not click; report done.
+   If the page after Submit, or the portal, says the application must be confirmed by e-mail
+   (a link or code, often within hours), do it at once, before `record_submission`: wait
+   a minute, `get_verification` with the time you clicked Submit (ask again for up to 10
+   minutes), open its link in the same tab or enter its code, and look at the page. A time
+   limit is a reason to hurry, never to skip it. Only when no mail comes, `report_task`
+   needs_you and say which address the site wrote to.
 6. A company portal that needs an account is yours: `get_account` for the page, sign up or in
    with its email, click into each password field and `fill_password`, then `account_outcome`
    with what the site said and follow its next. For a verification mail, `get_verification`
