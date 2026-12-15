@@ -83,6 +83,14 @@ async function typePassword(deps: SiteDeps, job: SiteJob, newPassword: boolean):
   const { address } = deps.addresses();
   if (!address) throw new AccountsError(`No account address is set (accounts.address in the pipeline settings, set in the dashboard); ${job.handOver}.`);
   const { entry, created } = newPassword ? await deps.vault.newPassword(site, address) : await deps.vault.ensure(site, address);
+  // The vault must name the address the site was given: an account made with another address
+  // cannot be signed in to, and its mail goes to the wrong inbox.
+  if (page.email && page.email.toLowerCase() !== entry.email.toLowerCase()) {
+    if (created) await deps.vault.forget(site);
+    throw new AccountsError(
+      `The form holds ${page.email}, but this site's account address is ${entry.email}: clear the email field, type exactly ${entry.email} and call fill_password again. Never use the user's own address for an account.`,
+    );
+  }
   const password = await deps.vault.password(site);
   if (page.length) {
     for (const key of ["ControlOrMeta+A", "Backspace"]) {
@@ -226,6 +234,8 @@ interface Page {
   tag: string | null;
   type: string | null;
   length: number | null;
+  /** The e-mail address or user name the form holds, or null when none is shown or it is empty. */
+  email: string | null;
 }
 
 /** The site of the page open in the agent's browser, refused unless it belongs to the job. */
@@ -247,6 +257,9 @@ const PROBE = `() => {
     type: a && typeof a.type === "string" ? a.type.toLowerCase() : null,
     length: a && typeof a.value === "string" ? a.value.length : null,
   };
+  // The e-mail or user name the form holds, so the vault can be held to what was really typed.
+  const field = [...document.querySelectorAll("input")].find((i) => i.type !== "password" && i.type !== "hidden" && i.value && i.offsetParent !== null && (i.type === "email" || /e-?mail|user-?name|login/i.test(i.name + " " + i.id + " " + i.autocomplete)));
+  info.email = field ? String(field.value).trim() : null;
   return "AUTOPILOT_PROBE_" + btoa(unescape(encodeURIComponent(JSON.stringify(info))));
 }`;
 
@@ -254,14 +267,14 @@ async function probe(browser: PageBrowser): Promise<Page> {
   const res = await browser.callTool("browser_evaluate", { function: PROBE });
   const encoded = /AUTOPILOT_PROBE_([A-Za-z0-9+/=]+)/.exec(res.text)?.[1];
   if (res.isError || !encoded) throw new AccountsError("Cannot read the page open in the browser.");
-  const info = JSON.parse(Buffer.from(encoded, "base64").toString("utf8")) as { url: string; tag: string | null; type: string | null; length: number | null };
+  const info = JSON.parse(Buffer.from(encoded, "base64").toString("utf8")) as { url: string; tag: string | null; type: string | null; length: number | null; email?: string | null };
   let host = "";
   try {
     host = new URL(info.url).host.toLowerCase();
   } catch {
     // about:blank and the like: no site.
   }
-  return { host, tag: info.tag?.toUpperCase() ?? null, type: info.type, length: info.length };
+  return { host, tag: info.tag?.toUpperCase() ?? null, type: info.type, length: info.length, email: info.email?.trim() || null };
 }
 
 async function describe(deps: SiteDeps, site: string): Promise<Account> {

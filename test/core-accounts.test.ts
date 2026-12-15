@@ -19,7 +19,7 @@ import { NOW } from "./fixture-boards.ts";
 
 /** A browser with one page open and one focused field, which key presses type into. */
 function formBrowser() {
-  const page = { url: "about:blank", field: "" };
+  const page = { url: "about:blank", field: "", email: null as string | null };
   const browser: PageBrowser = {
     async callTool(name, args) {
       if (name === "browser_press_key") {
@@ -28,7 +28,7 @@ function formBrowser() {
         else if (key !== "ControlOrMeta+A") page.field += key;
         return { isError: false, text: "", images: [] };
       }
-      const info = { url: page.url, tag: "INPUT", type: "password", length: page.field.length };
+      const info = { url: page.url, tag: "INPUT", type: "password", length: page.field.length, email: page.email };
       return { isError: false, text: `AUTOPILOT_PROBE_${Buffer.from(JSON.stringify(info)).toString("base64")}`, images: [] };
     },
     scrub: async (text) => text,
@@ -71,6 +71,16 @@ test("the agent registers with the dedicated address, and the password is typed 
   assert.ok(!JSON.stringify(filled).includes(kit.page.field));
   const confirmed = await kit.on("account_outcome", { outcome: "signed-up" });
   assert.deepEqual([confirmed["confirmed"], confirmed["next"]], [true, "Go on with the application."]);
+});
+
+test("a form holding another address than the account's is refused, and a new vault entry is not kept", async (t) => {
+  const kit = await portal(t);
+  kit.page.email = "jordan@example.com";
+  await assert.rejects(kit.on("fill_password"), { name: "Refusal", message: /holds jordan@example\.com, but this site's account address is jordan\+jobs@example\.com/ });
+  assert.equal(kit.page.field, "");
+  kit.page.email = "Jordan+Jobs@example.com";
+  const filled = await kit.on("fill_password");
+  assert.equal(filled["email"], "jordan+jobs@example.com");
 });
 
 test("verification mail gives only the links to the job's site and the codes", async (t) => {
