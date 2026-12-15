@@ -138,6 +138,15 @@ describe("runbook files", () => {
     assert.equal(isSuccess(rb, "https://www.xing.com/jobs/hamburg-x-5001/apply/confirmation?application=1", "").success, true);
   });
 
+  test("board-form: a StepStone confirmation counts by its address, and a board's page counts by its wording when the address is unknown", () => {
+    const rb = runbook(BOARD_FORM);
+    assert.deepEqual(isSuccess(rb, "https://www.stepstone.de/application/confirmation/success?jobId=1", ""), { success: true, by: "url" });
+    const sent = "<main><h1>Bewerbung versendet!</h1><p>Deine Bewerbung wurde erfolgreich versendet.</p></main>";
+    assert.deepEqual(isSuccess(rb, "https://www.xing.com/jobs/x-5001/anything-new", sent), { success: true, by: "page-text" });
+    const form = "<main><h1>Bewerbung versendet!</h1><form><input type=file><button>Bewerbung absenden</button></form></main>";
+    assert.equal(isSuccess(rb, "https://www.xing.com/jobs/x-5001/apply", form).success, false, "a form still open is no confirmation");
+  });
+
   test("linkedin-easy-apply: covers no host, uploads the staged CV, writes the questions the bank does not cover and stops LinkedIn at a warning", () => {
     const rb = runbook(EASY_APPLY);
     assert.equal(rb.system, EASY_APPLY);
@@ -201,8 +210,8 @@ describe("runbooks against the mock site", () => {
 
   test("wording counts only where the runbook allows it, and only once the form and its Submit are gone", async () => {
     const counting = [...SYSTEMS, BOARD_FORM, EASY_APPLY, GENERIC].filter((s) => runbook(s).success.pageText).sort();
-    assert.deepEqual(counting, ["generic", "join", "personio", "recruitee", "smartrecruiters", "successfactors"]);
-    for (const system of ["greenhouse", "lever", "workday", "ashby", BOARD_FORM, EASY_APPLY]) {
+    assert.deepEqual(counting, ["board-form", "generic", "join", "personio", "recruitee", "smartrecruiters", "successfactors"]);
+    for (const system of ["greenhouse", "lever", "workday", "ashby", EASY_APPLY]) {
       assert.equal(runbook(system).success.pageText, false, `${system} has a known confirmation and never counts wording`);
     }
     const personio = runbook("personio");
