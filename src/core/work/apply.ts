@@ -290,6 +290,9 @@ function startProof(c: Change, task: Task, form: Form): Proving {
   };
 }
 
+/** How long before the recorded Submit click a confirmation may be dated: the click is recorded when the agent is cleared, and a board can send it earlier. */
+const MAIL_LOOKBACK_MS = 30 * 60_000;
+
 /** The mail since Submit that a model reads as this application's confirmation; refused when none is. Its text stays out of the refusal. */
 async function mailProof(p: Proving, page: string): Promise<Mail> {
   const none = `${page} is not ${p.runbook.system}'s confirmation (${describeSuccess(p.runbook)}), and no confirmation mail from the employer has arrived since Submit`;
@@ -297,7 +300,7 @@ async function mailProof(p: Proving, page: string): Promise<Mail> {
   const about = { company: p.company, role: p.role, applyUrl: p.applyUrl };
   let mails: Mail[] = [];
   try {
-    if (p.mail?.source && p.addresses.length > 0) mails = await relatedMails(p.mail.source, about, { addresses: p.addresses, since: p.submitted, until: p.now, skip: (id) => p.read.has(id) });
+    if (p.mail?.source && p.addresses.length > 0) mails = await relatedMails(p.mail.source, about, { addresses: p.addresses, since: new Date(p.submitted.getTime() - MAIL_LOOKBACK_MS), until: p.now, skip: (id) => p.read.has(id) });
   } catch (error) {
     throw new Refusal(`The mailbox could not be read for a confirmation mail: ${errorMessage(error)}`);
   }

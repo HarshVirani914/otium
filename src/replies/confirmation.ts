@@ -13,7 +13,7 @@ export interface About {
   applyUrl: string;
 }
 
-/** Worth reading: it names the company, comes from its domain or tenant, or reads as a confirmation. */
+/** Likelier the confirmation: it names the company, comes from its domain or tenant, or reads as one. These are read last, where the reading model's short list ends. */
 function related(mail: Mail, about: About): boolean {
   const text = nameCore(`${mail.subject} ${mail.text}`);
   const names = [nameCore(about.company), leadingWord(about.company)].filter((n): n is string => n !== null && n.length >= 3);
@@ -34,21 +34,25 @@ export interface Window {
   skip: (id: string) => boolean;
 }
 
-/** The related mail to the application addresses since the Submit click, oldest first; throws when the first mailbox cannot be read. */
+/**
+ * Every mail to the application addresses since `window.since`, from any sender, the likelier
+ * confirmations last; throws when the first mailbox cannot be read. Nothing is filtered out: a
+ * board sends its confirmation from its own mailer, and the model that reads them has no tools.
+ */
 export async function relatedMails(source: MailSource, about: About, window: Window): Promise<Mail[]> {
   const found = new Map<string, Mail>();
   for (const [i, to] of window.addresses.entries()) {
     try {
-      for (const mail of await source.find({ to, since: window.since, until: window.until, from: () => true, skip: window.skip })) if (related(mail, about)) found.set(mail.id, mail);
+      for (const mail of await source.find({ to, since: window.since, until: window.until, from: () => true, skip: window.skip })) found.set(mail.id, mail);
     } catch (error) {
       if (i === 0) throw error;
     }
   }
-  return [...found.values()].sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
+  return [...found.values()].sort((a, b) => Number(related(a, about)) - Number(related(b, about)) || a.receivedAt.localeCompare(b.receivedAt));
 }
 
 /** How much of each mail the reading model is given, and of how many. */
-const READ_MAILS = 10;
+const READ_MAILS = 15;
 const READ_TEXT = 1500;
 
 /** The mail the model says confirms this application, or null; only a bare number from it counts. */
