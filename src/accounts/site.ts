@@ -207,13 +207,13 @@ export async function getVerification(deps: SiteDeps, job: () => SiteJob, since:
   // The system's senders, and always the portal's own domain: a company's SuccessFactors or Workday
   // sends its passcode from its own domain (hr.company.com), not from the vendor's.
   const senders = [...new Set([...named, `@${registrableDomain(site)}`])];
-  const entry = await deps.vault.entry(site);
-  if (!entry) throw new AccountsError(`There is no account for ${site} yet; create it with fill_password first.`);
+  // A site with no account (a form that only asks the application to be confirmed by mail) mailed the address the application used.
+  const email = (await deps.vault.entry(site))?.email ?? deps.addresses().address;
   if (!deps.mail) throw new AccountsError(NO_MAILBOX);
-  const mails = await deps.mail.find({ to: entry.email, since: from, until: now, from: (address) => fromSender(senders, address) });
+  const mails = await deps.mail.find({ to: email, since: from, until: now, from: (address) => fromSender(senders, address) });
   return {
     site,
-    email: entry.email,
+    email,
     senders,
     since: from.toISOString(),
     until: now.toISOString(),

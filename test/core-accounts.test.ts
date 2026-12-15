@@ -94,6 +94,15 @@ test("verification mail is also read from the portal's own domain, where a compa
   assert.equal(accepts?.("no-reply@elsewhere.example"), false);
 });
 
+test("a mail that asks to confirm an application is found without an account, sent to the application address", async (t) => {
+  const kit = await portal(t);
+  const link = new URL("/confirm?t=9", kit.task.applyUrl).href;
+  kit.inbox.push({ receivedAt: NOW, text: `Please confirm your application within 24 hours: ${link}` });
+  const found = await kit.on("get_verification", { since: NOW });
+  assert.deepEqual(found["mails"], [{ receivedAt: NOW, links: [link], codes: [] }]);
+  assert.equal(kit.asked[0]?.to, "jordan+jobs@example.com");
+});
+
 test("accounts are refused on any other site, and for a task another agent holds", async (t) => {
   const kit = await portal(t);
   kit.page.url = "https://elsewhere.test/login";
