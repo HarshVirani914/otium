@@ -73,15 +73,26 @@ test("the agent registers with the dedicated address, and the password is typed 
   assert.deepEqual([confirmed["confirmed"], confirmed["next"]], [true, "Go on with the application."]);
 });
 
-test("a form holding another address than the account's is refused without touching the vault or echoing the page", async (t) => {
+test("the vault records the address the form really holds, when it is the account or reserve address", async (t) => {
   const kit = await portal(t);
-  kit.page.email = "jordan@example.com";
-  await assert.rejects(kit.on("fill_password"), (e: Error) => /type exactly jordan\+jobs@example\.com/.test(e.message) && !e.message.includes("jordan@example.com"));
+  setSetting(kit.data, "pipeline.accounts.reserve", "jordan+reserve@example.com");
+  kit.page.email = "Jordan+Reserve@example.com";
+  const filled = await kit.on("fill_password");
+  assert.equal(filled["email"], "jordan+reserve@example.com");
+  // An entry made earlier with the account address follows the form's address on the next call.
+  const site = new URL(kit.task.applyUrl).host;
+  assert.equal((await kit.vault.entry(site))?.email, "jordan+reserve@example.com");
+  kit.page.email = "jordan+jobs@example.com";
+  await kit.on("fill_password");
+  assert.equal((await kit.vault.entry(site))?.email, "jordan+jobs@example.com");
+});
+
+test("a form holding any other address is refused without touching the vault or echoing the page", async (t) => {
+  const kit = await portal(t);
+  kit.page.email = "someone@elsewhere.example";
+  await assert.rejects(kit.on("fill_password"), (e: Error) => /type exactly jordan\+jobs@example\.com/.test(e.message) && !e.message.includes("elsewhere"));
   assert.equal(kit.page.field, "");
   assert.equal(await kit.vault.entry(new URL(kit.task.applyUrl).host), undefined);
-  kit.page.email = "Jordan+Jobs@example.com";
-  const filled = await kit.on("fill_password");
-  assert.equal(filled["email"], "jordan+jobs@example.com");
 });
 
 test("verification mail gives only the links to the job's site and the codes", async (t) => {

@@ -82,16 +82,22 @@ async function typePassword(deps: SiteDeps, job: SiteJob, newPassword: boolean):
   }
   const { address } = deps.addresses();
   if (!address) throw new AccountsError(`No account address is set (accounts.address in the pipeline settings, set in the dashboard); ${job.handOver}.`);
-  // The vault must name the address the site was given: an account made with another address
-  // cannot be signed in to, and its mail goes to the wrong inbox. Checked before the vault is
-  // touched, so a mismatch changes nothing, and without echoing what the page held.
-  const expected = (await deps.vault.entry(site))?.email ?? address;
-  if (page.email && page.email.toLowerCase() !== expected.toLowerCase()) {
+  // The vault must name the address the account is really made with: an entry with another
+  // address cannot be signed in to, and its mail is looked for in the wrong inbox. The form's
+  // address wins when it is one of the user's two account addresses; any other is refused,
+  // without echoing what the page held, before the vault is touched.
+  const { reserve } = deps.addresses();
+  const mine = [address, reserve].filter((a): a is string => !!a);
+  const typed = page.email ? mine.find((a) => a.toLowerCase() === page.email?.toLowerCase()) : undefined;
+  if (page.email && !typed) {
     throw new AccountsError(
-      `The form's email field does not hold this site's account address: clear it, type exactly ${expected} and call fill_password again. Never use the user's own address for an account.`,
+      `The form's email field holds neither the account address nor the reserve address: clear it, type exactly ${address} and call fill_password again. Never use any other address for an account.`,
     );
   }
-  const { entry, created } = newPassword ? await deps.vault.newPassword(site, address) : await deps.vault.ensure(site, address);
+  const made = typed ?? address;
+  const current = await deps.vault.entry(site);
+  if (current && typed && current.email.toLowerCase() !== typed.toLowerCase()) await deps.vault.setEmail(site, typed);
+  const { entry, created } = newPassword ? await deps.vault.newPassword(site, made) : await deps.vault.ensure(site, made);
   const password = await deps.vault.password(site);
   if (page.length) {
     for (const key of ["ControlOrMeta+A", "Backspace"]) {

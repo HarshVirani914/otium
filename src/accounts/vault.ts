@@ -116,6 +116,16 @@ export class Vault {
     return { entry: bare(entry), created: true };
   }
 
+  /** Records the address the site's account was really made with, keeping its password; refused when there is no entry. */
+  async setEmail(site: string, email: string): Promise<VaultEntry> {
+    const contents = await this.#read();
+    const existing = contents.sites[site];
+    if (!existing) throw new AccountsError(`The vault has no entry for ${site}.`);
+    const entry = { ...existing, email };
+    await this.#write({ ...contents, sites: { ...contents.sites, [site]: entry } });
+    return bare(entry);
+  }
+
   /** Marks the site's account confirmed: the site took its password. Ends a reset. */
   async confirm(site: string): Promise<VaultEntry> {
     const contents = await this.#read();
