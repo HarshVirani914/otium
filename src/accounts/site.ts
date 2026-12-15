@@ -82,15 +82,16 @@ async function typePassword(deps: SiteDeps, job: SiteJob, newPassword: boolean):
   }
   const { address } = deps.addresses();
   if (!address) throw new AccountsError(`No account address is set (accounts.address in the pipeline settings, set in the dashboard); ${job.handOver}.`);
-  const { entry, created } = newPassword ? await deps.vault.newPassword(site, address) : await deps.vault.ensure(site, address);
   // The vault must name the address the site was given: an account made with another address
-  // cannot be signed in to, and its mail goes to the wrong inbox.
-  if (page.email && page.email.toLowerCase() !== entry.email.toLowerCase()) {
-    if (created) await deps.vault.forget(site);
+  // cannot be signed in to, and its mail goes to the wrong inbox. Checked before the vault is
+  // touched, so a mismatch changes nothing, and without echoing what the page held.
+  const expected = (await deps.vault.entry(site))?.email ?? address;
+  if (page.email && page.email.toLowerCase() !== expected.toLowerCase()) {
     throw new AccountsError(
-      `The form holds ${page.email}, but this site's account address is ${entry.email}: clear the email field, type exactly ${entry.email} and call fill_password again. Never use the user's own address for an account.`,
+      `The form's email field does not hold this site's account address: clear it, type exactly ${expected} and call fill_password again. Never use the user's own address for an account.`,
     );
   }
+  const { entry, created } = newPassword ? await deps.vault.newPassword(site, address) : await deps.vault.ensure(site, address);
   const password = await deps.vault.password(site);
   if (page.length) {
     for (const key of ["ControlOrMeta+A", "Backspace"]) {
@@ -258,7 +259,7 @@ const PROBE = `() => {
     length: a && typeof a.value === "string" ? a.value.length : null,
   };
   // The e-mail or user name the form holds, so the vault can be held to what was really typed.
-  const field = [...document.querySelectorAll("input")].find((i) => i.type !== "password" && i.type !== "hidden" && i.value && i.offsetParent !== null && (i.type === "email" || /e-?mail|user-?name|login/i.test(i.name + " " + i.id + " " + i.autocomplete)));
+  const field = [...document.querySelectorAll("input")].find((i) => i.type !== "password" && i.type !== "hidden" && i.value && i.offsetParent !== null && !/pass|pwd|secret|token|code/i.test(i.name + " " + i.id + " " + i.autocomplete) && (i.type === "email" || /e-?mail|user-?name/i.test(i.name + " " + i.id + " " + i.autocomplete)) && /^[^\\s@]+@[^\\s@]+$/.test(String(i.value).trim()));
   info.email = field ? String(field.value).trim() : null;
   return "AUTOPILOT_PROBE_" + btoa(unescape(encodeURIComponent(JSON.stringify(info))));
 }`;
