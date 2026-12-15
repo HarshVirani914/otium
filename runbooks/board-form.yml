@@ -7,8 +7,9 @@
 # It names no hosts: the job's apply URL is the form page, and the proof is taken only on
 # that host. Every application under it counts against the board's cap and pacing at
 # ready_to_submit.
-# Checked against: the mock site's XING form (/boards/xing/jobs/{slug}/apply). Not yet
-# checked against the live boards: the confirmation URLs below are guesses.
+# Checked against: the mock site's XING form (/boards/xing/jobs/{slug}/apply) and a real StepStone
+# application (its confirmation is /application/confirmation/success, "Bewerbung versendet!").
+# XING's and Indeed's real confirmation URLs are not known, so the page wording counts too.
 
 system: board-form
 hosts: []
@@ -16,9 +17,11 @@ hosts: []
 closed:
   statuses: [404, 410]
 
-# The board's confirmation page after Submit.
+# The board's confirmation page after Submit: a known URL, or its wording on a page with no form left
+# (a board's confirmation address is not always known and changes without notice).
 success:
-  url_pattern: "/apply/(confirmation|success|sent)\\b|/bewerbung/(bestaetigung|gesendet)\\b|[?&](applied|application_sent)=(1|true)\\b"
+  url_pattern: "/apply/(confirmation|success|sent)\\b|/application/confirmation/(success|sent)\\b|/bewerbung/(bestaetigung|gesendet)\\b|[?&](applied|application_sent)=(1|true)\\b"
+  page_text: true
 
 # The form, an optional second page (questions or review), the confirmation.
 step_cap: 4
