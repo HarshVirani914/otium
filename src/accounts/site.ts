@@ -82,7 +82,22 @@ async function typePassword(deps: SiteDeps, job: SiteJob, newPassword: boolean):
   }
   const { address } = deps.addresses();
   if (!address) throw new AccountsError(`No account address is set (accounts.address in the pipeline settings, set in the dashboard); ${job.handOver}.`);
-  const { entry, created } = newPassword ? await deps.vault.newPassword(site, address) : await deps.vault.ensure(site, address);
+  // The vault must name the address the account is really made with: an entry with another
+  // address cannot be signed in to, and its mail is looked for in the wrong inbox. The form's
+  // address wins when it is one of the user's two account addresses; any other is refused,
+  // without echoing what the page held, before the vault is touched.
+  const { reserve } = deps.addresses();
+  const mine = [address, reserve].filter((a): a is string => !!a);
+  const typed = page.email ? mine.find((a) => a.toLowerCase() === page.email?.toLowerCase()) : undefined;
+  if (page.email && !typed) {
+    throw new AccountsError(
+      `The form's email field holds neither the account address nor the reserve address: clear it, type exactly ${address} and call fill_password again. Never use any other address for an account.`,
+    );
+  }
+  const made = typed ?? address;
+  const current = await deps.vault.entry(site);
+  if (current && typed && current.email.toLowerCase() !== typed.toLowerCase()) await deps.vault.setEmail(site, typed);
+  const { entry, created } = newPassword ? await deps.vault.newPassword(site, made) : await deps.vault.ensure(site, made);
   const password = await deps.vault.password(site);
   if (page.length) {
     for (const key of ["ControlOrMeta+A", "Backspace"]) {
@@ -234,6 +249,8 @@ interface Page {
   tag: string | null;
   type: string | null;
   length: number | null;
+  /** The e-mail address or user name the form holds, or null when none is shown or it is empty. */
+  email: string | null;
 }
 
 /** The site of the page open in the agent's browser, refused unless it belongs to the job. */
@@ -255,6 +272,9 @@ const PROBE = `() => {
     type: a && typeof a.type === "string" ? a.type.toLowerCase() : null,
     length: a && typeof a.value === "string" ? a.value.length : null,
   };
+  // The e-mail or user name the form holds, so the vault can be held to what was really typed.
+  const field = [...document.querySelectorAll("input")].find((i) => i.type !== "password" && i.type !== "hidden" && i.value && i.offsetParent !== null && !/pass|pwd|secret|token|code/i.test(i.name + " " + i.id + " " + i.autocomplete) && (i.type === "email" || /e-?mail|user-?name/i.test(i.name + " " + i.id + " " + i.autocomplete)) && /^[^\\s@]+@[^\\s@]+$/.test(String(i.value).trim()));
+  info.email = field ? String(field.value).trim() : null;
   return "AUTOPILOT_PROBE_" + btoa(unescape(encodeURIComponent(JSON.stringify(info))));
 }`;
 
@@ -262,14 +282,14 @@ async function probe(browser: PageBrowser): Promise<Page> {
   const res = await browser.callTool("browser_evaluate", { function: PROBE });
   const encoded = /AUTOPILOT_PROBE_([A-Za-z0-9+/=]+)/.exec(res.text)?.[1];
   if (res.isError || !encoded) throw new AccountsError("Cannot read the page open in the browser.");
-  const info = JSON.parse(Buffer.from(encoded, "base64").toString("utf8")) as { url: string; tag: string | null; type: string | null; length: number | null };
+  const info = JSON.parse(Buffer.from(encoded, "base64").toString("utf8")) as { url: string; tag: string | null; type: string | null; length: number | null; email?: string | null };
   let host = "";
   try {
     host = new URL(info.url).host.toLowerCase();
   } catch {
     // about:blank and the like: no site.
   }
-  return { host, tag: info.tag?.toUpperCase() ?? null, type: info.type, length: info.length };
+  return { host, tag: info.tag?.toUpperCase() ?? null, type: info.type, length: info.length, email: info.email?.trim() || null };
 }
 
 async function describe(deps: SiteDeps, site: string): Promise<Account> {

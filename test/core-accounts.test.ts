@@ -19,7 +19,7 @@ import { NOW } from "./fixture-boards.ts";
 
 /** A browser with one page open and one focused field, which key presses type into. */
 function formBrowser() {
-  const page = { url: "about:blank", field: "" };
+  const page = { url: "about:blank", field: "", email: null as string | null };
   const browser: PageBrowser = {
     async callTool(name, args) {
       if (name === "browser_press_key") {
@@ -28,7 +28,7 @@ function formBrowser() {
         else if (key !== "ControlOrMeta+A") page.field += key;
         return { isError: false, text: "", images: [] };
       }
-      const info = { url: page.url, tag: "INPUT", type: "password", length: page.field.length };
+      const info = { url: page.url, tag: "INPUT", type: "password", length: page.field.length, email: page.email };
       return { isError: false, text: `AUTOPILOT_PROBE_${Buffer.from(JSON.stringify(info)).toString("base64")}`, images: [] };
     },
     scrub: async (text) => text,
@@ -71,6 +71,28 @@ test("the agent registers with the dedicated address, and the password is typed 
   assert.ok(!JSON.stringify(filled).includes(kit.page.field));
   const confirmed = await kit.on("account_outcome", { outcome: "signed-up" });
   assert.deepEqual([confirmed["confirmed"], confirmed["next"]], [true, "Go on with the application."]);
+});
+
+test("the vault records the address the form really holds, when it is the account or reserve address", async (t) => {
+  const kit = await portal(t);
+  setSetting(kit.data, "pipeline.accounts.reserve", "jordan+reserve@example.com");
+  kit.page.email = "Jordan+Reserve@example.com";
+  const filled = await kit.on("fill_password");
+  assert.equal(filled["email"], "jordan+reserve@example.com");
+  // An entry made earlier with the account address follows the form's address on the next call.
+  const site = new URL(kit.task.applyUrl).host;
+  assert.equal((await kit.vault.entry(site))?.email, "jordan+reserve@example.com");
+  kit.page.email = "jordan+jobs@example.com";
+  await kit.on("fill_password");
+  assert.equal((await kit.vault.entry(site))?.email, "jordan+jobs@example.com");
+});
+
+test("a form holding any other address is refused without touching the vault or echoing the page", async (t) => {
+  const kit = await portal(t);
+  kit.page.email = "someone@elsewhere.example";
+  await assert.rejects(kit.on("fill_password"), (e: Error) => /type exactly jordan\+jobs@example\.com/.test(e.message) && !e.message.includes("elsewhere"));
+  assert.equal(kit.page.field, "");
+  assert.equal(await kit.vault.entry(new URL(kit.task.applyUrl).host), undefined);
 });
 
 test("verification mail gives only the links to the job's site and the codes", async (t) => {
