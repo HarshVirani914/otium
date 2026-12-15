@@ -91,6 +91,14 @@ export function stockPhrasesIn(text: string): string[] {
   return STOCK.filter((p) => lower.includes(p));
 }
 
+// A letter carries no web address: the CV header holds the contact links, and a demo link is one
+// more claim to check and one more thing for a reader to click away to.
+const WEB_ADDRESS = /https?:\/\/\S+|\bwww\.\S+|\b[\w-]+(\.[\w-]+)*\.(com|dev|app|io|de|eu|org|net)\b(\/\S*)?/i;
+
+export function webAddressesIn(text: string): string[] {
+  return [...text.matchAll(new RegExp(WEB_ADDRESS, "gi"))].map((m) => m[0]);
+}
+
 const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const word = (term: string): RegExp => new RegExp(`(?<![\\p{L}\\p{N}])${escaped(term)}(?![\\p{L}\\p{N}])`, "iu");
 const says = (text: string, term: string): boolean => word(term).test(text);
@@ -274,7 +282,7 @@ export function checkLetter(letter: string, given: LetterFacts): LetterCheck[] {
     numbers: unknownNumbers(letter, [profile, ...told, posting, ...brief.map((p) => p.text)]).map((n) => `the number ${n.number} is in none of your facts, your logistics, the posting or the company brief: “${n.context}”`),
     qualifiers: droppedQualifiers(letter, facts),
     skills: unbackedSkills(letter, evidence, terms, synonyms, allAboutUser),
-    stock_phrases: stockPhrasesIn(letter).map((p) => `the stock phrase “${p}”`),
+    stock_phrases: [...stockPhrasesIn(letter).map((p) => `the stock phrase “${p}”`), ...webAddressesIn(letter).map((u) => `the web address “${u}”: a letter holds no links, so remove it`)],
     absences: claimedAbsences(letter, stories),
     claims: untracedClaims(letter, given),
   };

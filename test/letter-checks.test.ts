@@ -79,6 +79,13 @@ test("a stock phrase fails", () => {
   only("I am passionate about logistics.", "stock_phrases", /passionate/);
 });
 
+test("a web address fails, whether a demo link or a profile", () => {
+  const found = failures("The demo runs at agentic-support-system.vercel.app and the code is on github.com/HarshVirani914.");
+  assert.equal(found.filter((f) => /web address/.test(f)).length, 2);
+  only("See https://example.org/demo for it.", "stock_phrases", /web address/);
+  assert.deepEqual(failures("I built the tool with Node.js and FastAPI, and it saved two hours a week."), []);
+});
+
 test("a claim on the absence list fails, unless the letter denies it", () => {
   only("The tool I built is fully automated.", "absences", /fully automated/);
   only("My triage agent is used daily in production.", "absences", /used in production/);
