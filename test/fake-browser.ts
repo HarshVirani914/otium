@@ -77,6 +77,11 @@ export class FakeBrowser {
   #server: Server | undefined;
   #origin = "";
 
+  /** How many MCP sessions are open on it. */
+  get sessionCount(): number {
+    return this.#sessions.size;
+  }
+
   get origin(): string {
     return this.#origin;
   }
@@ -167,6 +172,9 @@ export class FakeBrowser {
       sessionIdGenerator: () => randomUUID(),
       onsessioninitialized: (sid) => void this.#sessions.set(sid, transport),
     });
+    transport.onclose = () => {
+      if (transport.sessionId) this.#sessions.delete(transport.sessionId);
+    };
     await this.#mcp().connect(transport);
     await transport.handleRequest(req, res);
   }

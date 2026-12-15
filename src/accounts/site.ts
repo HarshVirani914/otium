@@ -204,9 +204,9 @@ export async function getVerification(deps: SiteDeps, job: () => SiteJob, since:
     throw new AccountsError(`since may lie at most ${VERIFICATION_WINDOW_MINUTES} minutes back; give the time the account was created or the mail was requested.`);
   }
   const named = deps.mailFrom[runbook.system] ?? runbook.mailFrom;
-  // A runbook without mail_from (the generic one, for a company portal) reads mail from
-  // the portal's own domain only.
-  const senders = named.length > 0 ? named : [`@${registrableDomain(site)}`];
+  // The system's senders, and always the portal's own domain: a company's SuccessFactors or Workday
+  // sends its passcode from its own domain (hr.company.com), not from the vendor's.
+  const senders = [...new Set([...named, `@${registrableDomain(site)}`])];
   const entry = await deps.vault.entry(site);
   if (!entry) throw new AccountsError(`There is no account for ${site} yet; create it with fill_password first.`);
   if (!deps.mail) throw new AccountsError(NO_MAILBOX);

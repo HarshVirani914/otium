@@ -32,6 +32,19 @@ export const FILE_FIELD = /<input\b[^>]*\btype\s*=\s*["']?file\b/i;
 export const APPLY_PATH = /\/(apply|bewerb|bewerbung|application)\b/i;
 /** LinkedIn's link to the company's own application page, by its label. */
 export const COMPANY_LINK = /apply[^<>"]{0,60}(on\s+)?company('s)?\s+(web)?site|unternehmenswebsite|website\s+des\s+unternehmens/i;
+
+/**
+ * Whether a link or button of the page carries that label. The words also sit in the data and
+ * texts LinkedIn embeds in every page (script, code, template), where they are no link at all.
+ */
+export function hasCompanyLink(html: string): boolean {
+  const visible = html.replace(/<(script|style|code|template|noscript)\b[\s\S]*?<\/\1>/gi, "").replace(/<!--[\s\S]*?-->/g, "");
+  for (const [, , attributes = "", inner = ""] of visible.matchAll(/<(a|button)\b([^>]*)>([\s\S]*?)<\/\1>/gi)) {
+    if (COMPANY_LINK.test(`${attributes} ${inner.replace(/<[^>]*>/g, " ")}`)) return true;
+  }
+  return false;
+}
+
 /** LinkedIn's Easy Apply button, by its label. */
 export const EASY_APPLY_BUTTON = /easy\s*apply|einfach\s+bewerben/i;
 /** A LinkedIn posting's own page, /jobs/view/{id}/ (under a configured origin's prefix in tests). */
@@ -51,7 +64,7 @@ export function applicationPageKind(rules: PageRules, boardOrigins: SiteOrigins 
   const login = LOGIN_URL.test(url) || PASSWORD_FIELD.test(html);
   if (site === "linkedin") {
     if (login) return "login-wall";
-    if (COMPANY_LINK.test(html)) {
+    if (hasCompanyLink(html)) {
       throw new ApplyingError(
         "This LinkedIn posting links to the company's own application page, which is preferred: follow that link (Apply on company website) and record the page it leads to. Easy Apply is used only when it is the only way to apply.",
       );
@@ -61,9 +74,24 @@ export function applicationPageKind(rules: PageRules, boardOrigins: SiteOrigins 
   if (runbookForUrl(rules, url)) return "runbook";
   // A company portal's sign-in is applied to with the generic runbook, which makes the account.
   if (login) return site !== null ? "login-wall" : "form";
-  const form = /<form\b/i.test(html) && (FILE_FIELD.test(html) || APPLY_PATH.test(new URL(url).pathname));
-  if (!form) return null;
+  if (!isApplicationForm(html, new URL(url).pathname)) return null;
   return site !== null ? "board-form" : "form";
+}
+
+/** Fields a person fills, not buttons or hidden values. */
+const FIELD = /<(?:input(?![^>]*\btype\s*=\s*["']?(?:hidden|submit|button|search|image|reset)\b)|textarea|select)\b/gi;
+const APPLICANT_WORDS = /lebenslauf|resume|\bcv\b|vorname|first\s*name|e-?mail/i;
+const ACTION_WORDS = /bewerbung|bewerben|apply|application|submit|absenden|abschicken|weiter\b|next\b|continue/i;
+
+/**
+ * Whether the page shows an application form: a file upload anywhere (a single-page app has no
+ * form element), a form on an apply page, or the fields of one (three or more, asking for what
+ * an applicant gives, with a button to go on), as in a modal or a wizard.
+ */
+function isApplicationForm(html: string, path: string): boolean {
+  if (FILE_FIELD.test(html)) return true;
+  if (/<form\b/i.test(html) && APPLY_PATH.test(path)) return true;
+  return (html.match(FIELD)?.length ?? 0) >= 3 && APPLICANT_WORDS.test(html) && ACTION_WORDS.test(html);
 }
 
 /** What the agent does on a page that has no application form yet. */
