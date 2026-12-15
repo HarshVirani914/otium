@@ -83,6 +83,17 @@ test("verification mail gives only the links to the job's site and the codes", a
   assert.equal(kit.asked[0]?.to, "jordan+jobs@example.com");
 });
 
+test("verification mail is also read from the portal's own domain, where a company's portal sends its passcode from", async (t) => {
+  const kit = await portal(t);
+  await kit.on("fill_password");
+  kit.inbox.push({ receivedAt: NOW, text: "Your one-time password is 104938" });
+  await kit.on("get_verification", { since: NOW });
+  const accepts = kit.asked[0]?.from;
+  const host = new URL(kit.task.applyUrl).hostname.split(".").slice(-2).join(".");
+  assert.equal(accepts?.(`no-reply-jobs@hr.${host}`), true);
+  assert.equal(accepts?.("no-reply@elsewhere.example"), false);
+});
+
 test("accounts are refused on any other site, and for a task another agent holds", async (t) => {
   const kit = await portal(t);
   kit.page.url = "https://elsewhere.test/login";

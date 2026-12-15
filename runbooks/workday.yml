@@ -51,6 +51,7 @@ demographics:
 # Tenants send from their own address on myworkday.com. Not yet checked against live mail.
 mail_from:
   - "@myworkday.com"
+  - "@workday.com"
 
 captcha:
   - Account creation can show a CAPTCHA. Never solve it; report_task needs_you (captcha).

@@ -81,10 +81,27 @@ function Group({ title, problems }: { title: string; problems: Problem[] }) {
   )
 }
 
+/** A reason the agent wrote as "Problem: … Your step: …", shown as two labelled parts; any other message as it is. */
+function Message({ why }: { why: string }) {
+  const parts = /^Problem:\s*(.*?)\s*Your step:\s*(.*)$/s.exec(why)
+  if (!parts) return <p>{why}</p>
+  return (
+    <dl className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <dt className="font-medium">What stopped</dt>
+        <dd className="text-muted-foreground">{parts[1]}</dd>
+      </div>
+      <div className="flex flex-col gap-1 rounded-md border p-3">
+        <dt className="font-medium">What you do</dt>
+        <dd>{parts[2]}</dd>
+      </div>
+    </dl>
+  )
+}
+
 export function WaitingWhy({ why }: { why: string }) {
   const lead = /^approve(?: before submitting)?:\s*/.exec(why)
-  // Anything but a request for approval is a message in sentences, shown as it is.
-  if (!lead) return <p>{why}</p>
+  if (!lead) return <Message why={why} />
   let left = reasons(why.slice(lead[0].length))
   const groups = GROUPS.map(({ prefix, title }) => {
     const mine = left.filter((r) => r.startsWith(prefix))

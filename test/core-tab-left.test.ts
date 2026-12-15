@@ -231,13 +231,13 @@ describe("what the proxy holds and records", () => {
     assert.equal(proxy.currentTab(), null);
   });
 
-  test("a job parked from a stage other than applying holds no tab, even with a page in view", async (t) => {
+  test("a job parked while its route page is checked holds the page in view, so a form that was not recorded stays open for the user", async (t) => {
     const browser = fakeBrowser();
     browser.show("https://elsewhere.example.test/job");
     const kit = await tailoringCore(t, { env: { AUTOPILOT_CV_SCRIPT: FAKE_CV }, browser });
     const task = (await kit.give("next_task"))["task"];
     await kit.give("report_task", { task_id: task.id, outcome: "needs_you", reason: "unclear posting" });
     assert.equal((await kit.give("get_job", { job_id: task.jobId }))["progress"].state, "needs_you");
-    assert.deepEqual(kit.core.leftTabs(), []);
+    assert.deepEqual(kit.core.leftTabs().map((h) => h.url), ["https://elsewhere.example.test/job"]);
   });
 });
