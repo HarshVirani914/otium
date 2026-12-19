@@ -9,12 +9,10 @@ hosts: []
 closed:
   statuses: [404, 410]
 
-# The usual confirmation addresses, as a whole path segment or a query flag. A form that confirms on the same URL
-# counts by its wording (page_text) once the form is gone; otherwise, after the one Submit
-# click, report_task needs_you and say what the page shows. Submit is never
-# clicked again (job.submitClickedAt).
+# The usual confirmation addresses, as a whole path segment or a query flag. A form that confirms
+# on the same URL counts by its wording once the form is gone (medium proof); otherwise, after the
+# one Submit click, report_task needs_you and say what the page shows. Submit is never clicked again.
 success:
-  page_text: true
   url_pattern: "/(confirmation|thank-?you|thanks|success|submitted|application-sent|danke|bestaetigung|erfolgreich|gesendet|abgeschickt)(\\.html?)?(/|\\?|#|$)|[?&](applied|submitted|success|application_sent|danke|thanks|thankyou|confirmation|bestaetigung)=(1|true)(&|$)"
 
 # A company portal: sign-in, registration, email verification, then about five steps

@@ -22,8 +22,12 @@ export const answerShape = z.strictObject({
 export type Answered = z.infer<typeof answerShape>;
 
 export const proofShape = z.strictObject({
-  /** The runbook's rule that showed success, or mail. */
+  /** How sure the proof is (src/applying/proof.ts); absent on proof recorded before levels existed. */
+  level: z.enum(["strong", "medium"]).optional(),
+  /** What showed success: url, page-state, page-text, status-list or mail. */
   by: z.string(),
+  /** What it said: the confirmation phrase, the status line, or the mail's confirming line. */
+  evidence: z.string().optional(),
   /** The page after Submit; empty for a confirmation mail that came later. */
   url: z.string(),
   screenshot: z.string().nullable(),
@@ -31,6 +35,12 @@ export const proofShape = z.strictObject({
   mail: z.strictObject({ id: z.string(), from: z.string(), receivedAt: z.string() }).nullable(),
 });
 export type Proof = z.infer<typeof proofShape>;
+
+/** A proof's level; proof recorded before levels existed is read by how it was taken (wording was the only medium kind). */
+export function proofLevelOf(proof: Proof | null): "strong" | "medium" | null {
+  if (proof === null) return null;
+  return proof.level ?? (proof.by === "page-text" ? "medium" : "strong");
+}
 
 /** The browser tab an application was left in when it went to the user. */
 export const leftTabShape = z.strictObject({ url: z.string(), title: z.string() });

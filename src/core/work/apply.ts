@@ -21,11 +21,13 @@ import { FORM_LANGS, loadApplicationDetails, PERSONAL_FIELDS, personalField, ROL
 import { answersOf } from "../answers.ts";
 import { resolveValue, VALUE_SOURCES, type WrittenValue } from "../../answers/resolve.ts";
 import type { Mail } from "../../accounts/mail.ts";
-import { pickConfirmation, relatedMails } from "../../replies/confirmation.ts";
+import { candidateMails, pickConfirmation, type Confirmed } from "../../replies/confirmation.ts";
+import { pageProof } from "../../applying/proof.ts";
 import { answerShape, attemptOf, keepAttempt, proofShape, type Answered, type Attempt, type Proof } from "../attempts.ts";
 import { addressesOf, keepConfirmation, proofMails, trackSent, type Mailbox } from "../replies.ts";
 import { capturePage, belongs, decodePng, type PageBrowser } from "../../applying/page.ts";
-import { ApplyingError, applyOrigins, describeSuccess, GENERIC, isSuccess, loadRunbook, rewrite, type Runbook } from "../../applying/runbook.ts";
+import { ApplyingError, applyOrigins, describeSuccess, GENERIC, loadRunbook, rewrite, type Runbook } from "../../applying/runbook.ts";
+import { nameCore } from "../../replies/match.ts";
 import { type DataPaths } from "../../config/data-dir.ts";
 import { readStaging } from "../../documents/stage-files.ts";
 import { Settings } from "../../settings/store.ts";
@@ -33,7 +35,7 @@ import { errorMessage } from "../../util/error.ts";
 import type { Places } from "../command.ts";
 import { userPaths } from "../facts.ts";
 import { eventsOf } from "../events.ts";
-import { ledgerJob } from "../ledger.ts";
+import { appliedAt, ledgerJob, ledgerJobs } from "../ledger.ts";
 import { macSystem } from "../../cli/system.ts";
 import { callModel, ModelCallError, modelChoice } from "../model-call.ts";
 import { environmentOf } from "../preflight/preflight.ts";
@@ -271,7 +273,22 @@ interface Proving {
   /** Mails that already prove an application, which are never opened again. */
   read: Set<string>;
   role: string;
+  /** Titles of the other jobs at the same company applied to lately. */
+  rivals: string[];
   judge: (prompt: string) => Promise<string>;
+}
+
+/** How far back another application at the same company makes a confirmation mail name the job's title. */
+const RIVAL_DAYS = 30;
+
+/** Titles of the other jobs at this company applied to in the last RIVAL_DAYS before `at`. */
+function rivalsOf(db: DatabaseSync, jobId: string, at: string): string[] {
+  const me = ledgerJob(db, jobId);
+  const company = nameCore(me.company);
+  const since = Date.parse(at) - RIVAL_DAYS * 86_400_000;
+  return ledgerJobs(db)
+    .filter((j) => j.id !== jobId && nameCore(j.company) === company && !["Evaluated", "Skipped", "Drafting"].includes(j.status) && Date.parse(appliedAt(db, j)) >= since)
+    .map((j) => j.role);
 }
 
 function startProof(c: Change, task: Task, form: Form): Proving {
@@ -293,25 +310,23 @@ function startProof(c: Change, task: Task, form: Form): Proving {
     addresses: form.mail ? form.addresses() : [],
     read: proofMails(c.db),
     role: ledgerJob(c.db, task.jobId).role,
+    rivals: rivalsOf(c.db, task.jobId, submitClickedAt),
     judge: form.judge,
   };
 }
 
-/** How long before the recorded Submit click a confirmation may be dated: the click is recorded when the agent is cleared, and a board can send it earlier. */
-const MAIL_LOOKBACK_MS = 30 * 60_000;
-
-/** The mail since Submit that a model reads as this application's confirmation; refused when none is. Its text stays out of the refusal. */
-async function mailProof(p: Proving, page: string): Promise<Mail> {
+/** The mail since the Submit click that confirms this application (strong proof); refused when none does. Its text stays out of the refusal. */
+async function mailProof(p: Proving, page: string): Promise<Confirmed> {
   const none = `${page} is not ${p.runbook.system}'s confirmation (${describeSuccess(p.runbook)}), and no confirmation mail from the employer has arrived since Submit`;
   const give = "Mail can take a few minutes: wait about two and call record_submission again, for up to ten minutes. If the submission did not go through, or no mail comes, report the task needs_you with what the page shows.";
-  const about = { company: p.company, role: p.role, applyUrl: p.applyUrl };
+  const about = { company: p.company, role: p.role, applyUrl: p.applyUrl, senders: p.runbook.mailFrom, hosts: p.runbook.hosts, rivals: p.rivals };
   let mails: Mail[] = [];
   try {
-    if (p.mail?.source && p.addresses.length > 0) mails = await relatedMails(p.mail.source, about, { addresses: p.addresses, since: new Date(p.submitted.getTime() - MAIL_LOOKBACK_MS), until: p.now, skip: (id) => p.read.has(id) });
+    if (p.mail?.source && p.addresses.length > 0) mails = await candidateMails(p.mail.source, about, { addresses: p.addresses, since: p.submitted, until: p.now, skip: (id) => p.read.has(id) });
   } catch (error) {
     throw new Refusal(`The mailbox could not be read for a confirmation mail: ${errorMessage(error)}`);
   }
-  let picked: Mail | null;
+  let picked: Confirmed | null;
   try {
     picked = await pickConfirmation(mails, about, p.judge);
   } catch (error) {
@@ -326,10 +341,9 @@ async function mailProof(p: Proving, page: string): Promise<Mail> {
 async function takeProof(p: Proving): Promise<Proof> {
   try {
     const page = await capturePage(p.browser);
-    const host = URL.canParse(page.url) ? new URL(page.url).host.toLowerCase() : "";
-    if (!belongs(p, p.runbook, host)) throw new Refusal(`The page open in the browser (${host || page.url}) is not on job ${p.jobId}'s site; proof is taken only there.`);
-    const success = isSuccess(p.runbook, page.url, page.html);
-    const shown = success.success ? success.by : null;
+    const onSite = [page, ...page.frames].some((d) => belongs(p, p.runbook, URL.canParse(d.url) ? new URL(d.url).host.toLowerCase() : ""));
+    if (!onSite) throw new Refusal(`The page open in the browser (${URL.canParse(page.url) ? new URL(page.url).host : page.url}) is not on job ${p.jobId}'s site; proof is taken only there.`);
+    const shown = pageProof(p.runbook, page, { applyUrl: p.applyUrl, role: p.role });
     const mail = shown === null ? await mailProof(p, page.url) : null;
     const shot = await p.browser.callTool("browser_take_screenshot", { type: "png", fullPage: true }, { redact: false });
     if (shot.isError || !shot.images[0]) throw new Refusal("The browser gave no screenshot of the page.");
@@ -339,7 +353,10 @@ async function takeProof(p: Proving): Promise<Proof> {
     const html = join(p.folder, "confirmation.html");
     writeFileSync(screenshot, png);
     writeFileSync(html, page.html);
-    return { by: shown ?? "mail", url: page.url, screenshot, page: html, mail: mail && { id: mail.id, from: mail.from, receivedAt: mail.receivedAt } };
+    const record = mail && { id: mail.mail.id, from: mail.mail.from, receivedAt: mail.mail.receivedAt };
+    return shown
+      ? { level: shown.level, by: shown.by, evidence: shown.evidence, url: shown.url, screenshot, page: html, mail: null }
+      : { level: "strong", by: "mail", evidence: mail?.quote ?? "", url: page.url, screenshot, page: html, mail: record };
   } catch (error) {
     if (error instanceof ApplyingError) throw new Refusal(error.message);
     throw error;

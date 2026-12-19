@@ -30,10 +30,11 @@ const ALL = "all"
 const isDue = (a: Application) => (a.due?.length ?? 0) > 0
 const toneOf = (a: Application): Tone => (isDue(a) ? "waiting" : a.status === "Rejected" ? "failed" : ["Applied", "Replied", "Interviewing", "Offer"].includes(a.status) ? "sent" : "quiet")
 
-/** The dates kept on an application, and why it is due; the service decides what is due. */
+/** How sure its proof is, the dates kept on an application, and why it is due; the service decides what is due. */
 function dates(a: Application): string {
   const due = new Set(a.due)
   return [
+    a.proofLevel ? `Proof: ${a.proofLevel}` : "",
     a.deadline ? `Deadline ${a.deadline}${due.has("deadline") ? " (due)" : ""}` : "",
     a.followUp ? `Follow up ${a.followUp}${due.has("follow_up") ? " (due)" : ""}` : "",
     due.has("no_reply") ? "No reply, follow up" : "",
