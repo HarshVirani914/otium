@@ -37,7 +37,9 @@ import { HARNESSES, harnessConnects, listHarnesses, skillsStillUsed } from "./ha
 import { HEADLESS_HARNESSES, installPlugin, PLUGIN_HARNESSES, removePlugin, targetOf, type Installed } from "./plugins.ts";
 import { remindersFor } from "./reminders.ts";
 import { askForMail, mailShape, mailState, readReplyMail, replies, replyShape, replyToRead, settleReply } from "./replies.ts";
+import { appendHealth, blocking, healthShape, latestHealth, recordHealth, runHealth } from "./preflight/health.ts";
 import { environmentOf, preflightShape, refusalOf, runPreflight } from "./preflight/preflight.ts";
+import { systemEvents } from "./system-events.ts";
 import { readRunHistory, type Reading } from "./old-stores.ts";
 import { Refusal } from "./refusal.ts";
 import { DROP_CAUSES, dropJob, handBackJob, jobRecord, jobsWaiting, recordShape, retryJob, skipJob, waitingShape } from "./stages.ts";
@@ -128,14 +130,47 @@ export const COMMANDS: readonly Command[] = [
       "Start a new run, which carries over the jobs earlier runs left unfinished and then sources, scores and selects what fills the batch; get_status shows how far it is. With dry_run true nothing is ever submitted. Refused while a run is running or stopped, and when a required preflight check fails. Portals that are not logged in are left out of the run.",
     givenBy: "both",
     input: z.strictObject({ dry_run: z.boolean().default(false), reason }),
-    output: z.strictObject({ run: runShape, preflight: preflightShape }),
-    before: runPreflight,
-    handle: (change, input, preflight) => {
+    output: z.strictObject({ run: runShape, preflight: preflightShape, health: z.array(healthShape) }),
+    before: async (places, now, db) => {
+      const preflight = runPreflight(places, now);
+      // Recorded apart from the start, so that a refused start still leaves what was found.
+      const health = await runHealth(db, places, now);
+      recordHealth(db, health, "pipeline");
+      return { preflight, health };
+    },
+    handle: (change, input, { preflight, health }) => {
       // The run is started first, so that an open run is what a refusal names; a failed check rolls it back.
       const run = startRun(change, input.dry_run, preflight.leftOut);
-      if (!preflight.ok) throw new Refusal(refusalOf(preflight));
+      const stops = blocking(health);
+      if (!preflight.ok || stops.length > 0) throw new Refusal(refusalOf(preflight, stops));
       carryOver(change, run.id);
-      return { run, preflight };
+      return { run, preflight, health };
+    },
+  }),
+  reading({
+    name: "health",
+    title: "Health",
+    description:
+      "The latest result of every health check (browsers, mailbox, models, schedule, a stopped run with jobs left half done), with what to do about each that is not ok, and the newest loop errors and service starts and stops. Reads only; check_health runs the checks anew.",
+    givenBy: "both",
+    input: z.strictObject({}),
+    output: z.strictObject({ health: z.array(healthShape), events: z.array(eventShape) }),
+    handle: (db) => ({ health: latestHealth(db), events: systemEvents(db, 20) }),
+  }),
+  changing({
+    name: "check_health",
+    destructive: false,
+    idempotent: true,
+    openWorld: true,
+    title: "Check health",
+    description: "Run every health check now and record the results; health reads them back. A required check that fails would stop the next run from starting.",
+    givenBy: "both",
+    input: z.strictObject({ reason }),
+    output: z.strictObject({ health: z.array(healthShape) }),
+    before: (places, now, db) => runHealth(db, places, now),
+    handle: (change, _input, health) => {
+      appendHealth(change.db, health, change.who);
+      return { health };
     },
   }),
   reading({

@@ -16,18 +16,21 @@ import { sourceRun, type SourcingPlaces } from "./sourcing.ts";
 import { wakeAgent } from "./agent-wake.ts";
 import { sourcingState } from "./sourcing-store.ts";
 import { summariseWhenEnded } from "./summary.ts";
+import { loopErrors } from "./system-events.ts";
 import { readMailWhenDue, type Mailbox } from "./replies.ts";
 import { anyOverdue, expireTasks } from "./tasks.ts";
 
 /** Starts the loops; the function returned halts them and waits for the work in hand. Run it in one process only. */
 export function orchestrate(db: DatabaseSync, places: SourcingPlaces, now: () => Date, everyMs: number, model?: ModelWatch, mail?: Mailbox, notify?: Notify): () => Promise<void> {
   const halt = new AbortController();
-  const loop = async (work: () => Promise<void>): Promise<void> => {
+  const failed = loopErrors(db, now);
+  const loop = async (name: string, work: () => Promise<void>): Promise<void> => {
     while (!halt.signal.aborted) {
       try {
         await work();
       } catch (error) {
-        console.error(`orchestrator: ${errorMessage(error)}`);
+        console.error(`orchestrator: ${name}: ${errorMessage(error)}`);
+        failed(name, errorMessage(error));
       }
       await sleep(everyMs, undefined, { signal: halt.signal }).catch(() => undefined);
     }
@@ -41,7 +44,16 @@ export function orchestrate(db: DatabaseSync, places: SourcingPlaces, now: () =>
     if (state === null || state === "sourcing") await sourceRun(db, places, run.id, now, halt.signal);
   };
   // Sourcing runs for as long as its budget, and a job tailored meanwhile does not wait for it.
-  const ended = Promise.all([loop(source), loop(() => releaseJobs(db, places, now, halt.signal)), loop(summariseWhenEnded(db, places, now)), loop(sweepWhenDue(db, places, now)), ...(model ? [loop(watchModel(db, model, now))] : []), ...(mail ? [loop(() => readMailWhenDue(db, places, mail, now))] : []), ...(notify ? [loop(async () => tellNews(db, notify))] : []), ...(places.agent ? [loop(wakeAgent(db, places, now, places.agent))] : [])]);
+  const ended = Promise.all([
+    loop("sourcing", source),
+    loop("release", () => releaseJobs(db, places, now, halt.signal)),
+    loop("summary", summariseWhenEnded(db, places, now)),
+    loop("retention", sweepWhenDue(db, places, now)),
+    ...(model ? [loop("model watch", watchModel(db, model, now))] : []),
+    ...(mail ? [loop("mail", () => readMailWhenDue(db, places, mail, now))] : []),
+    ...(notify ? [loop("notices", async () => tellNews(db, notify))] : []),
+    ...(places.agent ? [loop("agent wake", wakeAgent(db, places, now, places.agent))] : []),
+  ]);
   return async () => {
     halt.abort();
     await ended;

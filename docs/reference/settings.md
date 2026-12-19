@@ -172,6 +172,8 @@ decides by it and by the checks of what was built:
 | `pipeline.max_rounds` | 4 | Search rounds. Discovery rounds a run may have: once applying drains a round, the next reads the boards again. |
 | `pipeline.tracker.follow_up_days` | 14 | Follow up after (days). An application with no reply and no follow-up date asks for one after this many days. |
 | `pipeline.timezone` | Europe/Berlin | Time zone. The time zone clock times (a daily start, quiet hours) are read in. |
+| `health.mail_quiet_hours` | 168 | Quiet mailbox warning (hours). The health check warns when no mail reached the portal account address, or the reserve, for this long. Mail is only listed, never opened. |
+| `health.stuck_hours` | 12 | Stopped run warning (hours). The health check warns when a run has been stopped this long with jobs left between open check and Submit. |
 
 ### Caps and pacing
 
@@ -270,6 +272,7 @@ Settings that the sections above do not cover. Defaults are in the code that rea
 
 - `AUTOPILOT_CLAUDE_COMMAND`, `AUTOPILOT_CODEX_COMMAND`, `AUTOPILOT_OPENCODE_COMMAND` (defaults `claude`, `codex`, `opencode`): the harness `install_plugin` runs and the Agents page looks for; Hermes is `AUTOPILOT_HERMES_COMMAND`.
 - `AUTOPILOT_LAUNCH_AGENTS` (default `~/Library/LaunchAgents`) and `AUTOPILOT_LAUNCHCTL` (default `launchctl`): where a schedule's launchd job is written and what loads it.
+- `AUTOPILOT_CHROME_APP` (default: Google Chrome in `/Applications` or `~/Applications`): where the health check looks for the Chrome the browser proxy opens. `PLAYWRIGHT_BROWSERS_PATH`, Playwright's own, is where it looks for the headless shell the CV build prints with.
 - `AUTOPILOT_MODEL_TIME_SCALE` (default `1`): runs the controller's clock faster, for tests.
 - `AUTOPILOT_LINKEDIN_BOARDS`, `AUTOPILOT_XING_BOARDS`, `AUTOPILOT_STEPSTONE_BOARDS`, `AUTOPILOT_INDEED_BOARDS`: replace a job board's origin in its search pages (the mock site's `/boards/{site}`).
 - `AUTOPILOT_MAIL` (`imap`, `mailflare`, `none`): chooses the mailbox when both are set (`src/accounts/mail.ts`).

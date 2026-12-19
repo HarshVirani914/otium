@@ -81,11 +81,14 @@ export class PipelineHarness {
       stdio: ["ignore", "ignore", "pipe"],
     });
     this.#child = child;
+    // Only this start's log names its address; the log kept across restarts names the earlier ones first.
+    let own = "";
     const url = await new Promise<string>((resolve, reject) => {
       child.stderr?.on("data", (chunk: Buffer) => {
         this.stderr += chunk.toString("utf8");
+        own += chunk.toString("utf8");
         process.stderr.write(chunk);
-        const m = /pipeline MCP listening on (\S+)/.exec(this.stderr);
+        const m = /pipeline MCP listening on (\S+)/.exec(own);
         if (m?.[1]) resolve(m[1]);
       });
       child.once("exit", (code) => reject(new Error(`pipeline server exited with ${String(code)}:\n${this.stderr}`)));
@@ -114,10 +117,12 @@ export class PipelineHarness {
 
   /** Kills the server process without warning, as in a crash. */
   async crash(): Promise<void> {
-    await this.#stopChild("SIGKILL");
+    // The client lets go first: one left open would try to reach the dead server again. The
+    // server is still killed without warning, which is the crash.
     await this.#client?.close().catch(() => undefined);
     this.#client = undefined;
     this.#transport = undefined;
+    await this.#stopChild("SIGKILL");
   }
 
   async #stopChild(signal: NodeJS.Signals): Promise<void> {
