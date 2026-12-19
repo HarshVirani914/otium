@@ -37,6 +37,8 @@ type Kind = "name" | "first name" | "last name" | "email" | "phone" | "street" |
 interface Real {
   kind: Kind;
   value: string;
+  /** Matched anywhere, also inside a longer word, as in a slug or a host name. */
+  inside?: boolean;
   /** What it is replaced with when a page is reduced; null where only a rename on the command line knows. */
   with: string | null;
 }
@@ -50,8 +52,9 @@ function realValues(): Real[] | null {
   const db = new DatabaseSync(path, { readOnly: true });
   try {
     const out: Real[] = [];
-    const add = (kind: Kind, value: unknown, replacement: string | null): void => {
-      if (typeof value === "string" && value.trim().length >= 3) out.push({ kind, value: value.trim(), with: replacement });
+    const add = (kind: Kind, value: unknown, replacement: string | null, inside = false): void => {
+      // Short values only as whole words: "AB" inside other words says nothing.
+      if (typeof value === "string" && value.trim().length >= 2) out.push({ kind, value: value.trim(), with: replacement, inside });
     };
     const row = db.prepare("SELECT data FROM core_profile ORDER BY version DESC LIMIT 1").get() as { data: string } | undefined;
     const p = row ? (JSON.parse(row.data) as Record<string, any>) : {};
@@ -75,7 +78,11 @@ function realValues(): Real[] | null {
     const settings = db.prepare("SELECT key, value FROM settings WHERE key IN ('pipeline.accounts.address', 'pipeline.accounts.reserve')").all() as { key: string; value: string }[];
     for (const s of settings) add("account address", JSON.parse(s.value), FICTIONAL.email);
     const companies = db.prepare("SELECT DISTINCT company FROM core_ledger").all() as { company: string }[];
-    for (const c of companies) if (c.company.trim().length >= 4) add("applied company", c.company, null);
+    for (const c of companies) {
+      add("applied company", c.company, null);
+      // A company also shows as a slug or host ("acme-group", "acme.myworkdayjobs.com"): its distinctive words, anywhere.
+      for (const word of c.company.split(/[^\p{L}\p{N}]+/u)) if (word.length >= 5 && !GENERIC_WORDS.has(word.toLowerCase())) add("applied company", word, null, true);
+    }
     // A role's full title names the posting applied to as surely as the company does.
     const roles = db.prepare("SELECT DISTINCT role FROM core_ledger").all() as { role: string }[];
     for (const r of roles) if (r.role.trim().length >= 20) add("applied role", r.role, null);
@@ -85,6 +92,9 @@ function realValues(): Real[] | null {
   }
 }
 
+/** Words in company names that say nothing about which company it is. */
+const GENERIC_WORDS = new Set(["gmbh", "germany", "deutschland", "group", "gruppe", "holding", "europe", "international", "solutions", "technologies", "technology", "services", "software", "systems", "consulting", "digital", "partners", "company", "careers", "engineering", "semiconductors", "munich", "berlin", "hamburg", "europe", "life", "werk", "deutsche", "engines", "partner", "logistik", "robots", "logistics", "energy", "cloud", "labs", "data"]);
+
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** The value as a whole word, any case; a phone also with any spacing between its digits. */
 function patternOf(r: Real): RegExp {
@@ -93,6 +103,8 @@ function patternOf(r: Real): RegExp {
     return new RegExp(digits.split("").join("[\\s\\-/().]*"), "g");
   }
   // A name part also where a page glues initials in front of it ("HVName"); only its end must be a word's end.
+  // Only its start must begin a word: "acme-group", "acme.myworkdayjobs.com", "acmegroup".
+  if (r.inside) return new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(r.value)}`, "giu");
   const start = r.kind === "first name" || r.kind === "last name" ? "" : "(?<![\\p{L}\\p{N}])";
   return new RegExp(`${start}${escapeRe(r.value)}(?![\\p{L}\\p{N}])`, "giu");
 }
@@ -100,6 +112,8 @@ function patternOf(r: Real): RegExp {
 /** Values no fixture may hold whoever's they are: mail addresses off the example domains, and long tokens such as session ids. */
 const FOREIGN_MAIL = /[A-Za-z0-9._%+-]+@(?!example\.(com|org|net)\b)[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const TOKEN = /(?<![A-Za-z0-9])[A-Za-z0-9_-]{40,}(?![A-Za-z0-9])/g;
+// Ids of postings and applications; the made-up ones in the fixtures start with zeros.
+const UUID = /(?<![0-9a-f])(?!00000000-)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![0-9a-f])/gi;
 
 /** Replaces what is known and what looks private; the renames from the command line go first. */
 function scrub(text: string, real: Real[], renames: [string, string][]): string {
@@ -107,7 +121,7 @@ function scrub(text: string, real: Real[], renames: [string, string][]): string 
   for (const [from, to] of renames) out = out.replace(new RegExp(escapeRe(from), "gi"), to);
   for (const r of real) if (r.with !== null) out = out.replace(patternOf(r), r.with);
   // Long numbers are posting, application and tracking ids, which name the posting applied to.
-  return out.replace(FOREIGN_MAIL, "someone@example.org").replace(TOKEN, "TOKEN").replace(/(?<![\p{L}\p{N}])\d{7,}(?![\p{L}\p{N}])/gu, "1000001");
+  return out.replace(FOREIGN_MAIL, "someone@example.org").replace(TOKEN, "TOKEN").replace(UUID, "UUIDPLACEHOLDER").replace(/(?<![\p{L}\p{N}])\d{7,}(?![\p{L}\p{N}])/gu, "1000001").replaceAll("UUIDPLACEHOLDER", "00000000-0000-4000-8000-000000000001");
 }
 
 /** What in `text` is still the user's, by kind only. */
@@ -116,8 +130,10 @@ function problems(text: string, real: Real[]): string[] {
   for (const r of real) if (patternOf(r).test(text)) found.add(`the user's ${r.kind}`);
   if (FOREIGN_MAIL.test(text)) found.add("a mail address off the example domains");
   if (TOKEN.test(text)) found.add("a token of 40 or more characters");
+  if (UUID.test(text)) found.add("a posting or application id");
   FOREIGN_MAIL.lastIndex = 0;
   TOKEN.lastIndex = 0;
+  UUID.lastIndex = 0;
   return [...found];
 }
 

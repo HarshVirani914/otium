@@ -49,6 +49,9 @@ test("a fixture holding any real profile value is refused, without printing the 
       ["account address", "<p>jobs@robin-q.test</p>"],
       ["applied company", "<p>Thank you for applying to Zephyr Turbinen GmbH</p>"],
       ["applied role", "<td>Working Student Turbine Data Analysis</td>"],
+      ["applied company in a host", '<a href="https://zephyr.myworkdayjobs.com/careers">Jobs</a>'],
+      ["applied company in a slug", '<a href="/de-DE/zephyrgroup/login">Login</a>'],
+      ["posting id", '<a href="/jobs/7c41b2e9-5d3a-4f86-9b20-c1e8a4d6f053/apply">Apply</a>'],
       ["session token", `<input type="hidden" value="${"a1B2".repeat(12)}">`],
     ];
     for (const [what, html] of leaks) {
@@ -56,7 +59,7 @@ test("a fixture holding any real profile value is refused, without printing the 
       assert.equal(r.status, 1, `${what} is refused`);
       assert.doesNotMatch(r.out, /Quellenberg|robin\.q@|23456789|Zephyr/, `${what}: the refusal names the kind, not the value`);
     }
-    const clean = check(data, { "page.html": "<p>Welcome, Alex Muster (alex@example.com). Thank you for applying to Acme GmbH.</p>" });
+    const clean = check(data, { "page.html": "<p>Welcome, Alex Muster (alex@example.com). Thank you for applying to Acme GmbH.</p><a href=\"/jobs/00000000-0000-4000-8000-000000000001/apply\">Again</a>" });
     assert.equal(clean.status, 0, clean.out);
   } finally {
     rmSync(data, { recursive: true, force: true });
