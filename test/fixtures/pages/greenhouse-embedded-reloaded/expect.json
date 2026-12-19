@@ -1,0 +1,8 @@
+{
+  "source": "real page, reduced (run 6): a company careers page with Greenhouse's form in a frame, after a reload emptied the form; the frame's HTML was not saved",
+  "url": "https://www.acme.example/job-listing?gh_jid=1000001",
+  "system": "greenhouse",
+  "frames": [],
+  "expect": "form_in_iframe",
+  "known_failure": { "finding": "R-1", "checks": ["page"], "why": "the form is inside a frame the page reader does not read, so the top page shows no form" }
+}

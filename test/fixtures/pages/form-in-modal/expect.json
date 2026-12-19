@@ -1,0 +1,7 @@
+{
+  "source": "rebuilt: a company careers page whose application form opens in a modal dialog, with no form element and the CV upload on a later step",
+  "url": "https://careers.acme-labs.example/jobs/data-intern",
+  "system": "generic",
+  "frames": [],
+  "expect": "form_in_modal"
+}

@@ -1,0 +1,9 @@
+{
+  "source": "rebuilt from the agent's report on the real page (task 159): the form is gone and the page says VIELEN DANK! with the sentence below, no data-application-state marker",
+  "url": "https://acme.jobs.personio.de/job/1000001?language=de&display=de",
+  "system": "personio",
+  "frames": [],
+  "expect": "success",
+  "proof": "medium",
+  "known_failure": { "finding": "R-1", "checks": ["proof"], "why": "the wording list has no phrase for \"Bewerbung ist bei uns angekommen\"" }
+}

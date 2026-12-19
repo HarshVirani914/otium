@@ -1,0 +1,8 @@
+{
+  "source": "rebuilt from the agent's report on the real page (tasks 196 and 199): heading Bewerbung versendet!, job marked Beworben, URL /application/confirmation/success",
+  "url": "https://www.stepstone.de/application/confirmation/success?applicationId=00000000-0000-4000-8000-000000000002",
+  "system": "board-form",
+  "frames": [],
+  "expect": "success",
+  "proof": "strong"
+}

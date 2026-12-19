@@ -1,0 +1,7 @@
+{
+  "source": "real page, reduced (run 7): Workday's sign-in after Submit, asking to verify the account; the proof was the confirmation mail",
+  "url": "https://acme.wd3.myworkdayjobs.com/de-DE/acme-group/login",
+  "system": "workday",
+  "frames": [],
+  "expect": "landing"
+}

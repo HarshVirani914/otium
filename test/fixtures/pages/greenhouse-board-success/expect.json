@@ -1,0 +1,8 @@
+{
+  "source": "real page, reduced (run 2)",
+  "url": "https://job-boards.eu.greenhouse.io/acme/jobs/1000001/confirmation",
+  "system": "greenhouse",
+  "frames": [],
+  "expect": "success",
+  "proof": "strong"
+}

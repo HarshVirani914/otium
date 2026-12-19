@@ -1,0 +1,9 @@
+{
+  "source": "rebuilt from the agent's report on the real page (task 119): Greenhouse's thank-you inside the embedded frame while the company page keeps its /job-listing URL",
+  "url": "https://www.acme.example/job-listing?gh_jid=1000001",
+  "system": "greenhouse",
+  "frames": [{ "url": "https://job-boards.eu.greenhouse.io/embed/job_app?for=acme&token=1000001", "file": "frame-1.html" }],
+  "expect": "success",
+  "proof": "medium",
+  "known_failure": { "finding": "R-1", "checks": ["proof"], "why": "proof reads the top page only, and the thank-you is in the frame" }
+}
