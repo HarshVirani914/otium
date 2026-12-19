@@ -10,7 +10,9 @@
 //   GET  /api/secrets, POST ...      which keys are stored; set, delete, rotate
 //   POST /api/model/*, /api/mail/*   try the model endpoint and the mailbox
 //   GET  /api/tailoring, POST .../test   the writer and judge, and one test prompt to either
-//   GET|POST /api/vault...           the portal accounts, a password only when asked for
+//   GET  /api/vault/accounts         the portal accounts and the jobs they were made for, no password
+//   POST /api/vault/login, .../fixed/login   one password, only when asked, only from loopback
+//   POST /api/vault/update, .../fixed        change a site's login, set the fixed password
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -25,7 +27,8 @@ import { ReviewError } from "./error.ts";
 import { changeSecret, secretsStatus } from "./secrets-api.ts";
 import { applySettings, previewSettings, settingsHistory, settingsOverview } from "./settings-api.ts";
 import { modelContext, saveSettings, settingsView } from "./settings.ts";
-import { VAULT_VIEW, vaultAccounts, vaultLogin, vaultUpdate, type VaultAccess } from "./vault-view.ts";
+import type { AccountUse } from "../core/job-accounts.ts";
+import { VAULT_VIEW, vaultAccounts, vaultFixedLogin, vaultLogin, vaultSetFixed, vaultUpdate, type VaultAccess } from "./vault-view.ts";
 
 export interface ReviewOptions {
   /** The core, whose commands are served under /api/commands. */
@@ -99,12 +102,37 @@ async function handle(opts: ReviewOptions, hosts: Set<string>, req: IncomingMess
   const command = /^\/api\/commands\/([^/]+)$/.exec(path);
   if (method === "POST" && command) return send(res, 200, await opts.core.give(decodeURIComponent(command[1] ?? ""), body, "dashboard"));
   if (method === "GET" && path === "/api/vault") return send(res, 200, VAULT_VIEW);
-  if (method === "GET" && path === "/api/vault/accounts") return send(res, 200, await vaultAccounts(opts.vault ?? null));
-  if (method === "POST" && path === "/api/vault/login") return send(res, 200, await vaultLogin(opts.vault ?? null, body["site"]));
-  if (method === "POST" && path === "/api/vault/update") return send(res, 200, await vaultUpdate(opts.vault ?? null, body));
+  if (method === "GET" && path === "/api/vault/accounts") {
+    const { uses } = (await opts.core.give("list_job_accounts", {}, "dashboard")) as { uses: AccountUse[] };
+    return send(res, 200, await vaultAccounts(opts.vault ?? null, uses));
+  }
+  if (VAULT_ACTIONS.has(path)) {
+    // A password leaves only on an explicit POST, never on a GET a link or a prefetch could make.
+    if (method !== "POST") return send(res, 405, { error: "Use POST." });
+    // The host-name check lets further names in (AUTOPILOT_REVIEW_HOSTS); a password is still only for this Mac.
+    if (!fromLoopback(req)) return send(res, 403, { error: "Passwords are shown only on this Mac." });
+    if (path === "/api/vault/login") return send(res, 200, await vaultLogin(opts.vault ?? null, body["site"]));
+    if (path === "/api/vault/fixed/login") return send(res, 200, await vaultFixedLogin(opts.vault ?? null));
+    if (path === "/api/vault/fixed") return send(res, 200, await vaultSetFixed(opts.vault ?? null, body, accountAddress(opts)));
+    return send(res, 200, await vaultUpdate(opts.vault ?? null, body));
+  }
   const control = await controlRoute(opts, method, path, url, body);
   if (control !== undefined) return send(res, 200, control);
   return send(res, 404, { error: "Not found." });
+}
+
+const VAULT_ACTIONS = new Set(["/api/vault/login", "/api/vault/update", "/api/vault/fixed", "/api/vault/fixed/login"]);
+
+/** Whether the request came over a loopback connection, whatever host name it used. */
+function fromLoopback(req: IncomingMessage): boolean {
+  const remote = req.socket.remoteAddress ?? "";
+  return remote === "::1" || /^(::ffff:)?127\./.test(remote);
+}
+
+/** The address portal accounts are made with, the fixed password's default email; null without settings. */
+function accountAddress(opts: ReviewOptions): string | null {
+  const address = opts.control?.settings.get("pipeline.accounts.address");
+  return typeof address === "string" && address !== "" ? address : null;
 }
 
 const CONTROL = /^\/api\/(settings(\/(context|secrets|all|preview|apply|history|model|mail))?|secrets(\/(set|delete|rotate))?|model\/(list|test)|tailoring(\/test)?|mail\/test)$/;

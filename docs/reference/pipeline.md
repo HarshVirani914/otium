@@ -775,11 +775,19 @@ confirmation to a model that has no tools (the judge, or the writer when the jud
 which picks the one that confirms the application. The applying agent never sees mail.
 
 Every `account_outcome` leaves an event on the job: `account_made` (signed-up), `account_signed_in`
-or `account_rejected`. It names the site and the login email (its change from and to) and says
-whether the site confirmed the account; it never holds a password. The job sheet and the Needs you
-card show it as "Account on site: email, made date, confirmed yes/no" with a Show password button,
-and the Portal accounts page lists the jobs that used each site. The user reads them with
-`list_job_accounts`.
+or `account_rejected`; `fill_password` leaves `account_made` too when it creates the vault entry, so an
+account is on record even when the agent never reports what the site said. It names the site and the
+login email (its change from and to) and says whether the site confirmed the account; it never holds a
+password. The job sheet and the Needs you card show it as "Account on site: email, made date, confirmed
+yes/no" with a Show password button, and the run summary lists the accounts made for the run's jobs
+under "Portal accounts made". The user reads them with `list_job_accounts`.
+
+The Portal accounts page (Settings, Accounts) lists each site with its login email, created date, the
+jobs whose `account_made` names it, and whether it still has the fixed password; it sets the fixed
+password and shows or copies one password when asked. A password leaves the dashboard server only on a
+POST (`/api/vault/login`, `/api/vault/fixed/login`) from a loopback connection, through the same
+same-origin JSON check as every other action; it is never logged or written to an event, and no agent
+tool returns one.
 
 | Tool | What it does |
 | --- | --- |
