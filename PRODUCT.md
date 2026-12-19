@@ -27,7 +27,7 @@ It applies, not just tracks. Every submission comes from facts the user approved
 
 ## Operating Context
 
-- Evening: start a dry or live run, or rely on a daily schedule. Morning: run summary, Needs you, queued jobs to approve, provisional library text to approve.
+- Evening: start a dry or live run, or rely on a daily schedule. Morning: run summary, Needs you, provisional library text to approve.
 - During a run: a job can need the user (CAPTCHA, login, unknown question, verification code); they solve it in the agent's browser and hand it back.
 - Notifications (macOS, terminal-notifier) open the job in the dashboard.
 - Data lives in the user data directory (`AUTOPILOT_DATA`): profile, library, answers.yml, search.yml, pipeline.yml, tracker. Run state is in `runs/state.db`.
@@ -38,7 +38,7 @@ It applies, not just tracks. Every submission comes from facts the user approved
 - Stack: React 19, Vite, Tailwind 4, shadcn (style base-nova) on Base UI, lucide icons. Components come from shadcn registries first (shadcn MCP configured in `.mcp.json`).
 - Never shows a vault password unless the user asks for one site; never prints secrets.
 - Discovery searches Germany today; other countries are a later phase.
-- Terms: run (dry or live), phase, Needs you, queued (held by the gate for approval), provisional text, library, answers, tracker status (Found, Drafted, Queued, Submitted, Interview, Rejected, Skipped).
+- Terms: run (dry or live), phase, Needs you, provisional text, library, answers, tracker status (Evaluated, Drafting, NeedsYou, Submitted, Applied, Rejected, Skipped).
 
 ## Evidence on Hand
 

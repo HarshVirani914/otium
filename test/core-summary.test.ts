@@ -78,7 +78,7 @@ test("the summary lists what waits for the user, with the reason", async (t) => 
   const path = join(places(kit).summaries, "core", "run-1.json");
   await work(kit, "a summary", () => existsSync(path));
   const summary = JSON.parse(readFileSync(path, "utf8"));
-  assert.deepEqual(summary.needsYou.map((j: any) => [j.jobId, j.why, j.approval]), [[task.jobId, "captcha on the form", false]]);
+  assert.deepEqual(summary.needsYou.map((j: any) => [j.jobId, j.why]), [[task.jobId, "captcha on the form"]]);
   assert.equal(summary.stopReason, null);
 });
 

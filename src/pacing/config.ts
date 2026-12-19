@@ -1,6 +1,6 @@
 // Reads pipeline.yml: silent mode (notifications), the per-site caps (counted over the last 24 hours, whenever a run starts) and
 // the pacing. A missing file or key takes the default value; an invalid file stops the tool with an
-// error naming the problem. A run_window key from an older file is ignored.
+// error naming the problem. A run_window or approval key from an older file is ignored.
 
 import { existsSync } from "node:fs";
 
@@ -59,23 +59,6 @@ export interface PipelineConfig {
   maxRounds: number;
   /** Days without a reply after which an application asks for a follow-up. */
   followUpDays: number;
-  /** What happens in each case at the gate: the application goes on, waits for the user's yes, or is never made by itself. */
-  approval: {
-    /** The first application through an application system not used before. */
-    newSystem: Switch;
-    /** A match below the apply band. */
-    askBand: Switch;
-    /** A cover letter using text proposed for the application. */
-    newText: Switch;
-    /** A company the user watches. */
-    watchList: Switch;
-    watchedCompanies: string[];
-    /** Applied for through an application system a runbook covers, or on a page none does. */
-    companySystem: Switch;
-    companyPage: Switch;
-    /** Every application is asked about. */
-    always: boolean;
-  };
 }
 
 /** The default values: Germany's time zone, LinkedIn 40 job-page views, 16 search pages and 5 Easy Apply applications, XING 5, StepStone and Indeed 10 each. */
@@ -93,16 +76,9 @@ export const DEFAULT_PIPELINE_CONFIG: PipelineConfig = {
   accounts: { address: "", reserve: null },
   maxRounds: 4,
   followUpDays: 14,
-  approval: { newSystem: "ask", askBand: "ask", newText: "apply", watchList: "ask", watchedCompanies: [], companySystem: "apply", companyPage: "apply", always: false },
 };
 
 export class PipelineConfigError extends Error {}
-
-/** A switch of the gate, from the most lenient to the strictest. */
-export const SWITCHES = ["apply", "ask", "never"] as const;
-export type Switch = (typeof SWITCHES)[number];
-
-const gateSwitch = z.enum(SWITCHES).optional();
 
 const cap = z.number().int().min(0).nullable();
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'must be "HH:MM"');
@@ -134,18 +110,6 @@ const schema = z.object({
   accounts: z.object({ address: z.union([z.literal(""), z.email()]).optional(), reserve: z.email().nullable().optional() }).optional(),
   max_rounds: z.number().int().min(1).optional(),
   tracker: z.object({ follow_up_days: z.number().int().min(1).max(365).optional() }).optional(),
-  approval: z
-    .object({
-      new_system: z.union([z.enum(SWITCHES), z.boolean().transform((asks): Switch => (asks ? "ask" : "apply"))]).optional(),
-      ask_band: gateSwitch,
-      new_text: gateSwitch,
-      watch_list: gateSwitch,
-      watched_companies: z.array(z.string()).optional(),
-      company_system: gateSwitch,
-      company_page: gateSwitch,
-      always: z.boolean().optional(),
-    })
-    .optional(),
 });
 
 /** Reads the pipeline settings, or the pipeline.yml at a path (a file that does not exist gives the defaults). */
@@ -214,16 +178,6 @@ export function parsePipeline(doc: unknown, where: string): PipelineConfig {
     accounts,
     maxRounds: raw.max_rounds ?? d.maxRounds,
     followUpDays: raw.tracker?.follow_up_days ?? d.followUpDays,
-    approval: {
-      newSystem: raw.approval?.new_system ?? d.approval.newSystem,
-      askBand: raw.approval?.ask_band ?? d.approval.askBand,
-      newText: raw.approval?.new_text ?? d.approval.newText,
-      watchList: raw.approval?.watch_list ?? d.approval.watchList,
-      watchedCompanies: raw.approval?.watched_companies ?? d.approval.watchedCompanies,
-      companySystem: raw.approval?.company_system ?? d.approval.companySystem,
-      companyPage: raw.approval?.company_page ?? d.approval.companyPage,
-      always: raw.approval?.always ?? d.approval.always,
-    },
   };
 }
 

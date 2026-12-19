@@ -67,8 +67,6 @@ export function acceptancePipeline(realYaml: string): Doc {
   doc["caps"] = { ...caps, linkedin: { ...record(caps["linkedin"]), applications: ACCEPTANCE_LINKEDIN_CAP } };
   doc["pacing"] = { min_gap_seconds: 5, max_gap_seconds: 15 };
   doc["accounts"] = { address: ACCEPTANCE_MAILBOX, reserve: null };
-  // Nobody is there to say yes at night, and the morning approves nothing the scenario does not name.
-  doc["approval"] = { new_system: "apply", ask_band: "apply", new_text: "apply", watch_list: "apply", company_system: "apply", company_page: "apply", always: false };
   return doc;
 }
 

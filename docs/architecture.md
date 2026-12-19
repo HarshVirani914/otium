@@ -40,13 +40,14 @@ tool outside its phase.
    application form before tailoring.
 3. **Tailoring**: per job, a fit check against your facts, a CV and a cover letter built from approved text,
    a truth check and an ATS check. Up to eight delegated agents work in parallel.
-4. **Overnight gate**: a job is released only when its fit is `apply`, nothing required is missing,
-   the checks passed and no critical proposed text was used. The rest are queued for you.
+4. **Gate**: a job goes on by itself when its checks passed and no critical proposed text was
+   used; a job that fails a check waits in Needs you with the reasons. Nobody approves single
+   applications.
 5. **Applying**: one job at a time in real Chrome, following the system's runbook; screening
    questions are answered from your approved answers, with the source recorded.
 6. **Reporting**: a summary, the tracker updated, proof saved. Replies are read later.
 
-The **morning**: you read what was sent and what needs you, answer, approve or hand a job back, and the
+The **morning**: you read what was sent and what needs you, answer or hand a job back, and the
 same agent resumes it in a short apply-only run.
 
 ## The core

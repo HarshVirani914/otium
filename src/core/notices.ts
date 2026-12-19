@@ -20,8 +20,7 @@ export interface NoticeJob {
 
 export type CoreNotice =
   | ({ kind: "needs_you" } & NoticeJob)
-  | { kind: "approval"; jobs: NoticeJob[] }
-  | { kind: "run_stopped"; dryRun: boolean; reason: string | null; counts: { applied: number; needsYou: number; waiting: number } }
+  | { kind: "run_stopped"; dryRun: boolean; reason: string | null; counts: { applied: number; needsYou: number } }
   | { kind: "run_paused"; reason: string }
   | { kind: "agent_wont_start"; harness: string; reason: string };
 
@@ -36,23 +35,23 @@ interface Row {
   change: string;
 }
 
-type Waiting = { state: string; why: string; approval: string | null };
+type Waiting = { state: string; why: string };
 
 /** The job as it waits for the user now, or null when it no longer does. */
-function waitingJob(db: DatabaseSync, id: string): (NoticeJob & { asked: boolean }) | null {
-  const row = db.prepare("SELECT state, why, approval FROM core_jobs WHERE number = ?").get(Number(id.slice(4))) as Waiting | undefined;
+function waitingJob(db: DatabaseSync, id: string): NoticeJob | null {
+  const row = db.prepare("SELECT state, why FROM core_jobs WHERE number = ?").get(Number(id.slice(4))) as Waiting | undefined;
   if (row?.state !== "needs_you") return null;
   const { company, role, url } = ledgerJob(db, id);
-  return { jobId: id, company, title: role, url: url || null, reason: row.why, asked: row.approval === "asked" };
+  return { jobId: id, company, title: role, url: url || null, reason: row.why };
 }
 
 function runStopped(db: DatabaseSync, reason: string): CoreNotice | null {
   const run = latestRun(db);
   if (!run) return null;
-  const waitingOn = boardOf(db).stages.find((s) => s.stage === "needs_you")?.jobs ?? [];
-  const asked = waitingOn.filter((j) => waitingJob(db, j.id)?.asked).length;
-  const applied = boardOf(db).stages.find((s) => s.stage === "applied")?.count ?? 0;
-  return { kind: "run_stopped", dryRun: run.dryRun, reason: reason === "no reason given" ? null : reason, counts: { applied, needsYou: waitingOn.length - asked, waiting: asked } };
+  const stages = boardOf(db).stages;
+  const needsYou = stages.find((s) => s.stage === "needs_you")?.count ?? 0;
+  const applied = stages.find((s) => s.stage === "applied")?.count ?? 0;
+  return { kind: "run_stopped", dryRun: run.dryRun, reason: reason === "no reason given" ? null : reason, counts: { applied, needsYou } };
 }
 
 /** The notices of the events not told yet; marks them told, so that none is told twice. */
@@ -61,17 +60,13 @@ function untold(db: DatabaseSync): CoreNotice[] {
   const last = rows.at(-1);
   if (!last) return [];
   const notices: CoreNotice[] = [];
-  const approvals: NoticeJob[] = [];
   const seen = new Set<string>();
   for (const row of rows) {
     const to = (JSON.parse(row.change) as { to: string }).to;
     if (row.subject_kind === "job" && to === "needs_you" && !seen.has(row.subject_id)) {
       seen.add(row.subject_id);
       const job = waitingJob(db, row.subject_id);
-      if (!job) continue;
-      const { asked, ...said } = job;
-      if (asked) approvals.push(said);
-      else notices.push({ kind: "needs_you", ...said });
+      if (job) notices.push({ kind: "needs_you", ...job });
     }
     if (row.kind === "run_paused") notices.push({ kind: "run_paused", reason: row.reason });
     if (row.kind === "agent_wont_start") notices.push({ kind: "agent_wont_start", harness: row.subject_id, reason: row.reason });
@@ -81,7 +76,6 @@ function untold(db: DatabaseSync): CoreNotice[] {
     }
   }
   db.prepare("UPDATE core_told SET event = ?").run(last.id);
-  if (approvals.length > 0) notices.push({ kind: "approval", jobs: approvals });
   return notices;
 }
 

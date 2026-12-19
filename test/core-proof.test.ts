@@ -28,7 +28,6 @@ async function applying(t: TestContext) {
   const kit = await tailoringCore(t, { batch: 1, env: { AUTOPILOT_CV_SCRIPT: FAKE_CV }, browser, mail: { source, senders: { greenhouse: ["@greenhouse.io"] }, judge } });
   await kit.give("import_answers", { path: ANSWERS }, "dashboard");
   await readyToStage(kit.data);
-  setSetting(kit.data, "pipeline.approval.new_system", false);
   setSetting(kit.data, "pipeline.accounts.address", "jordan+jobs@example.com");
   const jobId = await tailorNext(kit.give);
   await kit.settle(jobId, "staged");

@@ -1,8 +1,8 @@
-// What the user can do with one job where they look at it: approve, hand back or retry the one
-// that waits, skip it, or drop it with its cause. The commands decide what is allowed.
+// What the user can do with one job where they look at it: hand back or retry the one that
+// waits, skip it, or drop it with its cause. The commands decide what is allowed.
 
 import { useState } from "react"
-import { CheckIcon, RotateCwIcon, Trash2Icon, Undo2Icon, XIcon } from "lucide-react"
+import { RotateCwIcon, Trash2Icon, Undo2Icon, XIcon } from "lucide-react"
 
 import { NoticeAlert, errorText, type Notice } from "@/components/frame"
 import { Button } from "@/components/ui/button"
@@ -11,6 +11,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { WaitingForAgent } from "@/core/agent"
 import { DROP_CAUSES, core, type JobCommand, type JobRecord } from "@/core/api"
+import { gateParked } from "@/core/waiting-why"
 import { stageWords } from "@/core/words"
 
 const OVER = ["applied", "closed", "skipped"]
@@ -36,7 +37,7 @@ export function JobActions({ record, onDone }: { record: JobRecord; onDone: () =
       await onDone()
     }
   }
-  const button = (command: JobCommand, label: string, said: string, Icon: typeof CheckIcon, variant: "default" | "outline" = "default") => (
+  const button = (command: JobCommand, label: string, said: string, Icon: typeof XIcon, variant: "default" | "outline" = "default") => (
     <Button size="sm" variant={variant} disabled={busy !== null} onClick={() => void act(command, () => core.decide(command, job.id, note), said)}>
       {busy === command ? <Spinner data-icon="inline-start" /> : <Icon data-icon="inline-start" />}
       {label}
@@ -48,8 +49,7 @@ export function JobActions({ record, onDone }: { record: JobRecord; onDone: () =
       <h3 className="font-medium">Decide</h3>
       <Textarea aria-label="Note for the record" placeholder="Note for the record (needed to drop)" value={note} onChange={(e) => setNote(e.target.value)} />
       <div className="flex flex-wrap items-center gap-2">
-        {progress.state === "needs_you" && progress.approval === "asked" ? button("approve_job", "Approve", "Approved", CheckIcon) : null}
-        {progress.state === "needs_you" && progress.approval !== "asked" ? button("hand_back_job", "Hand back", "Handed back", Undo2Icon) : null}
+        {progress.state === "needs_you" && !gateParked({ stoppedAt: progress.stoppedAt ?? "", why: progress.why ?? "" }) ? button("hand_back_job", "Hand back", "Handed back", Undo2Icon) : null}
         {progress.state === "retrying" ? button("retry_job", "Retry now", "Retrying", RotateCwIcon) : null}
         {button("skip_job", "Skip", "Skipped", XIcon, "outline")}
       </div>

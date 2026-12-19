@@ -281,6 +281,37 @@ const MIGRATIONS: string[] = [
   `,
   // The profile as one document per saved version, so an application can name what it was written from.
   `CREATE TABLE core_profile (version INTEGER PRIMARY KEY, data TEXT NOT NULL, who TEXT NOT NULL, at TEXT NOT NULL);`,
+  // No job waits for a yes any more. One the gate held keeps its reasons as a failed check, so it
+  // is never handed back unchanged; one held before its submit only for a yes may be handed back.
+  // A ledger entry Queued takes the status its stage says, Drafting when it has no stage.
+  `
+  UPDATE core_jobs SET why = 'the gate''s checks failed: ' || substr(why, length('approve: ') + 1)
+   WHERE approval = 'asked' AND state = 'needs_you' AND why LIKE 'approve: %';
+  UPDATE core_jobs SET why = 'Otium no longer asks before sending (it asked: ' || substr(why, length('approve before submitting: ') + 1) || '). Hand it back to send it, or skip it.'
+   WHERE approval = 'asked' AND state = 'needs_you' AND why LIKE 'approve before submitting: %';
+  ALTER TABLE core_jobs DROP COLUMN approval;
+  DROP TABLE core_edits;
+
+  CREATE TEMP TABLE queued_now AS
+  SELECT l.number,
+         CASE
+           WHEN j.state IS NULL THEN 'Drafting'
+           WHEN j.state = 'needs_you' THEN 'NeedsYou'
+           WHEN j.state IN ('closed', 'skipped') THEN 'Skipped'
+           WHEN (CASE WHEN j.state = 'retrying' THEN j.stopped_at ELSE j.state END) = 'applied' THEN 'Submitted'
+           WHEN (CASE WHEN j.state = 'retrying' THEN j.stopped_at ELSE j.state END) IN ('sourced', 'scored', 'selected', 'checked_open') THEN 'Evaluated'
+           ELSE 'Drafting'
+         END AS status
+    FROM core_ledger l LEFT JOIN core_jobs j ON j.number = l.number
+   WHERE l.status = 'Queued';
+  INSERT INTO core_events (subject_kind, subject_id, kind, who, reason, change, at)
+  SELECT 'job', 'job-' || number, 'job_status_changed', 'pipeline', 'Queued is no longer a status: the entry takes the one its stage says',
+         json_object('from', 'Queued', 'to', status), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+    FROM queued_now ORDER BY number;
+  UPDATE core_ledger SET status = (SELECT q.status FROM queued_now q WHERE q.number = core_ledger.number), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+   WHERE number IN (SELECT number FROM queued_now);
+  DROP TABLE queued_now;
+  `,
 ];
 
 /** One write transaction; the lock is taken first so a check and its change cannot be split by another process. */

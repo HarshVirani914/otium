@@ -32,7 +32,6 @@ async function board(t: TestContext, companies = ["Fresh GmbH"], batch = 1, also
     portal: { site: "linkedin", postings: companies.map((company, i) => linkedin(String(100 + i), company)), alsoRead },
   });
   await readyToStage(kit.data);
-  setSetting(kit.data, "pipeline.approval.new_system", false);
   setSetting(kit.data, "pipeline.pacing.min_gap_seconds", 0);
   setSetting(kit.data, "pipeline.pacing.max_gap_seconds", 0);
   return { ...kit, browser };
@@ -180,7 +179,6 @@ test("a board's own form is applied to with the board-form runbook", async (t) =
   const url = "https://www.xing.com/jobs/ai-engineer-1";
   const kit = await tailoringCore(t, { batch: 1, browser, env: { AUTOPILOT_CV_SCRIPT: FAKE_CV }, portal: { site: "xing", postings: [{ ...linkedin("1", "Fresh GmbH"), url }] } });
   await readyToStage(kit.data);
-  setSetting(kit.data, "pipeline.approval.new_system", false);
   const route = await next(kit);
   browser.show(`${url}/apply`, '<form><input type="file"></form>');
   assert.equal((await on(kit, route)("record_route", { outcome: "found" }))["system"], "board-form");

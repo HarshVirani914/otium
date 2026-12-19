@@ -36,7 +36,6 @@ export interface Session {
 const DASHBOARD = "http://127.0.0.1:6090";
 
 const HELP = `Keys, with a number from the screen or a job id
-  a 1 [why]          approve
   s 1 [why]          skip
   h 1 [note]         hand back, once you did your part
   o 1                open the posting
@@ -60,7 +59,6 @@ Commands (Tab completes)
 const HANDED_ON: Record<string, string> = { run: "run", start: "start", down: "stop", doctor: "doctor", login: "login", init: "init" };
 
 const ON_JOB = {
-  approve: { key: "a", command: "approve_job", done: "approved" },
   skip: { key: "s", command: "skip_job", done: "skipped" },
   back: { key: "h", command: "hand_back_job", done: "handed back" },
   open: { key: "o", command: null, done: "opened" },
@@ -80,7 +78,6 @@ interface Job {
 interface Waiting {
   job: Job;
   why: string;
-  approval: string | null;
 }
 interface Seen {
   run: { id: string; status: string; dryRun: boolean; paused: string | null } | null;
@@ -132,8 +129,8 @@ export function createSession(deps: SessionDeps): Session {
     if (waiting.length === 0) return [dim("Nothing needs you.")];
     return [
       bold(`Needs you (${waiting.length})`),
-      ...waiting.map((w, i) => `  ${accent(String(i + 1))}  ${w.job.company}, ${w.job.role} ${dim(w.job.id)}\n     ${w.why}${w.approval === "asked" ? accent("  asks for your approval") : ""}`),
-      dim("  a approve · s skip · h hand back · o open, then the number"),
+      ...waiting.map((w, i) => `  ${accent(String(i + 1))}  ${w.job.company}, ${w.job.role} ${dim(w.job.id)}\n     ${w.why}`),
+      dim("  s skip · h hand back · o open, then the number"),
     ];
   }
 

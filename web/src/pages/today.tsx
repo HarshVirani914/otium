@@ -25,7 +25,7 @@ const STANDS: [stage: string, words: string, tone: Tone][] = [
   ["gated", "Ready to apply", "quiet"],
   ["tailored", "Checking the documents", "quiet"],
   ["checked_open", "Writing the documents", "quiet"],
-  ["selected", "Queued", "quiet"],
+  ["selected", "Up next", "quiet"],
   ["retrying", "Will try again", "quiet"],
   ["applied", "Applied", "sent"],
   ["skipped", "Skipped", "quiet"],

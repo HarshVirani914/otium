@@ -57,7 +57,7 @@ test("skip works by job id too, and a refusal or a number not listed is said, no
   const { session, flag, job } = await open(t);
   const id = await flag();
   await session.screen();
-  assert.match((await session.line("a 1")).text, /approv/i, "a job that asks for no approval refuses it");
+  assert.match((await session.line(`/retry_job --job_id ${id}`)).text, /not retrying/i, "a job that needs the user is not retried");
   assert.match((await session.line("s 7")).text, /no job 7/i);
   await session.line(`/skip ${id} not for me`);
   assert.equal((await job(id)).state, "skipped");
@@ -77,7 +77,8 @@ test("slash commands start and stop through the launcher, reach every core comma
 
 test("Tab completes slash commands", async (t) => {
   const { session } = await open(t);
-  assert.deepEqual(session.complete("/ap")[0], ["/approve", "/approve_job", "/approve_provisional"]);
+  const approving = session.complete("/ap")[0];
+  assert.ok(approving.includes("/approve_provisional") && !approving.some((c) => c === "/approve" || c === "/approve_job"), String(approving));
   assert.deepEqual(session.complete("hello")[0], []);
 });
 

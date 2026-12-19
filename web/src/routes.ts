@@ -21,7 +21,7 @@ export const PROFILE_TABS = [
 export const SETTINGS_SECTIONS = [
   { id: "search", label: "Search", about: "Which jobs to look for, and what rules one out" },
   { id: "sources", label: "Job sources", about: "Where jobs are read from" },
-  { id: "applying", label: "Applying", about: "How many, what waits for your yes, and who does the work" },
+  { id: "applying", label: "Applying", about: "How many, how CVs and letters are written, and who does the work" },
   { id: "accounts", label: "Accounts", about: "Your mailbox, portal logins and keys" },
   { id: "advanced", label: "Advanced", about: "Rarely needed: the model, scoring, limits and the change history" },
 ].map((s) => ({ ...s, href: `#settings/${s.id}` }))

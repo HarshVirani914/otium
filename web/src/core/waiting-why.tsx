@@ -1,6 +1,6 @@
-// Why a job waits for approval, made readable: the reasons the gate gave as one line, split up,
-// grouped by document, with the problems of one sentence kept together. Shows only; the text
-// and what holds a job are the service's.
+// Why a job waits for the user, made readable: the reasons the gate gave as one line, split up,
+// grouped by document, with the problems of one sentence kept together; any other reason as
+// the agent wrote it. Shows only; the text and what parks a job are the service's.
 
 import { useState } from "react"
 
@@ -99,10 +99,15 @@ function Message({ why }: { why: string }) {
   )
 }
 
+/** How the service begins the why of a job the gate parked; such a job is never handed back unchanged. */
+const GATE_PARKED = "the gate's checks failed: "
+
+/** Whether the gate parked the job because its checks failed. */
+export const gateParked = ({ stoppedAt, why }: { stoppedAt: string; why: string }): boolean => stoppedAt === "gated" && why.startsWith(GATE_PARKED)
+
 export function WaitingWhy({ why }: { why: string }) {
-  const lead = /^approve(?: before submitting)?:\s*/.exec(why)
-  if (!lead) return <Message why={why} />
-  let left = reasons(why.slice(lead[0].length))
+  if (!why.startsWith(GATE_PARKED)) return <Message why={why} />
+  let left = reasons(why.slice(GATE_PARKED.length))
   const groups = GROUPS.map(({ prefix, title }) => {
     const mine = left.filter((r) => r.startsWith(prefix))
     left = left.filter((r) => !r.startsWith(prefix))

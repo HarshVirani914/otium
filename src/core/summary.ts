@@ -28,7 +28,7 @@ export interface RunSummary {
   minutes: number;
   stopReason: string | null;
   applied: (SummaryJob & { at: string; proof: { by: string; url: string; screenshot: string; page: string } | null })[];
-  needsYou: (SummaryJob & { why: string; approval: boolean })[];
+  needsYou: (SummaryJob & { why: string })[];
   retrying: (SummaryJob & { why: string })[];
   dropped: (SummaryJob & { why: string })[];
   /** Jobs of the batch the run did not finish; they carry over. */
@@ -39,12 +39,12 @@ function build(db: DatabaseSync, run: Run, now: Date): RunSummary {
   const stop = eventsOf(db, { kind: "run", id: run.id }).findLast((e) => e.kind === "run_stopped");
   const rows = db
     .prepare(
-      `SELECT j.number, j.state, j.why, j.approval, s.produced, s.at AS applied_at FROM core_jobs j
+      `SELECT j.number, j.state, j.why, s.produced, s.at AS applied_at FROM core_jobs j
        JOIN core_postings p ON p.job = j.number AND p.run = ? AND p.outcome = 'selected'
        LEFT JOIN core_job_passes s ON s.number = j.number AND s.stage = 'applied'
        ORDER BY j.number`,
     )
-    .all(Number(run.id.slice(4))) as { number: number; state: string; why: string | null; approval: string | null; produced: string | null; applied_at: string | null }[];
+    .all(Number(run.id.slice(4))) as { number: number; state: string; why: string | null; produced: string | null; applied_at: string | null }[];
   const end = stop?.at ?? run.updatedAt;
   const summary: RunSummary = {
     run,
@@ -64,7 +64,7 @@ function build(db: DatabaseSync, run: Run, now: Date): RunSummary {
     if (row.state === "applied") {
       const produced = JSON.parse(row.produced ?? "{}") as { proof?: RunSummary["applied"][number]["proof"] };
       summary.applied.push({ ...job, at: row.applied_at ?? end, proof: produced.proof ?? null });
-    } else if (row.state === "needs_you") summary.needsYou.push({ ...job, why, approval: row.approval === "asked" });
+    } else if (row.state === "needs_you") summary.needsYou.push({ ...job, why });
     else if (row.state === "retrying") summary.retrying.push({ ...job, why });
     else if (row.state === "skipped" || row.state === "closed") summary.dropped.push({ ...job, why });
     else summary.unfinished += 1;

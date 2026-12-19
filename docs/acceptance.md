@@ -194,7 +194,7 @@ The script then starts the same agent again, which opens a new run carrying the 
 entries), the LinkedIn cap still held, and the deferred Easy Apply job still waiting for the next
 window. The checker reads every run, a job's state being the one it ended up in.
 
-Not in the night's scenario yet: approving a job the overnight gate queued (`morning.ts` can do it, the `approve` act, and is tested; no posting uses it). No posting of the night is
+No posting of the night is
 held by the gate (the fixed inputs are made so the gate releases them), and a posting
 made to be held would add a tailoring pass to every night.
 

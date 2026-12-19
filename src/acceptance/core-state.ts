@@ -26,9 +26,9 @@ function flagOf(why: string): string {
 }
 
 /** A core state in the words of the criteria: released is a job waiting for a later window. */
-function stateOf({ state, approval }: Progress): string {
+function stateOf({ state }: Progress): string {
   if (state === "applied") return "submitted";
-  if (state === "needs_you") return approval === "asked" ? "queued" : "needs-you";
+  if (state === "needs_you") return "needs-you";
   if (state === "skipped" || state === "closed") return "skipped";
   if (state === "retrying") return "failed";
   if (state === "staged" || state === "checked_open") return "released";
@@ -81,7 +81,7 @@ export function readPipeline(dataDir: string): PipelineRecord {
         title: entry.role,
         applyUrl: reached ? (routeOf(db, entry.id)?.url ?? entry.url) : null,
         sourceUrls: [...(urls.get(entry.id) ?? [])],
-        flagKind: progress.state === "needs_you" && progress.approval !== "asked" ? flagOf(progress.why ?? "") : null,
+        flagKind: progress.state === "needs_you" ? flagOf(progress.why ?? "") : null,
         openCheck: progress.state === "closed" ? "closed" : null,
       });
       const row = db.prepare("SELECT fit, commands, proposals FROM core_applications WHERE job = ? ORDER BY run DESC LIMIT 1").get(Number(entry.id.slice(4))) as { fit: string | null; commands: string; proposals: string } | undefined;

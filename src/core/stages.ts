@@ -54,8 +54,6 @@ const progressShape = z.strictObject({
   /** Why it left them, or what it waits for. */
   why: z.string().nullable(),
   cause: z.enum(DROP_CAUSES).nullable(),
-  /** asked: the job waits for the user's yes; given: they said it, and are not asked again. */
-  approval: z.enum(["asked", "given"]).nullable(),
 });
 type Progress = z.infer<typeof progressShape>;
 
@@ -77,13 +75,13 @@ export interface Pass {
   produced?: Record<string, unknown>;
 }
 
-type Row = { state: State; stopped_at: Stage | null; why: string | null; cause: DropCause | null; approval: Progress["approval"] };
+type Row = { state: State; stopped_at: Stage | null; why: string | null; cause: DropCause | null };
 
 const numberOf = (id: string): number => Number(id.slice(4));
 
 function progressOf(db: DatabaseSync, id: string): Progress | null {
-  const row = db.prepare("SELECT state, stopped_at, why, cause, approval FROM core_jobs WHERE number = ?").get(numberOf(id)) as Row | undefined;
-  return row ? { state: row.state, stoppedAt: row.stopped_at, why: row.why, cause: row.cause, approval: row.approval } : null;
+  const row = db.prepare("SELECT state, stopped_at, why, cause FROM core_jobs WHERE number = ?").get(numberOf(id)) as Row | undefined;
+  return row ? { state: row.state, stoppedAt: row.stopped_at, why: row.why, cause: row.cause } : null;
 }
 
 /** A job's ledger entry, where it stands, every stage it passed and every event on it; refused for an unknown id. */
@@ -192,37 +190,6 @@ export function parkFailed(c: Change, id: string, why: (failures: number) => str
   c.db.prepare("UPDATE core_jobs SET failures = ?, failed_at = ?, retry_at = ? WHERE number = ?").run(failures, stage, retryAt(failures), numberOf(id));
 }
 
-/** Sets a job aside until the user says yes to it; `why` says what they are asked to approve. */
-export function askApproval(c: Change, id: string, why: string): void {
-  move(c, id, "needs_you", { kind: "approval_asked", why });
-  setApproval(c, id, "asked");
-}
-
-function setApproval(c: Change, id: string, approval: Progress["approval"]): void {
-  c.db.prepare("UPDATE core_jobs SET approval = ? WHERE number = ?").run(approval, numberOf(id));
-}
-
-/** How long an edit of a job's letter holds the job; a build that takes longer is dead. */
-const EDIT_MS = 15 * 60_000;
-
-const editing = (c: Change, id: string): boolean =>
-  c.db.prepare("SELECT 1 FROM core_edits WHERE job = ? AND started_at > ?").get(numberOf(id), new Date(Date.parse(c.at) - EDIT_MS).toISOString()) !== undefined;
-
-/** Holds a job while its letter is rewritten, so that it is not approved half written; refused while it is held. */
-export function editStarted(c: Change, id: string): void {
-  if (editing(c, id)) throw new Refusal(`The letter of ${id} is being edited. Wait for it to finish.`);
-  c.db.prepare("INSERT OR REPLACE INTO core_edits (job, started_at) VALUES (?, ?)").run(numberOf(id), c.at);
-}
-
-/** The user's yes to a job that waits for it: it goes on from the stage where it stopped, and is not asked about again. */
-export function approveJob(c: Change, id: string): void {
-  const { state, stoppedAt, approval } = standing(c.db, id);
-  if (state !== "needs_you" || approval !== "asked") throw new Refusal(`Job ${id} is ${state} and does not wait for your approval.`);
-  if (editing(c, id)) throw new Refusal(`The letter of ${id} is being edited. Wait for it to finish.`);
-  setApproval(c, id, "given");
-  move(c, id, stoppedAt as Stage, { kind: "job_approved" });
-}
-
 export function skipJob(c: Change, id: string): void {
   move(c, id, "skipped", { kind: "job_skipped" });
 }
@@ -254,19 +221,27 @@ export function retryJob(c: Change, id: string): void {
   c.db.prepare("UPDATE core_jobs SET failures = 0 WHERE number = ?").run(numberOf(id));
 }
 
-/** Gives a job that needed the user back to the pipeline, at the stage where it stopped. A job waiting for approval is approved instead. */
+/** How the why of a job the gate parked begins: hand back refuses such a job, and the dashboard lays its reasons out by it. */
+export const GATE_PARKED = "the gate's checks failed: ";
+
+/**
+ * Gives a job that needed the user back to the pipeline, at the stage where it stopped. Refused
+ * for a job the gate parked: handing it back would send what failed the checks unchanged.
+ */
 export function handBackJob(c: Change, id: string): void {
-  const { state, approval } = standing(c.db, id);
-  if (state === "needs_you" && approval === "asked") throw new Refusal(`Job ${id} waits for your approval. Approve or skip it.`);
+  const { state, stoppedAt, why } = standing(c.db, id);
+  if (state === "needs_you" && stoppedAt === "gated" && why?.startsWith(GATE_PARKED)) {
+    throw new Refusal(`Job ${id} failed the gate's checks, so it is not sent as it is. Apply yourself and drop it as already applied, or skip it.`);
+  }
   resume(c, id, "needs_you", "job_handed_back", "not waiting for you. Only a job that needs you is handed back; a retrying job goes on with retry_job.");
   // The pages counted while following it were spent before the user helped.
   c.db.prepare("UPDATE core_routes SET pages = 0 WHERE job = ?").run(numberOf(id));
 }
 
-export const waitingShape = z.strictObject({ job: jobShape, stoppedAt: z.enum(STAGES), why: z.string(), approval: progressShape.shape.approval });
+export const waitingShape = z.strictObject({ job: jobShape, stoppedAt: z.enum(STAGES), why: z.string() });
 
 /** The jobs that wait for the user, the oldest first. */
 export function jobsWaiting(db: DatabaseSync): z.infer<typeof waitingShape>[] {
-  const rows = db.prepare("SELECT number, stopped_at, why, approval FROM core_jobs WHERE state = 'needs_you' ORDER BY number").all() as (Row & { number: number })[];
-  return rows.map((r) => waitingShape.parse({ job: ledgerJob(db, `job-${r.number}`), stoppedAt: r.stopped_at, why: r.why, approval: r.approval }));
+  const rows = db.prepare("SELECT number, stopped_at, why FROM core_jobs WHERE state = 'needs_you' ORDER BY number").all() as (Row & { number: number })[];
+  return rows.map((r) => waitingShape.parse({ job: ledgerJob(db, `job-${r.number}`), stoppedAt: r.stopped_at, why: r.why }));
 }

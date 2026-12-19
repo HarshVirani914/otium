@@ -64,7 +64,6 @@ export async function applyingCore(t: TestContext, options: { batch?: number; /*
   const browser = fakeBrowser();
   const kit = await tailoringCore(t, { batch: options.batch ?? 1, env: { AUTOPILOT_CV_SCRIPT: FAKE_CV }, browser: options.browser ?? browser });
   await readyToStage(kit.data);
-  setSetting(kit.data, "pipeline.approval.new_system", false);
   const jobId = await tailorNext(kit.give);
   await kit.settle(jobId, "staged");
   return { ...kit, browser, jobId };

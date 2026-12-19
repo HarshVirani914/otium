@@ -59,39 +59,23 @@ const counted = (n: number): string => `${n} must-have${n === 1 ? "" : "s"} miss
 
 const overTolerance = (m: Match): string => `${counted(m.mustHaves.missing.length)}, more than the ${m.tolerance} you tolerate`;
 
-const missingOf = (m: Match): string => (m.mustHaves.missing.length > 0 ? `; missing must-haves: ${m.mustHaves.missing.join("; ")}` : "");
-
-/** Where a percentage below the apply band stands, or null at or above it. */
-function belowApply(m: Match, search: SearchConfig): string | null {
-  const { applyFrom, askFrom } = search.match;
-  if (m.percent >= applyFrom) return null;
-  if (m.percent >= askFrom) return `match ${m.percent}% is in the ask band (${askFrom} to ${applyFrom - 1})${missingOf(m)}`;
-  return `match ${m.percent}% is below the ask band (${askFrom}), but within the ${m.tolerance} missing must-haves you tolerate${missingOf(m)}`;
-}
-
 export interface Judged {
-  action: "release" | "ask" | "skip";
-  /** Why the job is asked about or skipped, whatever the gate's switches say. */
+  /** pass: the job goes on by itself; park: it waits for the user with the reasons; skip: it ends. */
+  action: "pass" | "park" | "skip";
+  /** Why the job is parked or skipped; empty when it passes. */
   reasons: string[];
-  /** Why the match is in the ask band, which the user's switch for that case decides. */
-  askBand: string | null;
 }
 
 /**
  * What becomes of a tailored job by its fit and match; `checks` are the reasons what was built
- * may not go out unattended. `lenient` is the user letting weaker matches go out: missing
- * must-haves and a fix-first verdict then hold nothing, and a fit check that would skip does,
- * so no such job waits for anyone. `checks` hold it either way.
+ * may not go out unattended. A dealbreaker, a fit check that would skip or a match below the
+ * ask band beyond the tolerated gaps ends the job; otherwise only `checks` hold it, so a weaker
+ * match or a fix-first verdict waits for nobody.
  */
-export function judge(fit: Fit, match: Match, checks: string[], search: SearchConfig, lenient = false): Judged {
-  const skip = (reason: string): Judged => ({ action: "skip", reasons: [reason], askBand: null });
-  const asked = (reasons: string[], askBand: string | null): Judged => ({ action: reasons.length > 0 ? "ask" : "release", reasons, askBand });
+export function judge(fit: Fit, match: Match, checks: string[], search: SearchConfig): Judged {
+  const skip = (reason: string): Judged => ({ action: "skip", reasons: [reason] });
   if (fit.dealbreaker) return skip(`dealbreaker ${DEALBREAKER_WORDS[fit.dealbreaker]}: ${fit.reason}`);
-  if (fit.verdict === "skip" && lenient) return skip(`the fit check would skip it: ${fit.reason}`);
-  if (fit.verdict === "skip") return asked([`the fit check would skip it without naming a dealbreaker: ${fit.reason}`, `match ${match.percent}%${missingOf(match)}`, ...checks], null);
+  if (fit.verdict === "skip") return skip(`the fit check would skip it: ${fit.reason}`);
   if (match.band === "skip") return skip(`match ${match.percent}% is below the ask band (${search.match.askFrom}); ${overTolerance(match)}`);
-  const band = belowApply(match, search);
-  const over = match.withinTolerance ? [] : [`${overTolerance(match)}${band ? "" : missingOf(match)}`];
-  const fix = fit.verdict === "fix-first" ? [`fit verdict fix-first: ${fit.reason}${fit.fixFirst ? ` (fix first: ${fit.fixFirst})` : ""}`] : [];
-  return asked(lenient ? checks : [...over, ...fix, ...checks], band);
+  return { action: checks.length > 0 ? "park" : "pass", reasons: checks };
 }

@@ -15,7 +15,7 @@ the job for the user's decision in the morning review instead of sending it over
    natural German. Give `en` and `de`, and for a bullet its `angles` and its `story`.
 3. **Mark it critical** (`critical` true) for any new number, skill, company claim, letter
    opening or German text. The pipeline already classes these itself; marking one explicitly
-   only ever holds the job, never releases it.
+   only ever holds the job, never lets it through.
 4. Call `build_application` again so the item can be picked by the selection rules. Never
    pick it by hand.
 

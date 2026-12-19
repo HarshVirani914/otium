@@ -42,7 +42,7 @@ export function checkDashboard(pipeline: PipelineRecord, dashboard: DashboardRec
   }
   const ofState = (...states: string[]): string[] => pipeline.jobs.filter((j) => states.includes(j.state)).map((j) => j.jobId);
   const problems: string[] = [];
-  const waiting = ofState("needs-you", "queued");
+  const waiting = ofState("needs-you");
   if (!same(dashboard.needsYou, waiting)) problems.push(`needs you: the dashboard lists ${dashboard.needsYou.length}, the state has ${waiting.length}`);
   const submitted = ofState("submitted");
   if (!same(dashboard.submitted, submitted)) problems.push(`submitted: the dashboard lists ${dashboard.submitted.length}, the state has ${submitted.length}`);

@@ -1,6 +1,6 @@
-// The paragraphs of an application's cover letter, as the user reads and edits them. Owns
-// reading and rewriting the body blocks of cover-letter.content.yml, and putting a written
-// letter in place of the selected one; whether the result is
+// The paragraphs of an application's cover letter, as the user reads them. Owns reading the
+// body blocks of cover-letter.content.yml, and putting a written letter in place of the
+// selected one; whether the result is
 // backed by the facts is the truth check's, and rendering it is the build's.
 
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -42,31 +42,6 @@ export function readLetter(dataDir: string, folder: string): Paragraph[] | null 
   const data = new CvData(dataDir);
   const where = relative(dataDir, fileOf(dataDir, folder));
   return content.body.blocks.map((block, index) => ({ index, heading: block.heading ?? "", text: textOf(data, content.meta.lang, block, `${where}: body block ${index + 1}`) }));
-}
-
-/**
- * Writes the new wording of the given paragraphs, an empty one taking its paragraph out. A
- * paragraph keeps the library item it came from, so the truth check holds the wording to it.
- * Throws for a paragraph the letter does not have, or when none would be left.
- */
-export function writeLetter(dataDir: string, folder: string, changes: { index: number; text: string }[]): void {
-  const content = contentOf(dataDir, folder);
-  if (!content) throw new Error("this application has no cover letter");
-  const data = new CvData(dataDir);
-  const wanted = new Map(changes.map((c) => [c.index, c.text.trim()]));
-  for (const index of wanted.keys()) if (!content.body.blocks[index]) throw new Error(`the letter has no paragraph ${index}`);
-  const blocks = content.body.blocks.flatMap((block, index) => {
-    const text = wanted.get(index);
-    if (text === undefined) return [block];
-    if (text === "") return [];
-    if (block.lib == null) return [{ ...block, text }];
-    const { text: _old, ...plain } = block;
-    return [text === textOf(data, content.meta.lang, plain, "the letter") ? plain : { ...plain, text }];
-  });
-  if (blocks.length === 0) throw new Error("a letter needs at least one paragraph");
-  content.body.blocks = blocks;
-  if (existsSync(pageOf(dataDir, folder))) writeFileSync(pageOf(dataDir, folder), JSON.stringify(content, null, 2));
-  else writeFileSync(fileOf(dataDir, folder), dumpYaml(content));
 }
 
 /** Whether select made a cover letter for this application. */

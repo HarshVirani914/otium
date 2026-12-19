@@ -63,7 +63,7 @@ Every day
                        every setting Otium keeps, as the dashboard's Settings page shows them
   commands | COMMAND [--input value]
                        everything the dashboard does: get_status, start_run,
-                       list_needs_you, approve_job, ... (COMMAND --help shows its inputs;
+                       list_needs_you, skip_job, ... (COMMAND --help shows its inputs;
                        text on a terminal, JSON in a pipe or with --json)
   secrets status|set|delete|rotate
                        the keys and passwords in your Keychain (stored or missing, never shown)

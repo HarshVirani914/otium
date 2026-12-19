@@ -1,8 +1,5 @@
-// Which application system a job is applied on, and whether Otium has applied through it
-// before. Owns that reading of an apply URL and of the ledger; the runbooks say which hosts
-// belong to which system.
-
-import type { DatabaseSync } from "node:sqlite";
+// Which application system a job is applied on. Owns that reading of an apply URL; the
+// runbooks say which hosts belong to which system.
 
 import { findRunbook } from "../applying/runbook.ts";
 import { siteOfUrl } from "../boards/sites.ts";
@@ -21,17 +18,4 @@ export function systemOf(runbooksDir: string, source: string, applyUrl: string):
   const site = siteOfUrl(applyUrl);
   if (site) return site;
   return URL.canParse(applyUrl) ? new URL(applyUrl).host : source;
-}
-
-/** Whether an application Otium submitted, in this pipeline or the earlier one, went through the system. */
-export function systemUsed(db: DatabaseSync, runbooksDir: string, system: string): boolean {
-  const here = db
-    .prepare(
-      `SELECT 1 FROM core_jobs j JOIN core_job_passes p ON p.number = j.number
-       WHERE j.state = 'applied' AND p.stage IN ('staged', 'applied') AND json_extract(p.produced, '$.system') = ?`,
-    )
-    .get(system);
-  if (here) return true;
-  const submitted = db.prepare("SELECT url FROM core_ledger WHERE status = 'Submitted' AND url <> ''").all() as { url: string }[];
-  return submitted.some(({ url }) => systemOf(runbooksDir, "", url) === system);
 }

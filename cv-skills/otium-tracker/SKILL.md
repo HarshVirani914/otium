@@ -19,8 +19,8 @@ shows, in `otium.db` in the user data directory. Never edit the database by hand
 
 - `<query>` is the folder name (`Acme_AIEngineer`) or part of "company role". When it matches
   several rows the command lists them; rerun with the folder name.
-- Statuses: Evaluated, Skipped, Drafting, Queued, NeedsYou, Submitted, Applied, Replied,
-  Interviewing, Offer, Rejected, Ghosted, Withdrawn. Queued, NeedsYou and Submitted are set by Otium's overnight
+- Statuses: Evaluated, Skipped, Drafting, NeedsYou, Submitted, Applied, Replied,
+  Interviewing, Offer, Rejected, Ghosted, Withdrawn. NeedsYou and Submitted are set by Otium's overnight
   pipeline; by hand the user moves a row through Drafting, Applied and the outcomes.
 - **Archive** moves the folder to `applications/_archive/` and keeps the row (history stays).
   `clean --status Rejected,Withdrawn` covers several statuses.

@@ -70,7 +70,7 @@ describe("night criteria", () => {
 });
 
 describe("dashboard criterion", () => {
-  const jobs = [job("a", "submitted"), job("b", "needs-you"), job("c", "queued"), job("d", "skipped")];
+  const jobs = [job("a", "submitted"), job("b", "needs-you"), job("c", "needs-you"), job("d", "skipped")];
   const view: DashboardRecord = { needsYou: ["b", "c"], submitted: ["a"] };
   const check = (v: DashboardRecord | null) => checkDashboard(record({}, jobs), v)[0];
 

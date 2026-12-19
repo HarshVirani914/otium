@@ -31,7 +31,7 @@ import { checkFolder, exportTables, writeExport } from "./export.ts";
 import { addDocument, documentListShape, documentOf, exportDocuments, hasDocuments, incoming, listDocuments, pagesOf, perLanguageShape, readForSeed, removeDocument, restoreDocument, seedDocuments, setBuilt, setDocument, setOrder } from "./documents.ts";
 import { exportFacts, factDetailShape, factOf, factShape, importFacts, listFacts, restoreFact, saveFact } from "./facts.ts";
 import { addByHand, applicationShape, applications, APPLICATION_STATUSES, updateApplication, importOldStores, importShape, imports, jobShape, ledgerJob, ledgerJobs, reportShape } from "./ledger.ts";
-import { finishEdit, letterOf, makeEdit, paragraphShape, startEdit, type Edited } from "./letter.ts";
+import { letterOf, paragraphShape } from "./letter.ts";
 import { DAYS, readSchedule, removeSchedule, setSchedule, type Schedule } from "./schedule.ts";
 import { HARNESSES, harnessConnects, listHarnesses, skillsStillUsed } from "./harnesses.ts";
 import { HEADLESS_HARNESSES, installPlugin, PLUGIN_HARNESSES, removePlugin, targetOf, type Installed } from "./plugins.ts";
@@ -40,7 +40,7 @@ import { askForMail, mailShape, mailState, readReplyMail, replies, replyShape, r
 import { environmentOf, preflightShape, refusalOf, runPreflight } from "./preflight/preflight.ts";
 import { readRunHistory, type Reading } from "./old-stores.ts";
 import { Refusal } from "./refusal.ts";
-import { approveJob, DROP_CAUSES, dropJob, handBackJob, jobRecord, jobsWaiting, recordShape, retryJob, skipJob, waitingShape } from "./stages.ts";
+import { DROP_CAUSES, dropJob, handBackJob, jobRecord, jobsWaiting, recordShape, retryJob, skipJob, waitingShape } from "./stages.ts";
 import { shownShape, showingOf, showTab } from "./show-tab.ts";
 import { shareShape, sharesEdit, sharesInput, sharesOf } from "./shares.ts";
 import { addBoard, findBoard, listedBoards, previewBoard, previewShape, removeBoard } from "./own-boards.ts";
@@ -416,7 +416,7 @@ export const COMMANDS: readonly Command[] = [
   reading({
     name: "list_needs_you",
     title: "What needs you",
-    description: "Every job that waits for the user: where it stopped, why, and whether it asks for their approval.",
+    description: "Every job that waits for the user: where it stopped and why.",
     givenBy: "both",
     input: z.strictObject({}),
     output: z.strictObject({ jobs: z.array(waitingShape) }),
@@ -536,37 +536,15 @@ export const COMMANDS: readonly Command[] = [
   reading({
     name: "get_letter",
     title: "A job's cover letter",
-    description: "The paragraphs of a job's cover letter, and whether it may be edited now.",
+    description: "The paragraphs of a job's cover letter.",
     givenBy: "both",
     input: z.strictObject({ job_id: jobId }),
-    output: z.strictObject({ jobId: z.string(), paragraphs: z.array(paragraphShape), editable: z.boolean() }),
+    output: z.strictObject({ jobId: z.string(), paragraphs: z.array(paragraphShape) }),
     handle: (db, input, places) => letterOf(db, places, input.job_id),
   }),
-  working({
-    name: "edit_letter",
-    destructive: true,
-    idempotent: false,
-    title: "Edit a cover letter",
-    description: "Rewrite paragraphs of the letter of a job that waits for your approval. The documents are rebuilt and checked against your facts; a wording that adds to them is refused and nothing changes. An empty text takes the paragraph out.",
-    givenBy: "user",
-    input: z.strictObject({
-      job_id: jobId,
-      paragraphs: z.array(z.strictObject({ index: z.number().int().min(0), text: z.string().max(5000) })).min(1),
-      approve: z.boolean().default(false).describe("Approve the job once the edit passes."),
-      reason,
-    }),
-    output: recordShape,
-    start: (change, input, places) => ({ ...startEdit(change, places, input.job_id), jobId: input.job_id, paragraphs: input.paragraphs }),
-    work: (editing, places) => makeEdit(editing, places, editing.jobId, editing.paragraphs),
-    finish: (change, input, _editing, edited: Edited) => {
-      finishEdit(change, input.job_id, edited, input.approve);
-      return jobRecord(change.db, input.job_id);
-    },
-  }),
-  onJob("approve_job", "Approve a job", "Say yes to a job that waits for your approval: held by the gate, or about to be submitted. It goes on from the stage where it stopped.", { destructive: false, idempotent: true }, approveJob),
   onJob("skip_job", "Skip a job", "Pass on a job. It is not worked on again.", { destructive: true, idempotent: true }, skipJob),
   onJob("retry_job", "Retry a job", "Send a retrying job on from the stage where it stopped.", { destructive: false, idempotent: true }, retryJob),
-  onJob("hand_back_job", "Hand a job back", "Resume a job that was waiting for the user, once they have done their part: it goes on from the stage where it stopped. The reason is the note. To give a job to the user, an agent reports its task needs_you; it does not call this.", { destructive: false, idempotent: true }, handBackJob),
+  onJob("hand_back_job", "Hand a job back", "Resume a job that was waiting for the user, once they have done their part: it goes on from the stage where it stopped. Refused for a job that failed the gate's checks. The reason is the note. To give a job to the user, an agent reports its task needs_you; it does not call this.", { destructive: false, idempotent: true }, handBackJob),
   changing({
     name: "drop_job",
     destructive: true,

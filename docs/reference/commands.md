@@ -19,7 +19,7 @@ numbered. In a pipe, or before setup, it prints the first steps instead.
 
 | Typed | Effect |
 |---|---|
-| `a 1`, `s 1`, `h 1`, `o 1` (or `/approve`, `/skip`, `/back`, `/open`) | Approve, skip, hand back or open the posting of the job listed as 1; a job id works too, and words after it are kept as the reason |
+| `s 1`, `h 1`, `o 1` (or `/skip`, `/back`, `/open`) | Skip, hand back or open the posting of the job listed as 1; a job id works too, and words after it are kept as the reason |
 | Enter, `/status` | Draws the screen again |
 | `/run dry`, `/run live`, `/stop`, `/resume` | Starts, stops or resumes a run |
 | `/start`, `/down`, `/doctor`, `/login`, `/init` | The same as `otium start`, `stop`, `doctor`, `login`, `init` |
@@ -61,8 +61,7 @@ comes to need you and a submitted application are said above the prompt.
 | `list_replies` | none | The replies read, the application each answers, those to place, and when the mailbox was last read |
 | `get_reply` | `reply_id` | Reads one reply's subject and text from the mailbox now (none is stored; cut at 6000 characters) |
 | `settle_reply` | `reply_id`, `job_id`, `reason` | You or the agent: places a reply on an application, or on none without `job_id`; the agent reads the mail with `get_reply` first |
-| `get_letter` | `job_id` | The paragraphs of a job's cover letter, and whether it may be edited |
-| `edit_letter` | `job_id`, `paragraphs`, `approve`, `reason` | Yours only: rewrites the letter of a job that waits for approval, rebuilds and checks it |
+| `get_letter` | `job_id` | The paragraphs of a job's cover letter |
 | `add_application` | `company`, `role`, `url`, `status`, `reason` | Adds an application you made yourself; refused when the ledger has the role |
 | `run_retention` (yours only) | none | Deletes the artefacts that are due, and says which |
 | `export_data` | `folder` | Writes the ledger and the events to a folder as JSON and CSV |
@@ -104,10 +103,9 @@ comes to need you and a submitted application are said above the prompt.
 | `set_schedule` (yours only) | `harness`, `days`, `time`, `dry_run` | Sets that schedule, see Schedule |
 | `remove_schedule` (yours only) | none | Removes it |
 | `get_job` | `job_id` | One job's record: its ledger entry, where it stands, every stage it passed and its events |
-| `approve_job` | `job_id`, `reason` | Says yes to a job that waits for your approval |
 | `skip_job` | `job_id`, `reason` | Passes on a job for good |
 | `retry_job` | `job_id`, `reason` | Sends a retrying job on from the stage where it stopped, as if it had never failed |
-| `hand_back_job` | `job_id`, `reason` | Gives a job that needed you back, at the stage where it stopped; the reason is your note |
+| `hand_back_job` | `job_id`, `reason` | Gives a job that needed you back, at the stage where it stopped; the reason is your note. Refused for a job whose gate checks failed |
 | `list_answers` | none | The answer bank, and the required questions nothing answered with the jobs that wait for each |
 | `save_answer` (yours only) | `question`, `answer`, `id` | Adds an answer to the bank, as a new entry or as another wording of `id`; refused when one already answers the question |
 | `edit_answer`, `remove_answer` (yours only) | `id`, `answer`, `questions` | Changes or removes an entry |
@@ -145,7 +143,7 @@ database refuses to edit or delete an event.
 profile, follow the `otium-run` skill (`hermes/skills/otium-run`).
 
 The pipeline service posts its news to your notification channels, under silent mode:
-a job that starts to need you, jobs that wait for your approval, a run that stops (with its
+a job that starts to need you, a run that stops (with its
 counts) and a model that stops answering, each once, also across a restart.
 
 A run that stops or closes writes `<run>.md` and `<run>.json` into `core` under
@@ -270,7 +268,7 @@ left in place as a backup; an `applications/tracker.yml` is taken in and renamed
 `tracker.yml.imported`.
 
 `import_ledger` reads, from the first pipeline's state database (`AUTOPILOT_STATE_DB`), the jobs a
-live run submitted, handed to you or released, and every job whose Submit was clicked. It reports
+live run submitted, handed to you or let go without sending (kept as `Drafting`), and every job whose Submit was clicked. It reports
 the rows read and stored. The store is marked as replaced only when it was found and every row read
 is in the ledger; otherwise the report names the rows left out and why. Repeating the import adds no
 duplicates, and the store is not changed.
@@ -283,7 +281,7 @@ the side states under them. Each line between stages shows how many jobs of the 
 along it. While an agent works for a stage, a light runs round it, a dot travels the line into it
 and the agent's name stands on it; above the graph each agent is named with the job it holds. It
 reads the board again every 2 seconds. Open a stage for its jobs or postings, and a job for its
-path (with what each stage took in and produced), its history, and the decisions on it: approve,
+path (with what each stage took in and produced), its history, and the decisions on it:
 hand back or retry, skip, and drop with a cause. **Columns** shows the same jobs as one column per
 stage.
 
@@ -295,8 +293,8 @@ batch, and the boards that could not be read. Which sources are read is set unde
 
 ### Needs you and Applications
 
-The dashboard's **Needs you** page lists the jobs that wait for you, each with Approve or Hand back (with a note) and Skip: the commands
-`approve_job`, `hand_back_job` and `skip_job`.
+The dashboard's **Needs you** page lists the jobs that wait for you, each with Hand back (with a note) and Skip: the commands
+`hand_back_job` and `skip_job`. A job whose gate checks failed has no Hand back.
 
 **Applications** lists the ledger's applications: every entry that is `Submitted`, `Applied`,
 `Replied`, `Interviewing`, `Offer`, `Rejected`, `Ghosted` or `Withdrawn`, yours and Otium's.
@@ -373,16 +371,6 @@ to `Replied`; a confirmation changes nothing, and so does a mail that would move
 backwards or that is older than one already applied. An offer is not read from mail: set it
 yourself. A mail that reads two ways or fits several applications is listed on the Applications
 page until you place it. The event of a change names the mail; its text is not stored.
-
-### Editing a letter
-
-While a job waits for your approval, `edit_letter` rewrites paragraphs of its cover letter
-(`paragraphs`: the `index` from `get_letter` and the new `text`; an empty text takes the paragraph
-out) and runs `check-truth`, `build` and `ats-check` again. The facts rule holds your wording too:
-words may be cut and listed synonyms swapped, a new claim is refused with what the check said, and
-the application folder is left as it was. The job cannot be approved while an edit runs. With
-`approve` the job is approved once the edit passes. Screening answers are chosen while the form is
-filled in, after the approval, so there is nothing of them to edit here.
 
 ### Export
 
@@ -527,20 +515,20 @@ gone) or `skipped`. A job that waits goes back only to the stage where it stoppe
 surface. Sourcing takes a job to `checked_open`, a tailoring task to `tailored`, the gate and staging
 to `staged`, and an applying task to `applied`.
 
-### Gate, staging and approval
+### Gate and staging
 
-The pipeline server gates every tailored job of the running run itself. A job is released when its
-fit verdict is `apply` with no must-have missing, its truth and ATS checks passed and it needed no
-critical new text; any other is `gated` and then `needs_you`, with the reasons. A released job is
-staged: the CV, the letter and the curated documents are copied into
-`{AUTOPILOT_STAGING}/{job id}/` as `documents.yml` says, and the job is `staged`. A job whose
-staging fails goes on from staging when it is retried (see Failures); it is not tailored again.
+The pipeline server gates every tailored job of the running run itself. A job is skipped when its
+fit check says skip, or when its match is below the ask band and it misses more must-haves than
+you tolerate. Any other job passes when its truth and ATS checks passed, it needed no critical new
+text, and what the writer model wrote passed its checks (and the judge, unless it is off); it is
+staged by itself, whatever its match band or application system. A job that fails a check is
+`needs_you`, stopped at `gated`, with every reason after "the gate's checks failed:"; it is never
+sent as it is, so `hand_back_job` is refused for it: apply yourself and drop it as already
+applied, or skip it. Nobody approves single applications.
 
-Before a submit you are asked in the cases the `pipeline.approval.*` settings switch on: by
-default only the first application through an application system Otium has not used before (the
-runbook that covers the posting, else its job board or host). A job that waits for your approval,
-held by the gate or before its submit, goes on with `approve_job` or ends with `skip_job`;
-`hand_back_job` is refused for it. An approved job is not asked about again.
+A staged job has the CV, the letter and the curated documents copied into
+`{AUTOPILOT_STAGING}/{job id}/` as `documents.yml` says. A job whose staging fails goes on from
+staging when it is retried (see Failures); it is not tailored again.
 
 ### Open check and carry-over
 

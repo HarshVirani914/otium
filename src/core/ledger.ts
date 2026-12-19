@@ -237,7 +237,7 @@ export function setStatus(c: Change, id: string, status: TrackerStatus): void {
   event(c, number, "job_status_changed", job.status, status);
 }
 
-const RANK = (status: TrackerStatus): number => ["Queued", "NeedsYou", "Submitted"].indexOf(status);
+const RANK = (status: TrackerStatus): number => ["Drafting", "NeedsYou", "Submitted"].indexOf(status);
 
 /**
  * The status an entry takes from the rows just read. The tracker is the user's own word: the

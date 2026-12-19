@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 
 import { loadBoards } from "../src/boards/config.ts";
@@ -12,7 +13,7 @@ import { loadSearch } from "../src/discovery/search.ts";
 import { loadManual } from "../src/discovery/registry.ts";
 import { DEFAULT_PIPELINE_CONFIG, loadPipelineConfig } from "../src/pacing/config.ts";
 import { firstStart, importFiles, writeExport } from "../src/settings/files.ts";
-import { Settings, SettingsError } from "../src/settings/store.ts";
+import { Settings, SettingsError, settingsDb } from "../src/settings/store.ts";
 
 test("a store with nothing set loads as the defaults", () => {
   const settings = Settings.memory();
@@ -102,6 +103,31 @@ test("the first start imports the files once and leaves them alone; the store is
     firstStart(earlier, files);
     assert.equal(loadSearch(earlier).batchSize, 3);
     assert.deepEqual(loadSearch(earlier).titles, ["Python", "RAG"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a value kept for a setting that is gone is left alone: nothing reads it, nothing lists it, and a file's copy is ignored", () => {
+  const dir = mkdtempSync(join(tmpdir(), "otium-gone-"));
+  try {
+    Settings.open(dir).close();
+    // No command writes a key that is no setting, so the old row is put there directly.
+    const db = new DatabaseSync(settingsDb(dir));
+    db.prepare("INSERT INTO settings (key, value, updated_at, updated_by) VALUES ('pipeline.approval.new_system', '\"ask\"', '2026-12-01T00:00:00.000Z', 'dashboard')").run();
+    db.close();
+    const settings = Settings.open(dir);
+    assert.ok(!settings.list().some((s) => s.def.key.startsWith("pipeline.approval.")));
+    assert.equal(settings.document("pipeline")["approval"], undefined);
+    assert.deepEqual(loadPipelineConfig(settings), DEFAULT_PIPELINE_CONFIG);
+    assert.throws(() => settings.get("pipeline.approval.new_system"), SettingsError);
+    settings.set("pipeline.timezone", "Europe/Lisbon", "test");
+    assert.equal(loadPipelineConfig(settings).timezone, "Europe/Lisbon");
+    settings.close();
+
+    writeFileSync(join(dir, "pipeline.yml"), "approval:\n  new_system: true\n  always: false\n");
+    const report = firstStart(Settings.memory(), { pipeline: join(dir, "pipeline.yml") });
+    assert.deepEqual(report?.ignored, ["pipeline: approval"]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

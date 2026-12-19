@@ -1,6 +1,7 @@
-// Scoring on the core: only a dealbreaker rejects, every other job gets a match percentage
-// and its band decides at the gate, and a fit check cannot skip a job without naming a
-// dealbreaker. The test gives commands and reads what they show.
+// Scoring on the core: a dealbreaker rejects at sourcing, every other job gets a match
+// percentage, and at the gate a match below the ask band beyond the tolerated gaps or a fit
+// check that would skip ends the job while a weaker match goes on. The test gives commands and
+// reads what they show.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -66,7 +67,6 @@ interface Fit {
 async function judged(t: TestContext, fit: Fit) {
   const kit = await tailoringCore(t, { batch: 1, env: ENV });
   await readyToStage(kit.data);
-  setSetting(kit.data, "pipeline.approval.new_system", false);
   for (const [key, value] of Object.entries(fit.settings ?? {})) setSetting(kit.data, key, value);
   const task = (await kit.give("next_task"))["task"];
   const on = (command: string, input: Record<string, unknown> = {}) => kit.give(command, { task_id: task.id, ...input });
@@ -87,40 +87,38 @@ const KUBERNETES = ["Kubernetes in production", "Helm charts", "Terraform"];
 test("a job in the apply band goes on without asking, and its record shows the breakdown", async (t) => {
   const job = await judged(t, { musts: ["Python experience"] });
   await job.record();
-  const { released, reasons, match } = gateOf(await job.finish("staged"));
-  assert.deepEqual([released, reasons], [true, []]);
+  const { passed, reasons, match } = gateOf(await job.finish("staged"));
+  assert.deepEqual([passed, reasons], [true, []]);
   assert.ok(match.percent >= 80, JSON.stringify(match));
   assert.deepEqual([match.band, match.mustHaves.percent, match.mustHaves.have, match.mustHaves.missing, match.withinTolerance], ["apply", 100, ["Python experience"], [], true]);
   assert.ok(match.mustHaves.weight > match.roleType.weight && match.mustHaves.weight > match.angle.weight);
 });
 
-test("a job in the ask band waits for the user, who is told the percentage and what is missing", async (t) => {
+test("a job in the ask band goes on without asking, its record showing the band and what is missing", async (t) => {
   const job = await judged(t, { musts: ["Python experience", "Kubernetes in production"] });
   await job.record();
-  const held = await job.finish("needs_you");
-  assert.equal(held["progress"].approval, "asked");
-  assert.match(held["progress"].why, /^approve: match \d+% is in the ask band \(60 to 79\); missing must-haves: Kubernetes in production/);
-  assert.equal(gateOf(held).match.band, "ask");
+  const { passed, match } = gateOf(await job.finish("staged"));
+  assert.deepEqual([passed, match.band, match.mustHaves.missing], [true, "ask", ["Kubernetes in production"]]);
 });
 
 test("the bands and the gap tolerance are the user's settings", async (t) => {
   const musts = ["Python experience", "Python testing", "Python typing", "Python tooling", "Kubernetes in production"];
-  const strict = await judged(t, { musts, settings: { "search.match.apply_from": 60, "search.match.ask_from": 40, "search.match.gap_tolerance": 0 } });
+  const strict = await judged(t, { musts, settings: { "search.match.apply_from": 100, "search.match.ask_from": 99, "search.match.gap_tolerance": 0 } });
   await strict.record();
-  assert.match((await strict.finish("needs_you"))["progress"].why, /1 must-have missing, more than the 0 you tolerate/);
-  const lenient = await judged(t, { musts, settings: { "search.match.apply_from": 60, "search.match.ask_from": 40, "search.match.gap_tolerance": 1 } });
+  assert.match((await strict.finish("skipped"))["progress"].why, /below the ask band \(99\); 1 must-have missing, more than the 0 you tolerate/);
+  const lenient = await judged(t, { musts, settings: { "search.match.apply_from": 100, "search.match.ask_from": 99, "search.match.gap_tolerance": 1 } });
   await lenient.record();
-  assert.equal(gateOf(await lenient.finish("staged")).released, true);
+  assert.equal(gateOf(await lenient.finish("staged")).passed, true);
 });
 
-test("below the ask band a job missing more than tolerated is skipped; within the tolerance it is asked about", async (t) => {
+test("below the ask band a job missing more than tolerated is skipped; within the tolerance it goes on", async (t) => {
   const far = await judged(t, { musts: KUBERNETES });
   await far.record();
   const skipped = await far.finish("skipped");
   assert.match(skipped["progress"].why, /^match \d+% is below the ask band \(60\); 3 must-haves missing, more than the 2 you tolerate/);
   const near = await judged(t, { musts: KUBERNETES, settings: { "search.match.gap_tolerance": 3 } });
   await near.record();
-  assert.equal((await near.finish("needs_you"))["progress"].approval, "asked");
+  assert.equal(gateOf(await near.finish("staged")).match.band, "ask");
 });
 
 test("a fit check that skips by naming a dealbreaker ends the job without a build", async (t) => {
@@ -130,17 +128,16 @@ test("a fit check that skips by naming a dealbreaker ends the job without a buil
   assert.equal(skipped["progress"].why, "dealbreaker German level: as read");
 });
 
-test("a fit check that skips without naming a dealbreaker waits for the user, however low the match", async (t) => {
+test("a fit check that skips without naming a dealbreaker ends the job at the gate", async (t) => {
   const job = await judged(t, { musts: KUBERNETES, verdict: "skip" });
   await job.record();
-  const held = await job.finish("needs_you");
-  assert.equal(held["progress"].approval, "asked");
-  assert.match(held["progress"].why, /^approve: the fit check would skip it without naming a dealbreaker: as read/);
+  const skipped = await job.finish("skipped");
+  assert.equal(skipped["progress"].why, "the fit check would skip it: as read");
 });
 
 test("a dealbreaker can only be named with a skip, and only one the user has set", async (t) => {
   const hours = await judged(t, { musts: ["Python experience"], verdict: "skip", dealbreaker: "hours" });
-  await assert.rejects(hours.record(), { message: "weekly hours is not one of the user's dealbreakers. Skip without naming one, and the user is asked." });
+  await assert.rejects(hours.record(), { message: "weekly hours is not one of the user's dealbreakers. Skip without naming one: the gate then ends the job." });
   await assert.rejects(hours.on("record_fit", { verdict: "apply", reason: "fits", dealbreaker: "german" }), { message: "Only a skip names a dealbreaker." });
 });
 
