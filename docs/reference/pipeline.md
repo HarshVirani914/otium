@@ -585,7 +585,7 @@ one of its space-separated tokens, so a class such as Ashby's
 confirmation ("Vielen Dank für Ihre Bewerbung", "Your application has been received") on a page
 or frame of the job's own site, with no file upload, no send button and no "almost complete" or
 "not yet submitted" left in any of them, is medium proof, and so is the job listed with a sent
-status in a candidate portal's list of applications ("Under Review"). A careers page's general
+status in the same row of a candidate portal's list of applications ("Under Review"). A careers page's general
 "we will get back to you" is not proof. The page capture reads every frame through Playwright, so
 a form embedded from another site (Greenhouse on a company page) is read too. The hidden Submit
 decoy's thank-you page would read as medium; the browser never targets a hidden button

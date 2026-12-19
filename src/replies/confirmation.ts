@@ -21,15 +21,30 @@ export interface About {
   rivals: string[];
 }
 
-/** A host or a mail domain reduced to its last two labels ("job-boards.eu.greenhouse.io" to "greenhouse.io"). */
-const site = (host: string): string => host.toLowerCase().replace(/^\*\./, "").split(".").slice(-2).join(".");
+// Domains many unrelated parties send from or host under: being "on" one says nothing about who sent.
+const SHARED = new Set(["github.io", "herokuapp.com", "netlify.app", "vercel.app", "web.app", "pages.dev", "azurewebsites.net", "cloudfront.net", "appspot.com", "blogspot.com", "wordpress.com", "wixsite.com", "webflow.io", "myshopify.com", "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "yahoo.com", "gmx.de", "gmx.net", "web.de", "t-online.de"]);
+// Second-level labels under a country code that are themselves public suffixes (co.uk, com.au).
+const SECOND_LEVEL = new Set(["co", "com", "org", "net", "ac", "gov", "edu", "ne", "or", "go", "gv"]);
+
+/** Whether a mail domain is narrow enough to stand for one site: not a public or shared suffix. */
+function ownDomain(domain: string): boolean {
+  const labels = domain.split(".");
+  if (labels.length < 2 || SHARED.has(domain)) return false;
+  return !(labels.length === 2 && SECOND_LEVEL.has(labels[0] ?? ""));
+}
+
+/** Whether the sender's domain is the host itself or one of its parent domains, and narrow enough to mean that site. */
+function onSite(domain: string, host: string): boolean {
+  const h = host.toLowerCase().replace(/^\*\./, "");
+  return ownDomain(domain) && (h === domain || h.endsWith(`.${domain}`));
+}
 
 /** Whether the sender is the employer or its application system: the company's domain or tenant, the runbook's senders, or the apply site. */
 export function senderBelongs(address: string, about: About): boolean {
   const domain = address.toLowerCase().slice(address.lastIndexOf("@") + 1);
   const apply = URL.canParse(about.applyUrl) ? new URL(about.applyUrl).hostname : "";
-  const sites = [apply, ...about.hosts].filter((h) => h !== "").map(site);
-  return domainNamesCompany(address, about.company) || senderIsTenant(address, about.applyUrl) || fromSender(about.senders, address) || sites.includes(site(domain));
+  const hosts = [apply, ...about.hosts].filter((h) => h !== "");
+  return domainNamesCompany(address, about.company) || senderIsTenant(address, about.applyUrl) || fromSender(about.senders, address) || hosts.some((h) => onSite(domain, h));
 }
 
 /** Whether the mail names this application: its title, or (with no other job at the company lately) the company. */

@@ -29,8 +29,8 @@ export interface ProofJob {
 
 // A candidate portal's list of applications shows each one's status; these say it was sent.
 const APPLIED_STATUS = /\b(under review|in review|submitted|application received|in prüfung|eingegangen|beworben|in bearbeitung|bewerbung eingegangen)\b/;
-/** How far after the job's title its status may stand in the list's text. */
-const STATUS_REACH = 200;
+// One entry of a list: a table row, a list item or an ARIA row. Title and status must share one.
+const ROW = /<(tr|li)\b[^>]*>([\s\S]*?)<\/\1>|<[a-z]+\b[^>]*\brole\s*=\s*["']row["'][^>]*>([\s\S]*?)(?=<[a-z]+\b[^>]*\brole\s*=\s*["']row["']|$)/gi;
 
 const hostOf = (url: string): string => (URL.canParse(url) ? new URL(url).host.toLowerCase() : "");
 
@@ -51,22 +51,25 @@ export function pageProof(runbook: Runbook, page: Captured, job: ProofJob): Page
     if (phrase !== null) return { level: "medium", by: "page-text", url: doc.url, evidence: phrase };
   }
   for (const doc of docs) {
-    const status = listedAsApplied(visibleText(doc.html), job.role);
+    const status = listedAsApplied(doc.html, job.role);
     if (status !== null) return { level: "medium", by: "status-list", url: doc.url, evidence: status };
   }
   return null;
 }
 
-/** The job's title followed by a sent status in a list of applications ("Data Intern ... Under Review"), or null. */
-export function listedAsApplied(text: string, role: string): string | null {
+/**
+ * The job's whole title and a sent status in one row of a list of applications ("Data Intern |
+ * R-1 | Under Review"), or null. A title and a status in different rows, or loose in the page's
+ * text, prove nothing.
+ */
+export function listedAsApplied(html: string, role: string): string | null {
   const title = role.toLowerCase().replace(/\s+/g, " ").trim();
   if (title.length < 4) return null;
-  let at = text.indexOf(title);
-  while (at !== -1) {
-    const after = text.slice(at + title.length, at + title.length + STATUS_REACH);
-    const status = APPLIED_STATUS.exec(after);
+  for (const m of html.matchAll(ROW)) {
+    const row = visibleText(m[2] ?? m[3] ?? "");
+    if (!row.includes(title)) continue;
+    const status = APPLIED_STATUS.exec(row.replace(title, " "));
     if (status) return `${title} … ${status[0]}`;
-    at = text.indexOf(title, at + 1);
   }
   return null;
 }

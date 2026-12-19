@@ -183,7 +183,7 @@ rule; a required one the bank lacks waits for you. `get_job` shows the answers a
 
 Where no confirmation page comes, a confirmation mail since the Submit click is the proof (strong):
 only a mail received after the click, from the employer or its application system (the company's
-domain or tenant, the runbook's `mail_from`, or the apply site), that names the job (its title, or
+domain or tenant, the runbook's `mail_from`, or the apply site or one of its parent domains, never a public or shared suffix such as co.uk or github.io), that names the job (its title, or
 the company when no other job there was applied to in the last 30 days) can count. One such mail
 the classifier reads as a confirmation is taken; between several, a model without tools picks one
 and must quote a line that is in it. A mail that arrives later records a job that was waiting for
