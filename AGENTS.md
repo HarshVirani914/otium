@@ -1,8 +1,9 @@
 # AGENTS.md
 
-Otium: an overnight pipeline that finds about 15 relevant jobs, tailors a CV and
-cover letter for each from the user's own approved facts (`src/cv/`), and applies to them one by
-one, flagging any job that needs the user (CAPTCHA, login, unknown question) for the morning.
+Otium: a pipeline that runs at any time (within caps per rolling 24 hours), finds relevant
+jobs, tailors a CV and cover letter for each from the user's own approved facts (`src/cv/`),
+and applies to them one by one, parking any job that needs the user (CAPTCHA, login, unknown
+question) as "needs you".
 Hermes Agent is the primary harness; everything runs as plain processes on the Mac, started
 by `scripts/otium.sh` (no Docker). Everything personal lives in the user data directory (`AUTOPILOT_DATA`,
 default `./user`, gitignored; see `docs/adr/0001-standalone-user-data-dir.md`). Never
@@ -24,14 +25,14 @@ Single-context: one `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agent
 
 ## Code conventions
 
-Every ticket implementation follows the setup from issue #2:
+Every implementation follows these conventions:
 
 - TypeScript in strict mode (`tsconfig.json`), run directly by Node 26 type stripping. Use
   only erasable syntax (no `enum`, `namespace` or parameter properties) and import local
   files with their `.ts` extension.
 - `npm run typecheck` (`tsc --noEmit`) and the tests must pass before a pull request; there is
   no CI on GitHub, so run them locally. On the Mac, run only the test files a change
-  touches (`node --test test/accounts.test.ts`): each file starts its own pipeline server, so
+  touches (`node --test test/core-accounts.test.ts`): each file starts its own pipeline server, so
   the whole suite loads the machine. `npm test` runs it all two files at a time, for when a
   change reaches everywhere.
 - Tests use `node --test` and drive a public seam. For the pipeline server that means
