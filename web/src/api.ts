@@ -21,7 +21,16 @@ export interface VaultView {
 export interface VaultAccounts {
   location: string
   fixed: { email: string; created: string } | null
-  sites: { site: string; email: string; created: string; confirmed: string | null }[]
+  sites: {
+    site: string
+    email: string
+    created: string
+    confirmed: string | null
+    /** Whether the site's password is still the fixed one. */
+    usesFixed: boolean
+    /** The jobs whose agent made the account, from their events; empty when none says. */
+    jobs: { id: string; company: string; role: string; at: string }[]
+  }[]
 }
 
 export interface VaultLogin {
@@ -36,6 +45,8 @@ export const vault = {
   vaultLogin: (site: string) => post<VaultLogin>("/api/vault/login", { site }),
   vaultUpdate: (body: { site: string; email: string; password?: string }) =>
     post<{ site: string; email: string; passwordChanged: boolean }>("/api/vault/update", body),
+  setFixed: (password: string) => post<{ email: string; created: string }>("/api/vault/fixed", { password }),
+  fixedLogin: () => post<{ email: string; password: string }>("/api/vault/fixed/login"),
 }
 
 export interface SettingsView {

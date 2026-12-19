@@ -2,8 +2,9 @@
 // date) and optionally the user's fixed password (`default`). A site's first sign-up takes the fixed
 // password, else a generated one, kept in its own entry so changing the fixed password never locks an
 // existing account out. The user sets passwords with vault-cli.ts (`scripts/otium.sh vault ...`).
-// Nothing here returns or logs a password: the only ways out are `secrets()` (the browser proxy
-// removes them from what the agent reads) and `password()` (fill_password types it). Errors name the file only.
+// Nothing here logs a password. The only ways out are `secrets()` (the browser proxy removes them from
+// what the agent reads), `password()` (fill_password types it, the dashboard reveals it to the user) and
+// `fixedPassword()` (the dashboard reveals it to the user). Errors name the file only.
 
 import { randomInt } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -184,11 +185,12 @@ export class Vault {
     await this.#write({ ...contents, fixed: { email, password, created: this.#now().toISOString() } });
   }
 
-  /** The sites with an entry, and whether a fixed password is set; never a password. */
-  async list(): Promise<{ sites: { site: string; email: string; created: string }[]; fixed: VaultEntry | null }> {
+  /** The sites with an entry, whether each still has the fixed password, and whether one is set; never a password. */
+  async list(): Promise<{ sites: { site: string; email: string; created: string; usesFixed: boolean }[]; fixed: VaultEntry | null }> {
     const contents = await this.#read();
+    const fixed = contents.fixed?.password;
     return {
-      sites: Object.entries(contents.sites).map(([site, e]) => ({ site, email: e.email, created: e.created })),
+      sites: Object.entries(contents.sites).map(([site, e]) => ({ site, email: e.email, created: e.created, usesFixed: fixed !== undefined && e.password === fixed })),
       fixed: contents.fixed ? { email: contents.fixed.email, created: contents.fixed.created } : null,
     };
   }
@@ -198,6 +200,13 @@ export class Vault {
     const stored = (await this.#read()).sites[site];
     if (!stored) throw new AccountsError(`The vault has no entry for ${site}.`);
     return stored.password;
+  }
+
+  /** The user's fixed password, for the dashboard to show the user only; refused when none is set. */
+  async fixedPassword(): Promise<string> {
+    const fixed = (await this.#read()).fixed;
+    if (!fixed) throw new AccountsError("The vault has no entry for a fixed password: none is set.");
+    return fixed.password;
   }
 
   /** Every password in the vault, for the browser proxy to remove from responses. */

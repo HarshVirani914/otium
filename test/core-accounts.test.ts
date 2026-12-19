@@ -1,18 +1,23 @@
 // Accounts on company portals in the core: the applying agent makes the account with the
 // dedicated address, has the vaulted password typed and reads the verification link, only on
-// the site of the job it holds. The browser and the mailbox are fakes.
+// the site of the job it holds; the run summary names the accounts made; the dashboard lists
+// them and shows a password only when the user asks. The browser and the mailbox are fakes.
 
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import type { AddressInfo } from "node:net";
+import { networkInterfaces, tmpdir } from "node:os";
 import { test, type TestContext } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { generateX25519Identity } from "age-encryption";
 
 import type { MailQuery } from "../src/accounts/mail.ts";
 import { Vault } from "../src/accounts/vault.ts";
 import type { PageBrowser } from "../src/applying/page.ts";
+import { createReviewServer } from "../src/review/server.ts";
+import { Settings } from "../src/settings/store.ts";
 import { FAKE_CV, readyToStage, setSetting, tailorNext } from "./core-apply-kit.ts";
 import { tailoringCore } from "./core-tasks-kit.ts";
 import { NOW } from "./fixture-boards.ts";
@@ -39,7 +44,9 @@ function formBrowser() {
 async function portal(t: TestContext, batch = 1) {
   const dir = mkdtempSync(join(tmpdir(), "otium-vault-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const vault = new Vault(join(dir, "vault.age"), await generateX25519Identity(), () => new Date(NOW));
+  const identity = await generateX25519Identity();
+  const vaultPath = join(dir, "vault.age");
+  const vault = new Vault(vaultPath, identity, () => new Date(NOW));
   const asked: MailQuery[] = [];
   const inbox: { receivedAt: string; text: string }[] = [];
   const form = formBrowser();
@@ -57,7 +64,7 @@ async function portal(t: TestContext, batch = 1) {
   const task = (await kit.give("next_task"))["task"];
   form.page.url = task.applyUrl;
   const on = (command: string, input: Record<string, unknown> = {}) => kit.give(command, { task_id: task.id, ...input });
-  return { ...kit, task, on, page: form.page, vault, asked, inbox };
+  return { ...kit, task, on, page: form.page, vault, vaultAccess: { path: vaultPath, key: () => identity }, asked, inbox, dir };
 }
 
 test("the agent registers with the dedicated address, and the password is typed but never returned", async (t) => {
@@ -259,4 +266,144 @@ test("the list finds a site whatever the case of its name, and made is the newes
   const found = (await kit.give("list_job_accounts", { site: site.toUpperCase() }, "dashboard"))["uses"];
   assert.equal(found.length, 2);
   assert.equal(found[0].made, found[1].at);
+});
+
+test("the run summary names the accounts the agent made, with no password in it", async (t) => {
+  const kit = await portal(t);
+  kit.env["AUTOPILOT_SUMMARY_DIR"] = join(kit.dir, "summaries");
+  await kit.on("fill_password");
+  const password = kit.page.field;
+  await kit.on("account_outcome", { outcome: "signed-up" });
+  await kit.on("report_task", { outcome: "needs_you", reason: "captcha" });
+  await kit.give("stop_run", { reason: "done" });
+  const path = join(kit.dir, "summaries", "core", "run-1.json");
+  const halt = kit.orchestrate();
+  for (const end = Date.now() + 20_000; Date.now() < end && !existsSync(path); ) await sleep(20);
+  await halt();
+  const summary = JSON.parse(readFileSync(path, "utf8"));
+  const site = new URL(kit.task.applyUrl).host;
+  // The sign-up and the site's confirmation are two made events but one account.
+  assert.deepEqual(summary.accountsMade.map((a: any) => [a.jobId, a.site, a.email]), [[kit.task.jobId, site, "jordan+jobs@example.com"]]);
+  const text = readFileSync(join(kit.dir, "summaries", "core", "run-1.md"), "utf8");
+  assert.match(text, new RegExp(`## Portal accounts made \\(1\\)[\\s\\S]*${site.replace(/\./g, "\\.")} as jordan\\+jobs@example\\.com`));
+  for (const seen of [JSON.stringify(summary), text]) assert.ok(!seen.includes(password));
+});
+
+/** The dashboard's server over the kit's core and vault, listening on `host`; requests go to `reach`. */
+async function dashboard(t: TestContext, kit: Awaited<ReturnType<typeof portal>>, host = "127.0.0.1", reach = host) {
+  const settings = Settings.open(kit.data);
+  const server = createReviewServer({ core: kit.core, staticDir: null, vault: kit.vaultAccess, control: { settings, env: {} }, hosts: [reach] });
+  await new Promise<void>((resolve) => server.listen(0, host, resolve));
+  t.after(async () => {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    settings.close();
+  });
+  const origin = `http://${reach}:${(server.address() as AddressInfo).port}`;
+  const read = async (res: Response) => ({ status: res.status, text: await res.text() });
+  return {
+    get: async (path: string) => read(await fetch(origin + path)),
+    post: async (path: string, body: unknown = {}, headers: Record<string, string> = { "content-type": "application/json", origin }) =>
+      read(await fetch(origin + path, { method: "POST", headers, body: JSON.stringify(body) })),
+  };
+}
+
+test("the dashboard lists the accounts with the job each was made for, and never a password", async (t) => {
+  const kit = await portal(t);
+  await kit.on("fill_password");
+  const password = kit.page.field;
+  await kit.on("account_outcome", { outcome: "signed-up" });
+  const site = new URL(kit.task.applyUrl).host;
+  const api = await dashboard(t, kit);
+  const listed = await api.get("/api/vault/accounts");
+  assert.equal(listed.status, 200, listed.text);
+  const { sites, fixed } = JSON.parse(listed.text);
+  assert.equal(fixed, null);
+  assert.deepEqual(
+    sites.map((s: any) => [s.site, s.email, s.created, s.usesFixed, s.jobs.map((j: any) => j.id)]),
+    [[site, "jordan+jobs@example.com", NOW, false, [kit.task.jobId]]],
+  );
+  assert.ok(!listed.text.includes(password));
+});
+
+test("a password is revealed only by a POST from the dashboard on this Mac, and leaves no trace", async (t) => {
+  const logged: string[] = [];
+  for (const level of ["log", "error", "warn", "info"] as const) t.mock.method(console, level, (...args: unknown[]) => void logged.push(args.join(" ")));
+  const write = process.stderr.write.bind(process.stderr);
+  t.mock.method(process.stderr, "write", (chunk: unknown, ...rest: unknown[]) => (logged.push(String(chunk)), write(chunk as string, ...(rest as []))));
+  const kit = await portal(t);
+  await kit.on("fill_password");
+  const password = kit.page.field;
+  const site = new URL(kit.task.applyUrl).host;
+  const api = await dashboard(t, kit);
+  const answers: string[] = [];
+  const asGet = await api.get(`/api/vault/login?site=${site}`);
+  assert.equal(asGet.status, 405);
+  const notJson = await api.post("/api/vault/login", { site }, { "content-type": "text/plain" });
+  assert.equal(notJson.status, 403);
+  const otherSite = await api.post("/api/vault/login", { site }, { "content-type": "application/json", origin: "https://elsewhere.example" });
+  assert.equal(otherSite.status, 403);
+  answers.push(asGet.text, notJson.text, otherSite.text);
+  for (const refused of answers) assert.ok(!refused.includes(password));
+  const shown = await api.post("/api/vault/login", { site });
+  assert.equal(shown.status, 200, shown.text);
+  const login = JSON.parse(shown.text);
+  assert.deepEqual([login.site, login.email], [site, "jordan+jobs@example.com"]);
+  // Compared without printing it: a failed assertion would write the password into the test output.
+  assert.ok(login.password === password, "the revealed password is the vault's");
+  const unknown = await api.post("/api/vault/login", { site: "nowhere.example" });
+  assert.equal(unknown.status, 404);
+  const record = await kit.give("get_job", { job_id: kit.task.jobId }, "dashboard");
+  const uses = await kit.give("list_job_accounts", {}, "dashboard");
+  for (const seen of [JSON.stringify(record), JSON.stringify(uses), unknown.text, logged.join("\n")]) assert.ok(!seen.includes(password));
+});
+
+test("a password is refused to a connection from another machine, whatever host name it uses", async (t) => {
+  const lan = Object.values(networkInterfaces()).flat().find((i) => i && i.family === "IPv4" && !i.internal)?.address;
+  if (!lan) return t.skip("this machine has no network address besides loopback");
+  const kit = await portal(t);
+  await kit.on("fill_password");
+  const password = kit.page.field;
+  const api = await dashboard(t, kit, "0.0.0.0", lan);
+  // The list carries no password and is allowed; the reveal is not.
+  assert.equal((await api.get("/api/vault/accounts")).status, 200);
+  const shown = await api.post("/api/vault/login", { site: new URL(kit.task.applyUrl).host });
+  assert.equal(shown.status, 403);
+  assert.ok(!shown.text.includes(password));
+});
+
+test("the fixed password is set in the dashboard, never sent back, used by new sites and shown only when asked", async (t) => {
+  const kit = await portal(t);
+  const api = await dashboard(t, kit);
+  const fixedPassword = "Fixed-Test-Pass-42";
+  const saved = await api.post("/api/vault/fixed", { password: fixedPassword });
+  assert.equal(saved.status, 200, saved.text);
+  assert.equal(JSON.parse(saved.text).email, "jordan+jobs@example.com");
+  assert.equal((await api.post("/api/vault/fixed", { password: "short" })).status, 400);
+  await kit.on("fill_password");
+  const listed = await api.get("/api/vault/accounts");
+  const view = JSON.parse(listed.text);
+  assert.deepEqual([view.fixed.email, view.sites[0].usesFixed], ["jordan+jobs@example.com", true]);
+  assert.equal((await api.get("/api/vault/fixed/login")).status, 405);
+  const shown = await api.post("/api/vault/fixed/login");
+  const login = JSON.parse(shown.text);
+  assert.equal(login.email, "jordan+jobs@example.com");
+  assert.ok(login.password === fixedPassword, "the revealed password is the fixed one");
+  for (const seen of [saved.text, listed.text]) assert.ok(!seen.includes(fixedPassword));
+});
+
+test("no agent tool can read a password: none takes or returns one", async (t) => {
+  const kit = await portal(t);
+  // The agent tools are exactly the agent's commands (src/core/mcp.ts publishes core.commands for the agent).
+  const tools = kit.core.commands("agent:a");
+  assert.ok(tools.some((c) => c.name === "fill_password"), "the account tools are in the list");
+  const keys = (schema: unknown): string[] =>
+    typeof schema !== "object" || schema === null ? [] : Object.entries(schema).flatMap(([k, v]) => [k, ...keys(v)]);
+  for (const tool of tools) {
+    assert.doesNotMatch(tool.name, /vault|reveal|login|secret/i, tool.name);
+    const output = keys(tool.output);
+    assert.ok(!output.some((k) => /password|secret|otp|token/i.test(k)), `${tool.name} returns no password`);
+  }
+  // The dashboard's list of job accounts is the user's, not the agent's.
+  assert.ok(!tools.some((c) => c.name === "list_job_accounts"));
 });

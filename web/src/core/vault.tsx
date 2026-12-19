@@ -1,4 +1,6 @@
-// The vault's accounts and logins; nothing here ever holds a secret.
+// The vault's accounts and logins, and the fixed password new sites sign up with. A password is
+// fetched only when the user asks to see or copy it, hides again after a while, and a typed fixed
+// password is cleared once stored.
 
 import { useEffect, useState } from "react"
 import { CheckIcon, CopyIcon, EyeIcon, EyeOffIcon, ExternalLinkIcon, KeyRoundIcon, PencilIcon } from "lucide-react"
@@ -11,17 +13,6 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useLoad, LoadState, Nothing } from "@/components/shared"
-import { core, type AccountUse } from "@/core/api"
-
-const allAccounts = () => core.jobAccounts()
-const STEP = { account_made: "made it", account_signed_in: "signed in", account_rejected: "was rejected" } as const
-
-/** The jobs that used a site, one line each with the newest step. */
-function jobsOf(uses: AccountUse[], site: string): AccountUse[] {
-  const byJob = new Map<string, AccountUse>()
-  for (const u of uses) if (u.site === site) byJob.set(u.job.id, u)
-  return [...byJob.values()]
-}
 
 /** How long a shown password stays on screen. */
 const SHOW_MS = 30_000
@@ -31,7 +22,8 @@ export function VaultPage() {
   const [editing, setEditing] = useState<{ site: string; email: string; password: string; again: string } | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
   const cli = useLoad<VaultView>(vault.vault)
-  const used = useLoad(allAccounts)
+  const [fixedValue, setFixedValue] = useState("")
+  const [fixedShown, setFixedShown] = useState<string | null>(null)
   // The passwords on screen, by site; Show all fills it for every account.
   const [shown, setShown] = useState<Record<string, VaultLogin>>({})
   const anyShown = Object.keys(shown).length > 0
@@ -44,6 +36,32 @@ export function VaultPage() {
     const timer = window.setTimeout(() => setShown({}), SHOW_MS)
     return () => window.clearTimeout(timer)
   }, [shown, anyShown])
+  useEffect(() => {
+    if (fixedShown === null) return
+    const timer = window.setTimeout(() => setFixedShown(null), SHOW_MS)
+    return () => window.clearTimeout(timer)
+  }, [fixedShown])
+  const storeFixed = async () => {
+    try {
+      setFailure(null)
+      const res = await vault.setFixed(fixedValue)
+      setFixedValue("")
+      setFixedShown(null)
+      setSaved(`Fixed password stored for ${res.email}. Sites without an account yet sign up with it; existing accounts keep theirs.`)
+      await reload()
+    } catch (e) {
+      setFailure(e instanceof Error ? e.message : String(e))
+    }
+  }
+  const fixedPassword = async (): Promise<string | null> => {
+    try {
+      setFailure(null)
+      return (await vault.fixedLogin()).password
+    } catch (e) {
+      setFailure(e instanceof Error ? e.message : String(e))
+      return null
+    }
+  }
   const showAll = async () => {
     if (!data) return
     const logins = await Promise.all(data.sites.map((s) => login(s.site)))
@@ -132,11 +150,68 @@ export function VaultPage() {
       {data ? (
         <Card>
           <CardHeader>
+            <CardTitle>Fixed password</CardTitle>
+            <CardDescription>
+              {data.fixed
+                ? `Set for ${data.fixed.email} on ${new Date(data.fixed.created).toLocaleString()}. Sites without an account yet sign up with it; a new one replaces it for new sites only.`
+                : "Not set: each new site gets its own generated password. Set one to sign up everywhere with the same password."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form
+              className="flex flex-wrap items-center gap-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (fixedValue) void storeFixed()
+              }}
+            >
+              <Input
+                type="password"
+                autoComplete="new-password"
+                aria-label="Fixed password, hidden"
+                placeholder={data.fixed ? "Type a new one to replace it" : "At least 8 characters, no spaces"}
+                value={fixedValue}
+                onChange={(e) => setFixedValue(e.target.value)}
+                className="min-w-48 max-w-sm flex-1"
+              />
+              <Button type="submit" disabled={!fixedValue}>
+                <KeyRoundIcon data-icon="inline-start" />
+                Store
+              </Button>
+              {data.fixed ? (
+                <>
+                  <code className="min-w-36 font-mono text-sm">{fixedShown ?? "••••••••••••"}</code>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    aria-label={fixedShown ? "Hide fixed password" : "Show fixed password"}
+                    onClick={() => (fixedShown ? setFixedShown(null) : void fixedPassword().then((p) => (p === null ? undefined : setFixedShown(p))))}
+                  >
+                    {fixedShown ? <EyeOffIcon /> : <EyeIcon />}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    aria-label="Copy fixed password"
+                    onClick={() => void fixedPassword().then((p) => (p === null ? undefined : copy("password:fixed", p)))}
+                  >
+                    {copied === "password:fixed" ? <CheckIcon /> : <CopyIcon />}
+                  </Button>
+                </>
+              ) : null}
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
+      {data ? (
+        <Card>
+          <CardHeader>
             <CardTitle>Portal accounts</CardTitle>
             <CardDescription>
               The accounts the agent made, with the email it signed up with. Show or copy a password to sign in yourself; a shown
               password hides again after {SHOW_MS / 1000} seconds.
-              {data.fixed ? ` New sites sign up with your fixed password (${data.fixed.email}).` : " New sites get a generated password."}
             </CardDescription>
             {data.sites.length > 0 ? (
               <CardAction>
@@ -176,6 +251,11 @@ export function VaultPage() {
                               not confirmed
                             </Badge>
                           )}
+                          {s.usesFixed ? (
+                            <Badge variant="secondary" className="ml-2">
+                              fixed password
+                            </Badge>
+                          ) : null}
                         </TableCell>
                         <TableCell>
                           <Button size="sm" variant="ghost" onClick={() => void copy(`email:${s.site}`, s.email)}>
@@ -221,9 +301,10 @@ export function VaultPage() {
                         </TableCell>
                         <TableCell className="text-muted-foreground">{new Date(s.created).toLocaleString()}</TableCell>
                         <TableCell className="text-sm">
-                          {jobsOf(used.data?.uses ?? [], s.site).map((u) => (
-                            <div key={u.job.id}>
-                              {u.job.company}, {u.job.role} <span className="text-muted-foreground">({STEP[u.kind]} {new Date(u.at).toLocaleDateString()})</span>
+                          {s.jobs.length === 0 ? <span className="text-muted-foreground">No job recorded</span> : null}
+                          {s.jobs.map((j) => (
+                            <div key={j.id}>
+                              {j.company}, {j.role} <span className="text-muted-foreground">({new Date(j.at).toLocaleDateString()})</span>
                             </div>
                           ))}
                         </TableCell>

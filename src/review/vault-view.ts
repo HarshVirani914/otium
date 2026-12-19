@@ -1,13 +1,16 @@
 // The Vault page of the review UI: the portal accounts the agent made, with their login email, and each
 // password on request, so the user can sign in to a portal themselves. The review server holds no vault
 // key: it reads it from the Keychain at the moment the user asks and drops it again. The list never
-// carries a password; one is sent only for a POST naming its site, guarded like every other action by the
-// server's cross-site check. The agent's browser cannot open the review UI (src/boards/guard.ts), and the
-// browser proxy removes every vault password from what the agent sees in any case.
+// carries a password; one is sent only for a POST naming its site (or the fixed password), from a
+// loopback connection, guarded like every other action by the server's cross-site check, and it is
+// never logged or written to an event. No agent tool reads one: these routes are the dashboard's
+// alone. The agent's browser cannot open the review UI (src/boards/guard.ts), and the browser proxy
+// removes every vault password from what the agent sees in any case.
 
 import { execFileSync } from "node:child_process";
 
 import { AccountsError, Vault } from "../accounts/vault.ts";
+import type { AccountUse } from "../core/job-accounts.ts";
 import { ReviewError } from "./error.ts";
 
 export interface VaultAccess {
@@ -21,7 +24,28 @@ export interface VaultAccountsView {
   location: string;
   /** The fixed password every new site signs up with, when the user set one (never the password). */
   fixed: { email: string; created: string } | null;
-  sites: { site: string; email: string; created: string; confirmed: string | null }[];
+  sites: {
+    site: string;
+    email: string;
+    created: string;
+    confirmed: string | null;
+    /** Whether the site's password is still the fixed one. */
+    usesFixed: boolean;
+    /** The jobs whose agent made an account on the site, as their account_made events say; empty when none does. */
+    jobs: { id: string; company: string; role: string; at: string }[];
+  }[];
+}
+
+/** The jobs that made an account on each site, oldest first, one entry per job. */
+function madeBy(uses: AccountUse[]): Map<string, VaultAccountsView["sites"][number]["jobs"]> {
+  const bySite = new Map<string, Map<string, VaultAccountsView["sites"][number]["jobs"][number]>>();
+  for (const u of uses) {
+    if (u.kind !== "account_made") continue;
+    const jobs = bySite.get(u.site) ?? new Map();
+    if (!jobs.has(u.job.id)) jobs.set(u.job.id, { ...u.job, at: u.at });
+    bySite.set(u.site, jobs);
+  }
+  return new Map([...bySite].map(([site, jobs]) => [site, [...jobs.values()]]));
 }
 
 /** Reads the vault key from the login Keychain, as the launcher's vault command does. */
@@ -60,13 +84,14 @@ async function guarded<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The accounts, newest first, without any password. */
-export async function vaultAccounts(access: VaultAccess | null): Promise<VaultAccountsView> {
+/** The accounts, newest first, without any password; `uses` are the jobs' account steps, which name the job each was made for. */
+export async function vaultAccounts(access: VaultAccess | null, uses: AccountUse[]): Promise<VaultAccountsView> {
   const vault = open(access);
+  const made = madeBy(uses);
   return guarded(async () => {
     const { sites, fixed } = await vault.list();
     const rows = await Promise.all(
-      sites.map(async (s) => ({ ...s, confirmed: (await vault.entry(s.site))?.confirmed ?? null })),
+      sites.map(async (s) => ({ ...s, confirmed: (await vault.entry(s.site))?.confirmed ?? null, jobs: made.get(s.site) ?? [] })),
     );
     rows.sort((a, b) => b.created.localeCompare(a.created) || a.site.localeCompare(b.site));
     return { location: access?.path ?? "", fixed: fixed ? { email: fixed.email, created: fixed.created } : null, sites: rows };
@@ -109,6 +134,42 @@ export async function vaultLogin(access: VaultAccess | null, site: unknown): Pro
     const entry = await vault.entry(site);
     if (!entry) throw new ReviewError(404, `The vault has no account for ${site}.`);
     return { site, email: entry.email, password: await vault.password(site) };
+  });
+}
+
+/** The user's fixed password, for them to see; 404 when none is set. */
+export async function vaultFixedLogin(access: VaultAccess | null): Promise<{ email: string; password: string }> {
+  const vault = open(access);
+  return guarded(async () => {
+    const { fixed } = await vault.list();
+    if (!fixed) throw new ReviewError(404, "No fixed password is set.");
+    return { email: fixed.email, password: await vault.fixedPassword() };
+  });
+}
+
+/**
+ * Sets the fixed password every site without an account yet signs up with, for `email` or else
+ * the account address. Existing accounts keep their own password. Answers without the password.
+ */
+export async function vaultSetFixed(
+  access: VaultAccess | null,
+  body: Record<string, unknown>,
+  accountAddress: string | null,
+): Promise<{ email: string; created: string }> {
+  const { password } = body;
+  const email = typeof body["email"] === "string" && body["email"].trim() !== "" ? body["email"].trim() : accountAddress;
+  if (typeof password !== "string" || password === "") throw new ReviewError(400, "password is the fixed password, as text.");
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new ReviewError(400, "Set the address for portal accounts first, or give email.");
+  const vault = open(access);
+  return guarded(async () => {
+    try {
+      await vault.setDefault(email, password);
+    } catch (error) {
+      if (error instanceof AccountsError) throw new ReviewError(400, error.message);
+      throw error;
+    }
+    const { fixed } = await vault.list();
+    return { email, created: fixed?.created ?? "" };
   });
 }
 

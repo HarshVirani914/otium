@@ -1,5 +1,6 @@
 // The summary of a run that stopped or closed: what was applied with its proof, what waits
-// for the user and why, what was set aside or dropped, and how long it took. Written as
+// for the user and why, what was set aside or dropped, which portal accounts the agent made, and
+// how long it took. Written as
 // {run id}.md to read and {run id}.json for a program. Owns its content and when it is due.
 
 import { mkdirSync } from "node:fs";
@@ -10,6 +11,7 @@ import { writeFileAtomic } from "../files/atomic.ts";
 import { Settings } from "../settings/store.ts";
 import type { Places } from "./command.ts";
 import { eventsOf } from "./events.ts";
+import { accountUses } from "./job-accounts.ts";
 import { ledgerJob } from "./ledger.ts";
 import { environmentOf } from "./preflight/preflight.ts";
 import { latestRun, type Run } from "./runs.ts";
@@ -33,6 +35,8 @@ export interface RunSummary {
   dropped: (SummaryJob & { why: string })[];
   /** Jobs of the batch the run did not finish; they carry over. */
   unfinished: number;
+  /** The portal accounts the agent made for the run's jobs while it ran: site and login email, never a password. */
+  accountsMade: (SummaryJob & { site: string; email: string; at: string })[];
 }
 
 function build(db: DatabaseSync, run: Run, now: Date): RunSummary {
@@ -56,6 +60,7 @@ function build(db: DatabaseSync, run: Run, now: Date): RunSummary {
     retrying: [],
     dropped: [],
     unfinished: 0,
+    accountsMade: [],
   };
   for (const row of rows) {
     const { company, role, url } = ledgerJob(db, `job-${row.number}`);
@@ -68,6 +73,15 @@ function build(db: DatabaseSync, run: Run, now: Date): RunSummary {
     else if (row.state === "retrying") summary.retrying.push({ ...job, why });
     else if (row.state === "skipped" || row.state === "closed") summary.dropped.push({ ...job, why });
     else summary.unfinished += 1;
+  }
+  // One line per job and site: the made event of the sign-up and of the site's confirmation are one account.
+  const jobs = new Map(rows.map((r) => [`job-${r.number}`, r]));
+  const seen = new Set<string>();
+  for (const u of accountUses(db)) {
+    if (u.kind !== "account_made" || !jobs.has(u.job.id) || u.at < run.startedAt || u.at > end || seen.has(`${u.job.id} ${u.site}`)) continue;
+    seen.add(`${u.job.id} ${u.site}`);
+    const { url } = ledgerJob(db, u.job.id);
+    summary.accountsMade.push({ jobId: u.job.id, company: u.job.company, role: u.job.role, url: url || null, site: u.site, email: u.email, at: u.at });
   }
   return summary;
 }
@@ -84,6 +98,7 @@ function render(s: RunSummary): string {
     ...section("Waiting for you", s.needsYou.map((j) => line(j, `: ${j.why}${j.url ? `\n  ${j.url}` : ""}`))),
     ...section("Set aside to try again", s.retrying.map((j) => line(j, `: ${j.why}`))),
     ...section("Dropped", s.dropped.map((j) => line(j, `: ${j.why}`))),
+    ...section("Portal accounts made", s.accountsMade.map((a) => line(a, `: ${a.site} as ${a.email}`))),
     "",
   ].join("\n");
 }
