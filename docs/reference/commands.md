@@ -574,7 +574,10 @@ On a job you handed back it also hands your note.
 ref (`submit_ref`); in a dry run it says not to click, and the reported job stays `staged`. The
 browser proxy records the click as sent (`submitClickedAt`) right before it passes the click on that
 ref to the browser; until then it refuses every other action on the page, and afterwards a second
-click on the same control on the same page. An attempt that ends without a report (a lease that
+click on the same control on the same page. Before a clearance it refuses a click on a control
+whose label says it sends the application ("Submit", "Send application", "Absenden", "Bewerbung
+abschicken"; not "Apply" or "Bewerben", and not on a page that asks for a password), so that click
+cannot happen unrecorded. Enter and scripts are not judged by label. An attempt that ends without a report (a lease that
 runs out, a run closed or replaced while stopped) sends the job back to `staged` when no click was
 sent, and to `needs_you` when one was. `record_submission` takes the proof through the browser proxy: the
 page must be the runbook's confirmation on the job's own site. Only then does `done` take the job to

@@ -4,7 +4,7 @@
 
 import type { EasyApplyHold } from "../boards/guard.ts";
 import { easyApplyHold } from "./easy-apply.ts";
-import { submitClick } from "./submit-click.ts";
+import { submitClick, type SubmitPage } from "./submit-click.ts";
 import type { Mailbox } from "./replies.ts";
 import { z } from "zod";
 
@@ -56,7 +56,7 @@ export interface Core {
   /** The browser tabs left for the user, which the browser proxy keeps the agent from closing or leaving. */
   leftTabs(): HeldTab[];
   /** What the browser proxy asks before it passes an agent's call on: the refusal, or null. A cleared Submit click is recorded here, before it is sent. */
-  submitClick(name: string, args: Record<string, unknown>, page: string | null): string | null;
+  submitClick(name: string, args: Record<string, unknown>, page: SubmitPage): string | null;
   /** Starts the orchestrator, which does the open run's work; the function returned halts it. One process only. */
   orchestrate(everyMs: number): () => Promise<void>;
   /** Records that the service started or stopped, and why. */

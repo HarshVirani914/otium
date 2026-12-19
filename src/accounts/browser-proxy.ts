@@ -125,8 +125,26 @@ interface Session {
  * reverse it) in browser_evaluate would get past the replacement. The browser has no
  * access to the vault, and get_verification only reads the dedicated mailbox.
  */
+/** What the proxy read of the page an agent's call acts on, for the Submit gate. */
+export interface GatePage {
+  url: string | null;
+  /** What the element the call targets says (its name and text); null when the call names none. */
+  label: string | null;
+  /** Whether the page asks for a password: a sign-in or sign-up form, whose own "Submit" sends no application. */
+  signIn: boolean;
+}
+
 /** Asked before an agent's call is passed on, with the page the proxy last read: a refusal, or null. */
-export type SubmitGate = (name: string, args: Record<string, unknown>, page: string | null) => string | null;
+export type SubmitGate = (name: string, args: Record<string, unknown>, page: GatePage) => string | null;
+
+const PASSWORD_LABEL = /password|passwort|kennwort/i;
+
+function gatePage(page: Page, args: Record<string, unknown>): GatePage {
+  const target = args["target"] ?? args["ref"];
+  const element = typeof target === "string" ? page.elements.get(target) : undefined;
+  const signIn = [...page.elements.values()].some((e) => e.role === "textbox" && PASSWORD_LABEL.test(e.name));
+  return { url: page.url, label: element ? `${element.name} ${element.text}`.trim() : null, signIn };
+}
 
 export class BrowserProxy {
   readonly #upstream: string;
@@ -352,7 +370,7 @@ export class BrowserProxy {
     const kept = await this.#keptTabRefusal(session, name, args);
     if (kept) return refuse(res, [request], kept);
     // Last of the checks, so that a click recorded as sent is one nothing else refuses.
-    const submitRefusal = this.#submit(name, args, seen.page.url);
+    const submitRefusal = this.#submit(name, args, gatePage(seen.page, args));
     if (submitRefusal) return refuse(res, [request], submitRefusal);
     if (name === "browser_take_screenshot") {
       const probe = await this.#call(session, "browser_evaluate", { function: CHECK_PROBE });

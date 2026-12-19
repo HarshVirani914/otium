@@ -117,7 +117,8 @@ points.
 5. `ready_to_submit` right before Submit, with `submit_ref`: the ref of the real Submit button
    in your latest `browser_snapshot`. When it says submit, `browser_click` exactly that ref,
    once; until then every other action on the page is refused (if the page changed, snapshot
-   and call `ready_to_submit` again with the new ref). Keep the page open, `record_submission`,
+   and call `ready_to_submit` again with the new ref). Before it, a click on a button that sends
+   the application ("Submit", "Absenden", ...) is refused. Keep the page open, `record_submission`,
    then `report_task` done. When it says this is a dry run, do not click; report done.
    If the page after Submit, or the portal, says the application must be confirmed by e-mail
    (a link or code, often within hours), do it at once, before `record_submission`: wait

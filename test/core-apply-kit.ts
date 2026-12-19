@@ -35,8 +35,8 @@ export function fakeBrowser(): FakeBrowser {
 }
 
 /** Sends the click on the cleared Submit control (ref e1) as the browser proxy would: recorded before it reaches the browser. */
-export function clickSubmit(core: Pick<Core, "submitClick">, page: string | null = null): void {
-  const refused = core.submitClick("browser_click", { target: "e1", element: "Submit application" }, page);
+export function clickSubmit(core: Pick<Core, "submitClick">, url: string | null = null): void {
+  const refused = core.submitClick("browser_click", { target: "e1", element: "Submit application" }, { url, label: "Submit application", signIn: false });
   if (refused !== null) throw new Error(refused);
 }
 
