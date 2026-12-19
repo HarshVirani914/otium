@@ -4,6 +4,5 @@
   "system": "personio",
   "frames": [],
   "expect": "success",
-  "proof": "medium",
-  "known_failure": { "finding": "R-1", "checks": ["proof"], "why": "the wording list has no phrase for \"Bewerbung ist bei uns angekommen\"" }
+  "proof": "medium"
 }

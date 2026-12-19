@@ -24,11 +24,10 @@ export interface Runbook {
   hosts: string[];
   closed: { statuses: number[]; redirectQuery: Record<string, string> };
   /**
-   * Any rule means submitted: the URL matches urlPattern, the page carries one of
-   * pageStates, or (pageText, for systems whose real confirmation page has no stable URL
-   * or marker) the page reads as a confirmation and no longer holds the form.
+   * The system's own confirmation: the URL matches urlPattern, or the page carries one of
+   * pageStates. Either is strong proof; wording on any system is the medium proof in proof.ts.
    */
-  success: { urlPattern: string | null; pageStates: PageState[]; pageText: boolean };
+  success: { urlPattern: string | null; pageStates: PageState[] };
   stepCap: number;
   uploadOrder: string[];
   submitButton: string[];
@@ -81,9 +80,7 @@ export function loadRunbook(dir: string, system: string): Runbook | undefined {
     }
     return { attribute: state["attribute"], value: state["value"] };
   });
-  const rawText = success["page_text"];
-  const pageText = rawText === undefined ? false : typeof rawText === "boolean" ? rawText : bad("success.page_text is not true or false");
-  if (urlPattern === null && pageStates.length === 0 && !pageText) bad("success needs url_pattern, page_state or page_text");
+  if (success["page_text"] !== undefined) bad("success.page_text is gone: confirmation wording counts on every system as medium proof");
   const stepCap = o["step_cap"];
   if (typeof stepCap !== "number" || !Number.isInteger(stepCap) || stepCap < 1) bad("step_cap is not a whole number from 1");
   const statuses = closed["statuses"] ?? [];
@@ -96,7 +93,7 @@ export function loadRunbook(dir: string, system: string): Runbook | undefined {
       statuses: statuses as number[],
       redirectQuery: Object.fromEntries(Object.entries(query).map(([k, v]) => [k, String(v)])),
     },
-    success: { urlPattern, pageStates, pageText },
+    success: { urlPattern, pageStates },
     stepCap: stepCap as number,
     uploadOrder: strings(o["upload_order"], "upload_order", bad),
     submitButton: strings(o["submit_button"], "submit_button", bad),
@@ -166,22 +163,17 @@ export function describeSuccess(runbook: Runbook): string {
   const rules = [
     ...(runbook.success.urlPattern !== null ? [`URL ${runbook.success.urlPattern}`] : []),
     ...runbook.success.pageStates.map((s) => `${s.attribute}="${s.value}"`),
-    ...(runbook.success.pageText ? ["confirmation wording on a page without the form"] : []),
+    "confirmation wording on a page or frame of the job's site without the form",
   ];
   return rules.join(" or ");
 }
 
-/** How a final page was recognised as a submission. */
-export type SuccessBy = "url" | "page-state" | "page-text";
+/** How the system's own confirmation was recognised. */
+export type SuccessBy = "url" | "page-state";
 
 /**
- * Whether a final page shows a submission, by the runbook's success rule: the URL
- * matches its pattern, or the page carries one of its page-state attributes. Wording
- * counts only where the runbook allows it (success.page_text): systems whose real
- * confirmation keeps the apply URL and has no marker (Personio, SmartRecruiters, rexx and
- * other company portals). Systems with a known confirmation URL never
- * accept wording, since their decoys (a thank-you page from a hidden button, a review
- * page that thanks before Submit) read the same.
+ * The runbook's own confirmation on one document: its URL matches the pattern, or it carries
+ * one of the page-state attributes; null when neither. This is strong proof (proof.ts).
  */
 export function isSuccess(runbook: Runbook, url: string, page: string): { success: boolean; by: SuccessBy | null } {
   let path = url;
@@ -193,7 +185,6 @@ export function isSuccess(runbook: Runbook, url: string, page: string): { succes
   }
   if (runbook.success.urlPattern !== null && new RegExp(runbook.success.urlPattern).test(path)) return { success: true, by: "url" };
   if (runbook.success.pageStates.some((s) => hasAttribute(page, s.attribute, s.value))) return { success: true, by: "page-state" };
-  if (runbook.success.pageText && confirmationText(page) !== null) return { success: true, by: "page-text" };
   return { success: false, by: null };
 }
 
@@ -208,15 +199,12 @@ const CONFIRMED = [
   // Done rather than sent: "Online-Bewerbung - geschafft!", "your application is complete".
   /\b(\p{L}+-)?bewerbung\s*-?\s*geschafft\b/u,
   /\b(your|the) (online )?application is complete\b/,
-  /\bwir haben (ihre|deine) bewerbung (erfolgreich )?erhalten\b/,
+  /\bwir haben (ihre|deine) (bewerbung|unterlagen) (erfolgreich )?(erhalten|bekommen)\b/,
+  /\b(ihre |deine )?(bewerbung|unterlagen) (ist|sind) (gut |erfolgreich )?bei uns (gut )?(angekommen|eingegangen)\b/,
   // Some company portals say "saved" for a sent application; "erfolgreich" is what tells it from a draft.
   /\bbewerbung (wurde |ist )?erfolgreich (gespeichert|übertragen|abgegeben|aufgegeben)(?![\p{L}])/u,
   /\bapplication (has been |was |is )?successfully (saved|recorded|registered|stored)\b/,
 ];
-
-// A promise to answer, on a page that also names the application and has no form left: what a
-// confirmation says when it has no word for "sent" at all ("we will get back to you").
-const WILL_ANSWER = /\b(wir melden uns|we('ll| will) (get back to you|be in touch|contact you))\b/;
 
 // What a page before Submit says: a review step that thanks early, or a draft not yet sent.
 const NOT_YET = [
@@ -236,27 +224,36 @@ const SEND_BUTTON =
   /<button\b[^>]*>\s*(<[^>]+>\s*)*(submit|send|apply|absenden|senden|abschicken|bewerben|jetzt bewerben|bewerbung (absenden|senden|abschicken))\b[^<]*</i;
 const SEND_INPUT = /<input\b(?=[^>]*\btype\s*=\s*["']?submit\b)(?=[^>]*\bvalue\s*=\s*["']\s*(submit|send|apply|absenden|senden|abschicken|bewerben|jetzt bewerben|bewerbung (absenden|senden|abschicken))\b)[^>]*>/i;
 
+/** Whether a document still holds a file upload or a button that sends the application. */
+export function formOpen(page: string): boolean {
+  return /<input\b[^>]*\btype\s*=\s*["']?file\b/i.test(page) || SEND_BUTTON.test(page) || SEND_INPUT.test(page);
+}
+
+/** A document's visible text, lower case, with scripts and markup gone. */
+export function visibleText(page: string): string {
+  return page
+    .replace(/<(script|style|noscript|template)\b[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
 /**
  * The confirmation phrase a page shows, or null: its visible text reads as a sent
  * application, says nothing of a step still to come, and the page holds neither a file
  * upload nor a button that sends the application (the form and its review step are gone).
  */
 export function confirmationText(page: string): string | null {
-  if (/<input\b[^>]*\btype\s*=\s*["']?file\b/i.test(page)) return null;
-  if (SEND_BUTTON.test(page) || SEND_INPUT.test(page)) return null;
-  const text = page
-    .replace(/<(script|style|noscript|template)\b[\s\S]*?<\/\1>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;|&#160;/g, " ")
-    .replace(/\s+/g, " ")
-    .toLowerCase();
+  if (formOpen(page)) return null;
+  const text = visibleText(page);
   if (NOT_YET.some((r) => r.test(text))) return null;
+  // "We will get back to you" alone is not here: a careers landing page says it about every application.
   for (const r of CONFIRMED) {
     const m = r.exec(text);
     if (m) return m[0];
   }
-  const answer = WILL_ANSWER.exec(text);
-  if (answer && /\b(bewerbung|application)\b/.test(text)) return answer[0];
   return null;
 }
 

@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { after, afterEach, before, describe, test } from "node:test";
 
+import { pageProof } from "../src/applying/proof.ts";
 import { findRunbook, GENERIC, isSuccess, loadRunbook, type Runbook } from "../src/applying/runbook.ts";
 import { startMockSite, type MockSite } from "../src/mock-site/server.ts";
 import { Browser } from "./mock-browser.ts";
@@ -138,13 +139,15 @@ describe("runbook files", () => {
     assert.equal(isSuccess(rb, "https://www.xing.com/jobs/hamburg-x-5001/apply/confirmation?application=1", "").success, true);
   });
 
-  test("board-form: a StepStone confirmation counts by its address, and a board's page counts by its wording when the address is unknown", () => {
+  test("board-form: a StepStone confirmation is strong by its address, and a board's wording is medium when the address is unknown", () => {
     const rb = runbook(BOARD_FORM);
     assert.deepEqual(isSuccess(rb, "https://www.stepstone.de/application/confirmation/success?jobId=1", ""), { success: true, by: "url" });
+    const job = { applyUrl: "https://www.xing.com/jobs/x-5001/apply", role: "" };
     const sent = "<main><h1>Bewerbung versendet!</h1><p>Deine Bewerbung wurde erfolgreich versendet.</p></main>";
-    assert.deepEqual(isSuccess(rb, "https://www.xing.com/jobs/x-5001/anything-new", sent), { success: true, by: "page-text" });
+    assert.deepEqual(pageProof(rb, { url: "https://www.xing.com/jobs/x-5001/anything-new", html: sent, frames: [] }, job), { level: "medium", by: "page-text", url: "https://www.xing.com/jobs/x-5001/anything-new", evidence: "erfolgreich versendet" });
     const form = "<main><h1>Bewerbung versendet!</h1><form><input type=file><button>Bewerbung absenden</button></form></main>";
-    assert.equal(isSuccess(rb, "https://www.xing.com/jobs/x-5001/apply", form).success, false, "a form still open is no confirmation");
+    assert.equal(pageProof(rb, { url: job.applyUrl, html: form, frames: [] }, job), null, "a form still open is no confirmation");
+    assert.equal(pageProof(rb, { url: "https://elsewhere.example/thanks", html: sent, frames: [] }, job), null, "a page off the job's site proves nothing");
   });
 
   test("linkedin-easy-apply: covers no host, uploads the staged CV, writes the questions the bank does not cover and stops LinkedIn at a warning", () => {
@@ -195,27 +198,23 @@ describe("runbook files", () => {
 });
 
 describe("runbooks against the mock site", () => {
-  test("no runbook takes the Workday review page, the hidden Submit's page or a form for a submission", async () => {
+  test("no runbook takes the Workday review page or a form for a submission, nor the hidden Submit's page for strong proof", async () => {
     for (const decoy of await decoys()) {
       for (const system of [...SYSTEMS, BOARD_FORM, EASY_APPLY, GENERIC]) {
-        const rb = runbook(system);
-        // The hidden Submit's page reads like a real confirmation and holds no form: on a
-        // system that counts wording (page_text) it would be one. That decoy is Greenhouse's,
-        // whose runbook counts only its URL.
-        if (rb.success.pageText && decoy.name === "the hidden duplicate Submit's page") continue;
-        assert.equal(isSuccess(rb, decoy.url, decoy.page).success, false, `${system} on ${decoy.name}`);
+        const proof = pageProof(runbook(system), { url: decoy.url, html: decoy.page, frames: [] }, { applyUrl: decoy.url, role: "" });
+        // The hidden Submit's page reads like a real confirmation and holds no form, so its wording
+        // is medium proof. The browser never targets a hidden button (locateOnlyVisible, see the
+        // launcher test), so the agent cannot reach it; it is never strong.
+        if (decoy.name === "the hidden duplicate Submit's page") assert.notEqual(proof?.level, "strong", `${system} on ${decoy.name}`);
+        else assert.equal(proof, null, `${system} on ${decoy.name}`);
       }
     }
   });
 
-  test("wording counts only where the runbook allows it, and only once the form and its Submit are gone", async () => {
-    const counting = [...SYSTEMS, BOARD_FORM, EASY_APPLY, GENERIC].filter((s) => runbook(s).success.pageText).sort();
-    assert.deepEqual(counting, ["board-form", "generic", "join", "personio", "recruitee", "smartrecruiters", "successfactors"]);
-    for (const system of ["greenhouse", "lever", "workday", "ashby", EASY_APPLY]) {
-      assert.equal(runbook(system).success.pageText, false, `${system} has a known confirmation and never counts wording`);
-    }
+  test("wording is medium proof on every system, and only once the form and its Submit are gone", async () => {
     const personio = runbook("personio");
     const url = "https://acme.jobs.personio.de/job/1/apply";
+    const proof = (rb: Runbook, html: string) => pageProof(rb, { url, html, frames: [] }, { applyUrl: url, role: "" });
     // Pages from a real run that were flagged though the application had been sent.
     const sent = [
       "<main><h1>Vielen Dank für Ihre Bewerbung</h1><p>Wir haben Ihre Bewerbung erhalten und werden uns in Kürze bei Ihnen melden!</p></main>",
@@ -230,7 +229,7 @@ describe("runbooks against the mock site", () => {
       "<div><h1>Vielen Dank!</h1><p>Online-Bewerbung - geschafft! Vielen Dank für Ihre Online-Bewerbung!</p></div>",
       "<div><p>Your online application is complete. Thank you for your online application.</p></div>",
     ];
-    for (const page of sent) assert.deepEqual(isSuccess(personio, url, page), { success: true, by: "page-text" }, page);
+    for (const page of sent) assert.deepEqual([proof(personio, page)?.level, proof(personio, page)?.by], ["medium", "page-text"], page);
     const notSent = [
       // The form itself, its review step and a page that thanks before Submit.
       `<form><h1>Vielen Dank für Ihr Interesse</h1><input type="file" name="cv"><button type="submit">Bewerbung absenden</button></form>`,
@@ -246,9 +245,11 @@ describe("runbooks against the mock site", () => {
       `<p>Dein Entwurf wurde gespeichert. Wir melden uns, sobald du die Bewerbung abgeschickt hast.</p>`,
       `<p>Your draft was successfully saved. Come back to finish the application.</p>`,
     ];
-    for (const page of notSent) assert.equal(isSuccess(personio, url, page).success, false, page);
-    // Greenhouse never counts wording, however clear.
-    assert.equal(isSuccess(runbook("greenhouse"), "https://boards.greenhouse.io/acme/jobs/1", sent[3] ?? "").success, false);
+    for (const page of notSent) assert.equal(proof(personio, page), null, page);
+    // A careers page's promise to answer every application is not a confirmation of this one.
+    assert.equal(proof(personio, "<main><h1>Karriere</h1><p>Zu jeder Bewerbung: wir melden uns innerhalb von zwei Wochen. We will get back to you.</p></main>"), null);
+    // A system with a known confirmation URL still counts clear wording, but only as medium.
+    assert.equal(proof(runbook("greenhouse"), sent[3] ?? "")?.level, "medium");
   });
 
   test("the SmartRecruiters runbook recognises its live confirmation URL", () => {

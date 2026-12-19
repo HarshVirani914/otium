@@ -16,9 +16,8 @@ closed:
   statuses: [404, 410]
 
 # The form (/o/{slug}/c/new) is a single-page app; its confirmation has no known URL or marker,
-# so its wording counts (page_text) on a page without the form.
+# so its wording counts as medium proof on a page without the form.
 success:
-  page_text: true
   page_state:
     attribute: data-application-state
     value: submitted
