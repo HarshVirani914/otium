@@ -9,7 +9,7 @@ import { test } from "node:test";
 
 import { STAGES } from "../src/core/stages.ts";
 import { AGENT_STAGES } from "../src/core/work/list.ts";
-import { confirmationOf, fakeBrowser, readyToStage, tailorNext, type FakeBrowser } from "./core-apply-kit.ts";
+import { clickSubmit, confirmationOf, fakeBrowser, readyToStage, tailorNext, type FakeBrowser } from "./core-apply-kit.ts";
 import { FRONT_MATTER, tailoringCore, type TaskKit } from "./core-tasks-kit.ts";
 
 const LIBRARY = new URL("./fixtures/resumes/library", import.meta.url).pathname;
@@ -23,11 +23,11 @@ interface Fixture {
   /** Takes the run to where a task of the stage waits. */
   seed(kit: TaskKit): Promise<void>;
   /** Does a task's work through the stage's own commands. */
-  work(give: TaskKit["give"], task: Record<string, any>): Promise<void>;
+  work(give: TaskKit["give"], task: Record<string, any>, kit: TaskKit): Promise<void>;
   /** Does a part of the work after which the task may still fail and be tried again. */
   partial(give: TaskKit["give"], task: Record<string, any>): Promise<void>;
   /** What a second attempt still has to do after `partial` before it can be reported done. */
-  rest(give: TaskKit["give"], task: Record<string, any>): Promise<void>;
+  rest(give: TaskKit["give"], task: Record<string, any>, kit: TaskKit): Promise<void>;
 }
 
 async function tailorWork(give: TaskKit["give"], { id: task_id }: Record<string, any>): Promise<void> {
@@ -39,8 +39,9 @@ async function tailorWork(give: TaskKit["give"], { id: task_id }: Record<string,
 
 const browser = fakeBrowser();
 
-async function submit(give: TaskKit["give"], task: Record<string, any>): Promise<void> {
-  await give("ready_to_submit", { task_id: task["id"] });
+async function submit(give: TaskKit["give"], task: Record<string, any>, kit: TaskKit): Promise<void> {
+  await give("ready_to_submit", { task_id: task["id"], submit_ref: "e1" });
+  clickSubmit(kit.core);
   browser.show(confirmationOf(task["applyUrl"]));
   await give("record_submission", { task_id: task["id"] });
 }
@@ -111,7 +112,7 @@ for (const stage of AGENT_STAGES) {
     assert.equal(task.kind, stage.kind);
     stage.handed.parse(Object.fromEntries(Object.entries(task).filter(([key]) => !["id", "kind", "jobId", "expiresAt"].includes(key))));
     await assert.rejects(give("report_task", { task_id: task.id, outcome: "done" }), { name: "Refusal" });
-    await f.work(give, task);
+    await f.work(give, task, kit);
     const record = await give("report_task", { task_id: task.id, outcome: "done" });
     assert.equal(record["progress"].state, stage.reaches);
     // A stage that keeps the job where it is passes no stage of its own: the job only goes on.
@@ -130,7 +131,7 @@ for (const stage of AGENT_STAGES) {
     assert.deepEqual([parked["progress"].state, parked["progress"].why], ["retrying", "not now"]);
     await give("retry_job", { job_id: first.jobId });
     const second = (await give("next_task"))["task"];
-    await f.rest(give, second);
+    await f.rest(give, second, kit);
     assert.equal((await give("report_task", { task_id: second.id, outcome: "done" }))["progress"].state, stage.reaches);
   });
 }

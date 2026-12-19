@@ -13,7 +13,7 @@ import { z } from "zod";
 
 import type { MailSource } from "../../accounts/mail.ts";
 import { loadPipelineConfig } from "../../pacing/config.ts";
-import { CV_SCRIPT } from "../../tailoring/cv.ts";
+import { CV_SCRIPT } from "../work/tailor.ts";
 import { Settings } from "../../settings/store.ts";
 import { errorMessage } from "../../util/error.ts";
 import { transaction } from "../db.ts";

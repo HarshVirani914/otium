@@ -624,9 +624,11 @@ the job is flagged, `stop` true), `resolve_questions` with every screening quest
 before filling any (any question without an approved answer flags the job with those
 questions; an uncovered optional diversity question is answered by rule), and
 `record_form_value` for every value. `ready_to_submit` clears it to click the real
-Submit button once: the time is stored before the click, a job is never cleared twice,
-and a job handed out again after a crash carries `submitClickedAt`, so the agent checks
-the page instead of submitting again. In a dry run `ready_to_submit` ends the job as
+Submit button once, named by its snapshot ref: the browser proxy stores the time right
+before it sends that click, refuses any other action until then and a second click
+after it, a clicked job is never cleared again, and a job whose attempt ended after the
+click goes to the user instead of being applied again. An attempt that ended before the
+click goes back to `staged` and is applied again from the start. In a dry run `ready_to_submit` ends the job as
 `skipped` and Submit is never clicked. `record_submission` takes only the job id: the
 pipeline reads the URL and HTML of the page open in the agent's browser and takes a
 full-page PNG itself, through the agent's own session in the browser proxy (the page must

@@ -1,4 +1,4 @@
-// What applying to a job recorded: the pages counted, the click on Submit, every value written
+// What applying to a job recorded: the pages counted, the clearance and the click on Submit, every value written
 // into the form and the proof. It outlives a task, so a clicked Submit is never forgotten.
 // Owns the record's shape; moves no job.
 
@@ -40,7 +40,13 @@ export interface Attempt {
   /** The task the counted pages belong to; another task counts afresh. */
   task: string;
   steps: string[];
+  /** When ready_to_submit cleared the job, and the snapshot ref of the Submit control it named. */
+  clearedAt: string | null;
+  submitRef: string | null;
+  /** When the browser proxy sent the click on that control to the browser; recorded before it is sent. */
   submitClickedAt: string | null;
+  /** The page the click was sent on: a second click on the same control there is refused. */
+  submitPage: string | null;
   /** The run whose dry run stopped before Submit. */
   dryRun: string | null;
   proof: Proof | null;
@@ -51,7 +57,7 @@ export interface Attempt {
   leftTab: LeftTab | null;
 }
 
-const NONE: Attempt = { task: "", steps: [], submitClickedAt: null, dryRun: null, proof: null, answers: [], unanswered: [], leftTab: null };
+const NONE: Attempt = { task: "", steps: [], clearedAt: null, submitRef: null, submitClickedAt: null, submitPage: null, dryRun: null, proof: null, answers: [], unanswered: [], leftTab: null };
 
 /** What is recorded for a job, empty before anything is. */
 export function attemptOf(db: DatabaseSync, jobId: string): Attempt {

@@ -7,6 +7,7 @@ import type { TestContext } from "node:test";
 
 
 import type { PageBrowser } from "../src/applying/page.ts";
+import type { Core } from "../src/core/core.ts";
 import { Settings } from "../src/settings/store.ts";
 import { FRONT_MATTER, tailoringCore, type TaskKit } from "./core-tasks-kit.ts";
 
@@ -31,6 +32,12 @@ export function fakeBrowser(): FakeBrowser {
     scrub: async (text) => text,
     currentTab: () => (page.url === "about:blank" ? null : { url: page.url, title: "Application" }),
   };
+}
+
+/** Sends the click on the cleared Submit control (ref e1) as the browser proxy would: recorded before it reaches the browser. */
+export function clickSubmit(core: Pick<Core, "submitClick">, url: string | null = null): void {
+  const refused = core.submitClick("browser_click", { target: "e1", element: "Submit application" }, { url, label: "Submit application", signIn: false });
+  if (refused !== null) throw new Error(refused);
 }
 
 /** The confirmation page of the application at `applyUrl`, by the Greenhouse runbook's rule. */

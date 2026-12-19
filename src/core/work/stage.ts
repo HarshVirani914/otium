@@ -67,5 +67,7 @@ export interface AgentStage<U = unknown> {
   idle?(db: DatabaseSync, runId: string, jobId: string): boolean;
   /** Why a job whose work failed must go to the user rather than be tried again, if it must. */
   mustAsk?(db: DatabaseSync, jobId: string): string | null;
+  /** Forgets what an attempt that ended without a report left that only that attempt may use (a Submit clearance). */
+  release?(db: DatabaseSync, jobId: string): void;
   commands(kit: Toolkit<U>): Command[];
 }

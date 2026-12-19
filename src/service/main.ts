@@ -77,6 +77,7 @@ const browser = upstream
       stopped,
       focusKeeperFromEnv(env),
       () => core?.leftTabs() ?? [],
+      (name, args, page) => core?.submitClick(name, args, page) ?? null,
     )
   : null;
 if (browser) {

@@ -125,6 +125,27 @@ interface Session {
  * reverse it) in browser_evaluate would get past the replacement. The browser has no
  * access to the vault, and get_verification only reads the dedicated mailbox.
  */
+/** What the proxy read of the page an agent's call acts on, for the Submit gate. */
+export interface GatePage {
+  url: string | null;
+  /** What the element the call targets says (its name and text); null when the call names none. */
+  label: string | null;
+  /** Whether the page asks for a password: a sign-in or sign-up form, whose own "Submit" sends no application. */
+  signIn: boolean;
+}
+
+/** Asked before an agent's call is passed on, with the page the proxy last read: a refusal, or null. */
+export type SubmitGate = (name: string, args: Record<string, unknown>, page: GatePage) => string | null;
+
+const PASSWORD_LABEL = /password|passwort|kennwort/i;
+
+function gatePage(page: Page, args: Record<string, unknown>): GatePage {
+  const target = args["target"] ?? args["ref"];
+  const element = typeof target === "string" ? page.elements.get(target) : undefined;
+  const signIn = [...page.elements.values()].some((e) => e.role === "textbox" && PASSWORD_LABEL.test(e.name));
+  return { url: page.url, label: element ? `${element.name} ${element.text}`.trim() : null, signIn };
+}
+
 export class BrowserProxy {
   readonly #upstream: string;
   #lister: PlaywrightTabs | null = null;
@@ -140,6 +161,7 @@ export class BrowserProxy {
   /** The agent's calls, one after another. */
   #queue: Promise<unknown> = Promise.resolve();
   readonly #held: () => HeldTab[];
+  readonly #submit: SubmitGate;
   /** The page the agent's tab showed when it last looked, for the core to record when a job goes to the user. */
   #lastTab: { tab: { url: string; title: string }; session: string; at: number } | null = null;
 
@@ -148,7 +170,9 @@ export class BrowserProxy {
    * passwords to remove; `guard` refuses calls the job-board rules forbid (src/boards/guard.ts);
    * `hold` returns why agents may not use the browser at all now (The user holds a tab, the
    * run was stopped; src/review/handoff.ts), or null. `held` lists the tabs left for the user,
-   * which the agent may neither close nor navigate away.
+   * which the agent may neither close nor navigate away. `submit` is asked last, right before a
+   * call is passed on: it records a cleared Submit click before the browser gets it, and refuses
+   * a second one (src/core/work/apply.ts submitClick).
    */
   constructor(
     upstream: string,
@@ -157,8 +181,10 @@ export class BrowserProxy {
     hold: () => string | null = () => null,
     focus: FocusKeeper = NO_FOCUS_KEEPER,
     held: () => HeldTab[] = () => [],
+    submit: SubmitGate = () => null,
   ) {
     this.#held = held;
+    this.#submit = submit;
     this.#focus = focus;
     this.#upstream = upstream.replace(/\/+$/, "");
     this.#secrets = secrets;
@@ -343,6 +369,9 @@ export class BrowserProxy {
     if (onHeld) return refuse(res, [request], heldMessage(onHeld, `${name} was not done on it`));
     const kept = await this.#keptTabRefusal(session, name, args);
     if (kept) return refuse(res, [request], kept);
+    // Last of the checks, so that a click recorded as sent is one nothing else refuses.
+    const submitRefusal = this.#submit(name, args, gatePage(seen.page, args));
+    if (submitRefusal) return refuse(res, [request], submitRefusal);
     if (name === "browser_take_screenshot") {
       const probe = await this.#call(session, "browser_evaluate", { function: CHECK_PROBE });
       const result = textOf(probe.message);

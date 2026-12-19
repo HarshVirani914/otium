@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 
 import type { Mail, MailQuery } from "../src/accounts/mail.ts";
-import { FAKE_CV, fakeBrowser, readyToStage, setSetting, tailorNext } from "./core-apply-kit.ts";
+import { clickSubmit, FAKE_CV, fakeBrowser, readyToStage, setSetting, tailorNext } from "./core-apply-kit.ts";
 import { tailoringCore, type TaskKit } from "./core-tasks-kit.ts";
 import { NOW } from "./fixture-boards.ts";
 
@@ -59,8 +59,9 @@ test("a diversity question is never written by the agent", async (t) => {
 });
 
 test("with no confirmation page the employer's confirmation mail is the proof", async (t) => {
-  const { on, record, browser, task, confirmation, unrelated, planted, prompts } = await applying(t);
-  await on("ready_to_submit");
+  const { on, record, browser, task, confirmation, unrelated, planted, prompts, core } = await applying(t);
+  await on("ready_to_submit", { submit_ref: "e1" });
+  clickSubmit(core);
   browser.show(task.applyUrl);
   await assert.rejects(on("record_submission"), /no confirmation mail/);
   unrelated();
@@ -76,19 +77,22 @@ test("with no confirmation page the employer's confirmation mail is the proof", 
 });
 
 test("the confirmation search starts before the recorded Submit click, from any sender", async (t) => {
-  const { on, browser, task, confirmation, asked } = await applying(t);
-  const cleared = await on("ready_to_submit");
+  const { on, record, browser, task, confirmation, asked, core } = await applying(t);
+  await on("ready_to_submit", { submit_ref: "e1" });
+  clickSubmit(core);
+  const clicked = (await record())["application"].submitClickedAt as string;
   browser.show(task.applyUrl);
   confirmation("");
   await on("record_submission");
   const since = new Date(asked.at(-1)!.since).getTime();
-  assert.equal(new Date(cleared["submitClickedAt"] as string).getTime() - since, 30 * 60_000);
+  assert.equal(new Date(clicked).getTime() - since, 30 * 60_000);
   assert.equal(asked.at(-1)!.from("anyone@mailer.example"), true);
 });
 
 test("a confirmation mail that arrives after the job went to the user records it as applied", async (t) => {
-  const { give, on, record, confirmation, settle, jobId, pass } = await applying(t);
-  await on("ready_to_submit");
+  const { give, on, record, confirmation, settle, jobId, pass, core } = await applying(t);
+  await on("ready_to_submit", { submit_ref: "e1" });
+  clickSubmit(core);
   await on("report_task", { outcome: "needs_you", reason: "no confirmation came" });
   assert.equal((await record())["progress"].state, "needs_you");
   confirmation();

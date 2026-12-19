@@ -8,7 +8,7 @@ import { test, type TestContext } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { openCoreDatabase } from "../src/core/db.ts";
-import { applyingCore, confirmationOf } from "./core-apply-kit.ts";
+import { applyingCore, clickSubmit, confirmationOf } from "./core-apply-kit.ts";
 import { tailoringCore, type TaskKit } from "./core-tasks-kit.ts";
 import { NOW } from "./fixture-boards.ts";
 
@@ -50,7 +50,8 @@ test("a stopped run writes its summary: what was applied with proof, and the tim
   const kit = await applying(t);
   const task = (await kit.give("next_task"))["task"];
   const on = (command: string, input: Record<string, unknown> = {}) => kit.give(command, { task_id: task.id, ...input });
-  await on("ready_to_submit");
+  await on("ready_to_submit", { submit_ref: "e1" });
+  clickSubmit(kit.core);
   kit.browser.show(confirmationOf(task.applyUrl));
   await on("record_submission");
   await on("report_task", { outcome: "done" });
@@ -98,7 +99,8 @@ test("a finished job's staged uploads go at once; its proof and letter stay", as
   const staged = join(places(kit).staging, kit.jobId);
   assert.ok(existsSync(staged));
   const task = (await kit.give("next_task"))["task"];
-  await kit.give("ready_to_submit", { task_id: task.id });
+  await kit.give("ready_to_submit", { task_id: task.id, submit_ref: "e1" });
+  clickSubmit(kit.core);
   kit.browser.show(confirmationOf(task.applyUrl));
   await kit.give("record_submission", { task_id: task.id });
   await kit.give("report_task", { task_id: task.id, outcome: "done" });

@@ -21,7 +21,7 @@ const REFUSALS: [setup: string[], command: string, input: Record<string, unknown
   [["start_run"], "start_run", {}],
   [[], "resume_run", {}],
   [[], "close_run", {}],
-  [["stop_run"], "start_run", {}],
+  [["stop_run"], "stop_run", {}],
   [[], "stop_run", { run_id: "run-1" }],
   [["close_run"], "resume_run", { run_id: "run-1" }],
   [[], "close_run", { run_id: "run-1" }],
@@ -146,7 +146,7 @@ const AGENT_REFUSALS: [command: string, input: Record<string, unknown>][] = [
   ["record_form_value", { task_id: "task-9", field: "x", value: "y", required: false, source: "answers" }],
   ["count_step", { task_id: "task-9", url: "https://example.test" }],
   ["resolve_questions", { task_id: "task-9" }],
-  ["ready_to_submit", { task_id: "task-9" }],
+  ["ready_to_submit", { task_id: "task-9", submit_ref: "e1" }],
   ["record_submission", { task_id: "task-9" }],
   ["report_task", { task_id: "task-9", outcome: "done" }],
 ];

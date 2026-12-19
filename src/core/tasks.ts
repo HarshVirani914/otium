@@ -10,7 +10,7 @@ import { appendEvent, type Who } from "./events.ts";
 import { anyReadOverdue, cancelReads, expireReads, renewReads } from "./portal-reads.ts";
 import { Refusal } from "./refusal.ts";
 import { latestRun, type Change } from "./runs.ts";
-import { park } from "./stages.ts";
+import { backToStaged, park } from "./stages.ts";
 import { freshSince } from "./open-check.ts";
 import { AGENT_STAGES, stageFor } from "./work/list.ts";
 
@@ -86,10 +86,33 @@ export function syncTask(c: Change, jobId: string): void {
   c.db.prepare("INSERT INTO core_tasks (run, job, kind, state) VALUES (?, ?, ?, 'queued')").run(number, job, kind);
 }
 
-/** Cancels every open task of a run that is closed for good. */
+/**
+ * Settles a job whose work at a claiming stage (applying) ended without a report: back to staged
+ * when nothing was sent, so that it is applied again from the start; to the user when the stage
+ * says something may have been sent (a Submit click went to the browser), never back to staged.
+ * Returns whether it went to the user.
+ */
+export function settleJob(c: Change, jobId: string, why: string): boolean {
+  const state = (c.db.prepare("SELECT state FROM core_jobs WHERE number = ?").get(Number(jobId.slice(4))) as { state: string } | undefined)?.state;
+  const stage = AGENT_STAGES.find((s) => s.claimedAs !== undefined && s.claimedAs === state);
+  if (!stage) return false;
+  const ask = stage.mustAsk?.(c.db, jobId) ?? null;
+  if (ask) {
+    park({ ...c, reason: `${ask}. ${why}` }, jobId, "needs_you", `${ask}. ${why}`);
+    return true;
+  }
+  stage.release?.(c.db, jobId);
+  backToStaged({ ...c, reason: `${why}; nothing was sent, so it is applied again from the start` }, jobId);
+  return false;
+}
+
+/** Cancels every open task of a run that is closed for good, and settles the jobs its agents were applying to. */
 export function cancelTasks(c: Change, runId: string): void {
   cancelReads(c, runId, `${runId} is closed`);
   for (const r of openTasks(c.db, "run = ?", Number(runId.slice(4)))) close(c, r, "cancelled", "task_cancelled", `${idOf(r.number)}: ${runId} is closed`);
+  const claimed = AGENT_STAGES.flatMap((s) => (s.claimedAs ? [s.claimedAs] : []));
+  const jobs = c.db.prepare("SELECT DISTINCT j.number FROM core_jobs j JOIN core_postings p ON p.job = j.number AND p.run = ? AND p.outcome = 'selected' WHERE j.state IN (SELECT value FROM json_each(?))").all(Number(runId.slice(4)), JSON.stringify(claimed)) as { number: number }[];
+  for (const { number } of jobs) settleJob({ ...c, who: "pipeline" }, `job-${number}`, `${runId} was closed while the job was being applied to`);
 }
 
 // A stopped run's tasks cannot be renewed and a paused run's agents have no model, so no lease
@@ -129,6 +152,8 @@ export function expireTasks(c: Change): void {
     close(pipeline, r, "expired", "task_expired", stuck ? `${idOf(r.number)}: worked for over an hour without finishing` : `${idOf(r.number)}: the lease of ${r.holder} ran out`);
     const { times } = c.db.prepare("SELECT count(*) AS times FROM core_tasks WHERE run = ? AND job = ? AND kind = ? AND state = 'expired'").get(r.run, r.job, r.kind) as { times: number };
     const why = `the ${r.kind} step did not finish${stuck ? " within an hour" : ` ${times} times`}, so it was set aside`;
+    // A job whose Submit click may have been sent goes to the user however often it timed out.
+    if (settleJob(pipeline, `job-${r.job}`, `${idOf(r.number)} ran out of time`)) continue;
     if (stuck || times >= MAX_TIMEOUTS) park({ ...pipeline, reason: why }, `job-${r.job}`, "needs_you", why);
     else syncTask(pipeline, `job-${r.job}`);
   }

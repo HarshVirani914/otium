@@ -98,7 +98,8 @@ async function readByModel(places: Places, prompt: string): Promise<string> {
 
 function current(db: DatabaseSync, task: Task): Attempt {
   const attempt = attemptOf(db, task.jobId);
-  return attempt.task === task.id ? attempt : { ...attempt, task: task.id, steps: [] };
+  // A clearance is the task's own: another task clears afresh before its click.
+  return attempt.task === task.id ? attempt : { ...attempt, task: task.id, steps: [], clearedAt: null, submitRef: null };
 }
 
 /** What the job's staging pass recorded. */
@@ -208,7 +209,7 @@ function recordValue(c: Change, task: Task, form: Form, value: WrittenValue): An
   return answered;
 }
 
-type Clearance = { submit: boolean; dryRun: boolean; submitClickedAt: string | null };
+type Clearance = { submit: boolean; dryRun: boolean; clearedAt: string | null };
 
 /** Refused when Submit may not be clicked at all; returns what the attempt holds. */
 function mayClear(c: Change, task: Task, form: Form): Attempt {
@@ -228,27 +229,32 @@ function startReview(c: Change, task: Task, form: Form) {
   return { review: system === EASY_APPLY, browser: form.browser, stagingDir: form.stagingDir, app: { jobId: task.jobId, applyUrl }, form };
 }
 
-async function review(started: ReturnType<typeof startReview>): Promise<Form> {
+async function review(started: ReturnType<typeof startReview> & { submitRef: string }): Promise<{ form: Form; submitRef: string }> {
   if (started.review) {
     await checkEasyApplyReview(started.browser, started.stagingDir, started.app).catch((error: unknown) => {
       if (error instanceof ApplyingError) throw new Refusal(error.message);
       throw error;
     });
   }
-  return started.form;
+  return { form: started.form, submitRef: started.submitRef };
 }
 
-function clearToSubmit(c: Change, task: Task, form: Form): Clearance {
+/**
+ * Clears the job to submit by clicking the control `submitRef` names. Nothing counts as clicked
+ * yet: the browser proxy records the click when it sends it (submitClick), so a crash between
+ * clearance and click leaves a job that is safe to apply again.
+ */
+function clearToSubmit(c: Change, task: Task, form: Form, submitRef: string): Clearance {
   const attempt = mayClear(c, task, form);
   if (findRun(c.db, task.runId).dryRun) {
     keepAttempt(c.db, task.jobId, { ...attempt, dryRun: task.runId });
-    return { submit: false, dryRun: true, submitClickedAt: null };
+    return { submit: false, dryRun: true, clearedAt: null };
   }
-  // An application made on a board counts against its cap and pacing before the click.
+  // An application made on a board counts against its cap and pacing once, at its first clearance.
   const site = routeOf(c.db, task.jobId)?.site;
-  if (site) useBoard(form.boards, c.at, site, "apply");
-  keepAttempt(c.db, task.jobId, { ...attempt, submitClickedAt: c.at });
-  return { submit: true, dryRun: false, submitClickedAt: c.at };
+  if (site && attempt.clearedAt === null) useBoard(form.boards, c.at, site, "apply");
+  keepAttempt(c.db, task.jobId, { ...attempt, clearedAt: c.at, submitRef });
+  return { submit: true, dryRun: false, clearedAt: c.at };
 }
 
 interface Proving {
@@ -269,8 +275,9 @@ interface Proving {
 }
 
 function startProof(c: Change, task: Task, form: Form): Proving {
-  const { submitClickedAt } = attemptOf(c.db, task.jobId);
-  if (!submitClickedAt) throw new Refusal(`Job ${task.jobId} was never cleared to submit; call ready_to_submit before clicking Submit.`);
+  const { clearedAt, submitRef, submitClickedAt } = attemptOf(c.db, task.jobId);
+  if (!clearedAt && !submitClickedAt) throw new Refusal(`Job ${task.jobId} was never cleared to submit; call ready_to_submit before clicking Submit.`);
+  if (!submitClickedAt) throw new Refusal(`The click on Submit for job ${task.jobId} was never sent: click the Submit control ${submitRef} with browser_click, once, then call record_submission.`);
   if (!form.browser) throw new Refusal("The browser proxy is not configured (AUTOPILOT_BROWSER_UPSTREAM), so no proof can be taken.");
   const { runbook, applyUrl } = target(c.db, task, form);
   return {
@@ -362,6 +369,10 @@ export const apply: AgentStage<Form> = {
   handOut,
   finish,
   idle: (db, runId, jobId) => attemptOf(db, jobId).dryRun === runId,
+  release: (db, jobId) => {
+    const attempt = attemptOf(db, jobId);
+    if (attempt.clearedAt !== null) keepAttempt(db, jobId, { ...attempt, clearedAt: null, submitRef: null });
+  },
   mustAsk: (db, jobId) => {
     const at = attemptOf(db, jobId).submitClickedAt;
     return at ? `Submit was clicked at ${at}: check whether the application went through` : null;
@@ -439,14 +450,14 @@ export const apply: AgentStage<Form> = {
         idempotent: true,
         openWorld: true,
         title: "Clear to submit",
-        description: "Call right before Submit. submit true: click the real Submit button now, once. false: a dry run; do not click, report the task done. On Easy Apply call it on the review step, which must show the job's own CV. An application on a job board counts against its cap and pacing here.",
-        input: {},
-        output: z.strictObject({ submit: z.boolean(), dryRun: z.boolean(), submitClickedAt: z.string().nullable() }),
+        description: "Call right before Submit, with submit_ref: the ref of the real Submit button in your latest snapshot. submit true: click that ref with browser_click now, once; until then every other action on the page is refused. If the page changed, call it again with the new ref. false: a dry run; do not click, report the task done. On Easy Apply call it on the review step, which must show the job's own CV. An application on a job board counts against its cap and pacing here.",
+        input: { submit_ref: z.string().trim().min(1).max(40) },
+        output: z.strictObject({ submit: z.boolean(), dryRun: z.boolean(), clearedAt: z.string().nullable() }),
       },
       {
-        start: (change, task, form) => startReview(change, task, form),
+        start: (change, task, form, input) => ({ ...startReview(change, task, form), submitRef: input.submit_ref }),
         work: review,
-        record: (change, task, form) => clearToSubmit(change, task, form),
+        record: (change, task, done) => clearToSubmit(change, task, done.form, done.submitRef),
       },
     ),
     kit.quick(
