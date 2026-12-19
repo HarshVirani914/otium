@@ -3,6 +3,7 @@
 // themselves are listed elsewhere.
 
 import type { Vault } from "../accounts/vault.ts";
+import type { ModelWatch } from "./model-watch.ts";
 import type { Mailbox } from "./replies.ts";
 import type { DatabaseSync } from "node:sqlite";
 import type { z } from "zod";
@@ -18,6 +19,8 @@ export type Places = SourcingPlaces & {
   accounts?: { vault: Vault; mail: Mailbox | undefined } | undefined;
   /** The mailbox employer mail is read from, where the process has one. */
   mail?: Mailbox | undefined;
+  /** The agent's model as the service watches it, where the process has one. */
+  model?: ModelWatch | undefined;
 };
 
 /** The user's surfaces (dashboard, CLI), agents, or both. */
@@ -44,7 +47,7 @@ export interface Definition extends Hints {
 
 export type Command = Definition &
   (
-    | { changes: true; before?(places: Places, now: Date): unknown; handle(change: Change, input: never, before: never): object }
+    | { changes: true; before?(places: Places, now: Date, db: DatabaseSync): unknown; handle(change: Change, input: never, before: never): object }
     | { changes: false; handle(db: DatabaseSync, input: never, places: Places, now: Date): object }
     | {
         changes: true;
@@ -59,8 +62,8 @@ export type Command = Definition &
 export function changing<I extends z.ZodObject, B = void>(
   c: Omit<Definition, "input"> & {
     input: I;
-    /** Work done before the transaction opens, for what must not run inside it; its result reaches the handler. */
-    before?(places: Places, now: Date): B;
+    /** Work done before the transaction opens, for what must not run inside it, such as waiting on the network; its result reaches the handler. */
+    before?(places: Places, now: Date, db: DatabaseSync): B | Promise<B>;
     handle(change: Change, input: z.output<I>, before: B): object;
   },
 ): Command {

@@ -20,6 +20,7 @@ import { openCoreDatabase, transaction } from "./db.ts";
 import type { ModelWatch } from "./model-watch.ts";
 import type { Notify } from "./notices.ts";
 import { orchestrate } from "./orchestrator.ts";
+import { recordService } from "./system-events.ts";
 import type { AgentActivity, LaunchAgent } from "./agent-wake.ts";
 import { LAUNCHER, startAgent } from "./schedule.ts";
 import type { Who } from "./events.ts";
@@ -55,6 +56,8 @@ export interface Core {
   leftTabs(): HeldTab[];
   /** Starts the orchestrator, which does the open run's work; the function returned halts it. One process only. */
   orchestrate(everyMs: number): () => Promise<void>;
+  /** Records that the service started or stopped, and why. */
+  recordService(kind: "service_started" | "service_stopped", reason: string): void;
   close(): void;
 }
 
@@ -106,6 +109,7 @@ export function openCore(dataDir: string, now: () => Date = () => new Date(), op
     browser: options.browser,
     mail: options.mail,
     accounts: options.vault ? { vault: options.vault, mail: options.mail } : undefined,
+    model: options.model,
     agent: { activity, launch },
   };
   carryAnswers(db, places.env["AUTOPILOT_ANSWERS"] || join(dataDir, "answers.yml"));
@@ -138,13 +142,14 @@ export function openCore(dataDir: string, now: () => Date = () => new Date(), op
         const result = (await command.work(started, places)) as never;
         return transaction(db, () => command.output.parse(command.finish(change(now()), value, started, result)));
       }
-      const before = command.before?.(places, at) as never;
+      const before = (await command.before?.(places, at, db)) as never;
       return transaction(db, () => command.output.parse(command.handle(change(at), value, before)));
     },
     latestRun: () => latestRun(db),
     leftTabs: () => heldTabs(db),
     easyApplyHold: () => easyApplyHold(db, places.env["AUTOPILOT_STAGING"] || "runs/staging"),
     orchestrate: (everyMs) => orchestrate(db, places, now, everyMs, options.model, options.mail, options.notify),
+    recordService: (kind, reason) => recordService(db, kind, reason, now()),
     close: () => db.close(),
   };
 }

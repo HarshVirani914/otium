@@ -197,6 +197,8 @@ export const DEFINITIONS: readonly SettingDef[] = [
   doc("pipeline", "timezone", { type: "text", placeholder: "Europe/Berlin" }, "A run", "Time zone", "The time zone clock times (a daily start, quiet hours) are read in.", DEFAULT_PIPELINE_CONFIG.timezone),
 
   doc("pipeline", "tracker.follow_up_days", { type: "int", min: 1, max: 365 }, "A run", "Follow up after (days)", "An application with no reply and no follow-up date asks for one after this many days.", DEFAULT_PIPELINE_CONFIG.followUpDays),
+  env("health.mail_quiet_hours", "AUTOPILOT_HEALTH_MAIL_QUIET_HOURS", { type: "int", min: 1, max: 2160 }, "A run", "Quiet mailbox warning (hours)", "The health check warns when no mail reached the portal account address, or the reserve, for this long. Mail is only listed, never opened.", 168, { restart: false }),
+  env("health.stuck_hours", "AUTOPILOT_HEALTH_STUCK_HOURS", { type: "int", min: 1, max: 720 }, "A run", "Stopped run warning (hours)", "The health check warns when a run has been stopped this long with jobs left between open check and Submit.", 12, { restart: false }),
 
   ...caps,
   doc("pipeline", "pacing.min_gap_seconds", { type: "int", min: 0, max: 3600 }, "Caps and pacing", "Shortest pause (seconds)", "After an action on a site the next waits a random gap between the shortest and the longest.", DEFAULT_PIPELINE_CONFIG.minGapSeconds),

@@ -73,8 +73,8 @@ export function runPreflight(places: PreflightPlaces, now: Date): Preflight {
   }
 }
 
-/** Why a run was not started: every failed required check with what to do about it. */
-export function refusalOf(report: Preflight): string {
-  const failed = report.checks.filter((c) => c.required && !c.ok);
+/** Why a run was not started: every failed required check, and every health check given that stops a run, with what to do about it. */
+export function refusalOf(report: Preflight, stops: { name: string; detail: string | null; fix: string | null }[] = []): string {
+  const failed = [...report.checks.filter((c) => c.required && !c.ok), ...stops];
   return ["Preflight failed, so no run was started.", ...failed.map((c) => `- ${c.name}: ${c.detail} Fix: ${c.fix}`)].join("\n");
 }

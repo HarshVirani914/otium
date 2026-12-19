@@ -123,6 +123,7 @@ if (idleDown > 0 && env["AUTOPILOT_ACTIVITY_FILE"] && env["AUTOPILOT_IDLE_DOWN_C
   });
 }
 if (env["AUTOPILOT_KEEP_AWAKE"] === "1") watchAwake(running, Number(env["AUTOPILOT_KEEP_AWAKE_CHECK_MS"]) || undefined);
+core.recordService("service_started", "The service started.");
 // This process is the one that stays up, so runs are worked on here.
 const stopOrchestrating = core.orchestrate(Number(env["AUTOPILOT_CORE_TICK_MS"]) || 1000);
 
@@ -131,19 +132,21 @@ const http = await servePipelineHttp({ host, port, token: pipelineToken, makeSer
 console.error(`pipeline MCP listening on ${http.url}`);
 
 let shuttingDown = false;
-const shutdown = async (): Promise<void> => {
+const shutdown = async (signal: string): Promise<void> => {
   if (shuttingDown) return;
   shuttingDown = true;
   await http.close();
   await stopOrchestrating();
+  // A stop is asked for by `otium stop`, the idle-down or launchd alike; only the signal tells them apart here.
+  core?.recordService("service_stopped", `A stop was asked for (${signal}).`);
   core?.close();
   await modelProxy?.proxy.close();
   await browser?.close();
   limits.close();
   process.exit(0);
 };
-process.on("SIGINT", () => void shutdown());
-process.on("SIGTERM", () => void shutdown());
+process.on("SIGINT", () => void shutdown("SIGINT"));
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
 
 /** The dashboard's ports, which the agent's browser may not open: the one AUTOPILOT_REVIEW_URL names and, on demand, the port bound behind it. */
 function reviewPorts(e: Record<string, string | undefined>): number[] {

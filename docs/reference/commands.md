@@ -33,6 +33,8 @@ comes to need you and a submitted application are said above the prompt.
 |---|---|---|
 | `start_run` | `dry_run`, `reason` | Starts a run, which carries over unfinished jobs and then sources by itself; refused while one is running or stopped, or when preflight fails |
 | `preflight` | none | The checklist a run must pass before it starts |
+| `health` | none | The latest result of every health check, and the newest loop errors and service starts and stops |
+| `check_health` | `reason` | Runs the health checks now and records them |
 | `stop_run` | `run_id`, `reason` | Stops the running run |
 | `resume_run` | `run_id`, `reason` | Resumes a stopped run, and tries failed sourcing again; a closed run is never resumed |
 | `close_run` | `run_id`, `reason` | Closes a stopped run for good |
@@ -201,6 +203,28 @@ A failed required check refuses the run start, with each failure and its fix in 
 failed portal check refuses nothing: the run starts and lists that portal in `leftOut`. Portal
 sessions are read from `AUTOPILOT_BOARD_SESSIONS` (default `runs/board-sessions.json`). Resuming a
 run does not run preflight again.
+
+### Health
+
+`start_run` also runs the health checks: what every job depends on outside Otium. Each result is
+`ok`, `warn` or `fail`, with what to do when it is not `ok`, and is recorded as a `system_health`
+event even when the start is refused. `check_health` runs them on demand; `health` reads the
+latest back.
+
+| Check | Required | Looks at |
+|---|---|---|
+| `cv browser` | yes | Playwright's headless shell, which the CV build prints with, at the revision Playwright expects |
+| `proxy chrome` | no | Google Chrome, which the browser proxy opens |
+| `mailbox` | yes | the mailbox answers for the portal account address and the reserve; it warns when no mail reached them within `health.mail_quiet_hours`. Mail is only listed, never opened |
+| `writer model` | yes | the writer's program is installed, or its endpoint answers |
+| `agent model` | no | the agent's model answers through the model proxy; while it is away a run pauses |
+| `scheduler` | no | at most one of the launchd schedules is installed |
+| `stopped run` | no | no run has been stopped longer than `health.stuck_hours` with jobs left between open check and Submit |
+
+A required check that fails refuses the run start, like a failed preflight check. `health` also
+lists `loop_error` events (an orchestrator loop that failed, at most one event a minute per loop,
+with the failures counted) and `service_started`, `service_stopped` and `service_ended_unseen`
+(a start that found no stop before it: a crash or a kill).
 
 ### Sourcing and selection
 
