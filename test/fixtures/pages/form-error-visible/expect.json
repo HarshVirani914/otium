@@ -1,0 +1,7 @@
+{
+  "source": "rebuilt: a company form after a failed Submit, with an error note and the form still there",
+  "url": "https://jobs.acme-energy.example/careers/apply/1000001",
+  "system": "generic",
+  "frames": [],
+  "expect": "error"
+}

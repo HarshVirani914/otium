@@ -1,0 +1,8 @@
+{
+  "source": "rebuilt: the careers landing page a failed Submit fell back to; its general promise to answer applications reads like a confirmation",
+  "url": "https://www.acme-logistics.example/careers",
+  "system": "generic",
+  "frames": [],
+  "expect": "landing",
+  "known_failure": { "finding": "T-5", "checks": ["proof"], "why": "the generic runbook accepts \"we will get back to you\" on any page that mentions an application and has no form" }
+}

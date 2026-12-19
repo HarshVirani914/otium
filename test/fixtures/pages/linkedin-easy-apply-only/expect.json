@@ -1,0 +1,7 @@
+{
+  "source": "rebuilt: a LinkedIn posting whose only way to apply is Easy Apply (no Apply on company website link)",
+  "url": "https://www.linkedin.com/jobs/view/1000001/",
+  "system": "linkedin-easy-apply",
+  "frames": [],
+  "expect": "easy_apply"
+}

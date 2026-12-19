@@ -1,0 +1,7 @@
+{
+  "source": "rebuilt from the agent's report on the real page (task 137): a Webflow form that comes back empty on reload, so the page after Submit cannot be seen again; Webflow keeps its hidden success and failure notes in the page",
+  "url": "https://www.acme-cloud.example/careers/working-student-cloud-engineering",
+  "system": "generic",
+  "frames": [],
+  "expect": "form"
+}

@@ -1,0 +1,9 @@
+{
+  "source": "real page, reduced (run 7); the pipeline took its proof from the confirmation mail",
+  "url": "https://acme.myworkdayjobs.com/en-US/careers/jobTasks/completed/application",
+  "system": "workday",
+  "frames": [],
+  "expect": "success",
+  "proof": "medium",
+  "known_failure": { "finding": "R-1", "checks": ["proof"], "why": "Workday's candidate home lists the application as Under Review with a submit date, but the runbook knows only /apply/submitted and a page marker" }
+}
