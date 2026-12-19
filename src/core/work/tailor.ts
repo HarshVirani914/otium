@@ -20,6 +20,9 @@ import { Settings } from "../../settings/store.ts";
 import { BRIEF_ABOUT, companyBrief, type BriefPoint } from "../../tailoring/brief.ts";
 import { folderName, frontMatterFor, JD_ENUMS, writeJobPosting, type ParsedPosting } from "../../tailoring/application.ts";
 import { CV_COMMANDS, CV_SCRIPT, runChain, runCv, unfinished, type ChainResult, type CvCommand, type CvResult, type CvRunner } from "../../tailoring/cv.ts";
+
+/** Where the CV builder lives, for the checks outside the tailoring stage that look for it. */
+export { CV_SCRIPT };
 import { FIT_STATUSES, FitError, recordFit, VERDICTS, type FitRecord, type Judgement, type Verdict } from "../../tailoring/fit.ts";
 import { intakeFor, type Intake } from "../../tailoring/intake.ts";
 import { builtLogistics, dropLetter, hasLetter, putWrittenLetter, readLetter, type Paragraph, letterLanguage } from "../../tailoring/letter.ts";

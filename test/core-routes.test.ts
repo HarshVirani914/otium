@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 
-import { confirmationOf, FAKE_CV, fakeBrowser, readyToStage, setSetting, tailorNext } from "./core-apply-kit.ts";
+import { clickSubmit, confirmationOf, FAKE_CV, fakeBrowser, readyToStage, setSetting, tailorNext } from "./core-apply-kit.ts";
 import { tailoringCore, type TaskKit } from "./core-tasks-kit.ts";
 
 const linkedin = (id: string, company: string) => ({
@@ -137,11 +137,12 @@ test("Easy Apply is submitted only with the job's own CV on the review step, and
   const hold = kit.easyApplyHold();
   assert.deepEqual([hold?.postingUrl, hold?.submitCleared], [apply.applyUrl, false]);
   kit.browser.show(`${apply.applyUrl}apply/`, "<p>Review your application</p>");
-  await assert.rejects(run("ready_to_submit"), /does not show the job's tailored CV/);
+  await assert.rejects(run("ready_to_submit", { submit_ref: "e1" }), /does not show the job's tailored CV/);
   const cv = apply.documents.documents.find((d: any) => d.id === "cv").name;
   kit.browser.show(`${apply.applyUrl}apply/`, `<p>${cv}</p>`);
-  assert.equal((await run("ready_to_submit"))["submit"], true);
+  assert.equal((await run("ready_to_submit", { submit_ref: "e1" }))["submit"], true);
   assert.equal(kit.easyApplyHold()?.submitCleared, true);
+  clickSubmit(kit.core);
   kit.browser.show(`${apply.applyUrl}post-apply/`);
   await run("record_submission");
   await run("report_task", { outcome: "done" });
@@ -187,7 +188,8 @@ test("a board's own form is applied to with the board-form runbook", async (t) =
   const apply = await next(kit);
   assert.deepEqual([apply.system, apply.applyUrl], ["board-form", `${url}/apply`]);
   browser.show(apply.applyUrl);
-  assert.equal((await on(kit, apply)("ready_to_submit"))["submit"], true);
+  assert.equal((await on(kit, apply)("ready_to_submit", { submit_ref: "e1" }))["submit"], true);
+  clickSubmit(kit.core);
   browser.show(confirmationOf(apply.applyUrl).replace("/confirmation", `/jobs/ai-engineer-1/apply/confirmation`));
   await on(kit, apply)("record_submission");
 });

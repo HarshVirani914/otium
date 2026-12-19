@@ -21,5 +21,5 @@ export function easyApplyHold(db: DatabaseSync, stagingDir: string): EasyApplyHo
   if (route?.system !== EASY_APPLY) return null;
   const staging = readStaging({ stagingDir }, jobId);
   const uploads = staging ? [...staging.documents.map((d) => d.path), staging.anlagen.path] : [];
-  return { postingUrl: route.url, uploads, submitCleared: attemptOf(db, jobId).submitClickedAt !== null };
+  return { postingUrl: route.url, uploads, submitCleared: attemptOf(db, jobId).clearedAt !== null };
 }

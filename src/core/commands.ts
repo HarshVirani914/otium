@@ -127,7 +127,7 @@ export const COMMANDS: readonly Command[] = [
     openWorld: true,
     title: "Start run",
     description:
-      "Start a new run, which carries over the jobs earlier runs left unfinished and then sources, scores and selects what fills the batch; get_status shows how far it is. With dry_run true nothing is ever submitted. Refused while a run is running or stopped, and when a required preflight check fails. Portals that are not logged in are left out of the run.",
+      "Start a new run, which carries over the jobs earlier runs left unfinished and then sources, scores and selects what fills the batch; get_status shows how far it is. A stopped run is closed first: a job it was applying to goes back to staged if nothing was sent, or to the user if Submit was clicked. With dry_run true nothing is ever submitted. Refused while a run is running, and when a required preflight check fails. Portals that are not logged in are left out of the run.",
     givenBy: "both",
     input: z.strictObject({ dry_run: z.boolean().default(false), reason }),
     output: z.strictObject({ run: runShape, preflight: preflightShape, health: z.array(healthShape) }),
@@ -139,6 +139,12 @@ export const COMMANDS: readonly Command[] = [
       return { preflight, health };
     },
     handle: (change, input, { preflight, health }) => {
+      // A stopped run would otherwise hold its jobs forever: it is closed, and its jobs carried over.
+      const open = latestRun(change.db);
+      if (open?.status === "stopped") {
+        closeRun({ ...change, reason: "a new run was started" }, open.id);
+        cancelTasks(change, open.id);
+      }
       // The run is started first, so that an open run is what a refusal names; a failed check rolls it back.
       const run = startRun(change, input.dry_run, preflight.leftOut);
       const stops = blocking(health);

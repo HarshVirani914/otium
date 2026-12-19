@@ -8,7 +8,7 @@ import { test, type TestContext } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { openCoreDatabase } from "../src/core/db.ts";
-import { applyingCore, confirmationOf, FAKE_CV, readyToStage, setSetting } from "./core-apply-kit.ts";
+import { applyingCore, confirmationOf, FAKE_CV, readyToStage, setSetting, clickSubmit } from "./core-apply-kit.ts";
 import { tailoringCore } from "./core-tasks-kit.ts";
 
 /** An application site where every posting is open until the test closes it. */
@@ -27,7 +27,7 @@ async function site(t: TestContext) {
 const STAGES = (record: Record<string, any>): string[] => record["stages"].map((s: any) => s.stage);
 
 test("a staged job is applied: one clearance to submit, the proof, applied in the ledger with its folder and proof", async (t) => {
-  const { give, jobId, browser } = await applyingCore(t);
+  const { give, jobId, browser, core } = await applyingCore(t);
   const task = (await give("next_task"))["task"];
   assert.deepEqual([task.kind, task.jobId, task.system, task.dryRun, task.submitClickedAt], ["apply", jobId, "greenhouse", false, null]);
   assert.ok(task.documents.documents.length > 0);
@@ -36,8 +36,12 @@ test("a staged job is applied: one clearance to submit, the proof, applied in th
   await assert.rejects(on("record_submission"), /never cleared to submit/);
   await assert.rejects(on("report_task", { outcome: "done" }), /not applied yet/);
   assert.equal((await on("count_step", { url: task.applyUrl }))["stop"], false);
-  assert.equal((await on("ready_to_submit"))["submit"], true);
-  await assert.rejects(on("ready_to_submit"), /already clicked/);
+  assert.equal((await on("ready_to_submit", { submit_ref: "e1" }))["submit"], true);
+  await assert.rejects(on("record_submission"), /never sent/);
+  // Before the click a clearance may be renewed, as when the page changed its refs.
+  assert.equal((await on("ready_to_submit", { submit_ref: "e1" }))["submit"], true);
+  clickSubmit(core, task.applyUrl);
+  await assert.rejects(on("ready_to_submit", { submit_ref: "e1" }), /already clicked/);
   browser.show(task.applyUrl);
   await assert.rejects(on("record_submission"), /not greenhouse's confirmation/);
   browser.show(confirmationOf(task.applyUrl));
@@ -55,13 +59,14 @@ test("past the runbook's step cap the job gets no clearance to submit", async (t
   let counted = await on("count_step", { url: task.applyUrl });
   for (let step = 0; step < 100 && !counted["stop"]; step++) counted = await on("count_step", { url: `${task.applyUrl}?step=${step}` });
   assert.equal(counted["stop"], true);
-  await assert.rejects(on("ready_to_submit"), /past the step cap/);
+  await assert.rejects(on("ready_to_submit", { submit_ref: "e1" }), /past the step cap/);
 });
 
 test("after a clicked Submit a job that fails goes to the user, never back to be submitted again", async (t) => {
-  const { give, jobId } = await applyingCore(t);
+  const { give, jobId, core } = await applyingCore(t);
   const task = (await give("next_task"))["task"];
-  await give("ready_to_submit", { task_id: task.id });
+  await give("ready_to_submit", { task_id: task.id, submit_ref: "e1" });
+  clickSubmit(core);
   await assert.rejects(give("report_task", { task_id: task.id, outcome: "closed", reason: "gone" }), /cannot be reported closed/);
   const record = await give("report_task", { task_id: task.id, outcome: "failed", reason: "the page crashed" });
   assert.equal(record["progress"].state, "needs_you");
@@ -69,7 +74,7 @@ test("after a clicked Submit a job that fails goes to the user, never back to be
   await give("hand_back_job", { job_id: jobId });
   const again = (await give("next_task"))["task"];
   assert.ok(again.submitClickedAt);
-  await assert.rejects(give("ready_to_submit", { task_id: again.id }), /already clicked/);
+  await assert.rejects(give("ready_to_submit", { task_id: again.id, submit_ref: "e1" }), /already clicked/);
 });
 
 test("a dry run stops before Submit, and the job stays staged without being handed out again", async (t) => {
@@ -79,7 +84,7 @@ test("a dry run stops before Submit, and the job stays staged without being hand
   db.exec("UPDATE core_runs SET dry_run = 1");
   db.close();
   const task = (await give("next_task"))["task"];
-  assert.deepEqual(await give("ready_to_submit", { task_id: task.id }), { submit: false, dryRun: true, submitClickedAt: null });
+  assert.deepEqual(await give("ready_to_submit", { task_id: task.id, submit_ref: "e1" }), { submit: false, dryRun: true, clearedAt: null });
   const record = await give("report_task", { task_id: task.id, outcome: "done" });
   assert.deepEqual([record["progress"].state, record["job"].status !== "Submitted"], ["staged", true]);
   assert.equal(record["job"].id, jobId);

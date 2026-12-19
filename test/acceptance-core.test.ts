@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { readPipeline } from "../src/acceptance/core-state.ts";
-import { applyingCore, confirmationOf } from "./core-apply-kit.ts";
+import { applyingCore, clickSubmit, confirmationOf } from "./core-apply-kit.ts";
 
 test("a directory without a core database has no run", () => {
   const dir = mkdtempSync(join(tmpdir(), "acceptance-core-"));
@@ -20,9 +20,10 @@ test("a directory without a core database has no run", () => {
 });
 
 test("an applied job reads as submitted, with its drafts, discovery and apply URL", async (t) => {
-  const { give, data, jobId, browser } = await applyingCore(t);
+  const { give, data, jobId, browser, core } = await applyingCore(t);
   const task = (await give("next_task"))["task"];
-  await give("ready_to_submit", { task_id: task.id });
+  await give("ready_to_submit", { task_id: task.id, submit_ref: "e1" });
+  clickSubmit(core);
   browser.show(confirmationOf(task.applyUrl));
   await give("record_submission", { task_id: task.id });
   await give("report_task", { task_id: task.id, outcome: "done" });

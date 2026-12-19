@@ -31,13 +31,13 @@ comes to need you and a submitted application are said above the prompt.
 
 | Command | Input | Effect |
 |---|---|---|
-| `start_run` | `dry_run`, `reason` | Starts a run, which carries over unfinished jobs and then sources by itself; refused while one is running or stopped, or when preflight fails |
+| `start_run` | `dry_run`, `reason` | Starts a run, which carries over unfinished jobs and then sources by itself; a stopped run is closed first and its jobs carried over; refused while one is running, or when preflight fails |
 | `preflight` | none | The checklist a run must pass before it starts |
 | `health` | none | The latest result of every health check, and the newest loop errors and service starts and stops |
 | `check_health` | `reason` | Runs the health checks now and records them |
 | `stop_run` | `run_id`, `reason` | Stops the running run |
 | `resume_run` | `run_id`, `reason` | Resumes a stopped run, and tries failed sourcing again; a closed run is never resumed |
-| `close_run` | `run_id`, `reason` | Closes a stopped run for good |
+| `close_run` | `run_id`, `reason` | Closes a stopped run for good; a job it was applying to goes back to staged, or to you if Submit was clicked |
 | `get_status` | none | The newest run, how far its sourcing is, and its events |
 | `list_postings` | `run_id`, `outcome` | Every posting a run sourced and what became of it, with the reason and the score |
 | `list_sources` | | Every source a run may read: its state, when it was last read, what it gave and what failed |
@@ -129,7 +129,7 @@ comes to need you and a submitted application are said above the prompt.
 | `count_step` | `task_id`, `url`, `worker` | Agents only: counts a page of the application against the runbook's step cap |
 | `resolve_questions` | `task_id`, `questions`, `worker` | Agents only: answers screening questions from the answer bank |
 | `record_form_value` | `task_id`, `field`, `value`, `required`, `source`, `profile_field`, `lang`, `role_type`, `ref`, `confidence`, `worker` | Agents only: records a value written into the form, with where it came from |
-| `ready_to_submit` | `task_id`, `worker` | Agents only: the one clearance to click Submit |
+| `ready_to_submit` | `task_id`, `worker`, `submit_ref` | Agents only: the one clearance to click Submit, on the control `submit_ref` names |
 | `record_submission` | `task_id`, `worker` | Agents only: takes the proof from the confirmation page |
 | `report_task` | `task_id`, `outcome`, `reason`, `worker` | Agents only: closes the task: `done`, `failed` (retrying, see Failures), `needs_you` or `closed` (the posting is gone) |
 
@@ -570,8 +570,13 @@ and counts against `search.batch_size`, so sourcing fills only the free slots.
 A staged job gets an applying task; only one is held at a time, since there is one browser.
 `next_task` hands the runbook, the apply URL, the staged documents and the personal fields.
 On a job you handed back it also hands your note.
-`ready_to_submit` clears the single click on Submit; in a dry run it says not to click, and the
-reported job stays `staged`. `record_submission` takes the proof through the browser proxy: the
+`ready_to_submit` clears the single click on Submit and names the Submit control by its snapshot
+ref (`submit_ref`); in a dry run it says not to click, and the reported job stays `staged`. The
+browser proxy records the click as sent (`submitClickedAt`) right before it passes the click on that
+ref to the browser; until then it refuses every other action on the page, and afterwards a second
+click on the same control on the same page. An attempt that ends without a report (a lease that
+runs out, a run closed or replaced while stopped) sends the job back to `staged` when no click was
+sent, and to `needs_you` when one was. `record_submission` takes the proof through the browser proxy: the
 page must be the runbook's confirmation on the job's own site. Only then does `done` take the job to
 `applied`, which writes the tracker row as Submitted. Once Submit was cleared, the job is never
 cleared again, and a task that fails goes to `needs_you` rather than being retried. Proofs are saved

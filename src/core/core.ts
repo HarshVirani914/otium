@@ -4,6 +4,7 @@
 
 import type { EasyApplyHold } from "../boards/guard.ts";
 import { easyApplyHold } from "./easy-apply.ts";
+import { submitClick } from "./submit-click.ts";
 import type { Mailbox } from "./replies.ts";
 import { z } from "zod";
 
@@ -54,6 +55,8 @@ export interface Core {
   easyApplyHold(): EasyApplyHold | null;
   /** The browser tabs left for the user, which the browser proxy keeps the agent from closing or leaving. */
   leftTabs(): HeldTab[];
+  /** What the browser proxy asks before it passes an agent's call on: the refusal, or null. A cleared Submit click is recorded here, before it is sent. */
+  submitClick(name: string, args: Record<string, unknown>, page: string | null): string | null;
   /** Starts the orchestrator, which does the open run's work; the function returned halts it. One process only. */
   orchestrate(everyMs: number): () => Promise<void>;
   /** Records that the service started or stopped, and why. */
@@ -148,6 +151,7 @@ export function openCore(dataDir: string, now: () => Date = () => new Date(), op
     latestRun: () => latestRun(db),
     leftTabs: () => heldTabs(db),
     easyApplyHold: () => easyApplyHold(db, places.env["AUTOPILOT_STAGING"] || "runs/staging"),
+    submitClick: (name, args, page) => transaction(db, () => submitClick(db, name, args, page, now().toISOString())),
     orchestrate: (everyMs) => orchestrate(db, places, now, everyMs, options.model, options.mail, options.notify),
     recordService: (kind, reason) => recordService(db, kind, reason, now()),
     close: () => db.close(),
