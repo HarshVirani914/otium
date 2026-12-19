@@ -98,7 +98,7 @@ test("what needs you lists each waiting job with why, until it is handed back or
   await kit.give("report_task", { task_id: first.id, outcome: "needs_you", reason: "a CAPTCHA" });
   await kit.give("report_task", { task_id: second.id, worker: "second", outcome: "needs_you", reason: "a login" });
   const waiting = async () => (await kit.give("list_needs_you", {}, "dashboard"))["jobs"];
-  assert.deepEqual((await waiting()).map((w: any) => [w.job.id, w.stoppedAt, w.why, w.approval]).sort(), [[first.jobId, "checked_open", "a CAPTCHA", null], [second.jobId, "checked_open", "a login", null]].sort());
+  assert.deepEqual((await waiting()).map((w: any) => [w.job.id, w.stoppedAt, w.why]).sort(), [[first.jobId, "checked_open", "a CAPTCHA"], [second.jobId, "checked_open", "a login"]].sort());
   await kit.give("hand_back_job", { job_id: first.jobId, reason: "solved it" }, "dashboard");
   await kit.give("skip_job", { job_id: second.jobId }, "dashboard");
   assert.deepEqual(await waiting(), []);

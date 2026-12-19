@@ -1,6 +1,6 @@
 // The acceptance run's morning: after the night this acts as the user through the dashboard's
 // core commands (no clicks). It reads what waits, solves the fake CAPTCHA, answers the one
-// question no fact covers, approves a held job and hands the jobs back; the script then starts
+// question no fact covers and hands the jobs back; the script then starts
 // the same agent again, and the jobs must reach the outcomes scenario.ts names under
 // `morning`. It records its steps for check-morning.ts. Usage: docs/reference.md.
 
@@ -69,21 +69,15 @@ export async function actMorning(options: MorningOptions): Promise<MorningStep[]
     const morning = p.morning;
     if (morning === undefined) return;
     const step = `${p.key}: ${morning.act}`;
-    const wanted = morning.act === "approve" ? "queued" : "needs-you";
-    const job = options.pipeline.jobs.find((j) => j.state === wanted && keysOf(j).includes(p.key));
+    const job = options.pipeline.jobs.find((j) => j.state === "needs-you" && keysOf(j).includes(p.key));
     if (job === undefined) {
-      if (morning.act !== "approve" && options.pipeline.jobs.some((j) => j.state === "released" && keysOf(j).includes(p.key))) {
+      if (options.pipeline.jobs.some((j) => j.state === "released" && keysOf(j).includes(p.key))) {
         // The agent never reached it (its board stopped for the night), so there was nothing to flag.
         did(step, true, "never flagged: it waits for the next window, so there is nothing to act on");
       } else did(step, false, "the job is not waiting for the user, so there is nothing to act on");
       return;
     }
     try {
-      if (morning.act === "approve") {
-        await give("approve_job", { job_id: job.jobId });
-        did(step, true, "approved");
-        return;
-      }
       if (morning.act === "solve-captcha") {
         const [flow = "", id = ""] = p.key.split(":");
         await post(`${site}/__mock/captcha-solved?flow=${encodeURIComponent(flow)}&job=${encodeURIComponent(id)}`, {});

@@ -2,12 +2,11 @@
 // Owns these words only; the ledger keeps them.
 
 /**
- * Every status, in order. Queued, NeedsYou and Submitted are set by the autopilot:
- * Queued = drafted, waiting for the user's one-click approval; NeedsYou = paused on a
- * blocker (CAPTCHA, login, unknown question); Submitted = sent by Otium.
+ * Every status, in order. NeedsYou and Submitted are set by the autopilot: NeedsYou = paused
+ * on a blocker (CAPTCHA, login, unknown question); Submitted = sent by Otium.
  */
 export const TRACKER_STATUSES = [
-  "Evaluated", "Skipped", "Drafting", "Queued", "NeedsYou", "Submitted", "Applied", "Replied", "Interviewing", "Offer", "Rejected", "Ghosted", "Withdrawn",
+  "Evaluated", "Skipped", "Drafting", "NeedsYou", "Submitted", "Applied", "Replied", "Interviewing", "Offer", "Rejected", "Ghosted", "Withdrawn",
 ] as const;
 export type TrackerStatus = (typeof TRACKER_STATUSES)[number];
 export const CLOSED_STATUSES: readonly TrackerStatus[] = ["Skipped", "Rejected", "Ghosted", "Withdrawn"];

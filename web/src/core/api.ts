@@ -3,12 +3,6 @@
 
 import { post } from "@/api"
 
-export interface Paragraph {
-  index: number
-  heading: string
-  text: string
-}
-
 export interface SourceState {
   key: string
   system: string
@@ -80,7 +74,6 @@ export interface Waiting {
   job: Application
   stoppedAt: string
   why: string
-  approval: "asked" | "given" | null
 }
 
 export interface BoardJob {
@@ -161,7 +154,7 @@ export interface Match {
 
 export interface JobRecord {
   job: Application
-  progress: { state: string; why: string | null; approval: "asked" | "given" | null } | null
+  progress: { state: string; stoppedAt: string | null; why: string | null } | null
   stages: { stage: string; tookIn: Record<string, unknown>; produced: Record<string, unknown>; at: string }[]
   /** What applying recorded; its `leftTab` is the page left open for the user, when there is one. */
   application: { leftTab: { url: string; title: string } | null } | null
@@ -299,7 +292,7 @@ export interface Answers {
 }
 
 export type RunCommand = "stop_run" | "resume_run" | "close_run"
-export type JobCommand = "approve_job" | "skip_job" | "hand_back_job" | "retry_job"
+export type JobCommand = "skip_job" | "hand_back_job" | "retry_job"
 export const DROP_CAUSES = ["other", "already_applied", "posting_closed", "no_way_to_apply", "duplicate"] as const
 
 const give = <T>(command: string, input: object = {}) => post<T>(`/api/commands/${command}`, input)
@@ -319,8 +312,6 @@ export const core = {
   showTab: (jobId: string) => give<{ job_id: string; shown: "tab" | "posting"; url: string }>("show_tab", { job_id: jobId }),
   decide: (command: JobCommand, jobId: string, note: string) => give(command, { job_id: jobId, ...noted(note) }),
   drop: (jobId: string, cause: string, note: string) => give("drop_job", { job_id: jobId, cause, ...noted(note) }),
-  letter: (jobId: string) => give<{ paragraphs: Paragraph[]; editable: boolean }>("get_letter", { job_id: jobId }),
-  editLetter: (jobId: string, paragraphs: { index: number; text: string }[], approve: boolean) => give("edit_letter", { job_id: jobId, paragraphs, approve }),
   sources: () => give<{ sources: SourceState[]; shares: Share[] }>("list_sources"),
   setShares: (input: { preset?: "germany"; shares?: Partial<Record<ShareKind, number>>; budgets?: Partial<Record<ShareKind, number | null>> }) => give("set_shares", input),
   setSource: (source: string, on: boolean) => give("set_source", { source, on }),

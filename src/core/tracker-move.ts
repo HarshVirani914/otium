@@ -40,7 +40,8 @@ function rowOf(r: Record<string, unknown>): TrackerRow {
     role: text(r["role"]),
     folder: text(r["folder"]),
     source_url: text(r["source_url"]),
-    status: isStatus(status) ? status : "Evaluated",
+    // The old tracker's Queued was a drafted job waiting for the user's yes, which no job does now.
+    status: isStatus(status) ? status : status === "Queued" ? "Drafting" : "Evaluated",
     verdict: text(r["verdict"]),
     date_added: text(r["date_added"]),
     date_status_changed: text(r["date_status_changed"]),

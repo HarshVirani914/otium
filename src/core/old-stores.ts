@@ -39,7 +39,7 @@ const NAMELESS = "it has no company or role";
 
 type HistoryRow = { run_id: string; job_id: string; state: string; updated_at: string; company: string | null; title: string | null; apply_url: string | null };
 
-// The jobs the user has been in touch with: what a live run submitted, handed over or released,
+// The jobs the user has been in touch with: what a live run submitted, handed over or drafted,
 // and any job whose Submit was clicked. A job that only failed is free to be tried again.
 const HISTORY = `
 SELECT j.run_id, j.job_id, j.state, j.updated_at, p.company, p.title, p.apply_url
@@ -50,7 +50,8 @@ SELECT j.run_id, j.job_id, j.state, j.updated_at, p.company, p.title, p.apply_ur
     OR EXISTS (SELECT 1 FROM applications a WHERE a.run_id = j.run_id AND a.job_id = j.job_id AND a.submit_clicked_at IS NOT NULL)
  ORDER BY j.updated_at, j.run_id, j.job_id`;
 
-const HISTORY_STATUS: Record<string, TrackerStatus> = { submitted: "Submitted", released: "Queued" };
+// A job the removed pipeline let go but never sent was drafted and is no further along.
+const HISTORY_STATUS: Record<string, TrackerStatus> = { submitted: "Submitted", released: "Drafting" };
 
 /** What the removed pipeline's runs did with jobs, from its tables in the state database. */
 export function readRunHistory(stateDb: string): Reading {

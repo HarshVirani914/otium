@@ -51,7 +51,6 @@ async function portal(t: TestContext, batch = 1) {
     mail: { source: { find: async (q) => (asked.push(q), inbox.map((m) => ({ ...m, id: "m1", from: "no-reply@greenhouse.io", to: q.to, subject: "Verify" }))) }, senders: {} },
   });
   await readyToStage(kit.data);
-  setSetting(kit.data, "pipeline.approval.new_system", false);
   setSetting(kit.data, "pipeline.accounts.address", "jordan+jobs@example.com");
   const jobId = await tailorNext(kit.give);
   await kit.settle(jobId, "staged");
@@ -197,9 +196,6 @@ test("get_account tells the agent which of the user's other jobs used the site, 
   assert.deepEqual((await kit.on("get_account"))["usedBy"], []);
   await kit.give("report_task", { task_id: first.id, outcome: "needs_you", reason: "done here" });
   const jobId = await tailorNext(kit.give);
-  // The gate asks about the second posting; the user approves it.
-  await kit.settle(jobId, "needs_you");
-  await kit.give("approve_job", { job_id: jobId }, "dashboard");
   await kit.settle(jobId, "staged");
   const second = (await kit.give("next_task"))["task"];
   assert.notEqual(second.jobId, first.jobId);
@@ -236,8 +232,6 @@ test("usedBy keeps one entry per job, and a job's own steps are left out of its 
   await kit.on("account_outcome", { outcome: "signed-up" });
   await kit.give("report_task", { task_id: first.id, outcome: "needs_you", reason: "done here" });
   const jobId = await tailorNext(kit.give);
-  await kit.settle(jobId, "needs_you");
-  await kit.give("approve_job", { job_id: jobId }, "dashboard");
   await kit.settle(jobId, "staged");
   const second = (await kit.give("next_task"))["task"];
   for (let i = 0; i < 6; i++) await kit.give("account_outcome", { task_id: second.id, outcome: "signed-in" });

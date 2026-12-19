@@ -53,7 +53,7 @@ for the posting; a truth check fails any claim without a source, and the ATS che
 
 It filters by the hard rules in your profile (where and when you can work, job type, languages), removes jobs already in
 your tracker, scores the rest and keeps the best batch. A fit check against your facts then decides whether a job is
-released for applying or queued for you.
+applied to by itself or skipped; a job whose checks fail waits in Needs you.
 
 ## What if it crashes or my Mac sleeps?
 

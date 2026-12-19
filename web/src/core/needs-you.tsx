@@ -1,15 +1,14 @@
 // Needs you: the jobs that wait for the user, one row each, and in a row's panel why it
-// stopped and the decisions: approve it, hand it back after doing your part, or skip it.
+// stopped and the decisions: hand it back after doing your part, or skip it.
 
 import { useEffect, useState } from "react"
-import { CheckIcon, Undo2Icon, XIcon } from "lucide-react"
+import { Undo2Icon, XIcon } from "lucide-react"
 
 import { core, type AccountUse, type Waiting } from "@/core/api"
 import { WaitingForAgent } from "@/core/agent"
 import { JobAccounts } from "@/core/job-account"
-import { Letter } from "@/core/letter"
 import { PostingLink } from "@/core/posting-link"
-import { WaitingWhy } from "@/core/waiting-why"
+import { gateParked, WaitingWhy } from "@/core/waiting-why"
 import { NoticeAlert, errorText, type Notice } from "@/components/frame"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -60,36 +59,29 @@ export function CoreNeedsYou({ jobs, error, focus, onDecided }: { jobs: Waiting[
       {jobs && jobs.length > 0 ? (
         <Rows label="Jobs waiting for your decision">
           {jobs.map((j) => (
-            <Row key={j.job.id} id={`job-${j.job.id}`} title={j.job.company} detail={j.job.role} status={<Status tone="waiting">{j.approval === "asked" ? "Wants your yes" : j.why}</Status>} onOpen={() => setOpen(j.job.id)} />
+            <Row key={j.job.id} id={`job-${j.job.id}`} title={j.job.company} detail={j.job.role} status={<Status tone="waiting">{j.why}</Status>} onOpen={() => setOpen(j.job.id)} />
           ))}
         </Rows>
       ) : null}
       <Panel open={item !== undefined} onClose={() => setOpen(null)} title={item?.job.company ?? ""} about={item?.job.role ?? ""}>
-        {item ? <Decision key={item.job.id} item={item} accounts={(accounts.data?.uses ?? []).filter((u) => u.job.id === item.job.id)} busy={busy} onDecided={onDecided} onDecide={(command, note, said) => void decide(item, command, note, said)} /> : null}
+        {item ? <Decision key={item.job.id} item={item} accounts={(accounts.data?.uses ?? []).filter((u) => u.job.id === item.job.id)} busy={busy} onDecide={(command, note, said) => void decide(item, command, note, said)} /> : null}
         {notice?.tone === "error" ? <NoticeAlert notice={notice} /> : null}
       </Panel>
     </Page>
   )
 }
 
-function Decision({ item, accounts, busy, onDecide, onDecided }: { item: Waiting; accounts: AccountUse[]; busy: string | null; onDecided: () => Promise<void>; onDecide: (command: Parameters<typeof core.decide>[0], note: string, said: string) => void }) {
+function Decision({ item, accounts, busy, onDecide }: { item: Waiting; accounts: AccountUse[]; busy: string | null; onDecide: (command: Parameters<typeof core.decide>[0], note: string, said: string) => void }) {
   const [note, setNote] = useState("")
-  const asks = item.approval === "asked"
   const spinning = (command: string) => busy === `${command}:${item.job.id}`
   return (
     <div className="flex flex-col gap-3 text-sm">
       <PostingLink url={item.job.url} jobId={item.job.id} />
       <WaitingWhy why={item.why} />
       <JobAccounts uses={accounts} />
-      {asks ? <Letter jobId={item.job.id} onDecided={onDecided} /> : null}
-      {asks ? null : <Textarea aria-label={`Note on ${item.job.company}`} placeholder="Note for the record (optional)" value={note} onChange={(e) => setNote(e.target.value)} />}
+      <Textarea aria-label={`Note on ${item.job.company}`} placeholder="Note for the record (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
       <div className="flex flex-wrap gap-2">
-        {asks ? (
-          <Button disabled={busy !== null} onClick={() => onDecide("approve_job", note, "Approved")}>
-            {spinning("approve_job") ? <Spinner data-icon="inline-start" /> : <CheckIcon data-icon="inline-start" />}
-            Approve
-          </Button>
-        ) : (
+        {gateParked(item) ? null : (
           <Button disabled={busy !== null} onClick={() => onDecide("hand_back_job", note, "Handed back")}>
             {spinning("hand_back_job") ? <Spinner data-icon="inline-start" /> : <Undo2Icon data-icon="inline-start" />}
             Hand back

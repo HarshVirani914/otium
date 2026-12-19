@@ -162,13 +162,13 @@ export function announceNeedsYou(notifier: ChatNotifier, links: ChatLinks, event
 export interface StoppedRun {
   dryRun: boolean;
   stopReason: string;
-  counts: { submitted: number; needsYou: number; queued: number };
+  counts: { submitted: number; needsYou: number };
 }
 
 /** A run stopped: the reason, the counts, and where to look. */
 export function announceRunStopped(notifier: ChatNotifier, links: ChatLinks, end: StoppedRun): void {
   const head = `${end.dryRun ? "Dry run" : "Run"} stopped: ${end.stopReason}.`;
-  const { submitted, needsYou, queued } = end.counts;
-  const counts = `${submitted} submitted, ${needsYou} need you, ${queued} wait for approval.`;
+  const { submitted, needsYou } = end.counts;
+  const counts = `${submitted} submitted, ${needsYou} need you.`;
   notifier.post(`${head}\n${counts}\nDashboard: ${links.review}\n`, { title: head, message: counts, jobId: null });
 }

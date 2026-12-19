@@ -9,7 +9,7 @@ import { test } from "node:test";
 
 import { STAGES } from "../src/core/stages.ts";
 import { AGENT_STAGES } from "../src/core/work/list.ts";
-import { confirmationOf, fakeBrowser, readyToStage, setSetting, tailorNext, type FakeBrowser } from "./core-apply-kit.ts";
+import { confirmationOf, fakeBrowser, readyToStage, tailorNext, type FakeBrowser } from "./core-apply-kit.ts";
 import { FRONT_MATTER, tailoringCore, type TaskKit } from "./core-tasks-kit.ts";
 
 const LIBRARY = new URL("./fixtures/resumes/library", import.meta.url).pathname;
@@ -84,7 +84,6 @@ const FIXTURES: Record<string, Fixture> = {
     browser,
     async seed(kit) {
       await readyToStage(kit.data);
-      setSetting(kit.data, "pipeline.approval.new_system", false);
       await kit.settle(await tailorNext(kit.give), "staged");
     },
     work: submit,

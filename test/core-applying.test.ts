@@ -8,7 +8,7 @@ import { test, type TestContext } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { openCoreDatabase } from "../src/core/db.ts";
-import { applyingCore, confirmationOf, FAKE_CV, readyToStage, setSetting, tailorNext } from "./core-apply-kit.ts";
+import { applyingCore, confirmationOf, FAKE_CV, readyToStage, setSetting } from "./core-apply-kit.ts";
 import { tailoringCore } from "./core-tasks-kit.ts";
 
 /** An application site where every posting is open until the test closes it. */
@@ -128,11 +128,11 @@ test("a posting read in this run is not checked again before tailoring", async (
 
 test("a new run carries over the jobs that need you or are retrying, and selects only what fills the batch", async (t) => {
   const kit = await tailoringCore(t, { batch: 2, env: { AUTOPILOT_CV_SCRIPT: FAKE_CV } });
-  const { give, settle } = kit;
+  const { give } = kit;
   await readyToStage(kit.data);
-  setSetting(kit.data, "pipeline.approval.new_system", false);
-  const held = await tailorNext(give, ["Python experience", "Kubernetes in production"]);
-  await settle(held, "needs_you");
+  const waiting = (await give("next_task"))["task"];
+  await give("report_task", { task_id: waiting.id, outcome: "needs_you", reason: "a login" });
+  const held = waiting.jobId as string;
   const failing = (await give("next_task"))["task"];
   await give("report_task", { task_id: failing.id, outcome: "failed", reason: "not now" });
   await give("stop_run");

@@ -35,10 +35,9 @@ export interface ScenarioPosting {
   /**
    * What the user does for the posting in the morning (src/acceptance/morning.ts) and the
    * outcome it then reaches when the same agent resumes: the night's `expect` is checked
-   * first, then this. `approve` is for a job the overnight gate queued (held for the user): the
-   * user approves it in the morning review and the later run applies to it.
+   * first, then this.
    */
-  morning?: { act: "solve-captcha" | "answer" | "approve"; answer?: string; expect: Outcome };
+  morning?: { act: "solve-captcha" | "answer"; answer?: string; expect: Outcome };
   /** Not asserted, with the reason. */
   notChecked?: string;
   /**

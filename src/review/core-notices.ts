@@ -1,7 +1,7 @@
 // The core's news as chat messages with links to the dashboard. Owns that translation; what is
 // worth telling is the core's, and silent mode the notifier's it is given.
 
-import type { CoreNotice, NoticeJob, Notify } from "../core/core.ts";
+import type { CoreNotice, Notify } from "../core/core.ts";
 import { announceNeedsYou, announceRunStopped, type ChatLinks, type ChatNotifier } from "./notify.ts";
 
 /** A teller for the core that posts every notice to `notifier`. */
@@ -10,13 +10,11 @@ export function announceCore(notifier: ChatNotifier, links: ChatLinks): Notify {
     switch (notice.kind) {
       case "needs_you":
         return announceNeedsYou(notifier, links, notice);
-      case "approval":
-        return approvals(notifier, links, notice.jobs);
       case "run_stopped":
         return announceRunStopped(notifier, links, {
           dryRun: notice.dryRun,
           stopReason: notice.reason ?? "no reason given",
-          counts: { submitted: notice.counts.applied, needsYou: notice.counts.needsYou, queued: notice.counts.waiting },
+          counts: { submitted: notice.counts.applied, needsYou: notice.counts.needsYou },
         });
       case "run_paused":
         return notifier.post(`Run paused: ${notice.reason}\nDashboard: ${links.review}\n`, { title: "Run paused", message: notice.reason, jobId: null });
@@ -24,16 +22,4 @@ export function announceCore(notifier: ChatNotifier, links: ChatLinks): Notify {
         return notifier.post(`Otium could not start ${notice.harness} to work the open run: ${notice.reason}\nDashboard: ${links.review}\n`, { title: "No agent could be started", message: notice.reason, jobId: null });
     }
   };
-}
-
-function approvals(notifier: ChatNotifier, links: ChatLinks, jobs: NoticeJob[]): void {
-  const name = (j: NoticeJob): string => `${j.company}, ${j.title}`;
-  const head = jobs.length === 1 ? "A job waits for your approval." : `${jobs.length} jobs wait for your approval.`;
-  const lines = [head, ...jobs.map((j) => `- ${name(j)}: ${j.reason}`), `Approve or skip them in the dashboard: ${links.review}#needs-you`];
-  const [first] = jobs;
-  notifier.post(`${lines.join("\n")}\n`, {
-    title: first && jobs.length === 1 ? name(first) : head,
-    message: first && jobs.length === 1 ? `Waits for your approval: ${first.reason}` : jobs.map(name).join("; "),
-    jobId: first && jobs.length === 1 ? first.jobId : null,
-  });
 }

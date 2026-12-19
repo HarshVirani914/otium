@@ -8,7 +8,7 @@ from another site.
 | Page | What it is for |
 | --- | --- |
 | **Today** | The newest run: how many postings it read, matched, picked and applied to, one row a job with how far it got, and the skipped ones by reason. Open a job for its history and decisions. |
-| **Needs you** | Jobs that wait for your decision: an approval, or a step only you can do. |
+| **Needs you** | Jobs that wait for you: a failed check, or a step only you can do. |
 | **Applications** | Every application, yours and Otium's. Search and filter, open one to change its status, contacts, notes and dates, or export them all. |
 | **Profile** | **About you** is what every CV and cover letter is written from. **Answers** holds screening questions and your saved answers. **Documents** holds the PDFs sent with applications. |
 | **Settings** | Everything you can change, in five views. |
@@ -20,8 +20,8 @@ bar item (the dashboard cannot stop the services it is served by).
 
 Each job says why it waits.
 
-- **Wants your yes:** the reasons are grouped under the cover letter, the CV and what to know
-  before sending. Read or edit the letter, then **Approve** or **Skip**.
+- **The gate's checks failed:** the reasons are grouped under the cover letter, the CV and what
+  to know before sending. Such a job is never sent as it is: apply yourself, or **Skip** it.
 - **Needs you:** something only you can do, such as a CAPTCHA or a login. **Open in the agent's
   browser**, do your part, then **Hand back** with an optional note. **Skip** drops the job.
 

@@ -133,23 +133,23 @@ Defaults are those of a store with nothing set. Topics are the dashboard's.
 | `search.dealbreakers.german` | on | Dealbreaker: German level. Reject a posting that clearly asks for more German than your highest level. |
 | `search.dealbreakers.enrolment` | on | Dealbreaker: enrolment. Reject a student role that would run past the end of your enrolment. |
 | `search.dealbreakers.max_hours` | empty | Dealbreaker: most weekly hours. Reject a posting that asks for more hours a week than this. Empty rejects none for its hours. |
-| `search.match.apply_from` | 80 | Apply from this match (%). A tailored job matching at least this goes on without asking. |
-| `search.match.ask_from` | 60 | Ask from this match (%). A job from here up to the apply band waits for your yes. |
-| `search.match.gap_tolerance` | 2 | Must-haves a job may miss. A job missing more than this is never applied to without asking. |
+| `search.match.apply_from` | 80 | Apply from this match (%). The apply band starts here. The band is shown on the job; a weaker match goes on too unless it is skipped. |
+| `search.match.ask_from` | 60 | Ask from this match (%). Below this, a job missing more must-haves than you tolerate is skipped at the gate. |
+| `search.match.gap_tolerance` | 2 | Must-haves a job may miss. A job below the ask band missing more must-haves than this is skipped at the gate. |
 
 Outside what you search for (titles, excluded words,
 freshness), only a dealbreaker rejects a posting there; a start date rejects nothing.
 
 A tailored job's match is its must-have coverage (a partially covered one counts half), the
 kind of role and the angle, weighted by `search.scoring.weights` without freshness. The gate
-decides by it:
+decides by it and by the checks of what was built:
 
-- At or above `apply_from` and within the gap tolerance: the job goes on, unless a check or a
-  new sentence holds it.
 - Below `ask_from` and missing more must-haves than tolerated: the job is skipped.
-- Anything else waits for you.
-- A fit check that says skip ends the job only when it names one of your dealbreakers;
-  otherwise you are asked.
+- A fit check that says skip ends the job.
+- Anything else goes on to staging by itself, whatever its band, unless a check fails (truth
+  check, ATS check, a critical new sentence, the writer's letter checks or the judge). A job
+  whose check fails waits in Needs you with every reason and is never sent as it is: apply
+  yourself and drop it as already applied, or skip it. Nobody approves single applications.
 
 ### Discovery limits
 
@@ -172,27 +172,6 @@ decides by it:
 | `pipeline.max_rounds` | 4 | Search rounds. Discovery rounds a run may have: once applying drains a round, the next reads the boards again. |
 | `pipeline.tracker.follow_up_days` | 14 | Follow up after (days). An application with no reply and no follow-up date asks for one after this many days. |
 | `pipeline.timezone` | Europe/Berlin | Time zone. The time zone clock times (a daily start, quiet hours) are read in. |
-
-### Gate
-
-| Key | Default | What it does |
-| --- | --- | --- |
-| `pipeline.approval.new_system` | ask | First time through an application system. The first application through a system Otium has not applied through before. |
-| `pipeline.approval.ask_band` | ask | Match in the ask band. A job whose match is below the apply band. |
-| `pipeline.approval.new_text` | apply | Letter with new text. A cover letter using a sentence proposed for this application. |
-| `pipeline.approval.watch_list` | ask | Company on the watch list. A job at one of the companies you watch. |
-| `pipeline.approval.watched_companies` | none | Watch list. Companies you want a say about. Legal forms such as GmbH are ignored. |
-| `pipeline.approval.company_system` | apply | Route: application system. A job applied for through an application system Otium has a runbook for. |
-| `pipeline.approval.company_page` | apply | Route: company's own page. A job applied for on a page no runbook covers. |
-| `pipeline.approval.always` | off | Ask before every application. |
-
-The gate's switches. Each case is `apply` (the job goes on), `ask` (it waits for your yes)
-or `never` (Otium never applies; the job is yours to apply by hand, or to drop). The strictest
-matching switch wins and the job says which case it was. A new system is asked about once the
-documents are staged; the other cases right after tailoring. A change also holds jobs already
-staged. Only you can change these: agents read settings. Jobs on job boards are always applied
-to by hand. `pipeline.approval.new_system` was an on/off setting: on reads as
-`ask`, off as `apply`.
 
 ### Caps and pacing
 

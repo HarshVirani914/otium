@@ -22,7 +22,7 @@ import { folderName, frontMatterFor, JD_ENUMS, writeJobPosting, type ParsedPosti
 import { CV_COMMANDS, CV_SCRIPT, runChain, runCv, unfinished, type ChainResult, type CvCommand, type CvResult, type CvRunner } from "../../tailoring/cv.ts";
 import { FIT_STATUSES, FitError, recordFit, VERDICTS, type FitRecord, type Judgement, type Verdict } from "../../tailoring/fit.ts";
 import { intakeFor, type Intake } from "../../tailoring/intake.ts";
-import { builtLogistics, dropLetter, hasLetter, putWrittenLetter, readLetter, writeLetter, type Paragraph, letterLanguage } from "../../tailoring/letter.ts";
+import { builtLogistics, dropLetter, hasLetter, putWrittenLetter, readLetter, type Paragraph, letterLanguage } from "../../tailoring/letter.ts";
 import { appendItem, classify, ITEM_KINDS, loadLibrary, ProvisionalError, validate, type Classification, type ProposedItem } from "../../tailoring/provisional.ts";
 import { checkCv, checkLetter, type CvCheck, type LetterCheck } from "../../tailoring/checks.ts";
 import { writeCvFromEvidence, type WrittenCv } from "../../tailoring/cv-writer.ts";
@@ -297,7 +297,7 @@ async function verify({ model, ask }: Model, texts: Texts): Promise<Verified> {
 
 /** What the build's output says of the checks and the verifier. */
 function saidOf(failures: string[], verified: Verified | undefined, letter: boolean): string {
-  const asked = (reasons: string[]): string => reasons.map((r) => `· the user is asked: ${r}`).join("\n");
+  const asked = (reasons: string[]): string => reasons.map((r) => `· the job waits for the user: ${r}`).join("\n");
   if (failures.length > 0) return asked(failures);
   const passed = `✓ ${letter ? "they pass" : "it passes"} the checks`;
   if (!verified) return passed;
@@ -446,14 +446,8 @@ export type { CvCommand, CvResult };
 /** The letter's paragraphs of an application folder, or null without a letter; throws when it cannot be read. */
 export const letterIn = (applying: Applying, folder: string): Paragraph[] | null => readLetter(applying.paths.dataDir, folder);
 
-/** Rewrites paragraphs of an application folder's letter; throws when it cannot be. */
-export const rewriteLetter = (applying: Applying, folder: string, changes: { index: number; text: string }[]): void => writeLetter(applying.paths.dataDir, folder, changes);
-
-/** Runs one CV command on an application folder, outside any task. */
-export const checkFolderWith = (applying: Applying, folder: string, command: CvCommand): Promise<CvResult> => runIn(applying, folder, command);
-
 /** Adds CV command runs to what a job's tailoring recorded, which the gate reads. */
-export function recordCvRuns(db: DatabaseSync, jobId: string, runs: { command: CvCommand; exitCode: number }[], truth: CvResult["truth"]): void {
+function recordCvRuns(db: DatabaseSync, jobId: string, runs: { command: CvCommand; exitCode: number }[], truth: CvResult["truth"]): void {
   const commands = [...(applicationFor(db, jobId)?.commands ?? []), ...runs.map(({ command, exitCode }) => ({ command, exitCode, ...(command === "check-truth" ? { truth } : {}) }))];
   db.prepare("UPDATE core_applications SET commands = ? WHERE job = ?").run(JSON.stringify(commands), Number(jobId.slice(4)));
 }
@@ -462,7 +456,7 @@ export function recordCvRuns(db: DatabaseSync, jobId: string, runs: { command: C
 function recordFitRows(c: Change, task: Task, applying: Applying, input: { judgements: Judgement[]; verdict: Verdict; reason: string; fixFirst: string | null; dealbreaker: Dealbreaker | null }): Fit {
   const { dealbreaker } = input;
   if (dealbreaker && input.verdict !== "skip") throw new Refusal("Only a skip names a dealbreaker.");
-  if (dealbreaker && !activeDealbreakers(applying.search).includes(dealbreaker)) throw new Refusal(`${DEALBREAKER_WORDS[dealbreaker]} is not one of the user's dealbreakers. Skip without naming one, and the user is asked.`);
+  if (dealbreaker && !activeDealbreakers(applying.search).includes(dealbreaker)) throw new Refusal(`${DEALBREAKER_WORDS[dealbreaker]} is not one of the user's dealbreakers. Skip without naming one: the gate then ends the job.`);
   const application = applicationOf(c, task);
   if (application.commands.findLast((r) => r.command === "fit")?.exitCode !== 0) throw new Refusal(`Run fit for task ${task.id} until it passes before recording fit rows.`);
   const record: Fit = { ...refusing(() => recordFit(join(applying.paths.dataDir, "applications", application.folder, "fit.md"), input)), dealbreaker };

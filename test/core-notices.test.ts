@@ -10,7 +10,6 @@ import { test, type TestContext } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import type { CoreNotice } from "../src/core/core.ts";
-import { FAKE_CV, readyToStage, setSetting, tailorNext } from "./core-apply-kit.ts";
 import { startCore } from "./core-kit.ts";
 import { tailoringCore, type TaskKit } from "./core-tasks-kit.ts";
 
@@ -43,18 +42,6 @@ test("a job handed to the user is told once, also after the core is reopened", a
   assert.ok(notice.title && notice.url?.startsWith("http"));
 });
 
-test("jobs that wait for approval are told as approvals", async (t) => {
-  const kit = await noticed(t, { batch: 1, env: { AUTOPILOT_CV_SCRIPT: FAKE_CV } });
-  await readyToStage(kit.data);
-  setSetting(kit.data, "pipeline.approval.watched_companies", ["Scored"]);
-  const jobId = await tailorNext(kit.give);
-  await work(kit, () => kit.told.length > 0);
-  const [notice] = kit.told;
-  assert.ok(notice?.kind === "approval");
-  assert.deepEqual(notice.jobs.map((j) => j.jobId), [jobId]);
-  assert.match(notice.jobs[0]?.reason ?? "", /watch list/);
-});
-
 test("a job the user dealt with before it was told is not told", async (t) => {
   const kit = await noticed(t, { batch: 1 });
   const task = (await kit.give("next_task"))["task"];
@@ -73,7 +60,7 @@ test("a stopped run is told once with its counts; closing it says nothing more",
   await work(kit, () => kit.told.length > 1);
   await kit.give("close_run");
   await work(kit);
-  assert.deepEqual(kit.told.slice(1), [{ kind: "run_stopped", dryRun: false, reason: "The user asked to stop", counts: { applied: 0, needsYou: 1, waiting: 0 } }]);
+  assert.deepEqual(kit.told.slice(1), [{ kind: "run_stopped", dryRun: false, reason: "The user asked to stop", counts: { applied: 0, needsYou: 1 } }]);
 });
 
 test("a notifier that fails does not stop the pipeline, and what it failed on is not told again", async (t) => {
@@ -132,5 +119,5 @@ test("the service keeps the Mac awake for a run of the core and posts its end to
   assert.equal((await kit.mcp.give("stop_run", { reason: "Enough for today" })).refused, null);
   await until("caffeinate let go", () => !alive(pid));
   await until("the end told", () => read(chat).includes("Dry run stopped: Enough for today."));
-  assert.match(read(chat), /0 submitted, 0 need you, 0 wait for approval\./);
+  assert.match(read(chat), /0 submitted, 0 need you\./);
 });

@@ -17,6 +17,10 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 - **Writer and judge model settings** (Settings, Tailoring). Choose the model that writes your CVs and cover letters and the one that checks them claim by claim: Claude Code or Codex on your own subscription, or your OpenAI-compatible endpoint. The default writer is Claude Code's `sonnet`, the default judge its small `haiku`; the judge can also be turned off, which leaves the decision to the code checks. A test button shows each model's answer or why there is none, and the page notes when both are the same model. Only the `writer` cover letter calls the writer; nothing calls the judge yet.
 - **A tailoring eval** (`npm run eval`): writes cover letters for a fixed set of past postings with any model command, scores each with checks that need no model (numbers the facts lack, mentions of a requirement you cannot back, stock phrases) and a judge model's rubric, and compares the systems. Cases and results stay in your data directory under `eval/`. `docs/research/tailoring-survey.md` records how other tailoring tools work and what the first run found.
 
+### Removed
+
+- **Per-job approval.** Otium applies fully automatically: the gate's switches (`pipeline.approval.*`, the watch list), `approve_job`, `edit_letter` and the dashboard's Approve and letter editor are gone. A job whose checks pass is staged whatever its match band or application system; one whose checks fail waits in Needs you with every reason and is never sent as it is, so Hand back is refused for it: apply yourself and drop it, or skip it. A fit check that would skip ends the job. Values you set for the removed settings are kept but ignored. The `Queued` ledger status is gone: an entry that had it takes the status its stage says, `Drafting` when it has none.
+
 ## [0.9.3] - 2026-12-09
 
 ### Fixed

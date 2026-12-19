@@ -170,16 +170,14 @@ Giving a job that needs you back to the pipeline after the user did their part, 
 stage where it stopped.
 
 **Gate**:
-The rules a tailored job passes before it may be applied to without asking; a job that fails
-them waits for the user.
+The checks a tailored job passes before it is applied to by itself: one that passes goes on to
+staging, one that fails waits in needs you with the reasons and is never sent as it is. Nobody
+approves a single application.
+_Avoid_: approval, queued, released (no job waits for a yes)
 
 **Staging**:
 Putting one application's uploads into the job's upload folder, the only files the browser
 receives.
-
-**Approval**:
-The user's yes to a job the pipeline may not take further without it: one the gate held, or one
-about to be submitted in a case they chose to be asked about.
 
 **Open check**:
 Confirming that a posting still takes applications before the run spends effort on it.
@@ -196,7 +194,8 @@ How well a job fits the user, from 0 to 100%, with must-haves weighted most.
 _Avoid_: fit score, rating
 
 **Band**:
-A range of match scores with one outcome: apply without asking, ask the user, or skip.
+A range of match scores: apply, ask or skip. Only a job in the skip band, missing more must-haves
+than tolerated, is skipped at the gate; the others go on unless a check fails.
 
 **Gap tolerance**:
 How many must-haves a job may miss and still count as a match.
@@ -271,16 +270,6 @@ What connects a harness to Otium: the skills and the settings that reach the Oti
 
 **Otium service**:
 The always-on processes on the Mac: the pipeline, the dashboard and the browser.
-
-**Gate**:
-The overnight rule that releases a drafted job for unattended applying or queues it for
-the user.
-
-**Released**:
-A drafted job the gate lets the agent apply to unattended.
-
-**Queued**:
-A drafted job held for the user's one-click approval.
 
 **Needs you**:
 A job paused on something only the user can do: a CAPTCHA, a login, an unbacked question.

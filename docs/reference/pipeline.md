@@ -384,7 +384,7 @@ a sentence are not read.
 ##### Letter checks
 
 Each written letter is checked by code, with no model, against what the writer was given. A letter
-that passes needs no approval for its text. One that fails keeps its job in Needs you with every
+that passes goes on by itself. One that fails keeps its job in Needs you with every
 reason, and the run goes on with the other jobs. The results are kept as `written.checks`, one
 `{ "check": ..., "failures": [...] }` per check:
 

@@ -7,7 +7,7 @@ import { MODEL_OPTIONS, modelProblem, JUDGE_PROVIDERS, PROVIDERS, type ModelAgen
 import { SITES } from "../boards/sites.ts";
 import { DEFAULT_LIMITS } from "../discovery/limiter.ts";
 import { GERMAN_LEVELS } from "../discovery/search.ts";
-import { DEFAULT_PIPELINE_CONFIG, SWITCHES } from "../pacing/config.ts";
+import { DEFAULT_PIPELINE_CONFIG } from "../pacing/config.ts";
 import { AGENT_KINDS } from "../review/agents.ts";
 import type { DocumentName } from "./source.ts";
 
@@ -32,7 +32,6 @@ export const TOPICS = [
   "Dealbreakers and match",
   "Discovery limits",
   "A run",
-  "Gate",
   "Caps and pacing",
   "Notifications",
   "Portal accounts",
@@ -97,9 +96,6 @@ const env = (key: string, envName: string, kind: Kind, topic: Topic, label: stri
   ...more,
 });
 
-const gate = (name: string, label: string, help: string, def: string, more: Partial<SettingDef> = {}): SettingDef =>
-  doc("pipeline", `approval.${name}`, { type: "choice", options: SWITCHES }, "Gate", label, `${help} apply: goes on; ask: waits for your yes; never: Otium never applies, it is yours.`, def, more);
-
 const tailoringModel = (role: "writer" | "judge", label: string, what: string, claudeModel: string): SettingDef[] => [
   env(`tailoring.${role}`, `AUTOPILOT_${role.toUpperCase()}`, { type: "choice", options: role === "judge" ? JUDGE_PROVIDERS : PROVIDERS }, "Tailoring", label, `${what} claude or codex: that program on this computer, on your own subscription. endpoint: the one under Model.${role === "judge" ? " off: no judge, the code checks alone decide." : ""}`, role === "judge" ? "off" : "claude", { restart: false }),
   env(`tailoring.${role}_model`, `AUTOPILOT_${role.toUpperCase()}_MODEL`, { type: "text" }, "Tailoring", `${label} model`, `Empty means ${claudeModel} on claude, codex's own default on codex, and the first model under Model on endpoint.`, "", {
@@ -158,9 +154,9 @@ export const DEFINITIONS: readonly SettingDef[] = [
     ] as const
   ).map(([name, label, help]) => doc("search", `dealbreakers.${name}`, { type: "bool" }, "Dealbreakers and match", `Dealbreaker: ${label}`, help, true)),
   doc("search", "dealbreakers.max_hours", { type: "int", min: 1, max: 80, nullable: true }, "Dealbreakers and match", "Dealbreaker: most weekly hours", "Reject a posting that asks for more hours a week than this. Empty rejects none for its hours.", null, { absentWhenNull: true }),
-  doc("search", "match.apply_from", { type: "int", min: 0, max: 100 }, "Dealbreakers and match", "Apply from this match (%)", "A tailored job matching at least this goes on without asking.", 80),
-  doc("search", "match.ask_from", { type: "int", min: 0, max: 100 }, "Dealbreakers and match", "Ask from this match (%)", "A job from here up to the apply band waits for your yes; below it, a job missing more must-haves than you tolerate is skipped.", 60),
-  doc("search", "match.gap_tolerance", { type: "int", min: 0, max: 100 }, "Dealbreakers and match", "Must-haves a job may miss", "A job missing more than this is never applied to without asking.", 2),
+  doc("search", "match.apply_from", { type: "int", min: 0, max: 100 }, "Dealbreakers and match", "Apply from this match (%)", "The apply band starts here. The band is shown on the job; a weaker match goes on too unless it is skipped.", 80),
+  doc("search", "match.ask_from", { type: "int", min: 0, max: 100 }, "Dealbreakers and match", "Ask from this match (%)", "Below this, a job missing more must-haves than you tolerate is skipped at the gate.", 60),
+  doc("search", "match.gap_tolerance", { type: "int", min: 0, max: 100 }, "Dealbreakers and match", "Must-haves a job may miss", "A job below the ask band missing more must-haves than this is skipped at the gate.", 2),
 
   doc("search", "batch_size", { type: "int", min: 1, max: 1000 }, "A run", "Jobs a run", "How many jobs a run selects, tailors and applies to.", 15),
   doc("search", "early_select_score", { type: "number", min: 0, max: 1, nullable: true }, "Scoring and selection", "Choose early at score", "A job scoring at least this is selected as soon as it is scored, while discovery still reads. Empty selects only at the end.", null, { absentWhenNull: true }),
@@ -199,15 +195,6 @@ export const DEFINITIONS: readonly SettingDef[] = [
 
   doc("pipeline", "max_rounds", { type: "int", min: 1, max: 1000 }, "A run", "Search rounds", "Discovery rounds a run may have: once applying drains a round, the next reads the boards again.", DEFAULT_PIPELINE_CONFIG.maxRounds),
   doc("pipeline", "timezone", { type: "text", placeholder: "Europe/Berlin" }, "A run", "Time zone", "The time zone clock times (a daily start, quiet hours) are read in.", DEFAULT_PIPELINE_CONFIG.timezone),
-
-  gate("new_system", "First time through an application system", "The first application through a system Otium has not applied through before.", DEFAULT_PIPELINE_CONFIG.approval.newSystem, { upgrade: (v) => (v === true ? "ask" : v === false ? "apply" : v) }),
-  gate("ask_band", "Match in the ask band", "A job whose match is below the apply band.", DEFAULT_PIPELINE_CONFIG.approval.askBand),
-  gate("new_text", "Letter with new text", "A cover letter using a sentence proposed for this application.", DEFAULT_PIPELINE_CONFIG.approval.newText),
-  gate("watch_list", "Company on the watch list", "A job at one of the companies you watch.", DEFAULT_PIPELINE_CONFIG.approval.watchList),
-  doc("pipeline", "approval.watched_companies", { type: "terms" }, "Gate", "Watch list", "Companies you want a say about. Legal forms such as GmbH are ignored.", []),
-  gate("company_system", "Route: application system", "A job applied for through an application system Otium has a runbook for.", DEFAULT_PIPELINE_CONFIG.approval.companySystem),
-  gate("company_page", "Route: company's own page", "A job applied for on a page no runbook covers. Jobs on job boards are always yours to apply by hand.", DEFAULT_PIPELINE_CONFIG.approval.companyPage),
-  doc("pipeline", "approval.always", { type: "bool" }, "Gate", "Ask before every application", "Ask before submitting any application.", DEFAULT_PIPELINE_CONFIG.approval.always),
 
   doc("pipeline", "tracker.follow_up_days", { type: "int", min: 1, max: 365 }, "A run", "Follow up after (days)", "An application with no reply and no follow-up date asks for one after this many days.", DEFAULT_PIPELINE_CONFIG.followUpDays),
 

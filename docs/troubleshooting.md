@@ -25,9 +25,9 @@ Logs of each service are in `runs/services/` (`pipeline.log`, `browser.log`, `re
 | Symptom | Cause and fix |
 | --- | --- |
 | A board is "stopped for 24 hours" | It showed a warning, a checkpoint or a login wall, so the pipeline stopped working it. Run `otium login <board>` with the services stopped, then it works again after the 24 hours. |
-| A board's daily cap is reached | Caps are over the last 24 hours and set in Settings, Caps and pacing (`pipeline.caps.*`, or `otium settings set pipeline.caps.linkedin.applications 8`). The remaining jobs wait, released, for the next night. |
+| A board's daily cap is reached | Caps are over the last 24 hours and set in Settings, Caps and pacing (`pipeline.caps.*`, or `otium settings set pipeline.caps.linkedin.applications 8`). The remaining jobs wait, staged, for the next run. |
 | Discovery found few postings | The collected set may be missing or older than 12 hours, so the Mac read the boards itself. Check Settings, What to look for (titles, places, exclusions; `otium settings list`) and the hard filters from your profile's logistics. |
-| Every job is queued, none released | The gate holds a job whose fit is not `apply`, has a missing must-have, a failed truth check, or a critical proposed sentence. The reasons are on each queued job in the morning review. |
+| Every job waits in Needs you, none is sent | The gate parks a job whose truth or ATS check failed, that needed a critical proposed sentence, or whose written letter failed its checks. The reasons are on each job in Needs you. |
 | Jobs are flagged "unknown question" | A required question none of your approved answers covers. Answer it in *Library and answers*, then hand the job back. |
 | A model with a small context fails or loops | A night needs a context of 64k tokens or more. Settings and `doctor` warn for a local model: start llama.cpp with `-c 65536`, or give an Ollama model `PARAMETER num_ctx 65536`. |
 
