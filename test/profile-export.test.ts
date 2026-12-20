@@ -43,3 +43,23 @@ test("export_profile never writes through a link", async (t) => {
   assert.match(String(answer.refused), /is a link/);
   assert.equal(readFileSync(target, "utf8"), "keep\n", "the file the link points at is untouched");
 });
+
+test("export_profile refuses a link that points nowhere yet, and a profile folder that is a link", async (t) => {
+  const { http } = await startCore(t, {});
+  const away = mkdtempSync(join(tmpdir(), "otium-elsewhere-"));
+  t.after(() => rmSync(away, { recursive: true, force: true }));
+
+  const dangling = mkdtempSync(join(tmpdir(), "otium-export-"));
+  t.after(() => rmSync(dangling, { recursive: true, force: true }));
+  mkdirSync(join(dangling, "profile"));
+  const target = join(away, "not-there-yet.json");
+  symlinkSync(target, join(dangling, "profile", "profile.json"));
+  assert.match(String((await http.give("export_profile", { folder: dangling })).refused), /is a link/);
+  assert.ok(!existsSync(target), "nothing is created where the dangling link points");
+
+  const linked = mkdtempSync(join(tmpdir(), "otium-export-"));
+  t.after(() => rmSync(linked, { recursive: true, force: true }));
+  symlinkSync(away, join(linked, "profile"));
+  assert.match(String((await http.give("export_profile", { folder: linked })).refused), /is a link/);
+  assert.deepEqual(existsSync(join(away, "profile.json")), false, "nothing is written through the linked folder");
+});

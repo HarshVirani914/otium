@@ -1,7 +1,7 @@
 // The commands over the profile: read it, save it, and fill it once from an earlier setup. Owns
 // their inputs and who may give them: reading is anyone's, every change is the user's.
 
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 
 import { z } from "zod";
@@ -86,10 +86,20 @@ export const PROFILE_COMMANDS: readonly Command[] = [
       const file = join(input.folder ?? dataDir, PROFILE_FILE);
       // The file holds personal details: a folder made here is the owner's only, and a link is never written through.
       mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-      if (existsSync(file) && lstatSync(file).isSymbolicLink()) throw new Refusal(`${file} is a link; remove it or give another folder.`);
-      const backup = existsSync(file) ? `${file}.before-${change.at.replace(/[-:.]/g, "").slice(0, 15)}` : null;
-      if (backup) copyFileSync(file, backup);
-      writeFileSync(file, `${JSON.stringify(kept.profile, null, 2)}\n`, { mode: 0o600 });
+      // lstat looks at the path itself: a link that points nowhere yet, or a linked folder, passes existsSync.
+      for (const path of [dirname(file), file]) {
+        if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Refusal(`${path} is a link; remove it or give another folder.`);
+      }
+      const backup = lstatSync(file, { throwIfNoEntry: false }) ? `${file}.before-${change.at.replace(/[-:.]/g, "").slice(0, 15)}` : null;
+      if (backup) {
+        rmSync(backup, { force: true });
+        copyFileSync(file, backup, constants.COPYFILE_EXCL);
+      }
+      // A file made here and moved over the target, so nothing already in the way is ever opened.
+      const next = `${file}.${process.pid}.next`;
+      rmSync(next, { force: true });
+      writeFileSync(next, `${JSON.stringify(kept.profile, null, 2)}\n`, { mode: 0o600, flag: "wx" });
+      renameSync(next, file);
       return { file, backup };
     },
   }),
