@@ -22,7 +22,7 @@ import { Refusal } from "./refusal.ts";
 import { latestRun, type Change } from "./runs.ts";
 import { sourcingState } from "./sourcing-store.ts";
 import { advance, backToStaged, dropJob, jobRecord, park, recordShape, type JobRecord } from "./stages.ts";
-import { claimTask, heldTask, holderOf, reportTask, syncTask, type Task } from "./tasks.ts";
+import { claimTask, heldTask, holderOf, holdBack, reportTask, syncTask, type Task } from "./tasks.ts";
 import { AGENT_STAGES, stageOf } from "./work/list.ts";
 import type { AgentStage, Toolkit } from "./work/stage.ts";
 
@@ -137,7 +137,8 @@ function report(c: Change, task: Task, outcome: (typeof OUTCOMES)[number], reaso
   if (outcome === "closed" && ask) throw new Refusal(`Job ${task.jobId} cannot be reported closed. ${ask}.`);
   reportTask(c, task, "failed", reason);
   if (outcome === "closed") dropJob(c, task.jobId, "posting_closed");
-  else if (outcome === "needs_you" || ask) park(c, task.jobId, "needs_you", ask ? `${ask}. ${reason}` : reason);
+  else if (ask) holdBack(c, stage, task.jobId, `${ask}. ${reason}`);
+  else if (outcome === "needs_you") park(c, task.jobId, "needs_you", reason);
   else failJob(c, task.jobId, reason, context);
   return jobRecord(c.db, task.jobId);
 }
@@ -149,7 +150,7 @@ function unhandable(c: Change, task: Task, failure: string, context: CheckContex
   const ask = stage.mustAsk?.(c.db, task.jobId) ?? null;
   reportTask(c, task, "failed", reason);
   // The agent never worked this job, so the page it last read is not the job's.
-  if (ask) park({ ...c, tab: undefined }, task.jobId, "needs_you", `${ask}. ${reason}`);
+  if (ask) holdBack({ ...c, tab: undefined }, stage, task.jobId, `${ask}. ${reason}`);
   else failJob({ ...c, who: "pipeline" }, task.jobId, reason, context);
   return null;
 }

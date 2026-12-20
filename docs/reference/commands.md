@@ -37,7 +37,7 @@ comes to need you and a submitted application are said above the prompt.
 | `check_health` | `reason` | Runs the health checks now and records them |
 | `stop_run` | `run_id`, `reason` | Stops the running run |
 | `resume_run` | `run_id`, `reason` | Resumes a stopped run, and tries failed sourcing again; a closed run is never resumed |
-| `close_run` | `run_id`, `reason` | Closes a stopped run for good; a job it was applying to goes back to staged, or to you if Submit was clicked |
+| `close_run` | `run_id`, `reason` | Closes a stopped run for good; a job it was applying to goes back to staged, or to unconfirmed if Submit was clicked |
 | `get_status` | none | The newest run, how far its sourcing is, and its events |
 | `list_postings` | `run_id`, `outcome` | Every posting a run sourced and what became of it, with the reason and the score |
 | `list_sources` | | Every source a run may read: its state, when it was last read, what it gave and what failed |
@@ -186,8 +186,15 @@ only a mail received after the click, from the employer or its application syste
 domain or tenant, the runbook's `mail_from`, or the apply site or one of its parent domains, never a public or shared suffix such as co.uk or github.io), that names the job (its title, or
 the company when no other job there was applied to in the last 30 days) can count. One such mail
 the classifier reads as a confirmation is taken; between several, a model without tools picks one
-and must quote a line that is in it. A mail that arrives later records a job that was waiting for
-you as applied.
+and must quote a line that is in it.
+
+A job whose Submit was clicked but that nothing proves becomes **unconfirmed**, not "needs you":
+it counts as sent (Submitted in the ledger, never applied to again, kept out of carry-over) and the
+pipeline reads the mailbox for its confirmation every `pipeline.unconfirmed.recheck_minutes`, by the
+same rules. That mail makes it applied with strong proof. When none comes within
+`pipeline.unconfirmed.window_hours` after the click, it goes to you as "Submitted, no confirmation
+after 24 h: check your mail or the employer's portal". A confirmation that arrives even later still
+records it as applied.
 
 ### Preflight
 

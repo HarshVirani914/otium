@@ -77,7 +77,7 @@ test("a lease that runs out after the clearance but before the click sends the j
   clickSubmit(core);
 });
 
-test("a lease that runs out after the click sends the job to the user, never back to be submitted", async (t) => {
+test("a lease that runs out after the click keeps the job as sent, waiting for its confirmation, never back to be submitted", async (t) => {
   const { give, pass, jobId, core } = await applyingCore(t);
   const task = (await give("next_task"))["task"];
   await give("ready_to_submit", { task_id: task.id, submit_ref: "e1" });
@@ -85,7 +85,7 @@ test("a lease that runs out after the click sends the job to the user, never bac
   pass(31);
   assert.equal((await give("next_task"))["task"], null);
   const record = await give("get_job", { job_id: jobId });
-  assert.equal(record["progress"].state, "needs_you");
+  assert.equal(record["progress"].state, "unconfirmed");
   assert.match(record["progress"].why, /Submit was clicked/);
 });
 
@@ -101,7 +101,7 @@ test("a new run closes a stopped one: its job cleared but not clicked is applied
   assert.notEqual(again.id, task.id);
 });
 
-test("closing a stopped run sends a job whose Submit was clicked to the user", async (t) => {
+test("closing a stopped run keeps a job whose Submit was clicked as sent, waiting for its confirmation", async (t) => {
   const { give, jobId, core } = await applyingCore(t);
   const task = (await give("next_task"))["task"];
   await give("ready_to_submit", { task_id: task.id, submit_ref: "e1" });
@@ -109,7 +109,7 @@ test("closing a stopped run sends a job whose Submit was clicked to the user", a
   await give("stop_run");
   await give("close_run");
   const record = await give("get_job", { job_id: jobId });
-  assert.equal(record["progress"].state, "needs_you");
+  assert.equal(record["progress"].state, "unconfirmed");
   assert.match(record["progress"].why, /Submit was clicked/);
 });
 

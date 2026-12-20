@@ -119,7 +119,9 @@ points.
    once; until then every other action on the page is refused (if the page changed, snapshot
    and call `ready_to_submit` again with the new ref). Before it, a click on a button that sends
    the application ("Submit", "Absenden", ...) is refused. Keep the page open, `record_submission`,
-   then `report_task` done. When it says this is a dry run, do not click; report done.
+   then `report_task` done. When it says this is a dry run, do not click; report done. When
+   `record_submission` finds no proof, report needs_you with what the page showed: the
+   pipeline keeps the job as sent and waits for its confirmation mail before it asks the user.
    If the page after Submit, or the portal, says the application must be confirmed by e-mail
    (a link or code, often within hours), do it at once, before `record_submission`: wait
    a minute, `get_verification` with the time you clicked Submit (ask again for up to 10

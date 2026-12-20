@@ -18,28 +18,33 @@ import { syncTask } from "./tasks.ts";
 /** The stages in order; a job's state is the last one it reached. */
 export const STAGES = ["sourced", "scored", "selected", "checked_open", "tailored", "gated", "staged", "applying", "applied"] as const;
 export type Stage = (typeof STAGES)[number];
-export const SIDE_STATES = ["needs_you", "retrying", "closed", "skipped"] as const;
+export const SIDE_STATES = ["needs_you", "retrying", "unconfirmed", "closed", "skipped"] as const;
 type SideState = (typeof SIDE_STATES)[number];
+/** The side states any stage may move to; unconfirmed is only for a job whose Submit was clicked. */
+const ASIDE = ["needs_you", "retrying", "closed", "skipped"] as const;
 const STATES = [...STAGES, ...SIDE_STATES] as const;
 export type State = (typeof STATES)[number];
 
 /**
  * Every allowed move. A job that waits (needs you, retrying) may also go back to the stage
  * where it stopped, and only there. Applied, closed and skipped are final. A job goes back
- * from applying to staged when an attempt is abandoned before anything was sent.
+ * from applying to staged when an attempt is abandoned before anything was sent, and to
+ * unconfirmed when Submit was clicked but nothing proves the application went out.
  */
 const MOVES: Readonly<Record<State, readonly State[]>> = {
-  sourced: ["scored", ...SIDE_STATES],
-  scored: ["selected", ...SIDE_STATES],
-  selected: ["checked_open", ...SIDE_STATES],
-  checked_open: ["tailored", ...SIDE_STATES],
-  tailored: ["gated", ...SIDE_STATES],
-  gated: ["staged", ...SIDE_STATES],
-  staged: ["applying", ...SIDE_STATES],
-  applying: ["applied", "staged", ...SIDE_STATES],
+  sourced: ["scored", ...ASIDE],
+  scored: ["selected", ...ASIDE],
+  selected: ["checked_open", ...ASIDE],
+  checked_open: ["tailored", ...ASIDE],
+  tailored: ["gated", ...ASIDE],
+  gated: ["staged", ...ASIDE],
+  staged: ["applying", ...ASIDE],
+  applying: ["applied", "staged", "unconfirmed", ...ASIDE],
   applied: [],
   needs_you: ["retrying", "closed", "skipped"],
   retrying: ["needs_you", "closed", "skipped"],
+  // Never back to applying: it may have been sent. Its confirmation mail makes it applied.
+  unconfirmed: ["applied", "needs_you", "closed", "skipped"],
   closed: [],
   skipped: [],
 };
@@ -104,6 +109,8 @@ function standing(db: DatabaseSync, id: string): Progress {
 
 function ledgerStatus(state: State, stoppedAt: Stage | null): TrackerStatus {
   if (state === "needs_you") return "NeedsYou";
+  // It may well have gone out, and nothing may apply to the role again.
+  if (state === "unconfirmed") return "Submitted";
   if (state === "closed" || state === "skipped") return "Skipped";
   const stage = state === "retrying" ? (stoppedAt as Stage) : state;
   if (stage === "applied") return "Submitted";
@@ -173,6 +180,17 @@ export function park(c: Change, id: string, as: "needs_you" | "retrying", why: s
   move(c, id, as, { kind: "job_parked", why });
   // The page the agent leaves open is the user's to continue on, so it is remembered and kept from the agent.
   if (as === "needs_you" && LEFT_TAB_STAGES.includes(standing(c.db, id).stoppedAt as string)) recordLeftTab(c.db, id, c.tab?.() ?? null);
+}
+
+/** Sets aside a job whose Submit was clicked but nothing proves the application went out, to wait for its confirmation mail. */
+export function parkUnconfirmed(c: Change, id: string, why: string): void {
+  move(c, id, "unconfirmed", { kind: "job_unconfirmed", why });
+}
+
+/** Sends an unconfirmed job to the user: its confirmation did not come. (Its confirmation makes it applied with advance.) */
+export function unconfirmedToUser(c: Change, id: string, why: string): void {
+  if (standing(c.db, id).state !== "unconfirmed") throw new Refusal(`Job ${id} is not unconfirmed.`);
+  move(c, id, "needs_you", { kind: "job_parked", why });
 }
 
 /**

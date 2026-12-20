@@ -91,7 +91,7 @@ test("the summary's headline counts the jobs set aside to try again", async (t) 
   await kit.give("stop_run");
   const path = join(places(kit).summaries, "core", "run-1.md");
   await work(kit, "a summary", () => existsSync(path));
-  assert.match(readFileSync(path, "utf8"), /0 applied, 0 wait for you, 1 set aside to try again, 0 unfinished\./);
+  assert.match(readFileSync(path, "utf8"), /0 applied, 0 sent and waiting for a confirmation, 0 wait for you, 1 set aside to try again, 0 unfinished\./);
 });
 
 test("a finished job's staged uploads go at once; its proof and letter stay", async (t) => {

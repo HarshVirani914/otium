@@ -7,6 +7,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
 import { normaliseCompany, sameRole } from "../discovery/dedupe.ts";
+import { nameCore } from "../replies/match.ts";
 import { attemptOf, proofLevelOf } from "./attempts.ts";
 import { appendEvent, eventsOf } from "./events.ts";
 import { OLD_STORES, type OldRow, type OldStore, type Reading } from "./old-stores.ts";
@@ -413,4 +414,17 @@ export function updateApplication(c: Change, id: string, changes: Followed): Led
     if (value !== undefined) setField(c, id, field, value);
   }
   return ledgerJob(c.db, id);
+}
+
+/** How far back another application at the same company makes a confirmation mail name the job's title. */
+const RIVAL_DAYS = 30;
+
+/** Titles of the other jobs at this company applied to in the last RIVAL_DAYS before `at`: then a confirmation mail must name the job's title. */
+export function rivalsOf(db: DatabaseSync, jobId: string, at: string): string[] {
+  const me = ledgerJob(db, jobId);
+  const company = nameCore(me.company);
+  const since = Date.parse(at) - RIVAL_DAYS * 86_400_000;
+  return ledgerJobs(db)
+    .filter((j) => j.id !== jobId && nameCore(j.company) === company && !["Evaluated", "Skipped", "Drafting"].includes(j.status) && Date.parse(appliedAt(db, j)) >= since)
+    .map((j) => j.role);
 }

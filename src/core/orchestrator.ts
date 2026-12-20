@@ -17,7 +17,7 @@ import { wakeAgent } from "./agent-wake.ts";
 import { sourcingState } from "./sourcing-store.ts";
 import { summariseWhenEnded } from "./summary.ts";
 import { loopErrors } from "./system-events.ts";
-import { readMailWhenDue, type Mailbox } from "./replies.ts";
+import { expireUnconfirmed, readMailWhenDue, type Mailbox } from "./replies.ts";
 import { anyOverdue, expireTasks } from "./tasks.ts";
 
 /** Starts the loops; the function returned halts them and waits for the work in hand. Run it in one process only. */
@@ -51,6 +51,7 @@ export function orchestrate(db: DatabaseSync, places: SourcingPlaces, now: () =>
     loop("retention", sweepWhenDue(db, places, now)),
     ...(model ? [loop("model watch", watchModel(db, model, now))] : []),
     ...(mail ? [loop("mail", () => readMailWhenDue(db, places, mail, now))] : []),
+    loop("unconfirmed", async () => expireUnconfirmed(db, places, now)),
     ...(notify ? [loop("notices", async () => tellNews(db, notify))] : []),
     ...(places.agent ? [loop("agent wake", wakeAgent(db, places, now, places.agent))] : []),
   ]);

@@ -20,6 +20,7 @@ import { Nothing, Row, Rows, Status, type Tone } from "@/ui/rows"
 /** Where a job stands, in the user's words, in the order the list shows them. */
 const STANDS: [stage: string, words: string, tone: Tone][] = [
   ["needs_you", "Needs you", "waiting"],
+  ["unconfirmed", "Sent, waiting for confirmation", "quiet"],
   ["applying", "Applying", "quiet"],
   ["staged", "Ready to send", "quiet"],
   ["gated", "Ready to apply", "quiet"],
@@ -31,7 +32,7 @@ const STANDS: [stage: string, words: string, tone: Tone][] = [
   ["skipped", "Skipped", "quiet"],
   ["closed", "Posting closed", "quiet"],
 ]
-const SETTLED = new Set(["needs_you", "applied", "skipped", "closed"])
+const SETTLED = new Set(["needs_you", "unconfirmed", "applied", "skipped", "closed"])
 const DROPPED = new Set(["skipped", "closed"])
 /** The steps a job goes through, for the dots in its row. */
 const STEPS = ["selected", "checked_open", "tailored", "gated", "staged", "applying"]

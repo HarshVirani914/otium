@@ -10,7 +10,8 @@ import { appendEvent, type Who } from "./events.ts";
 import { anyReadOverdue, cancelReads, expireReads, renewReads } from "./portal-reads.ts";
 import { Refusal } from "./refusal.ts";
 import { latestRun, type Change } from "./runs.ts";
-import { backToStaged, park } from "./stages.ts";
+import { backToStaged, park, parkUnconfirmed } from "./stages.ts";
+import type { AgentStage } from "./work/stage.ts";
 import { freshSince } from "./open-check.ts";
 import { AGENT_STAGES, stageFor } from "./work/list.ts";
 
@@ -98,12 +99,21 @@ export function settleJob(c: Change, jobId: string, why: string): boolean {
   if (!stage) return false;
   const ask = stage.mustAsk?.(c.db, jobId) ?? null;
   if (ask) {
-    park({ ...c, reason: `${ask}. ${why}` }, jobId, "needs_you", `${ask}. ${why}`);
+    holdBack({ ...c, reason: `${ask}. ${why}` }, stage, jobId, `${ask}. ${why}`);
     return true;
   }
   stage.release?.(c.db, jobId);
   backToStaged({ ...c, reason: `${why}; nothing was sent, so it is applied again from the start` }, jobId);
   return false;
+}
+
+/**
+ * Sets aside a job its stage's mustAsk holds back: to wait for its confirmation (unconfirmed)
+ * where the stage says so, else for the user.
+ */
+export function holdBack(c: Change, stage: Pick<AgentStage<unknown>, "waitsFor">, jobId: string, why: string): void {
+  if (stage.waitsFor === "unconfirmed") parkUnconfirmed(c, jobId, why);
+  else park(c, jobId, "needs_you", why);
 }
 
 /** Cancels every open task of a run that is closed for good, and settles the jobs its agents were applying to. */
