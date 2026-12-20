@@ -53,7 +53,7 @@ async function built(t: TestContext, selection: object, judged: object = { probl
   const reply = (body: object) => `cat <<'ANSWER'\n${JSON.stringify(body)}\nANSWER`;
   writeFileSync(
     command,
-    `#!/bin/bash\nin=$(cat)\ncase "$in" in\n"You write the base CV"*) ${reply(DRAFT)};;\n"You check a job application"*) printf '%s' "$in" > "${sent}.judge"\n${reply(judged)};;\n*) printf '%s' "$in" > "${sent}"\n${reply(selection)};;\nesac\n`,
+    `#!/bin/bash\nin=$(cat)\ncase "$in" in\n"You write the base CV"*)\n${reply(DRAFT)}\n;;\n"You check a job application"*)\nprintf '%s' "$in" > "${sent}.judge"\n${reply(judged)}\n;;\n*)\nprintf '%s' "$in" > "${sent}"\n${reply(selection)}\n;;\nesac\n`,
   );
   chmodSync(command, 0o755);
   const greenhouse = new FixtureServer();

@@ -34,7 +34,9 @@ import { writeFromEvidence, type Given, type Written } from "../../tailoring/wri
 import { errorMessage } from "../../util/error.ts";
 import type { Places } from "../command.ts";
 import { folderOfPosting } from "../application-folders.ts";
+import { approvedBases, type Base } from "../../basecv/store.ts";
 import { writeDocuments } from "../../tailoring/documents.ts";
+import { writeFromBase } from "../../tailoring/from-base.ts";
 import { profileText, type Profile } from "../../profile/profile.ts";
 import { listStories, storyOf } from "../evidence.ts";
 import { keptProfile, readProfile } from "../../profile/store.ts";
@@ -163,7 +165,7 @@ export type Verified = { model: ModelChoice } & ({ verdicts: ClaimVerdict[] } | 
  * documents. An application without a cover letter has no plan, letter, brief or letter checks.
  */
 export type Letter =
-  | ({ by: "writer"; model: ModelChoice; profileVersion: number; checks: LetterCheck[]; cv: WrittenCv & { checks: CvCheck[] }; reviewed?: Review; verified?: Verified } & Pick<Written, "stories"> & Partial<Pick<Written, "plan" | "letter" | "claims">> & { brief?: BriefPoint[] })
+  | ({ by: "writer"; model: ModelChoice; profileVersion: number; base?: { id: string; version: number }; keywords?: { asked: string[]; found: string[] }; checks: LetterCheck[]; cv: WrittenCv & { checks: CvCheck[] }; reviewed?: Review; verified?: Verified } & Pick<Written, "stories"> & Partial<Pick<Written, "plan" | "letter" | "claims">> & { brief?: BriefPoint[] })
   | { by: "rules"; reason: string };
 
 /** What tailoring recorded for a job; one record per job, whichever runs worked on it. Null before the first claim. */
@@ -244,6 +246,8 @@ export interface Evidence {
   profileVersion: number;
   profile: string;
   stories: Given["stories"];
+  /** The approved base CVs; when there are any, a task's documents are written from them. */
+  bases: Base[];
 }
 
 export function evidenceOf(db: DatabaseSync): Evidence {
@@ -254,7 +258,7 @@ export function evidenceOf(db: DatabaseSync): Evidence {
     const { story, version } = storyOf(db, id);
     return { story, version };
   });
-  return { own: kept.profile, profileVersion: kept.version, profile: profileText(kept.profile), stories };
+  return { own: kept.profile, profileVersion: kept.version, profile: profileText(kept.profile), stories, bases: approvedBases(db) };
 }
 
 /** The writer step on a posting outside any task, as the eval runs it: the writer setting's model, whatever the tailoring mode. Throws with why not. */
@@ -343,9 +347,69 @@ async function writeFromProfile(applying: Applying, { folder, frontMatter, brief
   }
 }
 
+const frontString = (front: Record<string, unknown> | null | undefined, key: string): string | undefined => (typeof front?.[key] === "string" ? (front[key] as string) : undefined);
+const frontNumber = (front: Record<string, unknown> | null | undefined, key: string): number | null => (typeof front?.[key] === "number" ? (front[key] as number) : null);
+
+/** Select, once a base CV is approved: the CV holds its lines, the letter its facts, and a judge reads both. */
+async function writeFromApprovedBase(applying: Applying, { folder, frontMatter, brief }: Application, writer: Model, judge: Model, profile: Profile, profileVersion: number, bases: Base[]): Promise<Step> {
+  const { dataDir } = applying.paths;
+  const appDir = join(dataDir, "applications", folder);
+  const answered = (ok: boolean, stdout: string, stderr: string): CvResult => ({
+    command: "select",
+    exitCode: ok ? 0 : 1,
+    ok,
+    stdout,
+    stderr,
+    files: ["cv.json", "cover-letter.json"].filter((n) => existsSync(join(appDir, n))).map((n) => ({ path: join("applications", folder, n), bytes: statSync(join(appDir, n)).size, written: ok })),
+    truth: null,
+  });
+  try {
+    const lang = frontMatter?.["posting_language"] === "de" ? "de" : "en";
+    const posting = readFileSync(join(appDir, "job_posting.md"), "utf8");
+    const out = await writeFromBase(
+      appDir,
+      {
+        profile,
+        bases,
+        posting,
+        postingTitle: frontString(frontMatter, "role") ?? posting.match(/^#\s+(.+)$/m)?.[1] ?? "",
+        company: String(frontMatter?.["company"] ?? ""),
+        brief,
+        cvLang: frontMatter?.["cv_lang"] === "de" ? "de" : "en",
+        letter: frontMatter?.["cover_letter"] === false ? null : lang,
+        postingLang: lang,
+        facts: { city: frontString(frontMatter, "city"), workMode: frontString(frontMatter, "work_mode"), roleType: frontString(frontMatter, "role_type"), hoursPerWeek: frontNumber(frontMatter, "hours_per_week"), durationMonths: frontNumber(frontMatter, "duration_months") },
+        dataDir,
+        date: String(frontMatter?.["send_date"] ?? new Date().toISOString().slice(0, 10)),
+      },
+      { writer: (prompt) => writing("documents", writer.ask(prompt)), judge: (prompt) => writing("judge", judge.ask(prompt)) },
+    );
+    const checks: LetterCheck[] = [{ check: "claims", failures: out.problems }];
+    const what = out.letter ? "CV and cover letter" : "CV";
+    return {
+      result: answered(true, `✓ ${what} written from the base CV “${out.base}”\n${saidOf(out.problems, undefined, out.letter !== null)}\n`, ""),
+      written: {
+        by: "writer",
+        model: writer.model,
+        profileVersion,
+        base: { id: out.base, version: out.baseVersion },
+        keywords: out.keywords,
+        ...(out.letter ? { letter: out.letter, brief } : {}),
+        stories: [],
+        checks,
+        cv: { summary: { text: out.summary, facts: [] }, sections: out.sections.map((s) => ({ story: s.id, bullets: s.bullets.map((t) => ({ text: t, facts: [] })) })), checks: [] },
+      },
+    };
+  } catch (error) {
+    for (const name of ["cv.json", "cover-letter.json"]) rmSync(join(appDir, name), { force: true });
+    return { result: answered(false, "", `✗ ${errorMessage(error)}`), written: null };
+  }
+}
+
 /** Runs one CV command; in writer mode select writes the documents, and its writer's failure fails the select. */
 async function runStep(applying: Applying, application: Application, command: CvCommand, evidence: Evidence | null): Promise<Step> {
   const { folder } = application;
+  if (command === "select" && applying.writer && applying.verifier && evidence?.own && evidence.bases.length > 0) return writeFromApprovedBase(applying, application, applying.writer, applying.verifier, evidence.own, evidence.profileVersion, evidence.bases);
   if (command === "select" && applying.writer && evidence?.own) return writeFromProfile(applying, application, applying.writer, evidence.own, evidence.profileVersion);
   const result = await runIn(applying, folder, command);
   return command === "select" && result.ok ? { result, written: null } : { result };

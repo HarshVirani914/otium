@@ -36,6 +36,11 @@ approves it. Only an approved version is tailored from; editing one makes a new 
 approved version stays in use until the draft is approved.
 _Avoid_: master CV, template, story
 
+**Keyword coverage**:
+For one job, the skill and tool words the posting asks for and which of them the approved base
+backs. Recorded on the job; words the base does not back are left out of the CV and letter.
+_Avoid_: ATS score
+
 **Role family**:
 A kind of role the user applies for, such as "AI engineer", with the titles its base CV may use as
 a headline. One base CV per role family.

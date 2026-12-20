@@ -319,6 +319,28 @@ from what the profile and the posting give now, and a written letter that states
 hours, location, permit or availability anywhere else. That last check matches English and German
 phrasings; it cannot catch every way of saying one.
 
+#### Tailoring from a base CV
+
+In writer mode, once at least one [base CV](../../CONTEXT.md) is approved, `select` writes the
+documents from the base alone (`src/tailoring/from-base.ts`); with none approved the profile
+writer below still runs. Code shortlists the bases by the posting's title and words (three at
+most). The writer chooses one by id, arranges its bullets by id, writes a headline, a summary and
+the letter. Code takes every CV line from the base, never from the model, and refuses:
+
+- a bullet id the base lacks, or one placed under another entry;
+- a headline that is neither the posting's title nor one of the base's titles;
+- a summary or letter with a number, employer, date, skill or tool the base does not hold, a web
+  address, or a stock phrase;
+- a start date, hours, location or permit that differs from the profile.
+
+The logistics paragraph is written by code (`src/tailoring/logistics-text.ts`) from the profile
+and the posting, in the letter's language, and added after the writer's last paragraph; the
+writer may only frame a real gap. The keywords the posting asks for, and those the base backs,
+are recorded on the job (`written.keywords`). When code finds nothing wrong, the judge role reads
+CV and letter against the base and the posting. One rewrite lists the problems; if they remain,
+the job goes to needs you with them. Claude calls per job: the writer once, plus the rewrite; the
+judge only when `models.judge` is set to Claude (the default is LISA).
+
 #### Writer mode
 
 With `tailoring.mode` set to `writer` (or `AUTOPILOT_TAILORING_MODE=writer`), every passing
