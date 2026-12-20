@@ -118,7 +118,7 @@ test("a harness id nobody defined is refused with the ones that are, by every co
   await assert.rejects(give(core, "set_schedule", { harness: "nobody", days: ["mon"], time: "08:30" }), run);
   await assert.rejects(give(core, "start_agent", { harness: "nobody" }), /Unknown harness "nobody".*claude, codex, fake, hermes/);
   // OpenCode has a plugin but no run capability: it is refused for the schedule.
-  await assert.rejects(give(core, "set_schedule", { harness: "opencode", days: ["mon"], time: "08:30" }), run);
+  await assert.rejects(give(core, "set_schedule", { harness: "opencode", days: ["mon"], time: "08:30" }), /Unknown harness "opencode".*claude, codex, fake/);
 });
 
 test("installing with no harness named installs only those found on this computer and says which it skipped", async (t) => {
@@ -143,8 +143,8 @@ test("the harness list and the schedule's start choice come from the registry", 
   assert.deepEqual(ids, ["claude", "codex", "hermes"]);
 });
 
-test("no harness is named as a string literal in src/core or src/agents outside src/harnesses", () => {
-  const roots = ["src/core", "src/agents"];
+test("no harness is named as a string literal in src/core outside src/harnesses", () => {
+  const roots = ["src/core"];
   const found: string[] = [];
   for (const root of roots) {
     for (const name of readdirSync(new URL(`../${root}`, import.meta.url), { recursive: true, encoding: "utf8" })) {

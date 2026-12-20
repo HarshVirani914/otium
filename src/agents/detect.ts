@@ -6,8 +6,14 @@ import { readFileSync } from "node:fs";
 
 import { configFolder, findCommand, type Platform } from "./platform.ts";
 
-export const DETECTED_KINDS = ["hermes", "claude", "codex", "antigravity", "opencode"] as const;
-export type DetectedKind = (typeof DETECTED_KINDS)[number];
+import { HARNESSES, harnessById } from "../harnesses/index.ts";
+
+/** The agents with no definition of their own: Hermes (its own profile) and Antigravity (installed by its own flow). */
+const OTHERS = ["hermes", "antigravity"] as const;
+
+/** Every agent detection knows: the registry's harnesses, then the two with no definition. */
+export const DETECTED_KINDS: readonly string[] = [...HARNESSES.map((h) => h.id), ...OTHERS];
+export type DetectedKind = string;
 
 /** One agent's knowledge: its command, its config, the file that proves a login. A table row, not code per agent. */
 interface AgentEntry {
@@ -22,13 +28,17 @@ interface AgentEntry {
   mcpFiles: string[];
 }
 
-const TABLE: Record<DetectedKind, AgentEntry> = {
+const OTHER_TABLE: Record<(typeof OTHERS)[number], AgentEntry> = {
   hermes: { label: "Hermes", command: "hermes", configEnv: "HERMES_HOME", configDefault: [".hermes"], loginFiles: [], mcpFiles: ["profiles/otium/config.yaml"] },
-  claude: { label: "Claude Code", command: "claude", configEnv: "CLAUDE_CONFIG_DIR", configDefault: [".claude"], loginFiles: [".credentials.json"], mcpFiles: ["settings.json", "plugins/installed_plugins.json"] },
-  codex: { label: "Codex", command: "codex", configEnv: "CODEX_HOME", configDefault: [".codex"], loginFiles: ["auth.json"], mcpFiles: ["config.toml"] },
   antigravity: { label: "Antigravity CLI", command: "agy", configEnv: null, configDefault: [".gemini", "config"], loginFiles: [], mcpFiles: ["mcp_config.json"] },
-  opencode: { label: "OpenCode", command: "opencode", configEnv: null, configDefault: [".config", "opencode"], loginFiles: [], mcpFiles: ["opencode.json"] },
 };
+
+/** One agent's row: from its definition when it has one, else from the table above. */
+function entryOf(kind: DetectedKind): AgentEntry {
+  const harness = harnessById(kind);
+  if (harness?.detect) return { label: harness.label, command: harness.commands[0] as string, ...harness.detect };
+  return OTHER_TABLE[kind as (typeof OTHERS)[number]];
+}
 
 export interface AgentReport {
   kind: DetectedKind;
@@ -57,7 +67,7 @@ function mentions(p: Platform, file: string): boolean {
 export function detectAgents(p: Platform): AgentReport[] {
   const sepChar = p.name === "win32" ? "\\" : "/";
   return DETECTED_KINDS.map((kind) => {
-    const e = TABLE[kind];
+    const e = entryOf(kind);
     const found = findCommand(p, e.command);
     const dir = configFolder(p, e.configEnv ? p.env[e.configEnv] : undefined, e.configDefault);
     const inDir = (name: string): string => `${dir}${sepChar}${name.split("/").join(sepChar)}`;
@@ -74,7 +84,11 @@ export function detectAgents(p: Platform): AgentReport[] {
   });
 }
 
+/** The program name and the label of one agent kind. */
+export const commandOf = (kind: DetectedKind): string => entryOf(kind).command;
+export const labelOf = (kind: DetectedKind): string => entryOf(kind).label;
+
 /** Whether the command of one agent kind is found (the dashboard's "installed" badge). */
 export function isInstalled(p: Platform, kind: DetectedKind, commandOverride?: string): boolean {
-  return findCommand(p, commandOverride || TABLE[kind].command) !== null;
+  return findCommand(p, commandOverride || entryOf(kind).command) !== null;
 }

@@ -17,7 +17,8 @@ import { latestRun } from "./runs.ts";
 import type { SourcingPlaces } from "./sourcing.ts";
 import { nextQueued } from "./tasks.ts";
 
-export type AgentHarness = "claude" | "codex" | "hermes";
+/** The harness the user picked to start, by id: a registry harness with a run capability, or Hermes. */
+export type AgentHarness = string;
 
 /** Starts a harness headless with the environment the settings give. It rejects when the start fails; what it returns names the log. */
 export type LaunchAgent = (harness: AgentHarness, dryRun: boolean, env: Record<string, string | undefined>) => void | { log: string } | Promise<void | { log: string }>;
@@ -40,7 +41,7 @@ const TOLD_AFTER = 3;
 const FLOOR_MS = 60_000;
 
 export interface AgentSettings {
-  harness: unknown;
+  harness: string;
   wakeMs: number;
   cooldownMs: number;
   env: Record<string, string | undefined>;
@@ -54,7 +55,7 @@ export function agentSettings(places: SourcingPlaces): AgentSettings {
   const settings = Settings.open(places.dataDir);
   try {
     const minutes = (key: string): number => (Number.isFinite(Number(settings.get(key))) ? Number(settings.get(key)) : 0) * 60_000;
-    return { harness: settings.get("agent.start"), wakeMs: minutes("agent.wake_minutes"), cooldownMs: Math.max(minutes("agent.cooldown_minutes"), FLOOR_MS), env: environmentOf(places, settings) };
+    return { harness: String(settings.get("agent.start")), wakeMs: minutes("agent.wake_minutes"), cooldownMs: Math.max(minutes("agent.cooldown_minutes"), FLOOR_MS), env: environmentOf(places, settings) };
   } finally {
     settings.close();
   }
@@ -98,7 +99,7 @@ export function wakeAgent(db: DatabaseSync, places: SourcingPlaces, now: () => D
     if (held > 0) return;
     const s = agentSettings(places);
     const { harness } = s;
-    if (s.wakeMs === 0 || (harness !== "claude" && harness !== "codex" && harness !== "hermes")) return;
+    if (s.wakeMs === 0 || !harness || harness === "none") return;
     const at = now();
     const quiet = agent.activity.lastCall ?? agent.activity.since;
     if (at.getTime() - quiet.getTime() < s.wakeMs) return;

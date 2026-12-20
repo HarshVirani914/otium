@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SERVICES } from "../system.ts";
 
-import { detectAgents, type DetectedKind } from "../../agents/detect.ts";
+import { commandOf, detectAgents, labelOf, type DetectedKind } from "../../agents/detect.ts";
 import { installAntigravity, installClaude, installCodex, installOpenCode, type InstallResult, type Scope } from "../../agents/install.ts";
 import { MODEL_OPTIONS, modelProblem, type ModelAgent } from "../../agents/models.ts";
 import { realPlatform, type Platform } from "../../agents/platform.ts";
@@ -40,7 +40,7 @@ export async function stepAgents(w: AgentsStepEnv): Promise<void> {
   const { ctx, p } = w;
   const platform = platformOf(ctx, w.processEnv);
   const found = new Map(detectAgents(platform).map((r) => [r.kind, r]));
-  const installed = (kind: DetectedKind): boolean => found.get(kind)?.installed != null || ctx.system.which(AGENT_INFO_COMMAND[kind]) !== null;
+  const installed = (kind: DetectedKind): boolean => found.get(kind)?.installed != null || ctx.system.which(commandOf(kind)) !== null;
 
   p.note(
     [...found.values()]
@@ -125,11 +125,9 @@ async function askModel(w: AgentsStepEnv, kind: ModelAgent): Promise<void> {
   if (effort === "max" || effort === "xhigh") p.log("info", "A high effort thinks longer: a night uses more of your quota.");
 }
 
-const AGENT_INFO_COMMAND: Record<DetectedKind, string> = { hermes: "hermes", claude: "claude", codex: "codex", antigravity: "agy", opencode: "opencode" };
-
 async function installInto(w: AgentsStepEnv, kind: DetectedKind): Promise<void> {
   const { ctx, p } = w;
-  const label = AGENT_INFO_COMMAND[kind];
+  const label = commandOf(kind);
   let scope: Scope = "user";
   let project: string | undefined;
   const scopes = SCOPES[kind] ?? ["user"];
@@ -177,5 +175,5 @@ function version(ctx: Context): string {
 }
 
 function displayName(kind: DetectedKind): string {
-  return kind === "antigravity" ? "Antigravity CLI" : kind === "claude" ? "Claude Code" : kind === "codex" ? "Codex" : kind === "opencode" ? "OpenCode" : kind;
+  return labelOf(kind);
 }

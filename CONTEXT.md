@@ -260,7 +260,7 @@ hours, location, work permit and availability. Nobody else writes these; the wri
 a **gap**, where the user falls short of the posting.
 
 **Harness definition**:
-The one file in `src/harnesses/` that describes a coding-agent program (Claude Code, Codex, OpenCode): its program names and, when it can answer a prompt, how to start it, where its answer is and how its failures read. Adding a harness is adding its file. The **custom harness** is the one the user defines in the settings from the terminal. _Avoid_: agent plugin, adapter.
+The one file in `src/harnesses/` that describes a coding-agent program (Claude Code, Codex, OpenCode): its program names and, for each of three things it can do, how: answer a prompt (how to start it, where its answer is, how its failures read), hold Otium's plugin (install, remove, whether it connects), and be started headless for a run. A harness may have any of the three. Adding a harness is adding its file. The **custom harness** is the one the user defines in the settings from the terminal. _Avoid_: agent plugin, adapter.
 
 **Writer**, **Judge**, **Mail reader**, **Model role**:
 The three model roles: the writer writes the CV and cover letter, the judge checks each claim in

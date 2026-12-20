@@ -2,6 +2,7 @@
 // changes state, one that only reads, one with slow work between two changes); the commands
 // themselves are listed elsewhere.
 
+import type { HarnessDefinition } from "../harnesses/types.ts";
 import type { Vault } from "../accounts/vault.ts";
 import type { ModelWatch } from "./model-watch.ts";
 import type { Mailbox } from "./replies.ts";
@@ -21,6 +22,8 @@ export type Places = SourcingPlaces & {
   mail?: Mailbox | undefined;
   /** The agent's model as the service watches it, where the process has one. */
   model?: ModelWatch | undefined;
+  /** The harnesses commands may name; the built-in ones unless a test gives its own. */
+  harnesses?: readonly HarnessDefinition[] | undefined;
 };
 
 /** The user's surfaces (dashboard, CLI), agents, or both. */

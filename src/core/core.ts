@@ -22,6 +22,7 @@ import type { ModelWatch } from "./model-watch.ts";
 import type { Notify } from "./notices.ts";
 import { orchestrate } from "./orchestrator.ts";
 import { recordService } from "./system-events.ts";
+import type { HarnessDefinition } from "../harnesses/types.ts";
 import type { AgentActivity, LaunchAgent } from "./agent-wake.ts";
 import { LAUNCHER, startAgent } from "./schedule.ts";
 import type { Who } from "./events.ts";
@@ -89,6 +90,8 @@ export interface CoreOptions {
   notify?: Notify | undefined;
   /** Starts the agent the user picked when work waits for one; the default starts the real harness, a test gives its own. */
   launchAgent?: LaunchAgent | undefined;
+  /** The harnesses commands may name; the built-in ones unless a test gives its own. */
+  harnesses?: readonly HarnessDefinition[] | undefined;
 }
 
 /** Waits briefly for a started agent: one that ends at once with an error did not start. */
@@ -102,7 +105,7 @@ async function launched(started: ReturnType<typeof startAgent>): Promise<{ log: 
 export function openCore(dataDir: string, now: () => Date = () => new Date(), options: CoreOptions = {}): Core {
   const db = openCoreDatabase(dataDir);
   const activity: AgentActivity = { lastCall: null, since: now() };
-  const launch: LaunchAgent = options.launchAgent ?? ((harness, dryRun, env) => launched(startAgent(harness, dryRun, dataDir, env, LAUNCHER)));
+  const launch: LaunchAgent = options.launchAgent ?? ((harness, dryRun, env) => launched(startAgent(harness, dryRun, dataDir, env, LAUNCHER, options.harnesses)));
   const places = {
     dataDir,
     stateDb: options.stateDb ?? "runs/state.db",
@@ -113,6 +116,7 @@ export function openCore(dataDir: string, now: () => Date = () => new Date(), op
     mail: options.mail,
     accounts: options.vault ? { vault: options.vault, mail: options.mail } : undefined,
     model: options.model,
+    harnesses: options.harnesses,
     agent: { activity, launch },
   };
   carryAnswers(db, places.env["AUTOPILOT_ANSWERS"] || join(dataDir, "answers.yml"));
