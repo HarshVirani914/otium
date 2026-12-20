@@ -1,5 +1,6 @@
-// Runs today's proof check (isSuccess) and page reading (applicationPageKind) over the real and
-// rebuilt pages in test/fixtures/pages, and compares them with what each page really is.
+// Runs the proof check (pageProof, with each page's frames) and page reading (applicationPageKind)
+// over the real and rebuilt pages in test/fixtures/pages, and compares them with what each page
+// really is: a success page must show exactly its proof level, any other page no proof at all.
 // A case marked known_failure must still fail the named check: when a fix turns it green, this
 // test fails until the marker is removed, so a fixed case can never quietly break again.
 
@@ -9,7 +10,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { applicationPageKind } from "../src/applying/classify-page.ts";
-import { GENERIC, isSuccess, loadRunbook } from "../src/applying/runbook.ts";
+import { pageProof } from "../src/applying/proof.ts";
+import { GENERIC, loadRunbook } from "../src/applying/runbook.ts";
 
 const ROOT = join(import.meta.dirname, "fixtures", "pages");
 const RUNBOOKS = join(import.meta.dirname, "..", "runbooks");
@@ -23,6 +25,8 @@ interface Case {
   frames: { url: string; file: string }[];
   expect: Kind;
   proof?: "strong" | "medium";
+  /** The job's title, where the page lists applications by title. */
+  role?: string;
   known_failure?: { finding: string; checks: Check[]; why: string };
 }
 
@@ -37,11 +41,12 @@ const cases = readdirSync(ROOT, { withFileTypes: true })
 
 /** What the case's page gets from today's code, check by check; null where the check says nothing about this kind. */
 function verdicts(name: string, c: Case): Record<Check, boolean | null> {
-  // Today's pipeline reads the top page only (capturePage), so the frames are not given to it.
   const html = readFileSync(join(ROOT, name, "page.html"), "utf8");
+  const frames = c.frames.map((f) => ({ url: f.url, html: readFileSync(join(ROOT, name, f.file), "utf8") }));
   const runbook = loadRunbook(RUNBOOKS, c.system) ?? loadRunbook(RUNBOOKS, GENERIC);
   assert.ok(runbook, `${name}: no runbook ${c.system} and no generic one`);
-  const shown = isSuccess(runbook, c.url, html).success;
+  // The page was opened from the job's own apply URL, so that host is the job's site.
+  const level = pageProof(runbook, { url: c.url, html, frames }, { applyUrl: c.url, role: c.role ?? "" })?.level ?? null;
   let kind: string | null;
   try {
     kind = applicationPageKind({ runbooksDir: RUNBOOKS, origins: {} }, undefined, c.url, html);
@@ -49,7 +54,7 @@ function verdicts(name: string, c: Case): Record<Check, boolean | null> {
     kind = "refused";
   }
   const page = !FORMS.includes(c.expect) ? null : c.expect === "easy_apply" ? kind === "linkedin-easy-apply" : kind !== null && kind !== "refused";
-  return { proof: shown === (c.expect === "success"), page };
+  return { proof: level === (c.proof ?? null), page };
 }
 
 test("every fixture case is complete", () => {

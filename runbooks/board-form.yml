@@ -17,11 +17,11 @@ hosts: []
 closed:
   statuses: [404, 410]
 
-# The board's confirmation page after Submit: a known URL, or its wording on a page with no form left
-# (a board's confirmation address is not always known and changes without notice).
+# The board's confirmation page after Submit: a known URL is strong proof. Its wording on a page
+# with no form left is medium proof (src/applying/proof.ts): a board's confirmation address is not
+# always known and changes without notice.
 success:
   url_pattern: "/apply/(confirmation|success|sent)\\b|/application/confirmation/(success|sent)\\b|/bewerbung/(bestaetigung|gesendet)\\b|[?&](applied|application_sent)=(1|true)\\b"
-  page_text: true
 
 # The form, an optional second page (questions or review), the confirmation.
 step_cap: 4

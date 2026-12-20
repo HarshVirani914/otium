@@ -179,6 +179,13 @@ _Avoid_: approval, queued, released (no job waits for a yes)
 Putting one application's uploads into the job's upload folder, the only files the browser
 receives.
 
+**Proof level**:
+How sure the pipeline is that an application went out. Strong: the system's own confirmation
+address or page marker, or a confirmation mail after the Submit click from the employer or its
+application system that names the job. Medium: confirmation wording, or the job listed as
+applied, on the job's own site (the page or one of its frames) with the form gone. Weak: only the
+agent says it went through. Only strong and medium make a job applied.
+
 **Open check**:
 Confirming that a posting still takes applications before the run spends effort on it.
 

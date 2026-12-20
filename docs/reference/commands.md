@@ -181,9 +181,13 @@ bank, profile and rule values are looked up again, and one written by the agent 
 rests on. A diversity question is answered only by your answer bank or the "Prefer not to say"
 rule; a required one the bank lacks waits for you. `get_job` shows the answers and the proof.
 
-Where no confirmation page comes, a confirmation mail since the Submit click is the proof:
-`record_submission` has a model without tools pick it from the mail that arrived and takes it, and a mail that arrives later records a job that was
-waiting for you as applied.
+Where no confirmation page comes, a confirmation mail since the Submit click is the proof (strong):
+only a mail received after the click, from the employer or its application system (the company's
+domain or tenant, the runbook's `mail_from`, or the apply site or one of its parent domains, never a public or shared suffix such as co.uk or github.io), that names the job (its title, or
+the company when no other job there was applied to in the last 30 days) can count. One such mail
+the classifier reads as a confirmation is taken; between several, a model without tools picks one
+and must quote a line that is in it. A mail that arrives later records a job that was waiting for
+you as applied.
 
 ### Preflight
 
@@ -579,8 +583,9 @@ whose label says it sends the application ("Submit", "Send application", "Absend
 abschicken"; not "Apply" or "Bewerben", and not on a page that asks for a password), so that click
 cannot happen unrecorded. Enter and scripts are not judged by label. An attempt that ends without a report (a lease that
 runs out, a run closed or replaced while stopped) sends the job back to `staged` when no click was
-sent, and to `needs_you` when one was. `record_submission` takes the proof through the browser proxy: the
-page must be the runbook's confirmation on the job's own site. Only then does `done` take the job to
+sent, and to `needs_you` when one was. `record_submission` takes the proof through the browser proxy and
+records its level (`proof.level`, strong or medium) with what showed it (`proof.by`, `proof.evidence`): the
+page or one of its frames must be on the job's own site. Only then does `done` take the job to
 `applied`, which writes the tracker row as Submitted. Once Submit was cleared, the job is never
 cleared again, and a task that fails goes to `needs_you` rather than being retried. Proofs are saved
 in `{AUTOPILOT_PROOF}/core/{run}/{job}/`.

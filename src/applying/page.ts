@@ -1,5 +1,6 @@
 // What is read of the page open in the agent's browser, and whether it belongs to a job. Owns
-// the capture script and the host rule; it knows nothing of runs or job states.
+// the capture scripts (the top document with its shadow roots, and every frame) and the host
+// rule; it knows nothing of runs or job states.
 
 import { ApplyingError, coversHost, type Runbook } from "./runbook.ts";
 
@@ -35,13 +36,50 @@ const CAPTURE = `() => {
   return "AUTOPILOT_PAGE_" + btoa(unescape(encodeURIComponent(JSON.stringify(info))));
 }`;
 
-/** The URL and HTML of the page open in the agent's browser, with the vault's passwords replaced. */
-export async function capturePage(browser: PageBrowser): Promise<{ url: string; html: string }> {
+// Run by Playwright itself, not in the page: a script in the page cannot read a frame from
+// another site (an embedded Greenhouse form), Playwright's own frame list can.
+const CAPTURE_FRAMES = `async (page) => {
+  const frames = [];
+  for (const frame of page.frames()) {
+    if (frame === page.mainFrame() || frame.isDetached()) continue;
+    try { frames.push({ url: frame.url(), html: await frame.content() }); } catch {}
+  }
+  return "AUTOPILOT_FRAMES_" + Buffer.from(JSON.stringify(frames.slice(0, 20)), "utf8").toString("base64");
+}`;
+
+/** One frame of a page: its address and HTML. */
+export interface Frame {
+  url: string;
+  html: string;
+}
+
+/** A page as read: the top document and every frame in it. */
+export interface Captured extends Frame {
+  frames: Frame[];
+}
+
+/** The URL and HTML of the page open in the agent's browser and of its frames, with the vault's passwords replaced. */
+export async function capturePage(browser: PageBrowser): Promise<Captured> {
   const res = await browser.callTool("browser_evaluate", { function: CAPTURE }, { redact: false });
   const encoded = /AUTOPILOT_PAGE_([A-Za-z0-9+/=]+)/.exec(res.text)?.[1];
   if (res.isError || !encoded) throw new ApplyingError("Cannot read the page open in the browser.");
   const info = JSON.parse(Buffer.from(encoded, "base64").toString("utf8")) as { url: string; html: string };
-  return { url: await browser.scrub(info.url), html: await browser.scrub(info.html) };
+  const frames: Frame[] = [];
+  for (const frame of await captureFrames(browser)) frames.push({ url: await browser.scrub(frame.url), html: await browser.scrub(frame.html) });
+  return { url: await browser.scrub(info.url), html: await browser.scrub(info.html), frames };
+}
+
+/** Every frame of the page; none when the browser cannot list them, since the top page is still read. */
+async function captureFrames(browser: PageBrowser): Promise<Frame[]> {
+  try {
+    const res = await browser.callTool("browser_run_code_unsafe", { code: CAPTURE_FRAMES }, { redact: false });
+    const encoded = /AUTOPILOT_FRAMES_([A-Za-z0-9+/=]+)/.exec(res.text)?.[1];
+    if (res.isError || !encoded) return [];
+    const list = JSON.parse(Buffer.from(encoded, "base64").toString("utf8")) as unknown;
+    return Array.isArray(list) ? list.filter((f): f is Frame => typeof f?.url === "string" && typeof f?.html === "string") : [];
+  } catch {
+    return [];
+  }
 }
 
 /** Whether `host` is the job's apply host or one of its runbook's hosts. */

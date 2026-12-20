@@ -5,5 +5,5 @@
   "frames": [],
   "expect": "success",
   "proof": "medium",
-  "known_failure": { "finding": "R-1", "checks": ["proof"], "why": "Workday's candidate home lists the application as Under Review with a submit date, but the runbook knows only /apply/submitted and a page marker" }
+  "role": "Working Student (f/m/d) Data Tooling"
 }

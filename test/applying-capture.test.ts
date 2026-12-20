@@ -1,5 +1,5 @@
-// What the pipeline reads of a page in a real browser: forms built from web components must
-// show, or an open application form is taken for none.
+// What the pipeline reads of a page in a real browser: forms built from web components and the
+// documents of frames must show, or an open form or a confirmation inside them is missed.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -24,4 +24,34 @@ test("the page read includes what web components render", async (t) => {
   };
   const { html } = await capturePage(through);
   assert.match(html, /<form><input type="file"><\/form>/);
+});
+
+test("the page read includes every frame, with its address", async (t) => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent(`<main><h1>Careers</h1><iframe srcdoc="<h1>Thank you for applying</h1>"></iframe></main>`);
+  await page.frameLocator("iframe").getByText("Thank you for applying").waitFor();
+  const through: PageBrowser = {
+    callTool: async (name, args) => {
+      if (name === "browser_run_code_unsafe") {
+        const run = new Function(`return (${String(args["code"])})`)() as (p: typeof page) => Promise<string>;
+        return { isError: false, text: await run(page), images: [] };
+      }
+      return { isError: false, text: String(await page.evaluate(`(${args["function"]})()`)), images: [] };
+    },
+    scrub: async (text) => text,
+  };
+  const captured = await capturePage(through);
+  assert.equal(captured.frames.length, 1);
+  assert.match(captured.frames[0]?.html ?? "", /Thank you for applying/);
+  assert.doesNotMatch(captured.html, /Thank you for applying<\/h1><\/body>/, "the frame's document is its own");
+});
+
+test("a browser that cannot list frames still gives the top page", async () => {
+  const through: PageBrowser = {
+    callTool: async (name) => (name === "browser_run_code_unsafe" ? { isError: true, text: "unknown tool", images: [] } : { isError: false, text: `AUTOPILOT_PAGE_${Buffer.from(JSON.stringify({ url: "https://x.example/", html: "<html></html>" })).toString("base64")}`, images: [] }),
+    scrub: async (text) => text,
+  };
+  assert.deepEqual(await capturePage(through), { url: "https://x.example/", html: "<html></html>", frames: [] });
 });

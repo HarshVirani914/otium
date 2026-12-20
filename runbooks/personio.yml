@@ -18,7 +18,6 @@ closed:
 
 # Submit keeps the URL: the same page answers with the confirmation in place of the form.
 success:
-  page_text: true
   page_state:
     attribute: data-application-state
     value: submitted

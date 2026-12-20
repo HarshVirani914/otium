@@ -66,6 +66,8 @@ export interface Application {
   deadline: string | null
   /** Why it asks for attention now; only the list of applications says. */
   due?: ("follow_up" | "deadline" | "no_reply")[]
+  /** How sure the proof of an application Otium sent is; only the list of applications says. */
+  proofLevel?: "strong" | "medium" | null
   addedAt: string
   updatedAt: string
 }

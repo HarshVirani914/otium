@@ -7,6 +7,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
 import { normaliseCompany, sameRole } from "../discovery/dedupe.ts";
+import { attemptOf, proofLevelOf } from "./attempts.ts";
 import { appendEvent, eventsOf } from "./events.ts";
 import { OLD_STORES, type OldRow, type OldStore, type Reading } from "./old-stores.ts";
 import { Refusal } from "./refusal.ts";
@@ -331,7 +332,11 @@ const isApplication = (status: TrackerStatus): boolean => (APPLICATION_STATUSES 
 
 /** Why an application asks for the user's attention. */
 export const DUE = ["follow_up", "deadline", "no_reply"] as const;
-export const applicationShape = jobShape.extend({ due: z.array(z.enum(DUE)) });
+export const applicationShape = jobShape.extend({
+  due: z.array(z.enum(DUE)),
+  /** How sure the proof of an application Otium sent is (strong or medium); null for one made by hand or sent without proof. */
+  proofLevel: z.enum(["strong", "medium"]).nullable(),
+});
 export type Application = z.infer<typeof applicationShape>;
 
 /** How many days ahead a deadline is already due: late enough to matter, early enough to act. */
@@ -368,7 +373,7 @@ export function applications(db: DatabaseSync, reminders: Reminders): Applicatio
   return ledgerJobs(db)
     .filter((j) => isApplication(j.status))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || Number(b.id.slice(4)) - Number(a.id.slice(4)))
-    .map((j) => ({ ...j, due: dueOf(db, j, reminders) }));
+    .map((j) => ({ ...j, due: dueOf(db, j, reminders), proofLevel: proofLevelOf(attemptOf(db, j.id).proof) }));
 }
 
 const FIELDS = { contacts: ["contacts", "job_contacts_changed"], notes: ["notes", "job_notes_changed"], followUp: ["follow_up", "job_follow_up_changed"], deadline: ["deadline", "job_deadline_changed"] } as const;

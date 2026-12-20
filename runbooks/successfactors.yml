@@ -22,10 +22,9 @@ closed:
   statuses: [404, 410]
 
 # Like Workday, the application can end on a review page that submits nothing. Its
-# confirmation has no known URL or marker, so its wording counts (page_text), but only
+# confirmation has no known URL or marker, so its wording counts as medium proof, but only
 # on a page without the form and without a Submit button (not the review page).
 success:
-  page_text: true
   page_state:
     attribute: data-application-state
     value: submitted
