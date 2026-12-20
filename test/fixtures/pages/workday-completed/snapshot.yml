@@ -1,0 +1,105 @@
+- generic [active] [ref=e1]:
+  - generic [aria-hidden] [ref=e2]:
+    - text: Skip to main content
+    - heading [level=1] [ref=e3]: Job Listings
+    - button [ref=e4]: English
+    - button [ref=e5]: Settings
+    - button [ref=e6]: alex@example.com
+    - button [ref=e7]: Careers at Acme
+    - button [ref=e8]: Search for Jobs
+    - button [ref=e9]: Candidate Home
+    - button [ref=e10]
+    - heading [level=2] [ref=e11]: Welcome, Alex Muster
+    - heading [level=3] [ref=e12]: My Tasks
+    - paragraph [ref=e13]: You have no tasks.
+    - heading [level=3] [ref=e14]: My Applications
+    - paragraph [ref=e15]: Interested in your next steps with our company? Feel free to check out our benefits, culture, and sample employee profiles for great insights into a career with Acme.
+    - tablist [ref=e16]:
+      - tab [ref=e17]: Active (1)
+      - tab [ref=e18]: Inactive (0)
+    - tabpanel [ref=e19]:
+      - table [ref=e20]:
+        - rowgroup [ref=e21]:
+          - row [ref=e22]:
+            - columnheader [ref=e23]: Job Title
+            - columnheader [ref=e24]: Job Req
+            - columnheader [ref=e25]: My Application Status
+            - columnheader [ref=e26]: Date Submitted
+            - columnheader [ref=e27]: Action
+        - rowgroup [ref=e28]:
+          - row [ref=e29]:
+            - rowheader [ref=e30]:
+              - link [ref=e31] [cursor=pointer]:
+                - /url: /en-US/careers/job/TOKEN
+                - text: Working Student (f/m/d) Data Tooling
+            - cell [ref=e32]: R-1000001
+            - cell [ref=e33]: Under Review
+            - cell [ref=e34]: December 15, 2026
+            - cell [ref=e35]:
+              - button [ref=e36]
+    - heading [level=3] [ref=e37]: Suggested Jobs - Based on Your Experience (2)
+    - link [ref=e38] [cursor=pointer]:
+      - /url: /en-US/careers/job/Munich/TOKEN
+      - heading [level=4] [ref=e39]: Principal Engineer – AI-Enabled Embedded Software / GenAI Orchestration (f/m/d)
+    - generic [ref=e40]:
+      - term [ref=e41]: locations
+      - definition [ref=e42]: Munich
+    - generic [ref=e43]:
+      - term [ref=e44]: time type
+      - definition [ref=e45]: Full time
+    - generic [ref=e46]:
+      - term [ref=e47]: posted on
+      - definition [ref=e48]: Posted 12 Days Ago
+    - link [ref=e49] [cursor=pointer]:
+      - /url: /en-US/careers/job/Hamburg/TOKEN
+      - heading [level=4] [ref=e50]: AI Compute Designer – AI/ML (f/m/d)
+    - generic [ref=e51]:
+      - term [ref=e52]: locations
+      - definition [ref=e53]: 2 Locations
+    - generic [ref=e54]:
+      - term [ref=e55]: time type
+      - definition [ref=e56]: Full time
+    - generic [ref=e57]:
+      - term [ref=e58]: posted on
+      - definition [ref=e59]: Posted 11 Days Ago
+    - heading [level=3] [ref=e60]: Welcome
+    - generic [aria-hidden] [ref=e61]:
+      - paragraph [ref=e62]: Our growth is creating great opportunities!
+      - paragraph [ref=e63]: Our team is expanding, and we want to hire the most talented people we can. Continued success depends on it! So once you've had a chance to explore our current open positions, apply to the ones you feel suit you best and keep track of both your progress in the selection process, and new postings that might interest you!
+      - paragraph [aria-hidden] [ref=e64]:
+        - generic [aria-hidden] [ref=e66]: Thanks for your interest in working on our team!!
+    - button [ref=e67]: Read More
+    - paragraph [ref=e68]:
+      - text: To help you prepare for the different steps in our hiring process, see the following
+      - link [ref=e69] [cursor=pointer]:
+        - /url: https://www.Acme.com/company/careers-at-Acme/getting-hired:GETTING-HIRED
+        - text: useful advice and tips
+      - text: .
+    - paragraph [ref=e70]:
+      - text: Are you already an Acme employee? Do not apply here. Instead, you must
+      - link [ref=e71] [cursor=pointer]:
+        - /url: https://Acme1.sharepoint.com/sites/HR_Online/SitePages/careers_internal_opportunities.aspx
+        - text: apply via our internal career page
+      - text: .
+    - heading [level=3] [ref=e72]: Disclaimer Regarding Unsolicited Candidate Submissions
+    - generic [aria-hidden] [ref=e73]:
+      - paragraph [ref=e74]: Thank you for your interest in supporting our recruitment efforts. Please note that Acme operates under a strict Preferred Supplier List (PSL) for all recruitment activities.
+      - paragraph [ref=e75]: Any candidate profiles or resume submitted without a prior written agreement or explicit request from our Talent Acquisition team will be considered unsolicited.
+      - paragraph [ref=e76]: Such submissions will be deemed free of any obligations, and no fees will be paid by Acme or any of its affiliates, subsidiaries, or divisions - regardless of whether the candidate is hired, either coincidentally or otherwise.
+      - paragraph [aria-hidden] [ref=e77]: Thank you for your understanding.
+    - button [ref=e78]: Read More
+    - heading [level=4] [ref=e79]: Follow Us
+    - list [ref=e80]:
+      - listitem [ref=e81]
+      - listitem [ref=e82]
+      - listitem [ref=e83]
+    - link [ref=e84] [cursor=pointer]:
+      - /url: https://www.Acme.com/applicantprivacy
+      - text: Applicant privacy statement
+    - text: © 2026 Workday, Inc. All rights reserved.
+  - dialog [ref=e85]:
+    - button "Close" [ref=e86]
+    - heading "Application Submitted" [level=2] [ref=e87]
+    - paragraph [ref=e88]: Thank you for applying to Acme!
+    - text: You have no more tasks.
+    - button "Return to Home" [ref=e89]

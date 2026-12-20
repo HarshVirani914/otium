@@ -1,0 +1,19 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - link "Acme GmbH" [ref=e3] [cursor=pointer]:
+      - /url: /
+    - link "Alle Stellen" [ref=e4] [cursor=pointer]:
+      - /url: /?language=de
+  - main [ref=e5]:
+    - heading "Werkstudent Data (m/w/d)" [level=1] [ref=e6]
+    - paragraph [ref=e7]: Nürnberg · Werkstudent · Teilzeit
+    - generic [ref=e8]:
+      - heading "VIELEN DANK!" [level=2] [ref=e9]
+      - paragraph [ref=e10]: Deine Bewerbung ist bei uns angekommen – wir sehen sie uns persönlich an.
+    - link "Weitere Stellen ansehen" [ref=e11] [cursor=pointer]:
+      - /url: /?language=de
+  - contentinfo [ref=e12]:
+    - link "Datenschutz" [ref=e13] [cursor=pointer]:
+      - /url: /privacy-policy
+    - link "Impressum" [ref=e14] [cursor=pointer]:
+      - /url: /imprint

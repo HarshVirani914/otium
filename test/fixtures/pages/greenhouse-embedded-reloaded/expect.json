@@ -3,6 +3,5 @@
   "url": "https://www.acme.example/job-listing?gh_jid=1000001",
   "system": "greenhouse",
   "frames": [],
-  "expect": "form_in_iframe",
-  "known_failure": { "finding": "R-1", "checks": ["page"], "why": "the form is inside a frame the page reader does not read, so the top page shows no form" }
+  "expect": "form_in_iframe"
 }

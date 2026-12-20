@@ -1,0 +1,18 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - link "Acme Energy" [ref=e3] [cursor=pointer]:
+      - /url: /
+  - main [ref=e4]:
+    - heading "Working Student Data (m/w/d)" [level=1] [ref=e5]
+    - alert [ref=e6]: Something went wrong. Your application could not be sent. Please check the marked fields and try again.
+    - generic [ref=e7]:
+      - text: First name
+      - textbox "First name" [ref=e8]: Alex
+      - text: Last name
+      - textbox "Last name" [ref=e9]: Muster
+      - text: E-mail
+      - textbox "E-mail" [invalid] [ref=e10]: alex@example.com
+      - paragraph [ref=e11]: Please enter a valid e-mail address.
+      - text: CV
+      - button "CV" [ref=e12]
+      - button "Send application" [ref=e13]

@@ -1,0 +1,491 @@
+- generic [active] [ref=e1]:
+  - dialog [ref=e2]:
+    - generic [ref=e3]:
+      - link "Cookiebot by Usercentrics - opens in a new window":
+        - /url: https://www.cookiebot.com/en/what-is-behind-powered-by-cookiebot/
+      - tablist [ref=e4]:
+        - tab "Consent" [ref=e5] [cursor=pointer]
+        - tab "Details" [ref=e6] [cursor=pointer]
+        - tab "[#IABV2SETTINGS#]" [ref=e7] [cursor=pointer]
+        - tab "About" [ref=e8] [cursor=pointer]
+      - tabpanel [ref=e9]:
+        - heading "Device access and data processing for preferences, statistics, and marketing" [ref=e10]
+        - paragraph [ref=e11]: We only use optional services that store or access information on your device and process your personal data with your given consent. This is done in order to provide additional features and content (“Preferences”), to recognize you, to connect your website activity to your customer record, to analyze your use of the website and to optimize our website (“Statistics”), and to create usage profiles about your clicked ads and interests, to create audiences and to allocate users to them, to deliver personalized ads, to recognize you on other websites, to retarget you, to evaluate our ads' campaigns (“Marketing”).
+        - paragraph [ref=e12]: Your data will be shared with service providers, especially to those outside of the European Economic Area, which we list in more detail in the privacy policy.
+        - paragraph [ref=e13]: By clicking “Accept optional tools”, you consent to the use of the optional tools as described previously. You can adjust your consent at any time or withdraw it for the future.
+        - paragraph [ref=e14]:
+          - text: "Further information:"
+          - link "Privacy Policy" [ref=e15] [cursor=pointer]:
+            - /url: https://www.Acme Promo/legal/privacy-policy
+          - text: and
+          - link "Imprint" [ref=e16] [cursor=pointer]:
+            - /url: https://www.Acme Promo/legal/imprint
+          - text: .
+        - button "Show more" [ref=e17]
+        - text: "[#GPC_BANNER_ICON#][#GPC_TOAST_TEXT#]"
+        - group [ref=e18]:
+          - text: Consent SelectionNecessary
+          - checkbox [checked] [disabled] [ref=e19]
+          - text: Preferences
+          - switch [checked] [ref=e20]
+          - text: Statistics
+          - switch [checked] [ref=e21]
+          - text: Marketing
+          - switch [checked] [ref=e22]
+        - link "Show details" [ref=e23] [cursor=pointer]:
+          - /url: /
+      - tabpanel [ref=e24]:
+        - heading "Details" [ref=e25]
+        - list [ref=e26]:
+          - listitem [ref=e27]:
+            - button "Necessary (29)" [ref=e28]:
+              - heading "Necessary" [ref=e29]
+              - text: "29"
+            - group [ref=e30]:
+              - switch [checked] [disabled] [ref=e31]
+            - text: Provide the basic functions for the proper use of the website, such as consent, content and tags management.
+            - list [ref=e32]:
+              - listitem [ref=e33]:
+                - button "Cloudflare1" [ref=e34] [cursor=pointer]
+                - link "Learn more about this provider - opens in a new window" [ref=e35] [cursor=pointer]:
+                  - /url: https://www.cloudflare.com/privacypolicy/
+                  - text: Learn more about this provider
+                - heading "cf.turnstile.u" [ref=e36]
+                - text: "This cookie is used to distinguish between humans and bots. Maximum Storage Duration: PersistentType: HTML Local Storage"
+              - listitem [ref=e37]:
+                - button "Google5" [ref=e38] [cursor=pointer]
+                - link "Learn more about this provider - opens in a new window" [ref=e39] [cursor=pointer]:
+                  - /url: https://business.safety.google/privacy/
+                  - text: Learn more about this provider
+                - paragraph [ref=e40]: Some of the data collected by this provider is for the purposes of personalization and measuring advertising effectiveness. The provider may use the IP Addresses for ads measurement and ads personalization.
+                - heading "_GRECAPTCHA" [ref=e41]
+                - text: "This cookie is used to distinguish between humans and bots. This is beneficial for the website, in order to make valid reports on the use of their website.Maximum Storage Duration: 180 daysType: HTTP Cookie"
+                - heading "rc::a" [ref=e42]
+                - text: "This cookie is used to distinguish between humans and bots. This is beneficial for the website, in order to make valid reports on the use of their website.Maximum Storage Duration: PersistentType: HTML Local Storage"
+                - heading "rc::b" [ref=e43]
+                - text: "This cookie is used to distinguish between humans and bots. Maximum Storage Duration: SessionType: HTML Local Storage"
+                - heading "rc::c" [ref=e44]
+                - text: "This cookie is used to distinguish between humans and bots. Maximum Storage Duration: SessionType: HTML Local Storage"
+                - heading "rc::f" [ref=e45]
+                - text: "This cookie is used to distinguish between humans and bots. Maximum Storage Duration: PersistentType: HTML Local Storage"
+              - listitem [ref=e46]:
+                - button "HubSpot2" [ref=e47] [cursor=pointer]
+                - link "Learn more about this provider - opens in a new window" [ref=e48] [cursor=pointer]:
+                  - /url: https://legal.hubspot.com/privacy-policy
+                  - text: Learn more about this provider
+                - heading "embed/v3/counters.gif" [ref=e49]
+                - text: "Used to implement forms on the website.Maximum Storage Duration: SessionType: Pixel Tracker"
+                - heading "cookietest" [ref=e50]
+                - text: "This cookie is used to determine if the visitor has accepted the cookie consent box.Maximum Storage Duration: SessionType: HTTP Cookie"
+              - listitem [ref=e51]:
+                - button "Vimeo1" [ref=e52] [cursor=pointer]
+                - link "Learn more about this provider - opens in a new window" [ref=e53] [cursor=pointer]:
+                  - /url: https://vimeo.com/privacy
+                  - text: Learn more about this provider
+                - heading "cf_clearance" [ref=e54]
+                - text: "This cookie is used to distinguish between humans and bots. Maximum Storage Duration: 1 yearType: HTTP Cookie"
+              - listitem [ref=e55]:
+                - button "docs.Acme Promoconsent.cookiebot.com2" [ref=e56] [cursor=pointer]
+                - heading "CookieConsent [x2]" [ref=e57]
+                - text: "Stores the user's cookie consent state for the current domainMaximum Storage Duration: SessionType: HTTP Cookie"
+              - listitem [ref=e58]:
+                - button "hs-analytics.neths-banner.comhubspotusercontent-na1.netapp.pushfeedback.comg2crowd.comlinkedin.comrun.pstmn.iovimeo.comg2.com18" [ref=e59] [cursor=pointer]
+                - heading "__cf_bm [x18]" [ref=e60]
+                - text: "This cookie is used to distinguish between humans and bots. This is beneficial for the website, in order to make valid reports on the use of their website.Maximum Storage Duration: 1 dayType: HTTP Cookie"
+          - listitem [ref=e61]:
+            - button "Preferences (14)" [ref=e62]:
+              - heading "Preferences" [ref=e63]
+              - text: "14"
+            - group [ref=e64]:
+              - switch [checked] [ref=e65]
+            - text: Provide additional features and content, like embedded videos, where your data may also be used for personalization.
+            - list [ref=e66]:
+              - listitem [ref=e67]:
+                - button "LinkedIn3" [ref=e68] [cursor=pointer]
+                - link "Learn more about this provider - opens in a new window" [ref=e69] [cursor=pointer]:
+                  - /url: https://www.linkedin.com/legal/privacy-policy
+                  - text: Learn more about this provider
+                - heading "bcookie" [ref=e70]
+                - text: "Used by the social networking service, LinkedIn, for tracking the use of embedded services.Maximum Storage Duration: 1 yearType: HTTP Cookie"
+                - heading "li_gc" [ref=e71]
+                - text: "Stores the user's cookie consent state for the current domain.Maximum Storage Duration: 180 daysType: HTTP Cookie"
+                - heading "lidc" [ref=e72]
+                - text: "Used by the social networking service, LinkedIn, for tracking the use of embedded services.Maximum Storage Duration: 1 dayType: HTTP Cookie"
+              - listitem [ref=e73]:
+                - button "Vimeo5" [ref=e74] [cursor=pointer]
+                - link "Learn more about this provider - opens in a new window" [ref=e75] [cursor=pointer]:
+                  - /url: https://vimeo.com/privacy
+                  - text: Learn more about this provider
+                - heading "orionV3#identity" [ref=e76]
+                - text: "Used to track user’s interaction with embedded content.Maximum Storage Duration: PersistentType: IndexedDB"
+                - heading "picox#events" [ref=e77]
+                - text: "Used to track user’s interaction with embedded content.Maximum Storage Duration: PersistentType: IndexedDB"
+                - heading "vuid" [ref=e78]
+                - text: "Collects data on the user's visits to the website, such as which pages have been read.Maximum Storage Duration: 2 yearsType: HTTP Cookie"
+                - heading "LOCAL_STORAGE_ID_VIMEO_PLAYER" [ref=e79]
+                - text: "Used to track user’s interaction with embedded content.Maximum Storage Duration: PersistentType: HTML Local Storage"
+                - heading "PLAYER_PICOX_SAMPLING_SEED" [ref=e80]
+                - text: "Used to track user’s interaction with embedded content.Maximum Storage Duration: PersistentType: HTML Local Storage"
+              - listitem [ref=e81]:
+                - button "app.pushfeedback.com2" [ref=e82] [cursor=pointer]
+                - heading "csrftoken" [ref=e83]
+                - text: "Helps prevent Cross-Site Request Forgery (CSRF) attacks.Maximum Storage Duration: 1 yearType: HTTP Cookie"
+                - heading "fixthedocs_language" [ref=e84]
+                - text: "PendingMaximum Storage Duration: SessionType: HTTP Cookie"
+              - listitem [ref=e85]:
+                - button "app.qualified.comjs.qualified.com2" [ref=e86] [cursor=pointer]
+                - heading "__cflb [x2]" [ref=e87]
+                - text: "Registers which server-cluster is serving the visitor. This is used in context with load balancing, in order to optimize user experience. Maximum Storage Duration: 1 dayType: HTTP Cookie"
+              - listitem [ref=e88]:
+                - button "capture.navattic.com1" [ref=e89] [cursor=pointer]
+                - heading "theme-ui-color-mode" [ref=e90]
+                - text: "Remembers the user's preferences in terms of font size and colours on the website.Maximum Storage Duration: PersistentType: HTML Local Storage"
+              - listitem [ref=e91]:
+                - button "cdn.jsdelivr.net1" [ref=e92] [cursor=pointer]
+                - heading "pushfeedback_sessionid" [ref=e93]
+                - text: "PendingMaximum Storage Duration: PersistentType: HTML Local Storage"
+          - listitem [ref=e94]:
+            - button "Statistics (27)" [ref=e95]:
+              - heading "Statistics" [ref=e96]
+              - text: "27"
+            - group [ref=e97]:
+              - switch [checked] [ref=e98]
+            - text: Recognize you as a visitor, to connect your website activity to your customer record, to analyze your use of the website and to optimize our website
+            - list [ref=e99]:
+              - listitem [ref=e100]:
+                - button "G2Crowd1" [ref=e101] [cursor=pointer]
+                - link "Learn more about this provider - opens in a new window" [ref=e102] [cursor=pointer]:
+                  - /url: https://www.g2crowd.com/static/privacy
+                  - text: Learn more about this provider
+                - heading "g2tracking" [ref=e103]
+                - text: "Used to track user’s interaction with embedded content.Maximum Storage Duration: PersistentType: HTML Local Storage"
+              - listitem [ref=e104]:
+                - button "Google3" [ref=e105] [cursor=pointer]
+                - link "Learn more about this provider - opens in a new window" [ref=e106] [cursor=pointer]:
+                  - /url: https://business.safety.google/privacy/
+                  - text: Learn more about this provider
+                - paragraph [ref=e107]: Some of the data collected by this provider is for the purposes of personalization and measuring advertising effectiveness. The provider may use the IP Addresses for ads measurement and ads personalization.
+                - heading "__gtm_campaign_url" [ref=e108]
+                - text: "Detects how the user reached the website by registering their last URL-address.Maximum Storage Duration: SessionType: HTTP Cookie"
+                - heading "_ga" [ref=e109]
+                - text: "Registers a unique ID that is used to generate statistical data on how the visitor uses the website.Maximum Storage Duration: 2 yearsType: HTTP Cookie"
+                - heading "_ga_#" [ref=e110]
+                - text: "Used by Google Analytics to collect data on the number of times a user has visited the website as well as dates for the first and most recent visit. Maximum Storage Duration: 2 yearsType: HTTP Cookie"
+              - listitem [ref=e111]:
+                - button "Greenhouse4" [ref=e112] [cursor=pointer]
+                - link "Learn more about this provider - opens in a new window" [ref=e113] [cursor=pointer]:
+                  - /url: https://www.greenhouse.io/privacy-policy
+                  - text: Learn more about this provider
+                - heading "_sp_root_domain_test_# [x3]" [ref=e114]
+                - text: "Registers statistical data on users' behaviour on the website. Used for internal analytics by the website operator. Maximum Storage Duration: SessionType: HTTP Cookie"
+                - heading "positions" [ref=e115]
+                - text: "Registers statistical data on users' behaviour on the website. Used for internal analytics by the website operator. Maximum Storage Duration: SessionType: HTML Local Storage"
+              - listitem [ref=e116]:
+                - button "Hotjar5" [ref=e117] [cursor=pointer]
+                - link "Learn more about this provider - opens in a new window" [ref=e118] [cursor=pointer]:
+                  - /url: https://www.hotjar.com/legal/policies/privacy/
+                  - text: Learn more about this provider
+                - heading "hjActiveViewportIds" [ref=e119]
+                - text: "This cookie contains an ID string on the current session. This contains non-personal information on what subpages the visitor enters – this information is used to optimize the visitor's experience.Maximum Storage Duration: PersistentType: HTML Local Storage"
+                - heading "hjViewportId" [ref=e120]
+                - text: "Saves the user's screen size in order to adjust the size of images on the website.Maximum Storage Duration: SessionType: HTML Local Storage"
+                - heading "_hjSession_#" [ref=e121]
+                - text: "Collects statistics on the visitor's visits to the website, such as the number of visits, average time spent on the website and what pages have been read.Maximum Storage Duration: 1 dayType: HTTP Cookie"
+                - heading "_hjSessionUser_#" [ref=e122]
+                - text: "Collects statistics on the visitor's visits to the website, such as the number of visits, average time spent on the website and what pages have been read.Maximum Storage Duration: 1 yearType: HTTP Cookie"
+                - heading "_hjTLDTest" [ref=e123]
+                - text: "Registers statistical data on users' behaviour on the website. Used for internal analytics by the website operator. Maximum Storage Duration: SessionType: HTTP Cookie"
+              - listitem [ref=e124]:
+                - button "HubSpot4" [ref=e125] [cursor=pointer]
+                - link "Learn more about this provider - opens in a new window" [ref=e126] [cursor=pointer]:
+                  - /url: https://legal.hubspot.com/privacy-policy
+                  - text: Learn more about this provider
+                - heading "__hssc" [ref=e127]
+                - text: "Identifies if the cookie data needs to be updated in the visitor's browser.Maximum Storage Duration: 1 dayType: HTTP Cookie"
+                - heading "__hssrc" [ref=e128]
+                - text: "Used to recognise the visitor's browser upon reentry on the website.Maximum Storage Duration: SessionType: HTTP Cookie"
+                - heading "__hstc" [ref=e129]
+                - text: "Sets a unique ID for the session. This allows the website to obtain data on visitor behaviour for statistical purposes.Maximum Storage Duration: 180 daysType: HTTP Cookie"
+                - heading "hubspotutk" [ref=e130]
+                - text: "Sets a unique ID for the session. This allows the website to obtain data on visitor behaviour for statistical purposes.Maximum Storage Duration: 180 daysType: HTTP Cookie"
+              - listitem [ref=e131]:
+                - button "Microsoft4" [ref=e132] [cursor=pointer]
+                - link "Learn more about this provider - opens in a new window" [ref=e133] [cursor=pointer]:
+                  - /url: https://privacy.microsoft.com/en-us/privacystatement
+                  - text: Learn more about this provider
+                - heading "c.gif" [ref=e134]
+                - text: "Collects data on the user’s navigation and behavior on the website. This is used to compile statistical reports and heatmaps for the website owner.Maximum Storage Duration: SessionType: Pixel Tracker"
+                - heading "_cltk" [ref=e135]
+                - text: "Registers statistical data on users' behaviour on the website. Used for internal analytics by the website operator. Maximum Storage Duration: SessionType: HTML Local Storage"
+                - heading "_clck" [ref=e136]
+                - text: "Collects data on the user’s navigation and behavior on the website. This is used to compile statistical reports and heatmaps for the website owner.Maximum Storage Duration: 1 yearType: HTTP Cookie"
+                - heading "_clsk" [ref=e137]
+                - text: "Registers statistical data on users' behaviour on the website. Used for internal analytics by the website operator. Maximum Storage Duration: 1 dayType: HTTP Cookie"
+              - listitem [ref=e138]:
+                - button "Outbrain1" [ref=e139] [cursor=pointer]
+                - link "Learn more about this provider - opens in a new window" [ref=e140] [cursor=pointer]:
+                  - /url: https://www.outbrain.com/legal/privacy
+                  - text: Learn more about this provider
+                - heading "dicbo_id" [ref=e141]
+                - text: "Collects statistics concerning the visitors' use of the website and its general functionality. This is used to optimize and compile reports on the website for comparison through a third party analysis service. Maximum Storage Duration: 1 dayType: HTTP Cookie"
+              - listitem [ref=e142]:
+                - button "VWO1" [ref=e143] [cursor=pointer]
+                - link "Learn more about this provider - opens in a new window" [ref=e144] [cursor=pointer]:
+                  - /url: https://vwo.com/privacy-policy/
+                  - text: Learn more about this provider
+                - heading "eu01/collect/v.gif" [ref=e145]
+                - text: "PendingMaximum Storage Duration: SessionType: Pixel Tracker"
+              - listitem [ref=e146]:
+                - button "js.qualified.com2" [ref=e147] [cursor=pointer]
+                - heading "__q_domainTest [x2]" [ref=e148]
+                - text: "Used in context with Account-Based-Marketing (ABM). The cookie registers data such as IP-addresses, time spent on the website and page requests for the visit. This is used for retargeting of multiple users rooting from the same IP-addresses. ABM usually facilitates B2B marketing purposes.Maximum Storage Duration: SessionType: HTTP Cookie"
+              - listitem [ref=e149]:
+                - button "Acme Promo1" [ref=e150] [cursor=pointer]
+                - heading "_vwo_uuid_v2" [ref=e151]
+                - text: "This cookie is set to make split-tests on the website, which optimizes the website's relevance towards the visitor – the cookie can also be set to improve the visitor's experience on a website.Maximum Storage Duration: 1 yearType: HTTP Cookie"
+              - listitem [ref=e152]:
+                - button "www.Acme Promo1" [ref=e153] [cursor=pointer]
+                - heading "utm_content" [ref=e154]
+                - text: "This cookie is used by the website’s operator in context with multi-variate testing. This is a tool used to combine or change content on the website. This allows the website to find the best variation/edition of the site. Maximum Storage Duration: SessionType: HTML Local Storage"
+          - listitem [ref=e155]:
+            - button "Marketing (43)" [ref=e156]:
+              - heading "Marketing" [ref=e157]
+              - text: "43"
+            - group [ref=e158]:
+              - switch [checked] [ref=e159]
+            - text: Create usage profiles about your clicked advertisements and interests, create audiences and allocate users to them, deliver personalized advertisements, recognize you on other websites, retarget you with advertisements and evaluate our advertising campaigns.
+            - list [ref=e160]:
+              - listitem [ref=e161]:
+                - button "Google7" [ref=e162] [cursor=pointer]
+                - link "Learn more about this provider - opens in a new window" [ref=e163] [cursor=pointer]:
+                  - /url: https://business.safety.google/privacy/
+                  - text: Learn more about this provider
+                - paragraph [ref=e164]: Some of the data collected by this provider is for the purposes of personalization and measuring advertising effectiveness. The provider may use the IP Addresses for ads measurement and ads personalization.
+                - heading "activity;xsp=#;ord=#" [ref=e165]
+                - text: "PendingMaximum Storage Duration: SessionType: Pixel Tracker"
+                - heading "IDE" [ref=e166]
+                - text: "Used by Google DoubleClick to register and report the website user's actions after viewing or clicking one of the advertiser's ads with the purpose of measuring the efficacy of an ad and to present targeted ads to the user.Maximum Storage Duration: 400 daysType: HTTP Cookie"
+                - heading "test_cookie" [ref=e167]
+                - text: "Used to check if the user's browser supports cookies.Maximum Storage Duration: 1 dayType: HTTP Cookie"
+                - heading "pagead/1p-user-list/#" [ref=e168]
+                - text: "Tracks if the user has shown interest in specific products or events across multiple websites and detects how the user navigates between sites. This is used for measurement of advertisement efforts and facilitates payment of referral-fees between websites.Maximum Storage Duration: SessionType: Pixel Tracker"
+                - heading "ccm/conversion/1000001/" [ref=e169]
+                - text: "PendingMaximum Storage Duration: SessionType: Pixel Tracker"
+                - heading "_gcl_au" [ref=e170]
+                - text: "Used by Google AdSense for experimenting with advertisement efficiency across websites using their services. Maximum Storage Duration: 3 monthsType: HTTP Cookie"
+                - heading "_gcl_ls" [ref=e171]
+                - text: "Tracks the conversion rate between the user and the advertisement banners on the website - This serves to optimise the relevance of the advertisements on the website. Maximum Storage Duration: PersistentType: HTML Local Storage"
+              - listitem [ref=e172]:
+                - button "HubSpot1" [ref=e173] [cursor=pointer]
+                - link "Learn more about this provider - opens in a new window" [ref=e174] [cursor=pointer]:
+                  - /url: https://legal.hubspot.com/privacy-policy
+                  - text: Learn more about this provider
+                - heading "__ptq.gif" [ref=e175]
+                - text: "Sends data to the marketing platform Hubspot about the visitor's device and behaviour. Tracks the visitor across devices and marketing channels.Maximum Storage Duration: SessionType: Pixel Tracker"
+              - listitem [ref=e176]:
+                - button "Microsoft13" [ref=e177] [cursor=pointer]
+                - link "Learn more about this provider - opens in a new window" [ref=e178] [cursor=pointer]:
+                  - /url: https://privacy.microsoft.com/en-US/privacystatement
+                  - text: Learn more about this provider
+                - heading "_uetsid" [ref=e179]
+                - text: "Used to track visitors on multiple websites, in order to present relevant advertisement based on the visitor's preferences. Maximum Storage Duration: PersistentType: HTML Local Storage"
+                - heading "_uetsid_exp" [ref=e180]
+                - text: "Contains the expiry-date for the cookie with corresponding name. Maximum Storage Duration: PersistentType: HTML Local Storage"
+                - heading "_uetvid" [ref=e181]
+                - text: "Used to track visitors on multiple websites, in order to present relevant advertisement based on the visitor's preferences. Maximum Storage Duration: PersistentType: HTML Local Storage"
+                - heading "_uetvid_exp" [ref=e182]
+                - text: "Contains the expiry-date for the cookie with corresponding name. Maximum Storage Duration: PersistentType: HTML Local Storage"
+                - heading "MR [x2]" [ref=e183]
+                - text: "Used to track visitors on multiple websites, in order to present relevant advertisement based on the visitor's preferences. Maximum Storage Duration: 7 daysType: HTTP Cookie"
+                - heading "MUID [x2]" [ref=e184]
+                - text: "Used widely by Microsoft as a unique user ID. The cookie enables user tracking by synchronising the ID across many Microsoft domains.Maximum Storage Duration: 1 yearType: HTTP Cookie"
+                - heading "SRM_B" [ref=e185]
+                - text: "Tracks the user’s interaction with the website’s search-bar-function. This data can be used to present the user with relevant products or services. Maximum Storage Duration: 1 yearType: HTTP Cookie"
+                - heading "ANONCHK" [ref=e186]
+                - text: "Registers data on visitors from multiple visits and on multiple websites. This information is used to measure the efficiency of advertisement on websites. Maximum Storage Duration: 1 dayType: HTTP Cookie"
+                - heading "SM" [ref=e187]
+                - text: "Registers a unique ID that identifies the user's device during return visits across websites that use the same ad network. The ID is used to allow targeted ads.Maximum Storage Duration: SessionType: HTTP Cookie"
+                - heading "_uetsid" [ref=e188]
+                - text: "Collects data on visitor behaviour from multiple websites, in order to present more relevant advertisement - This also allows the website to limit the number of times that they are shown the same advertisement. Maximum Storage Duration: 1 dayType: HTTP Cookie"
+                - heading "_uetvid" [ref=e189]
+                - text: "Used to track visitors on multiple websites, in order to present relevant advertisement based on the visitor's preferences. Maximum Storage Duration: 1 yearType: HTTP Cookie"
+              - listitem [ref=e190]:
+                - button "Outbrain1" [ref=e191] [cursor=pointer]
+                - link "Learn more about this provider - opens in a new window" [ref=e192] [cursor=pointer]:
+                  - /url: https://www.outbrain.com/legal/privacy
+                  - text: Learn more about this provider
+                - heading "unifiedPixel" [ref=e193]
+                - text: "Collects data on the user’s navigation and behavior on the website. This is used to compile statistical reports and heatmaps for the website owner.Maximum Storage Duration: SessionType: Pixel Tracker"
+              - listitem [ref=e194]:
+                - button "Reddit2" [ref=e195] [cursor=pointer]
+                - link "Learn more about this provider - opens in a new window" [ref=e196] [cursor=pointer]:
+                  - /url: https://www.redditinc.com/policies/privacy-policy
+                  - text: Learn more about this provider
+                - heading "_rdt_uuid [x2]" [ref=e197]
+                - text: "Used to track visitors on multiple websites, in order to present relevant advertisement based on the visitor's preferences. Maximum Storage Duration: 3 monthsType: HTTP Cookie"
+              - listitem [ref=e198]:
+                - button "Vimeo3" [ref=e199] [cursor=pointer]
+                - link "Learn more about this provider - opens in a new window" [ref=e200] [cursor=pointer]:
+                  - /url: https://vimeo.com/privacy
+                  - text: Learn more about this provider
+                - heading "__cf_ob" [ref=e201]
+                - text: "PendingMaximum Storage Duration: SessionType: HTTP Cookie"
+                - heading "_cfPre_tabId" [ref=e202]
+                - text: "PendingMaximum Storage Duration: SessionType: HTML Local Storage"
+                - heading "LOCAL_STORAGE_ID_PICOX_ID" [ref=e203]
+                - text: "Used to track user’s interaction with embedded content.Maximum Storage Duration: PersistentType: HTML Local Storage"
+              - listitem [ref=e204]:
+                - button "YouTube11" [ref=e205] [cursor=pointer]
+                - link "Learn more about this provider - opens in a new window" [ref=e206] [cursor=pointer]:
+                  - /url: https://business.safety.google/privacy/
+                  - text: Learn more about this provider
+                - heading "__Secure-ROLLOUT_TOKEN" [ref=e207]
+                - text: "Used to track user’s interaction with embedded content.Maximum Storage Duration: 180 daysType: HTTP Cookie"
+                - heading "__Secure-YEC" [ref=e208]
+                - text: "Stores the user's video player preferences using embedded YouTube videoMaximum Storage Duration: SessionType: HTTP Cookie"
+                - heading "__Secure-YNID" [ref=e209]
+                - text: "Used to track user’s interaction with embedded content.Maximum Storage Duration: 180 daysType: HTTP Cookie"
+                - heading "LAST_RESULT_ENTRY_KEY" [ref=e210]
+                - text: "Used to track user’s interaction with embedded content.Maximum Storage Duration: SessionType: HTTP Cookie"
+                - heading "LogsDatabaseV2:V#||LogsRequestsStore" [ref=e211]
+                - text: "Used to track user’s interaction with embedded content.Maximum Storage Duration: PersistentType: IndexedDB"
+                - heading "TESTCOOKIESENABLED" [ref=e212]
+                - text: "Used to track user’s interaction with embedded content.Maximum Storage Duration: 1 dayType: HTTP Cookie"
+                - heading "VISITOR_INFO1_LIVE" [ref=e213]
+                - text: "Tries to estimate the users' bandwidth on pages with integrated YouTube videos.Maximum Storage Duration: 180 daysType: HTTP Cookie"
+                - heading "YSC" [ref=e214]
+                - text: "Registers a unique ID to keep statistics of what videos from YouTube the user has seen.Maximum Storage Duration: SessionType: HTTP Cookie"
+                - heading "yt-icons-last-purged" [ref=e215]
+                - text: "Necessary for the implementation and functionality of YouTube video-content on the website. Maximum Storage Duration: PersistentType: HTML Local Storage"
+                - heading "ytidb::LAST_RESULT_ENTRY_KEY" [ref=e216]
+                - text: "Used to track user’s interaction with embedded content.Maximum Storage Duration: PersistentType: HTML Local Storage"
+                - heading "YtIdbMeta#databases" [ref=e217]
+                - text: "Used to track user’s interaction with embedded content.Maximum Storage Duration: PersistentType: IndexedDB"
+              - listitem [ref=e218]:
+                - button "js.qualified.com3" [ref=e219] [cursor=pointer]
+                - heading "__q_local_form_debug" [ref=e220]
+                - text: "PendingMaximum Storage Duration: PersistentType: HTML Local Storage"
+                - heading "_q_state" [ref=e221]
+                - text: "This cookie is used to enable marketing communication via qualified.comMaximum Storage Duration: 3600 daysType: HTTP Cookie"
+                - heading "qualified_session" [ref=e222]
+                - text: "Identifies a user of the Qualified Application’s (this is a Qualified user using the Qualified application) login to the Qualified Application. This cookie isn’t set on website visitors. This cookie is only used to ensure users using the Qualified application can log into the service. Maximum Storage Duration: 3600 daysType: HTTP Cookie"
+              - listitem [ref=e223]:
+                - button "www.Acme Promo2" [ref=e224] [cursor=pointer]
+                - heading "utm_medium" [ref=e225]
+                - text: "Detects how the user reached the website by registering their last URL-address.Maximum Storage Duration: SessionType: HTML Local Storage"
+                - heading "utm_source" [ref=e226]
+                - text: "Determines how the user accessed the website. This information is used by the website operator in order to measure the efficiency of their marketing. Maximum Storage Duration: SessionType: HTML Local Storage"
+          - listitem [ref=e227]:
+            - button "Unclassified (8)" [ref=e228]: Unclassified 8
+            - text: Unclassified cookies are cookies that we are in the process of classifying, together with the providers of individual cookies.
+            - list [ref=e229]:
+              - listitem [ref=e230]:
+                - button "Greenhouse2" [ref=e231] [cursor=pointer]
+                - link "Learn more about this provider - opens in a new window" [ref=e232] [cursor=pointer]:
+                  - /url: https://www.greenhouse.io/privacy-policy
+                  - text: Learn more about this provider
+                - heading "gh-test" [ref=e233]
+                - text: "PendingMaximum Storage Duration: SessionType: HTML Local Storage"
+                - heading "TOKEN" [ref=e234]
+                - text: "PendingMaximum Storage Duration: PersistentType: HTML Local Storage"
+              - listitem [ref=e235]:
+                - button "Reddit1" [ref=e236] [cursor=pointer]
+                - link "Learn more about this provider - opens in a new window" [ref=e237] [cursor=pointer]:
+                  - /url: https://www.redditinc.com/policies/privacy-policy
+                  - text: Learn more about this provider
+                - heading "_rdt_cfg" [ref=e238]
+                - text: "PendingMaximum Storage Duration: SessionType: HTML Local Storage"
+              - listitem [ref=e239]:
+                - button "capture.navattic.com1" [ref=e240] [cursor=pointer]
+                - heading "nv_visitor_consent" [ref=e241]
+                - text: "PendingMaximum Storage Duration: 180 daysType: HTTP Cookie"
+              - listitem [ref=e242]:
+                - button "js.navattic.com1" [ref=e243] [cursor=pointer]
+                - heading "nv_uid" [ref=e244]
+                - text: "PendingMaximum Storage Duration: 1 yearType: HTTP Cookie"
+              - listitem [ref=e245]:
+                - button "js.qualified.com1" [ref=e246] [cursor=pointer]
+                - heading "__q_state_AUWwXUdsfK3QueLi" [ref=e247]
+                - text: "PendingMaximum Storage Duration: 10 yearsType: HTTP Cookie"
+              - listitem [ref=e248]:
+                - button "www.Acme Promo2" [ref=e249] [cursor=pointer]
+                - heading "algoliasearch-client-js-#.#.#-01234VWXYZ" [ref=e250]
+                - text: "PendingMaximum Storage Duration: PersistentType: HTML Local Storage"
+                - heading "Acme_locale_hint" [ref=e251]
+                - text: "PendingMaximum Storage Duration: SessionType: HTTP Cookie"
+        - link "Cross-domain consent4" [ref=e252] [cursor=pointer]:
+          - /url: /
+        - heading "Your consent applies to the following domains:" [ref=e253]
+        - text: "List of domains your consent applies to:"
+        - generic [ref=e254]:
+          - term [ref=e255]:
+            - link "events.Acme Promo - opens in a new window" [ref=e256] [cursor=pointer]:
+              - /url: https://events.Acme Promo/
+              - text: events.Acme Promo
+          - term [ref=e257]:
+            - link "incentivize.Acme Promo - opens in a new window" [ref=e258] [cursor=pointer]:
+              - /url: https://incentivize.Acme Promo/
+              - text: incentivize.Acme Promo
+          - term [ref=e259]:
+            - link "docs.Acme Promo - opens in a new window" [ref=e260] [cursor=pointer]:
+              - /url: https://docs.Acme Promo/
+              - text: docs.Acme Promo
+          - term [ref=e261]:
+            - link "Acme Promo - opens in a new window" [ref=e262] [cursor=pointer]:
+              - /url: https://Acme Promo/
+              - text: Acme Promo
+        - text: Cookie declaration last updated on 11/26/26 by
+        - link "Cookiebot" [ref=e263] [cursor=pointer]:
+          - /url: https://www.cookiebot.com/
+      - tabpanel [ref=e264]:
+        - heading "[#IABV2_TITLE#]" [ref=e265]
+        - text: "[#IABV2_BODY_INTRO#][#IABV2_BODY_LEGITIMATE_INTEREST_INTRO#][#IABV2_BODY_PREFERENCE_INTRO#]"
+        - button "[#IABV2_LABEL_PURPOSES_ARIA_LABEL#]" [ref=e266]: "[#IABV2_LABEL_PURPOSES#]"
+        - text: "[#IABV2_BODY_PURPOSES_INTRO#][#IABV2_BODY_PURPOSES#]"
+        - button "[#IABV2_LABEL_FEATURES_ARIA_LABEL#]" [ref=e267]: "[#IABV2_LABEL_FEATURES#]"
+        - text: "[#IABV2_BODY_FEATURES_INTRO#][#IABV2_BODY_FEATURES#]"
+        - button "[#IABV2_LABEL_PARTNERS_ARIA_LABEL#]" [ref=e268]: "[#IABV2_LABEL_PARTNERS#]"
+        - text: "[#IABV2_BODY_PARTNERS_INTRO#][#IABV2_BODY_PARTNERS#]"
+      - tabpanel [ref=e269]:
+        - heading "About" [ref=e270]
+        - paragraph [ref=e271]: Cookies are small text files that can be used by websites to make a user's experience more efficient. The law states that we can store cookies on your device if they are strictly necessary for the operation of this site. For all other types of cookies we need your permission. This site uses different types of cookies. Some cookies are placed by third party services that appear on our pages. You can at any time change or withdraw your consent from the Cookie Declaration on our website. Learn more about who we are, how you can contact us and how we process personal data in our Privacy Policy.
+      - group [ref=e272]:
+        - switch [ref=e273]
+      - text: Do not sell or share my personal information
+      - button "Use necessary cookies only" [ref=e274]
+      - button "Accept chosen categories" [ref=e275]
+      - button "Choose categories" [ref=e276]
+      - button "Accept optional tools" [ref=e277]
+  - 'link "The new shopping journey: Global insights from Black Friday 2026" [ref=e279] [cursor=pointer]':
+    - /url: /bfcm-2026
+  - link:
+    - /url: /
+  - link [ref=e280] [cursor=pointer]:
+    - /url: /book-a-demo
+    - button "Talk to sales" [ref=e281]
+  - iframe [ref=e282]
+  - list:
+    - link:
+      - /url: https://www.linkedin.com/company/acmepromoloyalty/
+    - link:
+      - /url: https://www.instagram.com/Acme Promo/
+  - list [ref=e283]:
+    - link [ref=e284] [cursor=pointer]:
+      - /url: /legal/privacy-policy
+      - listitem [ref=e285]: Privacy
+    - link [ref=e286] [cursor=pointer]:
+      - /url: /legal/terms-of-use
+      - listitem [ref=e287]: Terms
+  - link:
+    - /url: /
+  - link "G2 Logo":
+    - /url: https://www.g2.com/products/Acme-one/reviews
+  - link "Mach Alliance Logo":
+    - /url: https://machalliance.org/
+  - link "ISO 27001 Logo":
+    - /url: https://1000001.fs1.hubspotusercontent-na1.net/hubfs/1000001/Other/ISO%20certification%20Acme Promo.pdf
+  - paragraph [ref=e288]: © 2026 Acme Promo GmbH. All rights reserved.
+  - generic:
+    - alert
+  - iframe [aria-hidden] [ref=e289]
+  - iframe [aria-hidden] [ref=e290]

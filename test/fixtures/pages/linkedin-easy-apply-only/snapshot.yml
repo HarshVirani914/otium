@@ -1,0 +1,16 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - link "LinkedIn" [ref=e3] [cursor=pointer]:
+      - /url: /feed/
+    - link "Jobs" [ref=e4] [cursor=pointer]:
+      - /url: /jobs/
+  - main [ref=e5]:
+    - heading "Working Student Data (m/f/d)" [level=1] [ref=e6]
+    - link "Acme GmbH" [ref=e7] [cursor=pointer]:
+      - /url: /company/acme-gmbh/
+    - paragraph [ref=e8]: Nuremberg, Bavaria, Germany · 2 days ago · 31 applicants
+    - paragraph [ref=e9]: Part-time · Internship
+    - button "Easy Apply to Working Student Data (m/f/d) at Acme GmbH" [ref=e10]: Easy Apply
+    - button "Save Working Student Data (m/f/d) at Acme GmbH" [ref=e11]: Save
+    - heading "About the job" [level=2] [ref=e12]
+    - paragraph [ref=e13]: You support our data team with reports and small Python tools.

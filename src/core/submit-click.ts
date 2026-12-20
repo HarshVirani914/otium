@@ -7,6 +7,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 
+import { SENDS_LABEL, SENDS_OTHER } from "../applying/labels.ts";
 import { attemptOf, keepAttempt } from "./attempts.ts";
 import { appendEvent } from "./events.ts";
 
@@ -22,15 +23,10 @@ export interface SubmitPage {
   signIn: boolean;
 }
 
-// Labels that send an application. "Apply" and "Bewerben" are left out: they usually open the form.
-const SENDS = /^(submit|send|senden|absenden|abschicken|einreichen|versenden)\b|\b(submit|send)\s+(my\s+|your\s+|the\s+)?application\b|\bbewerbung\s+(jetzt\s+)?(senden|absenden|abschicken|versenden|einreichen)\b|\b(absenden|abschicken)\b/i;
-// A "Send" that asks for a code or a message, not the application.
-const NOT_APPLICATION = /\b(code|link|otp|verification|verify|bestätigung|bestätigen|message|nachricht|e-?mail)\b/i;
-
-/** Whether a control with this label most likely sends the application. */
+/** Whether a control with this label most likely sends the application. "Apply" and "Bewerben" do not: they usually open the form. */
 export function sendsApplication(label: string): boolean {
   const text = label.replace(/\s+/g, " ").trim();
-  return SENDS.test(text) && !NOT_APPLICATION.test(text);
+  return SENDS_LABEL.test(text) && !SENDS_OTHER.test(text);
 }
 
 /**

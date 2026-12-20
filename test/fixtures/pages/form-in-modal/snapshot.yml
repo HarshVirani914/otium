@@ -1,0 +1,23 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - link "Acme Labs" [ref=e3] [cursor=pointer]:
+      - /url: /
+    - link "Jobs" [ref=e4] [cursor=pointer]:
+      - /url: /careers
+  - main [ref=e5]:
+    - heading "Data Intern (m/w/d)" [level=1] [ref=e6]
+    - paragraph [ref=e7]: Hamburg · Internship · 6 months
+    - paragraph [ref=e8]: Help our analytics team build dashboards.
+    - button "Apply now" [ref=e9]
+  - dialog "Apply for Data Intern" [ref=e10]:
+    - heading "Your details" [level=2] [ref=e11]
+    - text: First name
+    - textbox "First name" [ref=e12]
+    - text: Last name
+    - textbox "Last name" [ref=e13]
+    - text: E-mail
+    - textbox "E-mail" [ref=e14]
+    - text: Phone
+    - textbox "Phone" [ref=e15]
+    - button "Continue" [ref=e16]
+    - button "Close" [ref=e17]: ×

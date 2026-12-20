@@ -1,7 +1,8 @@
 // What is read of the page open in the agent's browser, and whether it belongs to a job. Owns
-// the capture scripts (the top document with its shadow roots, and every frame) and the host
-// rule; it knows nothing of runs or job states.
+// the capture scripts (the top document with its shadow roots, and every frame), the read of
+// its accessibility snapshot and the host rule; it knows nothing of runs or job states.
 
+import { readPage as readSnapshot, snapshotTree, type PageNode } from "../accounts/page.ts";
 import { ApplyingError, coversHost, type Runbook } from "./runbook.ts";
 
 /** The browser as the proof of a submission needs it. */
@@ -46,6 +47,38 @@ const CAPTURE_FRAMES = `async (page) => {
   }
   return "AUTOPILOT_FRAMES_" + Buffer.from(JSON.stringify(frames.slice(0, 20)), "utf8").toString("base64");
 }`;
+
+// The addresses of the page's frames, read by Playwright as above; no HTML, so it stays small.
+const CAPTURE_FRAME_URLS = `async (page) => {
+  const urls = page.frames().filter((f) => f !== page.mainFrame() && !f.isDetached()).map((f) => f.url());
+  return "AUTOPILOT_FRAME_URLS_" + Buffer.from(JSON.stringify(urls.slice(0, 20)), "utf8").toString("base64");
+}`;
+
+/** What page reading sees of the page open in the agent's browser: its address, accessibility snapshot and frames. */
+export interface PageRead {
+  url: string;
+  /** The snapshot tree, frames' content included where Playwright could read it. */
+  tree: PageNode[];
+  /** Every frame's address: a frame from another site may show in the tree empty. */
+  frames: string[];
+}
+
+/** Reads the page open in the browser as its accessibility snapshot, with the vault's passwords replaced; throws ApplyingError when it cannot. */
+export async function readOpenPage(browser: PageBrowser): Promise<PageRead> {
+  const res = await browser.callTool("browser_snapshot", {});
+  const page = res.isError ? null : readSnapshot(res.text);
+  if (!page?.url) throw new ApplyingError("Cannot read the page open in the browser.");
+  let frames: string[] = [];
+  try {
+    const listed = await browser.callTool("browser_run_code_unsafe", { code: CAPTURE_FRAME_URLS }, { redact: false });
+    const encoded = /AUTOPILOT_FRAME_URLS_([A-Za-z0-9+/=]+)/.exec(listed.text)?.[1];
+    const list = !listed.isError && encoded ? (JSON.parse(Buffer.from(encoded, "base64").toString("utf8")) as unknown) : [];
+    if (Array.isArray(list)) for (const url of list) if (typeof url === "string") frames.push(await browser.scrub(url));
+  } catch {
+    frames = [];
+  }
+  return { url: page.url, tree: snapshotTree(page.tree), frames };
+}
 
 /** One frame of a page: its address and HTML. */
 export interface Frame {

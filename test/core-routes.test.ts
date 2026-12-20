@@ -3,6 +3,7 @@
 // form and Easy Apply are applied to under the board's cap. The browser is a fake.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test, type TestContext } from "node:test";
 
 import { clickSubmit, confirmationOf, FAKE_CV, fakeBrowser, readyToStage, setSetting, tailorNext } from "./core-apply-kit.ts";
@@ -21,7 +22,8 @@ const linkedin = (id: string, company: string) => ({
 
 const EMPLOYER = `<html><body><h1>AI Engineer</h1><p>${"We build machine learning systems in Python and care about shipping. ".repeat(12)}</p></body></html>`;
 const ATS = "https://boards.greenhouse.io/freshco/jobs/4242";
-const easyApplyPage = '<html><body><button aria-label="Easy Apply to this job">Easy Apply</button></body></html>';
+/** A LinkedIn posting whose only apply control is Easy Apply, as browser_snapshot shows it. */
+const EASY_APPLY_ONLY = '- main [ref=e1]:\n  - heading "AI Engineer" [level=1] [ref=e2]\n  - button "Easy Apply to this job" [ref=e3]: Easy Apply';
 
 async function board(t: TestContext, companies = ["Fresh GmbH"], batch = 1, alsoRead: { system: string; board: string }[] = []) {
   const browser = fakeBrowser();
@@ -116,10 +118,32 @@ test("a board job that leads to the page another job of the run applies on is dr
   assert.match(answer["detail"], new RegExp(`${taken.jobId}; one application per posting`));
 });
 
+/** A page fixture as the browser shows it: its URL, snapshot and frames. */
+function fixture(name: string): [string, undefined, string, string[]] {
+  const dir = new URL(`./fixtures/pages/${name}/`, import.meta.url);
+  const { url } = JSON.parse(readFileSync(new URL("expect.json", dir), "utf8")) as { url: string };
+  return [url, undefined, readFileSync(new URL("snapshot.yml", dir), "utf8"), JSON.parse(readFileSync(new URL("frames.json", dir), "utf8")) as string[]];
+}
+
+test("a form in a modal and a form in an embedded frame are found as application forms; a careers landing page is not", async (t) => {
+  const kit = await board(t, ["Fresh GmbH", "Other AG", "Third SE"], 3);
+  const modal = await next(kit);
+  kit.browser.show(...fixture("form-in-modal"));
+  const inModal = await on(kit, modal)("record_route", { outcome: "found" });
+  assert.deepEqual([inModal["status"], inModal["system"]], ["found", "generic"]);
+  const framed = await next(kit);
+  kit.browser.show(...fixture("greenhouse-embedded-reloaded"));
+  const inFrame = await on(kit, framed)("record_route", { outcome: "found" });
+  assert.deepEqual([inFrame["status"], inFrame["system"]], ["found", "generic"]);
+  const landing = await next(kit);
+  kit.browser.show(...fixture("landing-will-get-back"));
+  await assert.rejects(on(kit, landing)("record_route", { outcome: "found" }), /no application form yet/);
+});
+
 /** Follows the next job to Easy Apply, tailors it and waits until it is staged. */
 async function toEasyApply(kit: Awaited<ReturnType<typeof board>>): Promise<string> {
   const route = await next(kit);
-  kit.browser.show(route.postingUrl, easyApplyPage);
+  kit.browser.show(route.postingUrl, undefined, EASY_APPLY_ONLY);
   assert.equal((await on(kit, route)("record_route", { outcome: "found" }))["system"], "linkedin-easy-apply");
   await on(kit, route)("report_task", { outcome: "done" });
   const jobId = await tailorNext(kit.give);
@@ -181,7 +205,7 @@ test("a board's own form is applied to with the board-form runbook", async (t) =
   const kit = await tailoringCore(t, { batch: 1, browser, env: { AUTOPILOT_CV_SCRIPT: FAKE_CV }, portal: { site: "xing", postings: [{ ...linkedin("1", "Fresh GmbH"), url }] } });
   await readyToStage(kit.data);
   const route = await next(kit);
-  browser.show(`${url}/apply`, '<form><input type="file"></form>');
+  browser.show(`${url}/apply`, undefined, '- generic [ref=e1]:\n  - button "Choose File" [ref=e2]');
   assert.equal((await on(kit, route)("record_route", { outcome: "found" }))["system"], "board-form");
   await on(kit, route)("report_task", { outcome: "done" });
   await kit.settle(await tailorNext(kit.give), "staged");

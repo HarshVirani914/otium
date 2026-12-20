@@ -1,0 +1,16 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - link "StepStone" [ref=e3] [cursor=pointer]:
+      - /url: /
+    - link "Meine Bewerbungen" [ref=e4] [cursor=pointer]:
+      - /url: /candidate/my-applications
+  - main [ref=e5]:
+    - heading "Bewerbung versendet!" [level=1] [ref=e6]
+    - paragraph [ref=e7]: Deine Bewerbung für Werkstudent Data (m/w/d) bei Acme GmbH ist unterwegs.
+    - paragraph [ref=e8]: Den Status findest du jederzeit unter Meine Bewerbungen. Der Job ist jetzt als Beworben markiert.
+    - link "Zu meinen Bewerbungen" [ref=e9] [cursor=pointer]:
+      - /url: /candidate/my-applications
+    - heading "Ähnliche Jobs" [level=2] [ref=e10]
+    - link "Werkstudent Data Engineering" [ref=e11] [cursor=pointer]:
+      - /url: /stellenangebote--1000002-inline.html
+    - button "Job speichern" [ref=e12]
