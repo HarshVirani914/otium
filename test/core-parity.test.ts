@@ -46,6 +46,9 @@ const REFUSALS: [setup: string[], command: string, input: Record<string, unknown
   [[], "settle_reply", { reply_id: "mail-9" }],
   [[], "get_letter", { job_id: "job-9" }],
   [[], "get_profile", { version: 1 }],
+  [[], "get_base_cv", { id: "ai-engineer", version: 0 }],
+  [[], "draft_base_cvs", { families: [] }],
+  [[], "list_base_cvs", { verbose: true }],
   [[], "list_sources", { verbose: true }],
   [[], "list_searches", { verbose: true }],
   [[], "list_story_cards", { verbose: true }],
@@ -74,6 +77,9 @@ const USER_REFUSALS: [command: string, input: Record<string, unknown>][] = [
   ["get_job_document", { job_id: "job-9", file: "cv.pdf" }],
   ["list_job_accounts", { job_id: "job-9" }],
   ["approve_provisional", { item_id: "nobody" }],
+  ["approve_base_cv", { id: "nobody", version: 1 }],
+  ["edit_base_cv", { id: "nobody", based_on: 1, headline: "x" }],
+  ["retire_base_cv", { id: "nobody" }],
   ["reject_provisional", { item_id: "nobody" }],
   ["save_answer", { question: "", answer: "x" }],
   ["edit_answer", { id: "nobody", answer: "x" }],
@@ -156,7 +162,7 @@ test("MCP, HTTP and the CLI list the same commands with the same inputs", async 
   const listed = async (s: Surface) => (await s.commands()).map((c) => ({ name: c.name, input: c.input })).sort((a, b) => a.name.localeCompare(b.name));
   const all = await listed(mcp);
   const tools = all.filter((c) => !FOR_AGENTS.has(c.name));
-  assert.deepEqual(tools.map((c) => c.name), ["add_application", "check_health", "close_run", "drop_job", "export_data", "get_board", "get_card_move", "get_job", "get_letter", "get_profile", "get_reply", "get_status", "get_story", "get_story_card", "hand_back_job", "health", "import_ledger", "list_answers", "list_applications", "list_card_moves", "list_documents", "list_ledger", "list_needs_you", "list_postings", "list_provisional", "list_replies", "list_searches", "list_skills", "list_sources", "list_stories", "list_story_cards", "list_story_warnings", "list_voice_samples", "model_usage", "preflight", "propose_story", "read_replies", "resume_run", "retry_job", "settle_reply", "skip_job", "start_run", "stop_run", "update_application"]);
+  assert.deepEqual(tools.map((c) => c.name), ["add_application", "check_health", "close_run", "draft_base_cvs", "drop_job", "export_data", "get_base_cv", "get_board", "get_card_move", "get_job", "get_letter", "get_profile", "get_reply", "get_status", "get_story", "get_story_card", "hand_back_job", "health", "import_ledger", "list_answers", "list_applications", "list_base_cvs", "list_card_moves", "list_documents", "list_ledger", "list_needs_you", "list_postings", "list_provisional", "list_replies", "list_searches", "list_skills", "list_sources", "list_stories", "list_story_cards", "list_story_warnings", "list_voice_samples", "model_usage", "preflight", "propose_story", "read_replies", "resume_run", "retry_job", "settle_reply", "skip_job", "start_run", "stop_run", "update_application"]);
   assert.deepEqual(all.filter((c) => FOR_AGENTS.has(c.name)).map((c) => c.name), [...FOR_AGENTS].sort());
   const users = await listed(http);
   assert.deepEqual(users.filter((c) => !FOR_USERS.has(c.name)), tools);

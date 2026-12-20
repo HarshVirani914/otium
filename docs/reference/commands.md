@@ -69,6 +69,12 @@ comes to need you and a submitted application are said above the prompt.
 | `run_retention` (yours only) | none | Deletes the artefacts that are due, and says which |
 | `export_data` | `folder` | Writes the ledger and the events to a folder as JSON and CSV |
 | `get_profile` | none | The newest profile: identity, contact, experience, education, skills, availability and form details |
+| `draft_base_cvs` | `families` (name, titles; 1 to 6) | Draft one base CV per role family from the profile with the writer role: employers, titles, schools and dates are copied from the profile, a bullet that names no profile entry is dropped. Returns each draft's id, version and how many bullets and skills were dropped. A family drafted again gets its next draft version; the approved one stays in use |
+| `list_base_cvs` | none | Every role family with its newest version and status, and the approved version in use (null when none) |
+| `get_base_cv` | `id`; `version` or `approved` optional | One base CV: the newest version, a named one, or the approved one in use |
+| `edit_base_cv` | `id`, `based_on`; `headline`, `summary`, `titles`, `skills`, `set_bullets`, `remove_bullets`, `add_bullets` optional | Change a base CV; a draft in place, an approved one as a new draft. A bullet added must name a profile entry. The user's, not the agent's |
+| `approve_base_cv` | `id`, `version` | Approve a draft so jobs may be tailored from it; the approved version before it is retired. The user's |
+| `retire_base_cv` | `id` | Retire the approved version, so no job is tailored from the role family. The user's |
 | `save_profile` (yours only) | `profile`, `based_on` | Keeps a new profile as the next version; refused when `based_on` is not the newest version or a field fails its check |
 | `import_profile` (yours only) | none | Keeps `profile/profile.json` of your data folder as the first profile; refused once one is kept |
 | `export_profile` (yours only) | `folder` | Writes the newest profile as `profile/profile.json` under an absolute folder, by default your data folder; a file it replaces is copied beside it |

@@ -13,6 +13,7 @@ export const ROUTES: Route[] = [
 
 export const PROFILE_TABS = [
   { id: "about", label: "About you", href: "#profile" },
+  { id: "base-cvs", label: "CVs", href: "#base-cvs" },
   { id: "answers", label: "Answers", href: "#answers" },
   { id: "documents", label: "Documents", href: "#documents" },
 ]
@@ -32,7 +33,7 @@ const SETTINGS_ALIASES: Record<string, string> = {
   gate: "applying", work: "applying", notifications: "applying", tailoring: "applying", agents: "applying",
   mailbox: "accounts", vault: "accounts", secrets: "accounts",
 }
-const PROFILE_ALIASES: Record<string, string> = { profile: "about", answers: "answers", documents: "documents", uploads: "documents" }
+const PROFILE_ALIASES: Record<string, string> = { profile: "about", "base-cvs": "base-cvs", answers: "answers", documents: "documents", uploads: "documents" }
 
 /** The route a hash names; an unknown or empty hash opens Today. */
 export function routeFromHash(hash: string): Route {
