@@ -10,9 +10,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleepFor } from "node:timers/promises";
 
-import { CUSTOM_HARNESS, judgeProblem, MODEL_ROLES, PROVIDER_CHOICES, roleChoice, type ModelChoice, type ModelRole, type Provider } from "../agents/models.ts";
+import { CUSTOM_HARNESS, judgeProblem, MODEL_ROLES, PROVIDER_CHOICES, roleChoice, toolsProblem, type ModelChoice, type ModelRole, type Provider } from "../agents/models.ts";
 import { HARNESSES, harnessById, type HarnessDefinition } from "../harnesses/index.ts";
-import { locate } from "../harnesses/locate.ts";
+import { cleanEnv, locate } from "../harnesses/locate.ts";
 import { isLocalEndpoint } from "../cli/probes.ts";
 import { SERVICES, type System } from "../cli/system.ts";
 import type { Settings } from "../settings/store.ts";
@@ -158,6 +158,8 @@ async function ask(choice: ModelChoice, prompt: string, deps: CallDeps, timeoutM
     const known = [...(deps.harnesses ?? HARNESSES).filter((h) => h.prompt).map((h) => h.id), "lisa", "local", CUSTOM_HARNESS];
     throw new ModelCallError("not_set_up", `No harness called ${provider} can answer a prompt. The known ones: ${(known.length > 0 ? known : PROVIDER_CHOICES).join(", ")}.`);
   }
+  const unallowed = toolsProblem(provider, (key) => deps.settings.get(key), deps.harnesses ?? HARNESSES);
+  if (unallowed) throw new ModelCallError("not_set_up", unallowed);
   return { text: await callHarness(harness, model, prompt, deps.env, timeoutMs), tokens: { input: null, output: null } };
 }
 
@@ -211,7 +213,7 @@ async function callHarness(harness: HarnessDefinition, model: string, prompt: st
     const answerFile = join(folder, "answer.txt");
     // An argument list, never a shell: nothing in the prompt or the model name is read as a command.
     const argv = [...spec.args(model, answerFile), ...(spec.input === "arg" ? [prompt] : [])];
-    const run = await runWithInput(found.command, argv, spec.input === "stdin" ? prompt : "", folder, found.env, timeoutMs);
+    const run = await runWithInput(found.command, argv, spec.input === "stdin" ? prompt : "", folder, cleanEnv(found.env, harness.keepEnv), timeoutMs);
     if (run.timedOut) throw new ModelCallError("timeout", `${label} gave ${waited(timeoutMs)}.`);
     if (run.code !== 0) {
       const said = `${run.stderr}\n${run.stdout}`;

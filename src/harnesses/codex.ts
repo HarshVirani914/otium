@@ -8,6 +8,7 @@ export const codex: HarnessDefinition = {
   id: "codex",
   label: "Codex",
   commands: ["codex"],
+  keepEnv: ["OPENAI_API_KEY", "CODEX_API_KEY"],
   prompt: {
     args: (model, file) => ["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--output-last-message", file, ...(model ? ["--model", model] : []), "-"],
     input: "stdin",

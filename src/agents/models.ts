@@ -29,6 +29,15 @@ export type ModelChoice = { provider: Provider; model: string };
 
 type Get = (key: string) => unknown;
 
+/** Why a role may not use this harness yet, or null: one that can use tools while it answers must be allowed by the user, since a job posting is untrusted text in its prompt. */
+export function toolsProblem(provider: string, get: Get, known: readonly HarnessDefinition[] = HARNESSES): string | null {
+  if (get("models.allow_tool_harnesses")) return null;
+  const tools = provider === CUSTOM_HARNESS ? "unknown" : harnessById(provider, known)?.prompt?.tools;
+  if (!tools || tools === "none") return null;
+  const label = harnessById(provider, known)?.label ?? "The custom harness";
+  return `${label} ${tools === "unknown" ? "is not known to be unable to use tools" : "can use tools"} while it answers, and a job posting is part of what it reads, so it must be allowed first. Turn on models.allow_tool_harnesses (Settings, Model; or otium settings set) if you accept that.`;
+}
+
 /** The role's model as the settings say, with what an empty name stands for filled in (the harness's own default, the first model LISA lists, the local model). */
 export function roleChoice(get: Get, role: ModelRole, known: readonly HarnessDefinition[] = HARNESSES): ModelChoice {
   const provider = String(get(`models.${role}`));

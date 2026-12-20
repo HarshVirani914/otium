@@ -251,10 +251,13 @@ that reason. Other failures (not signed in, request refused, no answer in time, 
 are not retried. Settings, Model has a button that sends each role a short prompt.
 
 A harness is run headless with the prompt on its input, in an empty folder of its own, with no saved
-session and without your hooks, plugins, instructions or MCP servers. Claude Code gets no tools. Codex and
-OpenCode cannot be run without them: Codex gets a read-only sandbox, OpenCode only an empty folder and is
-never given its automatic approval, so a role on them can read but is not boxed in (the custom harness is
-unknown in this respect). Whatever a harness writes still has to pass the truth checks. The program is looked
+session and without your hooks, plugins, instructions or MCP servers, and without any secret-looking
+variable of Otium's or yours in its environment (only its own sign-in variable passes). Claude Code gets no
+tools. Codex and OpenCode cannot be run without them, and a job posting is part of what they read, so a role
+can use them, or the custom harness, only after you turn on `models.allow_tool_harnesses`; the setting is
+checked when you save a role and again at every call. Codex then gets a read-only sandbox; OpenCode only the
+empty folder (it is never given its automatic approval, but it is not boxed in); the custom harness is unknown
+in this respect. Whatever a harness writes still has to pass the truth checks. The program is looked
 for as `AUTOPILOT_<NAME>_COMMAND`, else by its name (`claude`, `codex`, `opencode`). OpenCode's answer is what
 it prints; that has not been checked against a live run, so use the test button for it before relying on it.
 A call gives up after 10 minutes, the test button after 2.
@@ -280,6 +283,7 @@ not, tokens when the backend says them; Claude Code does not); `model_usage` sum
 | `models.judge_model` | (empty) | Judge's model. Empty means `haiku` on claude, the first of `model.models` on lisa, `models.local_model` on local. Never the writer's. |
 | `models.mail` | lisa | Mail reader's backend. |
 | `models.mail_model` | (empty) | Mail reader's model. Empty means `haiku` on claude, the first of `model.models` on lisa, `models.local_model` on local. |
+| `models.allow_tool_harnesses` | off | Lets a role use Codex, OpenCode or the custom harness, which can run commands and edit files while they answer. Off, only Claude Code (no tools) can be chosen. |
 | `harness.custom.command` | (empty) | The custom harness's program. Terminal only. |
 | `harness.custom.args` | `[]` | Its arguments, a JSON list; `{model}` is replaced by the role's model. Terminal only. |
 | `harness.custom.input` | stdin | Where the prompt goes: `stdin`, or `arg` as the last argument. Terminal only. |

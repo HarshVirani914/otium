@@ -27,6 +27,12 @@ function fake(name: string, body: string): string {
   return file;
 }
 
+/** The opt-in that lets a role run on a harness that can use tools. */
+const ALLOW = { "models.allow_tool_harnesses": true };
+
+/** Codex's answer is the file named after --output-last-message; this stand-in writes `text` there. */
+const codexAnswer = (text: string): string => `while [ $# -gt 0 ]; do [ "$1" = --output-last-message ] && echo "${text}" > "$2"; shift; done`;
+
 const args = (file: string): string[] => readFileSync(`${file}.args`, "utf8").split("\n").slice(0, -1);
 
 function rig(set: Record<string, unknown> = {}, env: Record<string, string> = {}) {
@@ -74,12 +80,12 @@ test("Claude Code, Codex and OpenCode are definitions with a prompt, and say whe
   assert.deepEqual(Object.keys(by).sort(), ["claude", "codex", "opencode"]);
   assert.equal(by["claude"]?.prompt?.tools, "none");
   assert.equal(by["codex"]?.prompt?.tools, "sandboxed");
-  assert.equal(by["opencode"]?.prompt?.tools, "sandboxed");
+  assert.equal(by["opencode"]?.prompt?.tools, "open");
 });
 
 test("Codex gets the prompt on stdin, a read-only sandbox, no saved session, and answers through its last-message file", async () => {
   const command = fake("codex-ok", 'while [ $# -gt 0 ]; do [ "$1" = --output-last-message ] && echo "the answer" > "$2"; shift; done\necho progress');
-  const { deps } = rig({ "models.judge": "codex", "models.judge_model": "some-model" }, { AUTOPILOT_CODEX_COMMAND: command });
+  const { deps } = rig({ ...ALLOW, "models.judge": "codex", "models.judge_model": "some-model" }, { AUTOPILOT_CODEX_COMMAND: command });
   assert.equal(await callModel("judge", "Judge this.", deps), "the answer");
   assert.equal(readFileSync(`${command}.stdin`, "utf8"), "Judge this.");
   const given = args(command);
@@ -91,7 +97,7 @@ test("Codex gets the prompt on stdin, a read-only sandbox, no saved session, and
 
 test("OpenCode gets the prompt as its message and is never told to approve anything", async () => {
   const command = fake("opencode-ok", 'echo "opencode says hi"');
-  const { deps } = rig({ "models.mail": "opencode", "models.mail_model": "anthropic/claude-haiku" }, { AUTOPILOT_OPENCODE_COMMAND: command });
+  const { deps } = rig({ ...ALLOW, "models.mail": "opencode", "models.mail_model": "anthropic/claude-haiku" }, { AUTOPILOT_OPENCODE_COMMAND: command });
   assert.equal(await callModel("mail", "Which mail?", deps), "opencode says hi");
   const given = args(command);
   assert.equal(given[0], "run");
@@ -102,26 +108,26 @@ test("OpenCode gets the prompt as its message and is never told to approve anyth
 });
 
 test("each harness reads signed out, a usage limit and a crash as its own kinds", async () => {
-  const cases: [role: "writer" | "judge" | "mail", set: Record<string, unknown>, env: string, body: string, reason: string, message: RegExp][] = [
+  const cases: [role: "writer" | "judge" | "mail", set: Record<string, unknown>, env: string, body: string, reason: string, message: RegExp][] = ([
     ["judge", { "models.judge": "codex" }, "AUTOPILOT_CODEX_COMMAND", 'echo "Please run codex login" >&2; exit 1', "not_signed_in", /not signed in.*codex login/],
     ["judge", { "models.judge": "codex" }, "AUTOPILOT_CODEX_COMMAND", 'echo "usage limit reached" >&2; exit 1', "refused", /Codex refused the request/],
     ["judge", { "models.judge": "codex" }, "AUTOPILOT_CODEX_COMMAND", 'echo "segfault" >&2; exit 3', "failed", /Codex failed: segfault/],
     ["mail", { "models.mail": "opencode" }, "AUTOPILOT_OPENCODE_COMMAND", 'echo "not logged in" >&2; exit 1', "not_signed_in", /OpenCode is not signed in/],
     ["mail", { "models.mail": "opencode" }, "AUTOPILOT_OPENCODE_COMMAND", 'echo "rate limit" >&2; exit 1', "refused", /OpenCode refused/],
     ["mail", { "models.mail": "opencode" }, "AUTOPILOT_OPENCODE_COMMAND", "exit 0", "empty", /answered with nothing/],
-  ];
+  ] as typeof cases).map(([role, set, ...rest]) => [role, { ...ALLOW, ...set }, ...rest]);
   for (const [i, [role, set, variable, body, reason, message]] of cases.entries()) {
     const { deps } = rig(set, { [variable]: fake(`fail-${i}`, body) });
     await assert.rejects(callModel(role, "x", deps), failsWith(reason, message));
   }
-  await assert.rejects(callModel("judge", "x", rig({ "models.judge": "codex" }, { AUTOPILOT_CODEX_COMMAND: join(dir, "absent") }).deps), failsWith("not_found", /Codex is not found/));
+  await assert.rejects(callModel("judge", "x", rig({ ...ALLOW, "models.judge": "codex" }, { AUTOPILOT_CODEX_COMMAND: join(dir, "absent") }).deps), failsWith("not_found", /Codex is not found/));
 });
 
 test("the custom harness is chosen only once its command is set, and {model} is filled in", async () => {
   const command = fake("custom-ok", 'echo "from custom"');
   const { settings, deps } = rig();
-  assert.throws(() => settings.apply({ set: { "models.writer": "custom" } }, "cli"), /custom harness.*command/i);
-  settings.apply({ set: { "harness.custom.command": command, "harness.custom.args": ["--ask", "--model={model}"], "harness.custom.input": "stdin", "models.writer": "custom", "models.writer_model": "tiny" } }, "cli");
+  assert.throws(() => settings.apply({ set: { ...ALLOW, "models.writer": "custom" } }, "cli"), /custom harness.*command/i);
+  settings.apply({ set: { ...ALLOW, "harness.custom.command": command, "harness.custom.args": ["--ask", "--model={model}"], "harness.custom.input": "stdin", "models.writer": "custom", "models.writer_model": "tiny" } }, "cli");
   assert.equal(await callModel("writer", "Hello", deps), "from custom");
   assert.deepEqual(args(command), ["--ask", "--model=tiny"]);
   assert.equal(readFileSync(`${command}.stdin`, "utf8"), "Hello");
@@ -134,7 +140,7 @@ test("nothing in a prompt or a model name is run by a shell", async () => {
   const command = fake("custom-safe", 'echo "safe"');
   const mark = join(dir, "touched");
   const { settings, deps } = rig();
-  settings.apply({ set: { "harness.custom.command": command, "harness.custom.args": ["{model}"], "harness.custom.input": "arg", "models.writer": "custom", "models.writer_model": "m" } }, "cli");
+  settings.apply({ set: { ...ALLOW, "harness.custom.command": command, "harness.custom.args": ["{model}"], "harness.custom.input": "arg", "models.writer": "custom", "models.writer_model": "m" } }, "cli");
   assert.equal(await callModel("writer", `x; touch ${mark}; \`touch ${mark}\` $(touch ${mark})`, deps), "safe");
   assert.equal(existsSync(mark), false);
   assert.throws(() => settings.apply({ set: { "models.writer_model": `m; touch ${mark}` } }, "cli"), /not a model name/);
@@ -179,7 +185,7 @@ test("the health check of a role names a harness that is not installed and how t
   makeReady(data);
   const core = openCore(data, () => new Date("2026-12-20T08:00:00.000Z"), { env: { ...MODEL_ENV, AUTOPILOT_PIPELINE_TOKEN: "t".repeat(64), AUTOPILOT_CODEX_COMMAND: join(dir, "absent") } });
   t.after(() => core.close());
-  keep(data, { "models.judge": "codex" });
+  keep(data, { ...ALLOW, "models.judge": "codex" });
   const checked = (await core.give("check_health", { reason: "test" }, "cli"))["health"] as Record<string, any>[];
   const judge = checked.find((h) => h.name === "judge model");
   assert.equal(judge?.level, "fail");
@@ -191,4 +197,38 @@ test("the model-call code names no harness: they live in src/harnesses only", ()
     const text = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
     assert.doesNotMatch(text, /["'`](claude|codex|opencode)["'`]/i, `${file} writes a harness name`);
   }
+});
+
+test("a harness that can use tools is refused for a role until the user allows it, at save and at the call", async () => {
+  const command = fake("tools-ok", codexAnswer("fine"));
+  const { settings, deps } = rig({}, { AUTOPILOT_CODEX_COMMAND: command });
+  for (const id of ["codex", "opencode"]) assert.throws(() => settings.apply({ set: { "models.mail": id } }, "cli"), /can use tools.*allow_tool_harnesses/s);
+  settings.apply({ set: { "harness.custom.command": command } }, "cli");
+  assert.throws(() => settings.apply({ set: { "models.mail": "custom" } }, "cli"), /allow_tool_harnesses/);
+  settings.apply({ set: { "models.mail": "claude" } }, "cli");
+  // Allowed, chosen, then the allowance withdrawn: the next call refuses instead of running it.
+  settings.apply({ set: { ...ALLOW, "models.mail": "codex" } }, "cli");
+  assert.equal(await callModel("mail", "x", deps), "fine");
+  settings.apply({ set: { "models.allow_tool_harnesses": false } }, "cli");
+  await assert.rejects(callModel("mail", "x", deps), failsWith("not_set_up", /can use tools.*allow_tool_harnesses/s));
+  // Claude Code cannot use tools, so it needs no allowance.
+  settings.apply({ set: { "models.mail": "claude" } }, "cli");
+});
+
+test("the harness's program gets no token, key, password or secret from Otium's environment", async () => {
+  const command = fake("env-check", `env > "$0.env"\n${codexAnswer("ok")}`);
+  const { deps } = rig({ ...ALLOW, "models.judge": "codex" }, {
+    AUTOPILOT_CODEX_COMMAND: command,
+    AUTOPILOT_PIPELINE_TOKEN: "t".repeat(40),
+    AUTOPILOT_MODEL_KEY: "sk-secret-value",
+    SOME_API_KEY: "k-secret-value",
+    VAULT_PASSWORD: "p-secret-value",
+    KEEP_ME: "plain",
+  });
+  assert.equal(await callModel("judge", "x", deps), "ok");
+  const seen = readFileSync(`${command}.env`, "utf8");
+  assert.doesNotMatch(seen, /secret-value|t{40}/);
+  assert.match(seen, /^PATH=/m);
+  assert.match(seen, /^HOME=/m);
+  assert.match(seen, /KEEP_ME=plain/);
 });

@@ -22,3 +22,15 @@ export function locate(harness: HarnessDefinition, env: Env): { command: string;
   }
   return { missing: named.join(" or ") };
 }
+
+/** Variable names that look like a credential. */
+const SECRET_NAME = /(TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|API_?KEY|_KEY$|^AUTOPILOT_)/i;
+
+/**
+ * The environment a harness program is started with: Otium's own and the user's secret-looking
+ * variables are left out, so a prompt that makes the program print its environment finds none.
+ * Only the harness's own sign-in names (`keepEnv`) pass.
+ */
+export function cleanEnv(env: Env, keep: readonly string[] = []): Env {
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !SECRET_NAME.test(name) || keep.includes(name)));
+}

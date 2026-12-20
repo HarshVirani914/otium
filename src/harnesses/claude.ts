@@ -7,6 +7,7 @@ export const claude: HarnessDefinition = {
   id: "claude",
   label: "Claude Code",
   commands: ["claude"],
+  keepEnv: ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"],
   prompt: {
     args: (model) => ["-p", "--safe-mode", "--tools", "", "--strict-mcp-config", "--no-session-persistence", ...(model ? ["--model", model] : [])],
     input: "stdin",

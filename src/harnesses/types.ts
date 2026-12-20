@@ -10,8 +10,8 @@ export type PromptCapability = {
   input: "stdin" | "arg";
   /** Where the answer is read from: what the program prints, or the file named in `args`. */
   answer: "stdout" | "file";
-  /** `none`: it cannot use tools while answering. `sandboxed`: it can, inside a sandbox it is given, in an empty folder. `unknown`: nothing is known of it. */
-  tools: "none" | "sandboxed" | "unknown";
+  /** `none`: it cannot use tools while answering. `sandboxed`: it can, inside a sandbox it is given, in an empty folder. `open`: it can, and nothing but the empty folder limits it. `unknown`: nothing is known of it. Anything but `none` needs `models.allow_tool_harnesses`. */
+  tools: "none" | "sandboxed" | "open" | "unknown";
   /** What its output says when it is not signed in, and when it refuses for a limit or a model it lacks. */
   signedOut: RegExp;
   refused: RegExp;
@@ -29,6 +29,8 @@ export type HarnessDefinition = {
   label: string;
   /** The program names looked for, in order; `AUTOPILOT_<ID>_COMMAND` names one outright. */
   commands: string[];
+  /** Environment variable names the program is given although they look like secrets (its own sign-in); every other secret-looking variable is withheld. */
+  keepEnv?: string[];
   /** Present when the harness can answer a prompt; a harness without it cannot be chosen for a model role. */
   prompt?: PromptCapability;
 };
