@@ -162,7 +162,7 @@ test("the headline is the posting's title or one of the base's titles, nothing e
 
 test("keyword coverage is recorded: what the posting asks, and what the base backs", async (t) => {
   const out = await setup(t, [GOOD]).run();
-  assert.deepEqual([...out.keywords.asked].sort(), ["Docker", "Kubernetes", "PyTorch", "Python"]);
+  assert.deepEqual([...out.keywords.asked].sort(), ["Docker", "Kubernetes", "ML", "PyTorch", "Python"]);
   assert.deepEqual([...out.keywords.found].sort(), ["Docker", "Python"]);
 });
 

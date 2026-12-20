@@ -99,9 +99,9 @@ export function webAddressesIn(text: string): string[] {
   return [...text.matchAll(new RegExp(WEB_ADDRESS, "gi"))].map((m) => m[0]);
 }
 
-const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const word = (term: string): RegExp => new RegExp(`(?<![\\p{L}\\p{N}])${escaped(term)}(?![\\p{L}\\p{N}])`, "iu");
-const says = (text: string, term: string): boolean => word(term).test(text);
+export const says = (text: string, term: string): boolean => word(term).test(text);
 
 // A sentence ends before a capital, so "ca. 30" and "z. B. 3" stay whole. "but" starts a new
 // claim, so that "I have not used X, but I know Y" excuses only X.
@@ -163,7 +163,7 @@ const GAP = /\b(not yet|not (?:used|worked|run|built)|have not(?! only)|haven't|
 const DENIED = /\b(not(?! only)|no|never|without|isn't|doesn't|nicht(?! nur)|kein\p{L}*|nie|ohne)\b/iu;
 
 /** Skills the letter claims that the evidence does not name; a sentence about the company, or naming a gap, claims nothing. */
-function unbackedSkills(letter: string, evidence: string, terms: string[], synonyms: string[][], allAboutUser: boolean): string[] {
+export function unbackedSkills(letter: string, evidence: string, terms: string[], synonyms: string[][], allAboutUser: boolean): string[] {
   const backed = (term: string): boolean => {
     const group = synonyms.find((g) => g.some((s) => s.toLowerCase() === term)) ?? [];
     return [term, ...group].some((t) => says(evidence, t));

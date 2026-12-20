@@ -49,6 +49,11 @@ export function approvedBase(db: DatabaseSync, id: string): Base | null {
   return row ? baseOf(row) : null;
 }
 
+/** Every approved base CV, the ones a job may be tailored from. */
+export function approvedBases(db: DatabaseSync): Base[] {
+  return (db.prepare("SELECT * FROM core_base_cvs WHERE status = 'approved' ORDER BY id").all() as unknown as Row[]).map(baseOf);
+}
+
 export interface Listed {
   id: string;
   family: string;
