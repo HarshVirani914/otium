@@ -6,6 +6,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
+import { migrateProfile } from "../profile/migrate.ts";
 import { errorMessage } from "../util/error.ts";
 import { carryOldRules } from "./document-settings.ts";
 import { moveTracker } from "./tracker-move.ts";
@@ -312,6 +313,9 @@ const MIGRATIONS: string[] = [
    WHERE number IN (SELECT number FROM queued_now);
   DROP TABLE queued_now;
   `,
+  // The table of approved text versions now holds only story cards: the profile lives in core_profile.
+  // The profile rows stay in it, as the history the one-time move reads.
+  `ALTER TABLE core_facts RENAME TO core_story_cards;`,
 ];
 
 /** One write transaction; the lock is taken first so a check and its change cannot be split by another process. */
@@ -356,5 +360,7 @@ export function openCoreDatabase(dataDir: string): DatabaseSync {
     return moveTracker(db, dataDir);
   });
   moved();
+  // After the transaction: the backup it takes cannot be made inside one.
+  migrateProfile(db, dataDir);
   return db;
 }

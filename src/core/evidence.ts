@@ -12,7 +12,7 @@ import { z } from "zod";
 import { skillForms } from "../discovery/scoring.ts";
 import { errorMessage } from "../util/error.ts";
 import { appendEvent } from "./events.ts";
-import { factOf, listFacts, PROFILE } from "./facts.ts";
+import { keptProfile } from "../profile/store.ts";
 import { Refusal } from "./refusal.ts";
 import type { Change } from "./runs.ts";
 
@@ -232,12 +232,11 @@ export function exportStories(c: Change, dataDir: string, folder: string | undef
 
 /** Every skill of the approved profile, backed when a fact of a story's newest version names it as a tool; refused without a profile. */
 export function skillsWithEvidence(db: DatabaseSync): z.infer<typeof skillShape>[] {
-  if (!listFacts(db).some((f) => f.path === PROFILE)) throw new Refusal("No profile is kept yet, so there are no skills to report.");
+  const kept = keptProfile(db);
+  if (!kept) throw new Refusal("No profile is kept yet, so there are no skills to report.");
   const named = listStories(db).flatMap(({ id, version }) => load(db, id, version).facts.map((f) => ({ story: id, fact: f.id, forms: new Set(f.tools.flatMap(skillForms)) })));
-  const groups = (parse(factOf(db, PROFILE).content) as { skills?: Record<string, unknown> }).skills ?? {};
-  return Object.entries(groups).flatMap(([group, list]) =>
-    (Array.isArray(list) ? list : [])
-      .filter((skill): skill is string => typeof skill === "string")
+  return [["skills", kept.profile.skills] as const].flatMap(([group, list]) =>
+    list
       .map((skill) => {
         const forms = skillForms(skill);
         const facts = named.filter((n) => forms.some((f) => n.forms.has(f))).map(({ story, fact }) => ({ story, fact }));

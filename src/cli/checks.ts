@@ -13,7 +13,7 @@ import { type Context, mailProvider, settingsOf } from "./context.ts";
 import { listModels, mailboxSignIn, mailflareKey, pingModel } from "./probes.ts";
 import { SERVICES } from "./system.ts";
 import { updateChecks } from "./update.ts";
-import { EXAMPLE_ACCOUNT, EXAMPLE_NAME, YamlFile } from "./yamlfile.ts";
+import { EXAMPLE_ACCOUNT, EXAMPLE_NAME, ProfileDraft } from "./profilefile.ts";
 
 export type Status = "ok" | "warn" | "fail";
 
@@ -128,25 +128,25 @@ export async function runChecks(ctx: Context, options: { online: boolean }): Pro
 
   // Your data
   const S = "Your data";
-  const { dataDir, profilePath } = ctx.paths;
+  const { dataDir } = ctx.paths;
   if (!ctx.system.exists(dataDir)) {
     add({ section: S, label: "User data directory", status: "fail", detail: `${dataDir} does not exist`, fix: "otium init" });
   } else {
     add({ section: S, label: "User data directory", status: "ok", detail: dataDir });
-    if (!ctx.system.exists(profilePath)) add({ section: S, label: "Profile", status: "fail", detail: `no ${profilePath}`, fix: "otium init" });
-    else {
-      try {
-        const profile = new YamlFile(profilePath);
-        const name = profile.str(["personal", "full_name"]);
+    try {
+      const profile = ProfileDraft.read(dataDir);
+      if (!profile) add({ section: S, label: "Profile", status: "fail", detail: "no profile is kept in otium.db", fix: "otium init" });
+      else {
+        const name = profile.str("about.name");
         if (!name || name === EXAMPLE_NAME) add({ section: S, label: "Profile", status: "fail", detail: "still the example person", fix: "otium init" });
         else add({ section: S, label: "Profile", status: "ok", detail: name });
-        const empty = profile.emptyFields(["application_details"]);
+        const empty = profile.emptyForms();
         add(empty.length
           ? { section: S, label: "Form details", status: "warn", detail: `empty, left for you on each form: ${empty.join(", ")}`, fix: "otium init" }
           : { section: S, label: "Form details", status: "ok" });
-      } catch (error) {
-        add({ section: S, label: "Profile", status: "fail", detail: (error as Error).message });
       }
+    } catch (error) {
+      add({ section: S, label: "Profile", status: "fail", detail: (error as Error).message });
     }
   }
 
@@ -182,12 +182,7 @@ export async function runChecks(ctx: Context, options: { online: boolean }): Pro
           }
         } else {
           // The user's own address may be allowed too, so employer replies sent there are read.
-          let own = "";
-          try {
-            own = new YamlFile(profilePath).str(["personal", "email"]);
-          } catch {
-            own = "";
-          }
+          const own = ProfileDraft.read(dataDir)?.str("about.email") ?? "";
           for (const f of await mailflareKey(ctx.system.fetch, ctx.env["MAILFLARE_MCP_URL"] ?? "", secret, address, own)) {
             add({ section: M, label: "Mailflare key", status: f.ok ? "ok" : "fail", detail: f.message });
           }

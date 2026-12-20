@@ -11,7 +11,7 @@ import { z } from "zod";
 import { errorMessage } from "../util/error.ts";
 import { appendEvent } from "./events.ts";
 import { checkStory, listStories, saveStory, storyShape, type Story } from "./evidence.ts";
-import { factOf, listFacts } from "./facts.ts";
+import { cardId, cardOf, listCards } from "./cards.ts";
 import { Refusal } from "./refusal.ts";
 import type { Change } from "./runs.ts";
 
@@ -40,11 +40,11 @@ type Row = { proposal: number; story: string; body: string; who: string; at: str
 
 const newest = (db: DatabaseSync, id: string): Row | undefined => db.prepare("SELECT * FROM core_story_proposals WHERE story = ? ORDER BY proposal DESC LIMIT 1").get(id) as Row | undefined;
 
-const cards = (db: DatabaseSync): string[] => listFacts(db).flatMap((f) => /^stories\/(.+)\.yml$/.exec(f.path)?.[1] ?? []);
+const cards = (db: DatabaseSync): string[] => listCards(db).flatMap((f) => cardId(f.path) ?? []);
 
 function cardText(db: DatabaseSync, id: string): string {
   if (!cards(db).includes(id)) throw new Refusal(`No story card is kept as ${id}.`);
-  return factOf(db, cardPath(id)).content;
+  return cardOf(db, cardPath(id)).content;
 }
 
 const moved = (db: DatabaseSync): Set<string> => new Set(listStories(db).map((s) => s.id));

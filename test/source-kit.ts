@@ -9,11 +9,11 @@ import { readContext } from "../src/core/sourcing.ts";
 import { rejectionReason } from "../src/discovery/filters.ts";
 import { apisFromEnv, boardHost } from "../src/discovery/adapters.ts";
 import { HostLimiter } from "../src/discovery/limiter.ts";
-import { loadLogistics } from "../src/discovery/logistics.ts";
+import { logisticsOf } from "../src/profile/facts.ts";
 import { fetchInParallel } from "../src/discovery/parallel.ts";
 import type { Posting } from "../src/discovery/posting.ts";
 import { loadSearch, type SearchConfig } from "../src/discovery/search.ts";
-import { API_ENV, idIn, NOW, PROFILE, SEARCH, SYSTEMS, type System } from "./fixture-boards.ts";
+import { API_ENV, fixtureProfile, idIn, NOW, SEARCH, SYSTEMS, type System } from "./fixture-boards.ts";
 import { FixtureServer } from "./fixture-server.ts";
 
 export interface BoardView {
@@ -111,7 +111,7 @@ export class SourceKit {
   jobs(): Map<string, JobView> {
     const search = this.#search;
     assert.ok(search, "call startRun() first");
-    const logistics = loadLogistics(PROFILE);
+    const logistics = logisticsOf(fixtureProfile());
     return new Map(
       [...this.#jobs].map(([id, p]) => {
         const reason = rejectionReason(p, logistics, search, this.#now);

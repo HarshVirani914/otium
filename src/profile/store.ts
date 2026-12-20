@@ -1,7 +1,9 @@
 // The kept profile: each save is a new version in otium.db. Owns the core_profile table; what a
 // profile holds is profile.ts's.
 
-import type { DatabaseSync } from "node:sqlite";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
 import { appendEvent } from "../core/events.ts";
 import { Refusal } from "../core/refusal.ts";
@@ -28,4 +30,18 @@ export function saveProfile(c: Change, profile: Profile, basedOn: number): numbe
   c.db.prepare("INSERT INTO core_profile (version, data, who, at) VALUES (?, ?, ?, ?)").run(version, JSON.stringify(profileShape.parse(profile)), c.who, c.at);
   appendEvent(c.db, { subject: { kind: "fact", id: "profile" }, kind: "profile_saved", who: c.who, reason: c.reason, change: { from: newest ? `version ${newest}` : null, to: `version ${version}` }, at: c.at });
   return version;
+}
+
+/** The newest profile, read on its own connection to the user data directory's otium.db; refused before the first save. */
+export function readProfile(dataDir: string): Profile {
+  const file = join(dataDir, "otium.db");
+  const db = existsSync(file) ? new DatabaseSync(file, { readOnly: true }) : null;
+  try {
+    db?.exec("PRAGMA busy_timeout = 10000;");
+    const kept = db ? keptProfile(db) : null;
+    if (!kept) throw new Refusal("No profile is kept yet. Fill it in on the Profile page, then run again.");
+    return kept.profile;
+  } finally {
+    db?.close();
+  }
 }

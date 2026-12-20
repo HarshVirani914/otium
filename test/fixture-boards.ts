@@ -2,8 +2,13 @@
 // fixtures for, and the fixed clock they are written against.
 
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 
-export const PROFILE = new URL("./fixtures/profile.yml", import.meta.url).pathname;
+import { profileShape, type Profile } from "../src/profile/profile.ts";
+
+export const PROFILE = new URL("./fixtures/profile.json", import.meta.url).pathname;
+/** The test user's profile, as core_profile keeps it. */
+export const fixtureProfile = (): Profile => profileShape.parse(JSON.parse(readFileSync(PROFILE, "utf8")));
 export const SEARCH = new URL("./fixtures/search.yml", import.meta.url).pathname;
 export const TRACKER = new URL("./fixtures/tracker.yml", import.meta.url).pathname;
 export const SEEDS = new URL("./fixtures/registry/seeds/", import.meta.url).pathname;

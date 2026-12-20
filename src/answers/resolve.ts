@@ -12,7 +12,7 @@ import {
   type AnswerEntry,
   type AnswerMatch,
 } from "./bank.ts";
-import { loadApplicationDetails, personalField, type FormLang, type PersonalField, type RoleType } from "./personal.ts";
+import { personalField, type FormLang, type PersonalField, type RoleType } from "./personal.ts";
 
 /** Where a written value came from; written means the agent wrote it for a question the bank lacks. */
 export const VALUE_SOURCES = ["answers", "profile", "rule", "story", "document", "written"] as const;
@@ -22,8 +22,8 @@ export type ValueSource = (typeof VALUE_SOURCES)[number];
 export interface AnswersConfig {
   /** the user's approved screening answers. */
   answers: AnswerEntry[];
-  /** the user's profile, read for application_details. */
-  profilePath: string;
+  /** the details the user's profile gives for forms (profile/facts.ts). */
+  details: Record<string, unknown>;
 }
 
 /** What the agent reports about one value it wrote into a form. */
@@ -70,7 +70,7 @@ export function resolveValue(config: AnswersConfig, w: Omit<WrittenValue, "jobId
     }
     case "profile": {
       if (w.profileField === undefined) throw new AnswersError("A value from source profile needs profile_field.");
-      const found = personalField(loadApplicationDetails(config.profilePath), {
+      const found = personalField(config.details, {
         field: w.profileField,
         required: w.required,
         lang: w.lang,

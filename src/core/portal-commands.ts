@@ -7,15 +7,15 @@ import { z } from "zod";
 import { companyPage, searchUrl, SITES, siteOfUrl, type Site } from "../boards/sites.ts";
 import { applyOrigins } from "../applying/runbook.ts";
 import { titlePasses } from "../discovery/filters.ts";
-import { loadLogistics, type Logistics } from "../discovery/logistics.ts";
+import { type Logistics } from "../discovery/logistics.ts";
 import { normalised, stableId } from "../discovery/posting.ts";
-import { loadSkills } from "../discovery/scoring.ts";
+import { logisticsOf, skillsOf } from "../profile/facts.ts";
+import { readProfile } from "../profile/store.ts";
 import { loadSearch, type SearchConfig } from "../discovery/search.ts";
 import { loadPipelineConfig, WARNING_KINDS, type PipelineConfig } from "../pacing/config.ts";
 import { PacingError, SiteLimits, type SiteView } from "../pacing/limits.ts";
 import { Settings } from "../settings/store.ts";
 import { changing, type Command, type Hints, type Places } from "./command.ts";
-import { userPaths } from "./facts.ts";
 import { ledgerMatcher } from "./ledger.ts";
 import { savedSearches, type SavedSearch } from "./portal-searches.ts";
 import { closeRead, heldRead, queuedReads, type PortalRead } from "./portal-reads.ts";
@@ -43,11 +43,11 @@ export function portalPlaces(places: Places): PortalPlaces {
   const settings = Settings.open(places.dataDir);
   try {
     const env = environmentOf(places, settings);
-    const { profilePath } = userPaths(places.dataDir, env);
+    const profile = readProfile(places.dataDir);
     return {
       search: loadSearch(settings),
-      logistics: loadLogistics(profilePath),
-      skills: loadSkills(profilePath),
+      logistics: logisticsOf(profile),
+      skills: skillsOf(profile),
       searches: savedSearches(settings),
       pacing: loadPipelineConfig(settings),
       origins: applyOrigins(env),

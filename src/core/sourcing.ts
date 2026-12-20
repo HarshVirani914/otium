@@ -13,18 +13,19 @@ import { rejectionReason, titlePasses } from "../discovery/filters.ts";
 import { HostLimiter } from "../discovery/limiter.ts";
 import { loadPipelineConfig, type Site } from "../pacing/config.ts";
 import { SiteLimits } from "../pacing/limits.ts";
-import { loadLogistics, type Logistics } from "../discovery/logistics.ts";
+import { type Logistics } from "../discovery/logistics.ts";
 import { fetchInParallel } from "../discovery/parallel.ts";
 import type { AdapterContext, Posting } from "../discovery/posting.ts";
 import { rankJobs } from "../discovery/rank.ts";
 import { loadManual } from "../discovery/registry.ts";
-import { loadSkills, scorePosting, type ScoreBreakdown } from "../discovery/scoring.ts";
+import { scorePosting, type ScoreBreakdown } from "../discovery/scoring.ts";
+import { logisticsOf, skillsOf } from "../profile/facts.ts";
+import { readProfile } from "../profile/store.ts";
 import { loadSearch, type SearchConfig, type ShareKind } from "../discovery/search.ts";
 import { Settings } from "../settings/store.ts";
 import { errorMessage } from "../util/error.ts";
 import { transaction } from "./db.ts";
 import { appendEvent } from "./events.ts";
-import { userPaths } from "./facts.ts";
 import { importOldStores, ledgerMatcher, type LedgerJob, type Name } from "./ledger.ts";
 import { passAsFresh } from "./open-check.ts";
 import { readRunHistory } from "./old-stores.ts";
@@ -146,7 +147,7 @@ function prepare(db: DatabaseSync, places: SourcingPlaces, runId: string, now: (
   const settings = Settings.open(places.dataDir);
   try {
     const env = environmentOf(places, settings);
-    const paths = userPaths(places.dataDir, env);
+    const profile = readProfile(places.dataDir);
     const search = loadSearch(settings);
     const { sources, status } = sourcesOf(places, settings, search, now());
     const leftOut = new Set(latestRun(db)?.leftOut ?? []);
@@ -154,8 +155,8 @@ function prepare(db: DatabaseSync, places: SourcingPlaces, runId: string, now: (
     return {
       portals: portalSites(settings).filter((site) => !leftOut.has(site) && !stops.has(site)),
       search,
-      logistics: loadLogistics(paths.profilePath),
-      skills: loadSkills(paths.profilePath),
+      logistics: logisticsOf(profile),
+      skills: skillsOf(profile),
       apis: apisFromEnv(env),
       collection: status,
       sources,

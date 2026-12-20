@@ -415,7 +415,6 @@ export_paths() {
   # and their settings included; the real stack's is the user's.
   export AUTOPILOT_DATA="$stack_data" \
     AUTOPILOT_DOCUMENTS="$stack_data/documents" \
-    AUTOPILOT_PROFILE="$stack_data/profile/personal_profile.yml" \
     AUTOPILOT_STATE_DB="$state/state.db" \
     AUTOPILOT_BOARD_SESSIONS="$state/board-sessions.json" \
     AUTOPILOT_PROOF="$state/proof" \

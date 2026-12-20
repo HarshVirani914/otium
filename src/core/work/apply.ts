@@ -17,7 +17,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
 import { isDiversityQuestion, lookupAnswer, normalise } from "../../answers/bank.ts";
-import { FORM_LANGS, loadApplicationDetails, PERSONAL_FIELDS, personalField, ROLE_TYPES, type FormLang, type RoleType } from "../../answers/personal.ts";
+import { FORM_LANGS, PERSONAL_FIELDS, personalField, ROLE_TYPES, type FormLang, type RoleType } from "../../answers/personal.ts";
 import { answersOf } from "../answers.ts";
 import { resolveValue, VALUE_SOURCES, type WrittenValue } from "../../answers/resolve.ts";
 import type { Mail } from "../../accounts/mail.ts";
@@ -32,7 +32,9 @@ import { readStaging } from "../../documents/stage-files.ts";
 import { Settings } from "../../settings/store.ts";
 import { errorMessage } from "../../util/error.ts";
 import type { Places } from "../command.ts";
-import { userPaths } from "../facts.ts";
+import { applicationDetailsOf } from "../../profile/facts.ts";
+import { readProfile } from "../../profile/store.ts";
+import { userPaths } from "../cards.ts";
 import { eventsOf } from "../events.ts";
 import { ledgerJob, rivalsOf } from "../ledger.ts";
 import { macSystem } from "../../cli/system.ts";
@@ -160,7 +162,7 @@ function handOut(c: Change, task: Task, form: Form): z.infer<typeof handed> {
   const fm = row?.front_matter ? (JSON.parse(row.front_matter) as Record<string, unknown>) : {};
   const language = fm["posting_language"] === "de" || fm["posting_language"] === "en" ? (fm["posting_language"] as FormLang) : undefined;
   const roleType = typeof fm["role_type"] === "string" ? (fm["role_type"] as RoleType) : undefined;
-  const details = refusing(() => loadApplicationDetails(form.paths.profilePath));
+  const details = refusing(() => applicationDetailsOf(readProfile(form.paths.dataDir)));
   const personal = PERSONAL_FIELDS.map((field) => {
     const v = personalField(details, { field, required: false, lang: language, roleType });
     return { field, status: v.status, value: v.value };
@@ -194,7 +196,7 @@ function recordValue(c: Change, task: Task, form: Form, value: WrittenValue): An
   if (isDiversityQuestion(value.field) && value.source !== "answers" && value.source !== "rule") {
     throw new Refusal(`"${value.field}" is a diversity question, which only the user's answer bank or the rule answers; when it is required and the bank has nothing, report the task needs_you.`);
   }
-  const resolved = refusing(() => resolveValue({ answers: answersOf(c.db), profilePath: form.paths.profilePath }, value));
+  const resolved = refusing(() => resolveValue({ answers: answersOf(c.db), details: applicationDetailsOf(readProfile(form.paths.dataDir)) }, value));
   const answered: Answered = {
     field: value.field,
     value: value.value,

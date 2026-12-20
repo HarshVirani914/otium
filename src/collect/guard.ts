@@ -5,16 +5,17 @@
 // Personal data is recognised by keyed hash, so the repository never holds it in a
 // form anyone can check guesses against: collection-guard.json lists HMAC-SHA256
 // values of the user's email, phone, full name, street and profile handles, built from
-// their profile with `npm run collect -- guard`. The check hashes every email address,
+// their profile with `npm run collect -- guard --data DIR`. The check hashes every email address,
 // phone-like number and run of one to four words in the set with the same key and
 // fails on a match. Settings: see docs/reference.md.
 
 import { createHmac } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 
-import { parse } from "yaml";
 import { z } from "zod";
 
+import { handleOf } from "../profile/facts.ts";
+import type { Profile } from "../profile/profile.ts";
 import { collectedSetSchema } from "./set.ts";
 
 export const GUARD_VERSION = 2;
@@ -76,32 +77,21 @@ function phones(text: string): string[] {
 }
 
 /** The keyed hashes of the personal terms a profile names, to commit as collection-guard.json. */
-export function guardFromProfile(profilePath: string, key: string): Guard {
+export function guardFromProfile(profile: Profile, key: string): Guard {
   const sha256 = keyedHash(key);
-  const doc = (parse(readFileSync(profilePath, "utf8")) ?? {}) as Record<string, unknown>;
-  const at = (...path: string[]): string => {
-    let node: unknown = doc;
-    for (const key of path) node = node !== null && typeof node === "object" ? (node as Record<string, unknown>)[key] : undefined;
-    return typeof node === "string" ? node.trim() : "";
-  };
   const hashes = new Set<string>();
-  const email = at("personal", "email");
+  const email = profile.about.email.trim();
   if (email !== "") hashes.add(sha256(`email:${email.toLowerCase()}`));
-  const phone = at("personal", "phone", "e164").replace(/\D/g, "");
+  const phone = profile.about.phone.replace(/\D/g, "");
   if (phone.length >= PHONE_DIGITS) hashes.add(sha256(`phone:${phone.slice(-PHONE_DIGITS)}`));
-  const terms = [
-    at("personal", "full_name"),
-    at("application_details", "address", "street"),
-    at("personal", "links", "linkedin", "handle"),
-    at("personal", "links", "github", "handle"),
-  ];
+  const terms = [profile.about.name.trim(), profile.forms.street.trim(), handleOf(profile.about.linkedin), handleOf(profile.about.github)];
   for (const term of terms) {
     const w = words(term);
     if (w.length === 0) continue;
     if (w.length > MAX_WORDS) throw new Error(`The profile term "${term.slice(0, 3)}…" has more than ${MAX_WORDS} words; the check cannot find it.`);
     hashes.add(sha256(`words:${w.join(" ")}`));
   }
-  if (hashes.size === 0) throw new Error(`${profilePath} names no email, phone, full name, street or handle to guard.`);
+  if (hashes.size === 0) throw new Error("The profile names no email, phone, full name, street or handle to guard.");
   return { version: GUARD_VERSION, hmacSha256: [...hashes].sort() };
 }
 

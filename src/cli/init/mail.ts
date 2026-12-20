@@ -5,7 +5,7 @@
 import { mailProvider, needSettings, type MailProviderName } from "../context.ts";
 import { mailboxSignIn, mailflareKey } from "../probes.ts";
 import { SERVICES } from "../system.ts";
-import { EXAMPLE_ACCOUNT, YamlFile } from "../yamlfile.ts";
+import { EXAMPLE_ACCOUNT, ProfileDraft } from "../profilefile.ts";
 import { type Wizard, saveEnv, email, storedSecret } from "./shared.ts";
 
 interface ImapKind {
@@ -89,12 +89,7 @@ async function mailImap(w: Wizard): Promise<boolean> {
     host = await p.text({ message: "IMAP server", initial: hostNow, placeholder: "imap.example.com" });
     port = await p.text({ message: "Port (993 is IMAP over TLS)", initial: ctx.env["AUTOPILOT_IMAP_PORT"] ?? "993", validate: (v) => (/^\d+$/.test(v) ? undefined : "A number.") });
   }
-  let own = "";
-  try {
-    own = new YamlFile(ctx.paths.profilePath).str(["personal", "email"]);
-  } catch {
-    own = "";
-  }
+  const own = ProfileDraft.read(ctx.paths.dataDir)?.str("about.email") ?? "";
   const user = await p.text({ message: `Your ${kind.label} address (the login)`, initial: ctx.env["AUTOPILOT_IMAP_USER"] ?? (own.endsWith(`@${kind.host.replace(/^imap\./, "")}`) ? own : undefined), validate: email });
   const [local, domain] = user.split("@") as [string, string];
   if (kind.plus) p.log("info", `A plus address such as ${local}+jobs@${domain} arrives in your inbox, and portals see an address of its own.`);
@@ -132,12 +127,7 @@ async function mailMailflare(w: Wizard): Promise<boolean> {
   });
   const address = await accountAddress(w, "");
   const key = await storedSecret(w, SERVICES.mailflare, "Mailflare MCP key");
-  let own = "";
-  try {
-    own = new YamlFile(ctx.paths.profilePath).str(["personal", "email"]);
-  } catch {
-    own = "";
-  }
+  const own = ProfileDraft.read(ctx.paths.dataDir)?.str("about.email") ?? "";
   const findings = await p.spin("Checking the key", () => mailflareKey(ctx.system.fetch, url, key, address, own), (f) => (f.every((x) => x.ok) ? "The key works and can only read." : "The key has problems."));
   for (const f of findings) p.log(f.ok ? "success" : "error", f.message);
   if (!findings.every((f) => f.ok) && !(await p.confirm({ message: "Save these settings anyway?", initial: false }))) return false;

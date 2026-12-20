@@ -10,11 +10,11 @@ import { z } from "zod";
 
 import { macSystem } from "../../cli/system.ts";
 import type { DataPaths } from "../../config/data-dir.ts";
-import { withoutApplicationDetails } from "../../cv/check-truth.ts";
 import { loadYaml } from "../../cv/yaml.ts";
 import { activeDealbreakers, DEALBREAKER_WORDS, DEALBREAKERS, type Dealbreaker } from "../../discovery/filters.ts";
-import { loadLogistics, type Logistics } from "../../discovery/logistics.ts";
-import { loadSkills, ProfileSkillsError } from "../../discovery/scoring.ts";
+import { type Logistics } from "../../discovery/logistics.ts";
+import { ProfileSkillsError } from "../../discovery/scoring.ts";
+import { logisticsOf, skillsOf } from "../../profile/facts.ts";
 import { loadSearch, type SearchConfig } from "../../discovery/search.ts";
 import { Settings } from "../../settings/store.ts";
 import { BRIEF_ABOUT, companyBrief, type BriefPoint } from "../../tailoring/brief.ts";
@@ -39,9 +39,8 @@ import type { Places } from "../command.ts";
 import { folderOfPosting } from "../application-folders.ts";
 import { writeDocuments } from "../../tailoring/documents.ts";
 import type { Profile } from "../../profile/profile.ts";
-import { keptProfile } from "../../profile/store.ts";
-import { listStories, storyOf } from "../evidence.ts";
-import { factOf, PROFILE, userPaths } from "../facts.ts";
+import { keptProfile, readProfile } from "../../profile/store.ts";
+import { userPaths } from "../cards.ts";
 import { keepFiles } from "../ledger.ts";
 import { callModel, modelChoice, type ModelChoice, type Role } from "../model-call.ts";
 import { usageSink } from "../model-usage.ts";
@@ -64,6 +63,8 @@ export interface Applying {
   stagingDir: string;
   paths: DataPaths;
   logistics: Logistics;
+  /** The kept profile as this command saw it. */
+  profile: Profile;
   search: SearchConfig;
   runner: CvRunner;
   /** The model that writes the CV and cover letter; null in rules mode, where select's stand. */
@@ -87,7 +88,8 @@ export function applyingPlaces(places: Places): Applying {
     const writing = env["AUTOPILOT_TAILORING_MODE"] === "writer";
     const writer = writing ? { model: modelChoice(settings, "writer"), ask: (prompt: string) => askModel(places, "writer", prompt) } : null;
     const verifier = writing ? { model: modelChoice(settings, "judge"), ask: (prompt: string) => askModel(places, "judge", prompt) } : null;
-    return { paths, logistics: loadLogistics(paths.profilePath), search: loadSearch(settings), runner, writer, verifier, stagingDir: env["AUTOPILOT_STAGING"] || "runs/staging" };
+    const profile = readProfile(places.dataDir);
+    return { paths, logistics: logisticsOf(profile), profile, search: loadSearch(settings), runner, writer, verifier, stagingDir: env["AUTOPILOT_STAGING"] || "runs/staging" };
   } catch (error) {
     throw new Refusal(errorMessage(error));
   } finally {
@@ -248,17 +250,8 @@ export interface Evidence {
 
 export function evidenceOf(db: DatabaseSync): Evidence {
   const kept = keptProfile(db);
-  if (kept) return { own: kept.profile, profileVersion: kept.version, profile: "", stories: [] };
-  const profile = factOf(db, PROFILE);
-  return {
-    own: null,
-    profileVersion: profile.version,
-    profile: withoutApplicationDetails(profile.content),
-    stories: listStories(db).map(({ id }) => {
-      const { story, version } = storyOf(db, id);
-      return { story, version };
-    }),
-  };
+  if (!kept) throw new Refusal("No profile is kept yet. Fill it in on the Profile page, then run again.");
+  return { own: kept.profile, profileVersion: kept.version, profile: "", stories: [] };
 }
 
 /** The writer step on a posting outside any task, as the eval runs it: the writer setting's model, whatever the tailoring mode. Throws with why not. */
@@ -476,7 +469,7 @@ function proposeItem(c: Change, task: Task, applying: Applying, item: ProposedIt
   const classed = refusing(() => {
     const library = loadLibrary(libraryDir);
     validate(item, library);
-    const classification = classify(item, { library, skills: loadSkills(applying.paths.profilePath), company: posting.company, agentCritical: critical });
+    const classification = classify(item, { library, skills: skillsOf(applying.profile), company: posting.company, agentCritical: critical });
     appendItem(join(libraryDir, "provisional.yml"), item, { forApp: application.folder, critical: classification.critical, proposed: c.at.slice(0, 10) });
     return classification;
   });

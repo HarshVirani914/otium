@@ -17,7 +17,7 @@
 //       Exits 0 when FILE is a readable set at most 12 hours old, as sourcing
 //       would use it, and 1 when it is missing, unreadable or stale. The launcher
 //       (scripts/otium.sh) runs a collection on the Mac when it is not fresh.
-//   guard --profile FILE [--out FILE]
+//   guard --data DIR [--out FILE]
 //       Writes the guard: keyed hashes of the personal terms in the user's profile
 //       (default out: collection-guard.json). Run it locally after changing them.
 //
@@ -30,6 +30,7 @@ import { gunzipSync } from "node:zlib";
 import { apisFromEnv, clockFromEnv } from "../discovery/adapters.ts";
 import { SOURCES, type Source } from "../discovery/posting.ts";
 import { collect, complete } from "./collect.ts";
+import { readProfile } from "../profile/store.ts";
 import { checkSet, GUARD_KEY_MIN_LENGTH, guardFromProfile, readGuard, writeGuard } from "./guard.ts";
 import { loadCollection, readCollectedSet, writeCollectedSet, type CollectedSet } from "./set.ts";
 import { errorMessage } from "../util/error.ts";
@@ -120,7 +121,7 @@ switch (command) {
     const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { guard: { type: "string" } } });
     const file = positionals[0] ?? fail("check needs the set FILE");
     const guardPath = values.guard ?? "collection-guard.json";
-    if (!existsSync(guardPath)) fail(`No guard at ${guardPath}; build it with: npm run collect -- guard --profile <profile>`);
+    if (!existsSync(guardPath)) fail(`No guard at ${guardPath}; build it with: npm run collect -- guard --data <user data directory>`);
     let doc: unknown;
     try {
       doc = JSON.parse(gunzipSync(readFileSync(file)).toString("utf8"));
@@ -142,14 +143,14 @@ switch (command) {
     process.exit(collection.status === "fresh" ? 0 : 1);
   }
   case "guard": {
-    const { values } = parseArgs({ args: rest, options: { profile: { type: "string" }, out: { type: "string" } } });
-    if (values.profile === undefined) fail("guard needs --profile FILE");
+    const { values } = parseArgs({ args: rest, options: { data: { type: "string" }, out: { type: "string" } } });
+    if (values.data === undefined) fail("guard needs --data DIR, the user data directory whose profile is read");
     const out = values.out ?? "collection-guard.json";
-    const guard = guardFromProfile(values.profile, guardKey());
+    const guard = guardFromProfile(readProfile(values.data), guardKey());
     writeGuard(out, guard);
     console.log(`Wrote ${guard.hmacSha256.length} hashed personal terms to ${out}.`);
     break;
   }
   default:
-    fail("usage: npm run collect -- collect --out FILE [--previous FILE] [--skip SYSTEM,...] | complete FILE [--previous FILE] | check FILE [--guard FILE] | fresh FILE | guard --profile FILE [--out FILE]");
+    fail("usage: npm run collect -- collect --out FILE [--previous FILE] [--skip SYSTEM,...] | complete FILE [--previous FILE] | check FILE [--guard FILE] | fresh FILE | guard --data DIR [--out FILE]");
 }

@@ -1,15 +1,10 @@
 // Personal form fields: address, contact, education, job, languages, salary expectation and
-// date of birth, read from the user's profile (application_details and the blocks beside it).
+// date of birth, taken from the details the profile gives (profile/facts.ts).
 // A field the profile leaves empty is unknown and stays for the user. It does not write the
 // form; provenance.ts records what the agent wrote.
 
-import { readFileSync } from "node:fs";
-
-import { parse } from "yaml";
-
 import { JD_ENUMS } from "../tailoring/application.ts";
 import { AnswersError, CONFIDENCE } from "./bank.ts";
-import { errorMessage } from "../util/error.ts";
 
 /** Every field get_personal_field can resolve. */
 export const PERSONAL_FIELDS = [
@@ -86,131 +81,8 @@ export interface PersonalValue {
   reason: string | null;
 }
 
-/** Reads application_details plus derived blocks from the profile; throws AnswersError when the file or the block is missing. */
-export function loadApplicationDetails(profilePath: string): Record<string, unknown> {
-  let doc: unknown;
-  try {
-    doc = parse(readFileSync(profilePath, "utf8"));
-  } catch (error) {
-    throw new AnswersError(`Cannot read the profile ${profilePath}: ${errorMessage(error)}`);
-  }
-  const details = typeof doc === "object" && doc !== null ? (doc as Record<string, unknown>)["application_details"] : undefined;
-  if (typeof details !== "object" || details === null || Array.isArray(details)) {
-    throw new AnswersError(`The profile ${profilePath} has no application_details block; the user fills it once (spec, prerequisites).`);
-  }
-  return {
-    ...(details as Record<string, unknown>),
-    contact: contactOf(doc),
-    education: educationOf(doc),
-    previous: previousOf(doc),
-    job: jobOf(doc),
-    languages: languagesOf(doc),
-    notice: noticeOf(doc),
-    logistics: logisticsOf(doc),
-  };
-}
-
-/** Name, email and phone from the profile's `personal` block, as the `contact` details. */
-function contactOf(doc: unknown): Record<string, string> {
-  const personal = (doc as Record<string, unknown>)["personal"];
-  if (typeof personal !== "object" || personal === null) return {};
-  const p = personal as Record<string, unknown>;
-  const [first = "", ...rest] = typeof p["full_name"] === "string" ? p["full_name"].trim().split(/\s+/) : [];
-  const phone = p["phone"];
-  const display = typeof phone === "object" && phone !== null ? (phone as Record<string, unknown>)["display"] : phone;
-  return {
-    first_name: first,
-    last_name: rest.join(" "),
-    email: typeof p["email"] === "string" ? p["email"] : "",
-    phone: typeof display === "string" ? display : "",
-  };
-}
-
-/**
- * The current degree from the profile's `education` list: the entry still in progress (no
- * end_date), as the `education` details. School and degree have English and German variants
- * (`institution_de`, `degree_de`); a key the profile does not have stays missing.
- */
-function educationOf(doc: unknown): Record<string, unknown> {
-  const list = (doc as Record<string, unknown>)["education"];
-  if (!Array.isArray(list)) return {};
-  const current = (list as unknown[]).find(
-    (e): e is Record<string, unknown> => typeof e === "object" && e !== null && (e as Record<string, unknown>)["end_date"] == null,
-  );
-  if (current === undefined) return {};
-  return {
-    school: { en: current["institution"], de: current["institution_de"] ?? current["institution"] },
-    degree: { en: current["degree"], de: current["degree_de"] ?? current["degree"] },
-    field_of_study: current["field_of_study"],
-    graduation_date: current["expected_graduation"],
-    study_start_date: current["start_date"],
-    current_grade: gradingOf(current)["current_gpa"],
-  };
-}
-
 function objectOf(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
-}
-
-function gradingOf(entry: Record<string, unknown>): Record<string, unknown> {
-  return objectOf(entry["grading"]);
-}
-
-function entriesOf(doc: unknown, key: string): Record<string, unknown>[] {
-  const list = objectOf(doc)[key];
-  return Array.isArray(list) ? list.filter((e): e is Record<string, unknown> => typeof e === "object" && e !== null) : [];
-}
-
-/**
- * The completed degree that ended last (the entry with the latest end_date), as the
- * `previous` details. Its id is kept for the value's ref.
- */
-function previousOf(doc: unknown): Record<string, unknown> {
-  const done = entriesOf(doc, "education").filter((e) => typeof e["end_date"] === "string" && e["end_date"] !== "");
-  const last = done.sort((a, b) => String(b["end_date"]).localeCompare(String(a["end_date"])))[0];
-  if (last === undefined) return {};
-  const grading = gradingOf(last);
-  return {
-    id: last["id"],
-    school: { en: last["institution"], de: last["institution_de"] ?? last["institution"] },
-    degree: { en: last["degree"], de: last["degree_de"] ?? last["degree"] },
-    start_date: last["start_date"],
-    end_date: last["end_date"],
-    grade: grading["final_cgpa"] ?? grading["final_gpa"],
-    grade_de: grading["german_equivalent"],
-    gradeKey: grading["final_cgpa"] !== undefined ? "final_cgpa" : "final_gpa",
-  };
-}
-
-/** The main job, the first entry of the `experience` list, as the `job` details. */
-function jobOf(doc: unknown): Record<string, unknown> {
-  const first = entriesOf(doc, "experience")[0];
-  if (first === undefined) return {};
-  return { id: first["id"], employer: first["company"], job_title: first["title"], start_date: first["start_date"], end_date: first["end_date"] };
-}
-
-/** CEFR levels by language name, from the `languages` list. */
-function languagesOf(doc: unknown): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const e of entriesOf(doc, "languages")) {
-    if (typeof e["language"] === "string") out[e["language"]] = e["cefr"] ?? e["level"];
-  }
-  return out;
-}
-
-function noticeOf(doc: unknown): Record<string, unknown> {
-  return { days: objectOf(objectOf(objectOf(doc)["logistics"])["earliest_start"])["notice_days"] };
-}
-
-/** Weekly hours and the end of student availability, from `logistics`. */
-function logisticsOf(doc: unknown): Record<string, unknown> {
-  const logistics = objectOf(objectOf(doc)["logistics"]);
-  const hours = objectOf(logistics["weekly_hours"]);
-  return {
-    weekly_hours_semester: hours["semester"],
-    weekly_hours_breaks: hours["breaks"],
-    available_until: objectOf(logistics["study_end"])["available_as_student_until"],
-  };
 }
 
 const LOGISTICS_KEYS: Record<string, string> = {

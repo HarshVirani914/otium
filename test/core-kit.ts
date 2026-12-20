@@ -4,7 +4,7 @@
 
 import { Settings } from "../src/settings/store.ts";
 import { execFile } from "node:child_process";
-import { copyFileSync, cpSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
 
@@ -16,7 +16,8 @@ import { DatabaseSync } from "node:sqlite";
 import { openCoreDatabase, transaction } from "../src/core/db.ts";
 import { parseSettings } from "../src/core/document-settings.ts";
 import { seedDocuments } from "../src/core/documents.ts";
-import { importFacts } from "../src/core/facts.ts";
+import { profileShape } from "../src/profile/profile.ts";
+import { saveProfile } from "../src/profile/store.ts";
 import { FakeModel } from "./fake-model.ts";
 import { fakePdf } from "./fake-pdf.ts";
 import { PipelineHarness } from "./harness.ts";
@@ -49,14 +50,18 @@ export const MODEL_ENV = { AUTOPILOT_MODEL_PROXY: "127.0.0.1:0", AUTOPILOT_MODEL
 
 /** Puts into a user data directory the files a run needs to pass preflight. */
 export function makeReady(data: string, documents = true, profile?: string, facts = true): void {
-  cpSync(join(EXAMPLE, "profile"), join(data, "profile"), { recursive: true });
-  if (profile) copyFileSync(profile, join(data, "profile", "personal_profile.yml"));
   if (facts) {
-    cpSync(join(EXAMPLE, "stories"), join(data, "stories"), { recursive: true });
-    // The profile is kept in the database, as a user's first import keeps it.
+    // The profile is saved as the user saves it; the story cards are put into their table by SQL,
+    // because no command creates one (they go when the base CVs replace stories).
     const kept = openCoreDatabase(data);
+    const at = new Date().toISOString();
     try {
-      transaction(kept, () => importFacts({ db: kept, who: "cli", reason: "the example user's profile", at: new Date().toISOString() }, data, {}));
+      transaction(kept, () => {
+        saveProfile({ db: kept, who: "cli", reason: "the example user's profile", at }, profileShape.parse(JSON.parse(readFileSync(profile ?? join(EXAMPLE, "profile", "profile.json"), "utf8"))), 0);
+        for (const name of readdirSync(join(EXAMPLE, "stories")).sort()) {
+          kept.prepare("INSERT INTO core_story_cards (path, version, content, who, note, at) VALUES (?, 1, ?, 'cli', 'the example user', ?)").run(`stories/${name}`, readFileSync(join(EXAMPLE, "stories", name), "utf8"), at);
+        }
+      });
     } finally {
       kept.close();
     }
@@ -200,14 +205,18 @@ export async function startCore(t: TestContext, options: Options = {}): Promise<
 
 /**
  * Takes the profile out of the database and puts it back, for a test of what a run does without
- * one. A fact is never removed by a command, so the table is moved aside; this is the only way
- * to make the profile unreadable now that no file stands in for it.
+ * one. A profile version is never removed by a command, so the rows are moved aside; this is the
+ * only way to make the profile unreadable now that no file stands in for it.
  */
 export function hideFacts(data: string, hidden: boolean): void {
   const db = new DatabaseSync(join(data, "otium.db"));
   try {
     db.exec("PRAGMA busy_timeout = 10000;");
-    db.exec(hidden ? "ALTER TABLE core_facts RENAME TO core_facts_away" : "ALTER TABLE core_facts_away RENAME TO core_facts");
+    db.exec(
+      hidden
+        ? "CREATE TABLE IF NOT EXISTS core_profile_away AS SELECT * FROM core_profile; DELETE FROM core_profile;"
+        : "INSERT INTO core_profile SELECT * FROM core_profile_away; DROP TABLE core_profile_away;",
+    );
   } finally {
     db.close();
   }

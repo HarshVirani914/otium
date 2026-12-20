@@ -8,7 +8,7 @@
 #
 # Seeded on 2026-11-15 from job-search/career-ops/portals.yml (title_filter, narrowed
 # to topics, and the Greenhouse boards of tracked_companies) and from the logistics
-# block of Resumes/profile/personal_profile.yml (search area: Germany, plus remote roles open
+# block of the profile (its availability; search area: Germany, plus remote roles open
 # to the EU, Europe, EMEA or DACH; relocation anywhere in Germany is fine).
 
 # --- Titles --------------------------------------------------------------------------

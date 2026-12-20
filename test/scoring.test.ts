@@ -8,11 +8,11 @@ import { join } from "node:path";
 import { after, afterEach, before, describe, test, type TestContext } from "node:test";
 
 import { germanRequirement } from "../src/discovery/german.ts";
-import { loadLogistics } from "../src/discovery/logistics.ts";
-import { loadSkills, scorePosting, type ScoreBreakdown } from "../src/discovery/scoring.ts";
+import { logisticsOf, skillsOf } from "../src/profile/facts.ts";
+import { scorePosting, type ScoreBreakdown } from "../src/discovery/scoring.ts";
 import { loadSearch } from "../src/discovery/search.ts";
 import { Settings } from "../src/settings/store.ts";
-import { NOW, PROFILE, SEARCH } from "./fixture-boards.ts";
+import { fixtureProfile, NOW, SEARCH } from "./fixture-boards.ts";
 import { SourceKit } from "./source-kit.ts";
 
 const kit = new SourceKit();
@@ -27,7 +27,7 @@ async function read(...boards: string[]): Promise<void> {
 
 /** The score of a posting that was read, under `search`. */
 function score(sourceId: string, search: string = SEARCH): ScoreBreakdown {
-  return scorePosting(kit.job(sourceId), loadLogistics(PROFILE), loadSearch(search), loadSkills(PROFILE), new Date(NOW));
+  return scorePosting(kit.job(sourceId), logisticsOf(fixtureProfile()), loadSearch(search), skillsOf(fixtureProfile()), new Date(NOW));
 }
 
 /** A copy of the test search.yml with `edit` applied, removed after the test. */

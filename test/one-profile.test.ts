@@ -1,7 +1,7 @@
 // One profile: core_profile is the only store of the user's facts. Covers the one-time move of
 // what only core_facts held (idempotent, backed up, never over a value the user set, conflicts
 // reported), what the readers take from core_profile, and that no code reads the old store.
-// core_facts is seeded through SQL because no command can create a row of it any more.
+// The earlier text is seeded through SQL (the story card table) because no command can create a row of it any more.
 
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -12,7 +12,6 @@ import { test, type TestContext } from "node:test";
 import { openCoreDatabase } from "../src/core/db.ts";
 import { guardFromProfile } from "../src/collect/guard.ts";
 import { applicationDetailsOf, logisticsOf, skillsOf } from "../src/profile/facts.ts";
-import { migrateProfile } from "../src/profile/migrate.ts";
 import { profileShape } from "../src/profile/profile.ts";
 import { keptProfile } from "../src/profile/store.ts";
 
@@ -29,7 +28,7 @@ function dataDir(t: TestContext): string {
 /** A database whose core_facts holds the example profile, as an earlier version of Otium left it. */
 function withOldFacts(dir: string, yaml = readFileSync(EXAMPLE, "utf8")): void {
   const db = openCoreDatabase(dir);
-  db.prepare("INSERT INTO core_facts (path, version, content, who, note, at) VALUES (?, 1, ?, 'user', 'imported', ?)").run("profile/personal_profile.yml", yaml, AT);
+  db.prepare("INSERT INTO core_story_cards (path, version, content, who, note, at) VALUES (?, 1, ?, 'user', 'imported', ?)").run("profile/personal_profile.yml", yaml, AT);
   db.close();
 }
 
@@ -87,28 +86,21 @@ test("a database with nothing in core_facts is neither backed up nor changed", (
 
 test("a value the user already set in core_profile is never overwritten, and each difference is reported", (t) => {
   const dir = dataDir(t);
-  withOldFacts(dir);
-  const db = openCoreDatabase(dir);
-  db.close();
-  // Seed through the store: the user had edited their profile on the Profile page before the move ran.
-  const raw = openCoreDatabase(dir);
-  raw.exec("DELETE FROM core_events WHERE kind = 'profile_migrated'");
-  raw.exec("DROP TRIGGER IF EXISTS core_profile_no_edit");
-  const mine = profileShape.parse({ about: { name: "Sam Example" }, skills: ["Rust"] });
-  raw.exec("DELETE FROM core_profile");
-  raw.prepare("INSERT INTO core_profile (version, data, who, at) VALUES (1, ?, 'user', ?)").run(JSON.stringify(mine), AT);
-  raw.close();
-  for (const f of readdirSync(dir).filter((f) => f.includes(".before-"))) rmSync(join(dir, f));
+  // The user had edited their profile on the Profile page before the move ran: seeded through SQL, as the earlier text is.
+  const first = openCoreDatabase(dir);
+  first.prepare("INSERT INTO core_profile (version, data, who, at) VALUES (1, ?, 'user', ?)").run(JSON.stringify(profileShape.parse({ about: { name: "Sam Example" }, skills: ["Rust"] })), AT);
+  first.prepare("INSERT INTO core_story_cards (path, version, content, who, note, at) VALUES (?, 1, ?, 'user', 'imported', ?)").run("profile/personal_profile.yml", readFileSync(EXAMPLE, "utf8"), AT);
+  first.close();
 
-  const again = openCoreDatabase(dir);
-  migrateProfile(again, dir);
-  const p = keptProfile(again)!.profile;
-  again.close();
+  const db = openCoreDatabase(dir);
+  const p = keptProfile(db)!.profile;
+  db.close();
   assert.equal(p.about.name, "Sam Example", "the user's name stays");
   assert.deepEqual(p.skills, ["Rust"], "the user's skills stay");
   assert.equal(p.about.email, "alex@example.com", "an empty field is filled from the old store");
-  const report = JSON.parse(events(dir)[0]!.change) as { conflicts: { field: string }[] };
+  const report = JSON.parse(JSON.parse(events(dir)[0]!.change).to) as { conflicts: { field: string }[] };
   assert.ok(report.conflicts.some((c) => c.field === "about.name"), "the name difference is listed");
+  assert.ok(report.conflicts.some((c) => c.field === "skills"), "the skills difference is listed");
 });
 
 test("the readers take their values from the profile alone", (t) => {
@@ -129,7 +121,7 @@ test("the readers take their values from the profile alone", (t) => {
   assert.equal(d["job"].job_title, "Working Student Software Development");
   assert.equal(d["logistics"].weekly_hours_semester, 20);
   assert.equal(d["notice"].days, 14);
-  assert.equal(guardFromProfile(p, "k").hmacSha256.length >= 2, true, "the guard names the email and the name");
+  assert.equal(guardFromProfile(p, "k".repeat(32)).hmacSha256.length >= 2, true, "the guard names the email and the name");
 });
 
 test("a profile without logistics or skills is refused with the field named", () => {
@@ -146,7 +138,8 @@ test("no code reads core_facts, the .approved folder or the YAML profile outside
       if (entry.isDirectory()) walk(path);
       else if (entry.name.endsWith(".ts")) {
         const text = readFileSync(path, "utf8");
-        const allowed = path.endsWith("src/profile/migrate.ts") || path.endsWith("src/core/db.ts");
+        // The CV builder (src/cv, handed a file by cv-handoff.ts) goes when the base CVs replace it; the move reads the old text once.
+        const allowed = /src\/(profile\/migrate|profile\/cv-handoff|core\/db)\.ts$/.test(path) || path.includes("/src/cv/");
         if (!allowed && /core_facts|\.approved["`/]|personal_profile\.yml|loadLogistics|loadSkills|loadApplicationDetails/.test(text)) offenders.push(path.replace(`${SRC}/`, "src/"));
       }
     }

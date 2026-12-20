@@ -5,6 +5,8 @@ import { cpSync, existsSync, readdirSync, rmSync } from "node:fs";
 import { join, relative } from "node:path";
 import { homePath } from "../envfile.ts";
 import { openCoreDatabase } from "../../core/db.ts";
+import { PROFILE_FILE } from "../../profile/commands.ts";
+import { ProfileDraft } from "../profilefile.ts";
 import { type Wizard, saveEnv, absolute, shown } from "./shared.ts";
 
 const EXAMPLE_DIR = "examples/user-data";
@@ -14,7 +16,7 @@ const EXAMPLE_APPLICATION = "applications/ExampleCorp_WerkstudentAI";
 export async function stepData(w: Wizard): Promise<void> {
   const { ctx, p } = w;
   const current = ctx.paths.dataDir;
-  if (existsSync(join(current, "profile", "personal_profile.yml"))) {
+  if (ProfileDraft.read(current)) {
     const keep = await p.select({
       message: `Your data is in ${shown(w, current)}.`,
       options: [
@@ -38,7 +40,7 @@ export async function stepData(w: Wizard): Promise<void> {
     placeholder: suggestion,
     validate: (v) => {
       const abs = absolute(w, v);
-      if (how === "existing" && !existsSync(join(abs, "profile", "personal_profile.yml"))) return "No profile/personal_profile.yml there.";
+      if (how === "existing" && !existsSync(join(abs, "otium.db")) && !existsSync(join(abs, PROFILE_FILE))) return `No otium.db or ${PROFILE_FILE} there.`;
       if (how === "new" && existsSync(abs) && readdirSync(abs).length > 0) return "That folder is not empty: pick a new one, or use it as an existing folder.";
       return undefined;
     },
@@ -53,8 +55,10 @@ export async function stepData(w: Wizard): Promise<void> {
     // The core takes this file into the answer bank, which must only hold the user's own words.
     rmSync(join(dir, "answers.yml"), { force: true });
     openCoreDatabase(dir).close();
+    ProfileDraft.importFile(dir);
     p.log("success", `Made ${shown(w, dir)} from the example. The next steps replace the example person with you.`);
   }
+  if (how === "existing") ProfileDraft.importFile(dir);
   const insideRepo = !relative(ctx.root, dir).startsWith("..");
   if (insideRepo && relative(ctx.root, dir) !== "user") p.log("warn", "This folder is inside the repository: check that git ignores it.");
   saveEnv(w, { AUTOPILOT_DATA: homePath(dir, ctx.system.home) });

@@ -70,7 +70,7 @@ case "${1:-}" in
     # The key the leak check hashes the user's personal terms with (collection-guard.json).
     # Generated once and kept here; --replace makes a new one. Either way it is set as
     # the Actions secret and the guard is rebuilt from the profile with it.
-    profile="${PROFILE:-${AUTOPILOT_DATA:-user}/profile/personal_profile.yml}"
+    data="${AUTOPILOT_DATA:-user}"
     if ! exists "$SVC_GUARD" || [ "${2:-}" = "--replace" ]; then
       KEY="$(openssl rand -hex 32)"
       printf 'add-generic-password -U -a "%s" -s "%s" -l "otium collection guard key" -w "%s"\n' \
@@ -80,7 +80,7 @@ case "${1:-}" in
     fi
     security find-generic-password -a "$ACCOUNT" -s "$SVC_GUARD" -w | tr -d '\n' | gh secret set COLLECTION_GUARD_KEY
     AUTOPILOT_GUARD_KEY="$(security find-generic-password -a "$ACCOUNT" -s "$SVC_GUARD" -w)" \
-      npm run -s collect -- guard --profile "$profile"
+      npm run -s collect -- guard --data "$data"
     echo "Commit collection-guard.json; the Collect workflow checks with the same key."
     ;;
   status)

@@ -10,7 +10,8 @@ import { test, type TestContext } from "node:test";
 
 import { openCoreDatabase, transaction } from "../src/core/db.ts";
 import { importStories } from "../src/core/evidence.ts";
-import { importFacts } from "../src/core/facts.ts";
+import { profileShape } from "../src/profile/profile.ts";
+import { saveProfile } from "../src/profile/store.ts";
 import { fakeWriter, PLAN } from "./fake-writer.ts";
 
 const MAIN = new URL("../src/eval/main.ts", import.meta.url).pathname;
@@ -88,7 +89,7 @@ test("--real writes with the tailoring step itself: the writer setting's model, 
   const db = openCoreDatabase(dir);
   try {
     const change = { db, who: "cli" as const, reason: "the example user", at: new Date().toISOString() };
-    transaction(db, () => importFacts(change, dir, {}));
+    transaction(db, () => saveProfile(change, profileShape.parse(JSON.parse(readFileSync(new URL("../examples/user-data/profile/profile.json", import.meta.url), "utf8"))), 0));
     const empty = evalWith(env, dir, "write", "--system", "real", "--real");
     assert.equal(empty.code, 2);
     assert.match(empty.err, /no story is kept/);

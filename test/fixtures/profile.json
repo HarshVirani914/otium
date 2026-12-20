@@ -1,0 +1,145 @@
+{
+  "about": {
+    "name": "Alex Muster",
+    "email": "alex@example.test",
+    "phone": "+49 000 0000",
+    "city": "",
+    "headline": "",
+    "linkedin": "",
+    "github": "",
+    "website": "",
+    "photo": ""
+  },
+  "experience": [
+    {
+      "id": "examplejob",
+      "title": "Software Engineer",
+      "company": "Example GmbH",
+      "location": "",
+      "start": "2024-07",
+      "end": "2025-03",
+      "what": "",
+      "skills": []
+    },
+    {
+      "id": "freelance",
+      "title": "Freelancer",
+      "company": "Side Client",
+      "location": "",
+      "start": "2025-11",
+      "end": "",
+      "what": "",
+      "skills": []
+    }
+  ],
+  "projects": [],
+  "research": [],
+  "education": [
+    {
+      "id": "msc_ai_robotics",
+      "degree": "Master of Science in AI & Robotics",
+      "school": "Hof University of Applied Sciences",
+      "location": "",
+      "start": "2025-03",
+      "end": "2027-05",
+      "grade": "",
+      "what": "",
+      "field": "",
+      "expectedEnd": "2027-05",
+      "degreeDe": "M.Sc. AI and Robotics",
+      "schoolDe": "Hochschule Hof, Bayern",
+      "gradeDe": ""
+    },
+    {
+      "id": "bsc",
+      "degree": "Bachelor of Engineering",
+      "school": "Example University",
+      "location": "",
+      "start": "2019-08",
+      "end": "2023-06",
+      "grade": "",
+      "what": "",
+      "field": "",
+      "expectedEnd": "",
+      "degreeDe": "B.Eng.",
+      "schoolDe": "",
+      "gradeDe": "1.2"
+    },
+    {
+      "id": "school",
+      "degree": "Higher Secondary",
+      "school": "Example School",
+      "location": "",
+      "start": "",
+      "end": "2019-05",
+      "grade": "",
+      "what": "",
+      "field": "",
+      "expectedEnd": "",
+      "degreeDe": "",
+      "schoolDe": "",
+      "gradeDe": ""
+    }
+  ],
+  "skills": [
+    "LangChain",
+    "RAG",
+    "PyTorch",
+    "Python",
+    "FastAPI",
+    "React",
+    "TypeScript",
+    "Docker",
+    "AWS (S3, Lambda)"
+  ],
+  "languages": [
+    {
+      "name": "English",
+      "level": "C1"
+    },
+    {
+      "name": "German",
+      "level": "B2"
+    }
+  ],
+  "certifications": [],
+  "awards": [],
+  "availability": {
+    "startDate": "",
+    "hoursPerWeek": "",
+    "studentUntil": "about 2027-05 (end of enrolment)",
+    "places": [
+      "Hof",
+      "Nuremberg area"
+    ],
+    "willRelocate": true,
+    "workPermit": "",
+    "occasionalPlaces": [
+      "Nuremberg area",
+      "Munich area"
+    ],
+    "remote": "any",
+    "noticeDays": 14,
+    "monthEndCutoffDay": 21,
+    "hoursSemester": 20,
+    "hoursBreaks": 40,
+    "excludedRoleTypes": {},
+    "permitFullDaysPerYear": null,
+    "mandatoryInternship": false
+  },
+  "forms": {
+    "street": "Teststraße 1",
+    "postalCode": "95028",
+    "city": "Hof",
+    "country": "Germany",
+    "nationality": "Exampleland",
+    "salutation": "Mr",
+    "salutationDe": "Herr",
+    "dateOfBirth": "2000-01-31",
+    "salary": "werkstudent: 15 €/h, internship: 2800 €/month",
+    "salaryByRole": {
+      "werkstudent": "15 €/h",
+      "internship": "2800 €/month"
+    }
+  }
+}

@@ -7,7 +7,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
 import { NO_MAILBOX, type Mail, type MailSource } from "../accounts/mail.ts";
-import { loadApplicationDetails } from "../answers/personal.ts";
+import { readProfile } from "../profile/store.ts";
 import { fromSender, loadRunbook } from "../applying/runbook.ts";
 import { loadPipelineConfig } from "../pacing/config.ts";
 import { classifyReply, isAccountMail, REPLY_CLASSES, type ReplyClass } from "../replies/classify.ts";
@@ -212,7 +212,7 @@ export function addressesOf(places: SourcingPlaces, now: Date): string[] {
     const { address, reserve } = loadPipelineConfig(settings).accounts;
     let own: unknown;
     try {
-      own = (loadApplicationDetails(checkContext(places, now).paths.profilePath)["contact"] as { email?: unknown } | undefined)?.email;
+      own = readProfile(checkContext(places, now).paths.dataDir).about.email;
     } catch {
       // No readable profile: only the account addresses.
     }

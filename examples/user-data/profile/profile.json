@@ -1,0 +1,172 @@
+{
+  "about": {
+    "name": "Alex Muster",
+    "email": "alex@example.com",
+    "phone": "+49 151 0000000",
+    "city": "Nuremberg, Germany",
+    "headline": "LLM agents, Evaluation",
+    "linkedin": "https://www.linkedin.com/in/alex-muster",
+    "github": "https://github.com/alexmuster",
+    "website": "",
+    "photo": ""
+  },
+  "experience": [
+    {
+      "id": "northwind_dev",
+      "title": "Working Student Software Development",
+      "company": "Northwind Logistics GmbH",
+      "location": "Nuremberg",
+      "start": "2025-11",
+      "end": "",
+      "what": "Built an internal tool that reads delivery notes and fills the shipment form. Dispatchers check 3 fields instead of typing 12. A person still checks the flagged fields. Added a test set of labelled delivery notes that runs on every change. The test set holds 40 labelled delivery notes. Dispatchers type far less. The test set catches regressions before release.",
+      "skills": [
+        "Python",
+        "FastAPI",
+        "OpenAI API",
+        "GitHub Actions"
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "",
+      "title": "Side project",
+      "link": "",
+      "start": "2024-05",
+      "end": "2024-08",
+      "what": "Built a web app that tracks prices of second-hand bikes. The app sends an alert when a price drops below a set price. About 30 friends used the app.",
+      "skills": [
+        "React",
+        "TypeScript",
+        "Next.js"
+      ]
+    },
+    {
+      "id": "",
+      "title": "Course project, M.Sc. Computer Science",
+      "link": "",
+      "start": "2026-01",
+      "end": "2026-03",
+      "what": "Built a support-ticket triage agent that drafts an answer with sources or routes the ticket to a person (course project). Built retrieval over the help-centre articles. Wrote the pipeline that chunks, embeds and indexes the articles. Trained a small machine learning classifier that decides whether the agent answers or routes a ticket. Wrote an evaluation script for the classifier and for the answers (right source cited, answer correct). The help centre holds 200 articles. The evaluation runs on 50 hand-checked tickets.",
+      "skills": [
+        "LangChain",
+        "RAG",
+        "PostgreSQL",
+        "pgvector",
+        "Python",
+        "scikit-learn"
+      ]
+    }
+  ],
+  "research": [],
+  "education": [
+    {
+      "id": "msc",
+      "degree": "M.Sc. Computer Science",
+      "school": "Example University of Applied Sciences",
+      "location": "Nuremberg",
+      "start": "2025-10",
+      "end": "2027-09",
+      "grade": "Current grade 1.7 (German scale)",
+      "what": "",
+      "field": "",
+      "expectedEnd": "2027-09",
+      "degreeDe": "M.Sc. Informatik",
+      "schoolDe": "Beispiel-Hochschule",
+      "gradeDe": ""
+    },
+    {
+      "id": "bsc",
+      "degree": "B.Sc. Computer Science",
+      "school": "Example University",
+      "location": "Leipzig",
+      "start": "2021-10",
+      "end": "2025-03",
+      "grade": "Final grade 2.0 (German scale)",
+      "what": "",
+      "field": "",
+      "expectedEnd": "",
+      "degreeDe": "B.Sc. Informatik",
+      "schoolDe": "",
+      "gradeDe": ""
+    }
+  ],
+  "skills": [
+    "LangChain",
+    "RAG",
+    "OpenAI API",
+    "Prompt Engineering",
+    "Python",
+    "FastAPI",
+    "PostgreSQL",
+    "REST APIs",
+    "React",
+    "TypeScript",
+    "Next.js",
+    "Docker",
+    "GitHub Actions"
+  ],
+  "languages": [
+    {
+      "name": "German",
+      "level": "Native"
+    },
+    {
+      "name": "English",
+      "level": "Fluent (C1)"
+    }
+  ],
+  "certifications": [
+    {
+      "name": "Cloud Fundamentals",
+      "issuer": "Example Academy",
+      "date": "2025-06",
+      "link": ""
+    }
+  ],
+  "awards": [
+    {
+      "name": "Hackathon Winner",
+      "issuer": "Example City Hackathon",
+      "date": "2024",
+      "link": ""
+    }
+  ],
+  "availability": {
+    "startDate": "immediate",
+    "hoursPerWeek": "20 hours/week (semester), 40 hours/week (breaks)",
+    "studentUntil": "2027-09",
+    "places": [
+      "Nuremberg area"
+    ],
+    "willRelocate": true,
+    "workPermit": "",
+    "occasionalPlaces": [
+      "Munich area"
+    ],
+    "remote": "any",
+    "noticeDays": 14,
+    "monthEndCutoffDay": 21,
+    "hoursSemester": 20,
+    "hoursBreaks": 40,
+    "excludedRoleTypes": {
+      "thesis": "You already have a thesis topic."
+    },
+    "permitFullDaysPerYear": null,
+    "mandatoryInternship": false
+  },
+  "forms": {
+    "street": "Musterstraße 1",
+    "postalCode": "90402",
+    "city": "Nürnberg",
+    "country": "Germany",
+    "nationality": "German",
+    "salutation": "Mx",
+    "salutationDe": "",
+    "dateOfBirth": "",
+    "salary": "werkstudent: 16 €/h",
+    "salaryByRole": {
+      "werkstudent": "16 €/h"
+    }
+  }
+}
