@@ -14,7 +14,10 @@ const month = line;
 /** Keeps the name a library item or an earlier file points at; empty for an entry added in the dashboard. */
 const id = line;
 
-const experience = z.strictObject({ id, title: line, company: line, location: line, start: month, end: month, what: long, skills: list });
+/** The story card a job was told from; the CV builder picks bullets by it. Goes with the stories. */
+const story = line;
+
+const experience = z.strictObject({ id, story, title: line, company: line, location: line, start: month, end: month, what: long, skills: list });
 const project = z.strictObject({ id, title: line, link: line, start: month, end: month, what: long, skills: list });
 const education = z.strictObject({
   id,
@@ -37,7 +40,7 @@ const education = z.strictObject({
 const research = z.strictObject({ id, title: line, link: line, start: month, end: month, what: long });
 
 /** A certificate or an award, with the page that proves it. */
-const credential = z.strictObject({ name: line, issuer: line, date: month, link: z.string().trim().max(1000).default("") });
+const credential = z.strictObject({ id, name: line, issuer: line, date: month, link: z.string().trim().max(1000).default("") });
 
 export const profileShape = z.strictObject({
   about: z

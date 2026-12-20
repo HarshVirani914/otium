@@ -19,6 +19,8 @@ function dataDir(t: TestContext): string {
   const dir = mkdtempSync(join(tmpdir(), "autopilot-cli-cv-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   cpSync(EXAMPLE, dir, { recursive: true });
+  // As the user does after setup: the profile file is kept in otium.db, which every command reads.
+  assert.equal(otium(dir, "import_profile").code, 0);
   return dir;
 }
 

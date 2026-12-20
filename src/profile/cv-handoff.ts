@@ -3,9 +3,7 @@
 // the rest of the user data directory. Owns that translation; nothing reads it back, so the
 // builder's file format is not a second store. It goes when the base CVs replace the builder.
 
-import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { stringify } from "yaml";
@@ -47,10 +45,10 @@ export function cvProfile(p: Profile): Record<string, unknown> {
       grading: { display_en: some(e.grade), display_de: some(e.gradeDe), german_equivalent: some(e.gradeDe) },
     })),
     awards: p.awards.map((x) => ({ title: x.name, organization: some(x.issuer), year: some(x.date), proof_url: some(x.link) })),
-    certifications: p.certifications.map((x) => ({ id: slug(x.name), name: x.name, issuer: some(x.issuer), date: some(x.date), credential_url: some(x.link) })),
+    certifications: p.certifications.map((x) => ({ id: x.id || slug(x.name), name: x.name, issuer: some(x.issuer), date: some(x.date), credential_url: some(x.link) })),
     languages: p.languages.map((l) => ({ language: l.name, level: l.level, cefr: l.level, display: l.level })),
     availability: { start_date: a.startDate, weekly_hours: a.hoursPerWeek },
-    experience: p.experience.map((e, i) => ({ id: e.id || `experience-${i + 1}`, title: e.title, company: e.company, location: some(e.location), start_date: e.start, end_date: some(e.end) ?? null })),
+    experience: p.experience.map((e, i) => ({ id: e.id || `experience-${i + 1}`, story: some(e.story), title: e.title, company: e.company, location: some(e.location), start_date: e.start, end_date: some(e.end) ?? null })),
     skills: { skills: p.skills },
     research: p.research.map((r) => ({ topic: r.title, summary: some(r.what) })),
     logistics: {
@@ -69,12 +67,16 @@ export function cvProfile(p: Profile): Record<string, unknown> {
   };
 }
 
+/** The folder under the data directory that holds what the CV builder is handed. */
+const VIEW = ".cv-view";
+
 const present = (path: string): boolean => lstatSync(path, { throwIfNoEntry: false }) !== undefined;
 
 /** Writes a file so that a command reading it never sees half of it. */
 function put(file: string, text: string): void {
   const next = `${file}.${process.pid}.next`;
-  writeFileSync(next, text, { mode: 0o600 });
+  rmSync(next, { force: true });
+  writeFileSync(next, text, { mode: 0o600, flag: "wx" });
   renameSync(next, file);
 }
 
@@ -85,7 +87,8 @@ function put(file: string, text: string): void {
  */
 export function cvDirFor(dataDir: string): string {
   const root = resolve(dataDir);
-  const view = join(tmpdir(), `otium-cv-${createHash("sha256").update(root).digest("hex").slice(0, 12)}`);
+  // Inside the user's own folder, not a shared temp folder where another account could plant a link.
+  const view = join(root, VIEW);
   const db = existsSync(join(root, "otium.db")) ? new DatabaseSync(join(root, "otium.db"), { readOnly: true }) : null;
   let profile: Profile | undefined;
   let cards: { path: string; content: string }[] = [];
@@ -97,13 +100,17 @@ export function cvDirFor(dataDir: string): string {
     db?.close();
   }
   for (const folder of ["applications", "library"]) mkdirSync(join(root, folder), { recursive: true });
-  rmSync(join(view, "profile"), { recursive: true, force: true });
-  rmSync(join(view, "stories"), { recursive: true, force: true });
+  // Another command may be reading this folder right now: files are replaced in place and only
+  // the ones that are no longer kept are removed, so a reader never finds one missing.
+  mkdirSync(view, { recursive: true, mode: 0o700 });
   for (const folder of ["profile", "stories"]) mkdirSync(join(view, folder), { recursive: true, mode: 0o700 });
   for (const name of readdirSync(root)) {
-    if (name !== "profile" && name !== "stories" && !name.startsWith("otium.db") && !present(join(view, name))) symlinkSync(join(root, name), join(view, name));
+    if (name !== VIEW && name !== "profile" && name !== "stories" && !name.startsWith("otium.db") && !present(join(view, name))) symlinkSync(join(root, name), join(view, name));
   }
   if (profile) put(join(view, "profile", "personal_profile.yml"), stringify(cvProfile(profile)));
+  else rmSync(join(view, "profile", "personal_profile.yml"), { force: true });
+  const kept = new Set(cards.map((c) => c.path));
+  for (const name of readdirSync(join(view, "stories"))) if (!kept.has(`stories/${name}`) && name.endsWith(".yml")) rmSync(join(view, "stories", name), { force: true });
   for (const { path, content } of cards) put(join(view, path), content);
   return view;
 }

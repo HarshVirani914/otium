@@ -14,7 +14,7 @@ import { CLAIMS, LETTER } from "./fake-writer.ts";
 const EXAMPLE = new URL("../examples/user-data/", import.meta.url);
 const stories = readdirSync(new URL("evidence/", EXAMPLE)).map((name) => storyShape.parse(parse(readFileSync(new URL(`evidence/${name}`, EXAMPLE), "utf8"))));
 const given = {
-  profile: readFileSync(new URL("profile/personal_profile.yml", EXAMPLE), "utf8"),
+  profile: readFileSync(new URL("./fixtures/old-profile.yml", import.meta.url), "utf8"),
   stories,
   posting: "ML Engineer. You run Kubernetes in production, 24 days of leave.",
   terms: ["kubernetes", "terraform", "java", "postgres"],

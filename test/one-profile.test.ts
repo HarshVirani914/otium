@@ -4,7 +4,7 @@
 // The earlier text is seeded through SQL (the story card table) because no command can create a row of it any more.
 
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -15,7 +15,7 @@ import { applicationDetailsOf, logisticsOf, skillsOf } from "../src/profile/fact
 import { profileShape } from "../src/profile/profile.ts";
 import { keptProfile } from "../src/profile/store.ts";
 
-const EXAMPLE = new URL("../examples/user-data/profile/personal_profile.yml", import.meta.url).pathname;
+const EXAMPLE = new URL("./fixtures/old-profile.yml", import.meta.url).pathname;
 const SRC = new URL("../src", import.meta.url).pathname;
 const AT = "2026-12-20T09:00:00.000Z";
 
@@ -146,4 +146,51 @@ test("no code reads core_facts, the .approved folder or the YAML profile outside
   };
   walk(SRC);
   assert.deepEqual(offenders, []);
+});
+
+test("the CV builder is handed the story of each job and a profile file that is never missing while another command rebuilds it", async () => {
+  const { cvProfile, cvDirFor } = await import("../src/profile/cv-handoff.ts");
+  const p = profileShape.parse(JSON.parse(readFileSync(new URL("../examples/user-data/profile/profile.json", import.meta.url), "utf8")));
+  const jobs = (cvProfile(p)["experience"] as { id: string; story?: string }[]);
+  assert.equal(jobs.find((j) => j.id === "northwind_dev")?.story, "northwind", "a job keeps the story it was told from");
+
+  // Another command may be reading the folder while this one rebuilds it: files are replaced in
+  // place, never removed first, so a folder entry made by a reader survives a rebuild.
+  const dir = mkdtempSync(join(tmpdir(), "otium-handoff-"));
+  const db = openCoreDatabase(dir);
+  db.prepare("INSERT INTO core_profile (version, data, who, at) VALUES (1, ?, 'user', ?)").run(JSON.stringify(p), AT);
+  db.prepare("INSERT INTO core_story_cards (path, version, content, who, note, at) VALUES ('stories/northwind.yml', 1, 'id: northwind\\n', 'user', 'x', ?)").run(AT);
+  db.close();
+  const view = cvDirFor(dir);
+  assert.ok(existsSync(join(view, "profile", "personal_profile.yml")) && existsSync(join(view, "stories", "northwind.yml")));
+  writeFileSync(join(view, "profile", "held-open"), "x");
+  writeFileSync(join(view, "stories", "held-open"), "x");
+  cvDirFor(dir);
+  assert.ok(existsSync(join(view, "profile", "held-open")) && existsSync(join(view, "stories", "held-open")), "the folders are not recreated");
+  assert.ok(existsSync(join(view, "profile", "personal_profile.yml")) && existsSync(join(view, "stories", "northwind.yml")));
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("the folder handed to the CV builder is inside the user's data folder, private, and a link planted in the shared temp folder is never followed", async () => {
+  const { cvDirFor } = await import("../src/profile/cv-handoff.ts");
+  const { createHash } = await import("node:crypto");
+  const { lstatSync, symlinkSync } = await import("node:fs");
+  const dir = mkdtempSync(join(tmpdir(), "otium-handoff-"));
+  const aim = mkdtempSync(join(tmpdir(), "otium-aim-"));
+  const old = join(tmpdir(), `otium-cv-${createHash("sha256").update(dir).digest("hex").slice(0, 12)}`);
+  symlinkSync(aim, old);
+  try {
+    const p = profileShape.parse(JSON.parse(readFileSync(new URL("../examples/user-data/profile/profile.json", import.meta.url), "utf8")));
+    const db = openCoreDatabase(dir);
+    db.prepare("INSERT INTO core_profile (version, data, who, at) VALUES (1, ?, 'user', ?)").run(JSON.stringify(p), AT);
+    db.close();
+    const view = cvDirFor(dir);
+    assert.ok(view.startsWith(`${dir}/`), `the folder is ${view}, not inside ${dir}`);
+    assert.equal(lstatSync(view).mode & 0o077, 0, "only the user can open it");
+    assert.deepEqual(readdirSync(aim), [], "nothing was written where the planted link points");
+  } finally {
+    rmSync(old, { force: true });
+    rmSync(aim, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

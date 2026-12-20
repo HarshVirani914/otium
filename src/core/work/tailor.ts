@@ -10,7 +10,6 @@ import { z } from "zod";
 
 import { macSystem } from "../../cli/system.ts";
 import type { DataPaths } from "../../config/data-dir.ts";
-import { loadYaml } from "../../cv/yaml.ts";
 import { activeDealbreakers, DEALBREAKER_WORDS, DEALBREAKERS, type Dealbreaker } from "../../discovery/filters.ts";
 import { type Logistics } from "../../discovery/logistics.ts";
 import { ProfileSkillsError } from "../../discovery/scoring.ts";
@@ -25,20 +24,19 @@ import { CV_COMMANDS, CV_SCRIPT, runChain, runCv, unfinished, type ChainResult, 
 export { CV_SCRIPT };
 import { FIT_STATUSES, FitError, recordFit, VERDICTS, type FitRecord, type Judgement, type Verdict } from "../../tailoring/fit.ts";
 import { intakeFor, type Intake } from "../../tailoring/intake.ts";
-import { builtLogistics, dropLetter, hasLetter, putWrittenLetter, readLetter, type Paragraph, letterLanguage } from "../../tailoring/letter.ts";
+import { readLetter, type Paragraph } from "../../tailoring/letter.ts";
 import { appendItem, classify, ITEM_KINDS, loadLibrary, ProvisionalError, validate, type Classification, type ProposedItem } from "../../tailoring/provisional.ts";
-import { checkCv, checkLetter, type CvCheck, type LetterCheck } from "../../tailoring/checks.ts";
-import { writeCvFromEvidence, type WrittenCv } from "../../tailoring/cv-writer.ts";
-import { cvBrief, putWrittenCv } from "../../tailoring/cv-written.ts";
-import { voiceSamples } from "../../tailoring/voice.ts";
-import { isFinal, marksOf, reviewMarks, rewritten, type Judged } from "../../tailoring/review.ts";
-import { claimsToVerify, verifyClaims, type ClaimVerdict, type Texts } from "../../tailoring/verifier.ts";
+import { type CvCheck, type LetterCheck } from "../../tailoring/checks.ts";
+import { type WrittenCv } from "../../tailoring/cv-writer.ts";
+import { type Judged } from "../../tailoring/review.ts";
+import type { ClaimVerdict } from "../../tailoring/verifier.ts";
 import { writeFromEvidence, type Given, type Written } from "../../tailoring/writer.ts";
 import { errorMessage } from "../../util/error.ts";
 import type { Places } from "../command.ts";
 import { folderOfPosting } from "../application-folders.ts";
 import { writeDocuments } from "../../tailoring/documents.ts";
-import type { Profile } from "../../profile/profile.ts";
+import { profileText, type Profile } from "../../profile/profile.ts";
+import { listStories, storyOf } from "../evidence.ts";
 import { keptProfile, readProfile } from "../../profile/store.ts";
 import { userPaths } from "../cards.ts";
 import { keepFiles } from "../ledger.ts";
@@ -241,8 +239,8 @@ const runIn = (applying: Applying, folder: string, command: CvCommand): Promise<
 
 /** What the writer is given from the database, read before the slow work. */
 export interface Evidence {
-  /** The profile the user filled in; once there is one, the documents are written from it alone. */
-  own: Profile | null;
+  /** The profile the user filled in; the documents of a task are written from it alone. */
+  own: Profile;
   profileVersion: number;
   profile: string;
   stories: Given["stories"];
@@ -251,7 +249,12 @@ export interface Evidence {
 export function evidenceOf(db: DatabaseSync): Evidence {
   const kept = keptProfile(db);
   if (!kept) throw new Refusal("No profile is kept yet. Fill it in on the Profile page, then run again.");
-  return { own: kept.profile, profileVersion: kept.version, profile: "", stories: [] };
+  // The stories are what the eval's real step writes letters from; a task's documents come from the profile alone.
+  const stories = listStories(db).map(({ id }) => {
+    const { story, version } = storyOf(db, id);
+    return { story, version };
+  });
+  return { own: kept.profile, profileVersion: kept.version, profile: profileText(kept.profile), stories };
 }
 
 /** The writer step on a posting outside any task, as the eval runs it: the writer setting's model, whatever the tailoring mode. Throws with why not. */
@@ -266,12 +269,6 @@ interface Step {
   written?: Letter | null;
 }
 
-/** The user's synonym groups, none without a file; throws when the file is not YAML. */
-function synonymsIn(cvDir: string): string[][] {
-  const file = join(cvDir, "config", "synonyms.yml");
-  return existsSync(file) ? ((loadYaml(file) as { groups?: string[][] } | null)?.groups ?? []) : [];
-}
-
 /** Marks a failure with the document it was writing. */
 const writing = <T>(what: string, work: Promise<T>): Promise<T> =>
   work.catch((error: unknown) => {
@@ -280,16 +277,6 @@ const writing = <T>(what: string, work: Promise<T>): Promise<T> =>
 
 /** What the review said of each mark the checks made, or why it could not say. */
 export type Review = { marks: Judged[] } | { failed: string };
-
-/** Asks the verifier about every claim. Its failure is recorded, not thrown: the gate holds the job for it. */
-async function verify({ model, ask }: Model, texts: Texts): Promise<Verified> {
-  const absences = texts.stories.flatMap((s) => s.absences.map((a) => `${s.id}: ${a}`));
-  try {
-    return { model, verdicts: await verifyClaims(claimsToVerify(texts), absences, ask) };
-  } catch (error) {
-    return { model, failed: errorMessage(error) };
-  }
-}
 
 /** What the build's output says of the checks and the verifier. */
 function saidOf(failures: string[], verified: Verified | undefined, letter: boolean): string {
@@ -358,81 +345,10 @@ async function writeFromProfile(applying: Applying, { folder, frontMatter, brief
 
 /** Runs one CV command; in writer mode select writes the documents, and its writer's failure fails the select. */
 async function runStep(applying: Applying, application: Application, command: CvCommand, evidence: Evidence | null): Promise<Step> {
-  const { folder, frontMatter, brief } = application;
+  const { folder } = application;
   if (command === "select" && applying.writer && evidence?.own) return writeFromProfile(applying, application, applying.writer, evidence.own, evidence.profileVersion);
   const result = await runIn(applying, folder, command);
-  if (command !== "select" || !result.ok) return { result };
-  const { writer } = applying;
-  const { dataDir } = applying.paths;
-  if (!writer || !evidence) return { result, written: null };
-  const letterWanted = hasLetter(dataDir, folder);
-  if (evidence.stories.length === 0) {
-    const reason = "no story is kept in the evidence store, so the writer has nothing to write from";
-    return { result: { ...result, stdout: `${result.stdout}· rules ${letterWanted ? "letter" : "CV"}: ${reason}\n` }, written: { by: "rules", reason } };
-  }
-  try {
-    const posting = readFileSync(join(dataDir, "applications", folder, "job_posting.md"), "utf8");
-    const given = { profile: evidence.profile, stories: evidence.stories, posting };
-    const forCv = cvBrief(dataDir, folder, evidence.stories.map((s) => s.story.id));
-    // At once, so that two models' time fits in a task's lease; both are waited for, so none is left running.
-    const [lettered, cved] = await Promise.allSettled([
-      letterWanted ? writing("cover letter", writeFromEvidence({ ...given, brief, voice: voiceSamples(dataDir)[letterLanguage(dataDir, folder)], logistics: builtLogistics(dataDir, folder) }, writer.ask)) : Promise.resolve(null),
-      writing("CV", writeCvFromEvidence({ ...given, ...forCv }, writer.ask)),
-    ]);
-    if (lettered.status === "rejected") throw lettered.reason;
-    if (cved.status === "rejected") throw cved.reason;
-    let [letter, cv] = [lettered.value, cved.value];
-    const facts = { profile: evidence.profile, stories: evidence.stories.map((s) => s.story), terms: applying.search.knownTerms, synonyms: synonymsIn(applying.runner.dataDir) };
-    const company = String(frontMatter?.["company"] ?? "");
-    const check = (letterNow: typeof letter, cvNow: typeof cv): { checks: LetterCheck[]; cvChecks: CvCheck[] } => {
-      const cvChecks = checkCv(cvNow, facts);
-      if (!letterNow) return { checks: [], cvChecks };
-      // The logistics paragraph is code's, with a permit sentence no fact holds; check-truth checks it.
-      const own = [letterNow.salutation, ...letterNow.paragraphs.filter((p) => p !== letterNow.logistics), letterNow.closing].join("\n\n");
-      return { checks: checkLetter(own, { ...facts, posting, brief, company, claims: letterNow.claims, ...(letterNow.logistics ? { logistics: letterNow.logistics } : {}) }), cvChecks };
-    };
-    let { checks, cvChecks } = check(letter, cv);
-    let reviewed: Review | undefined;
-    const marks = marksOf(checks, cvChecks);
-    if (marks.length > 0) {
-      const lines = [cv.summary, ...cv.sections.flatMap((s) => s.bullets)].map((l) => l.text);
-      const text = [...(letter ? letter.paragraphs : []), ...lines].join("\n\n");
-      try {
-        const judged = await reviewMarks({ profile: evidence.profile, stories: facts.stories, posting, text }, marks, writer.ask);
-        const fix = (s: string): string => rewritten(s, judged);
-        const line = <T extends { text: string }>(l: T): T => ({ ...l, text: fix(l.text) });
-        cv = { ...cv, summary: line(cv.summary), sections: cv.sections.map((s) => ({ ...s, bullets: s.bullets.map(line) })) };
-        if (letter) letter = { ...letter, letter: fix(letter.letter), paragraphs: letter.paragraphs.map((p) => (p === letter!.logistics ? p : fix(p))), claims: letter.claims.map(line) };
-        // Checked again, so that a rewrite cannot bring in a number or a ruled-out claim; what the
-        // review passed or repaired is dropped, and only what it held stays.
-        const again = check(letter, cv);
-        const held = (where: Judged["where"], check: CvCheck["check"]): string[] => judged.filter((j) => j.where === where && j.check === check && j.verdict === "hold").map((j) => j.message);
-        checks = again.checks.map((c) => (isFinal(c.check) ? c : { ...c, failures: held("cover letter", c.check) }));
-        cvChecks = again.cvChecks.map((c) => (isFinal(c.check) ? c : { ...c, failures: held("CV", c.check) }));
-        reviewed = { marks: judged };
-      } catch (error) {
-        // Every mark stands, so the user reads what nobody else could.
-        reviewed = { failed: errorMessage(error) };
-      }
-    }
-    putWrittenCv(dataDir, folder, cv);
-    if (letter) putWrittenLetter(dataDir, folder, letter);
-    const stories = evidence.stories.map(({ version, story }) => ({ id: story.id, version, facts: story.facts.map((f) => f.id) }));
-    const failures = [...checks, ...cvChecks].flatMap((c) => c.failures);
-    // A job the checks already hold is read by the user anyway, so no model is paid for it.
-    const verified =
-      applying.verifier && failures.length === 0
-        ? await verify(applying.verifier, { profile: evidence.profile, stories: facts.stories, posting, brief, cv, ...(letter ? { paragraphs: letter.paragraphs, claims: letter.claims } : {}), ...(letter?.logistics ? { logistics: letter.logistics } : {}) })
-        : undefined;
-    const said = saidOf(failures, verified, letter !== null);
-    return {
-      result: { ...result, stdout: `${result.stdout}✓ CV${letter ? " and cover letter" : ""} written from ${stories.length} stories\n${said}\n` },
-      written: { by: "writer", model: writer.model, profileVersion: evidence.profileVersion, ...(letter ? { plan: letter.plan, letter: letter.letter, claims: letter.claims, brief } : {}), stories, checks, cv: { ...cv, checks: cvChecks }, ...(reviewed ? { reviewed } : {}), ...(verified ? { verified } : {}) },
-    };
-  } catch (error) {
-    dropLetter(dataDir, folder);
-    return { result: { ...result, ok: false, exitCode: 1, stderr: `✗ ${errorMessage(error)}` }, written: null };
-  }
+  return command === "select" && result.ok ? { result, written: null } : { result };
 }
 
 const addCvRuns = (c: Change, task: Task, runs: { command: CvCommand; exitCode: number }[], truth: CvResult["truth"]): void => recordCvRuns(c.db, task.jobId, runs, truth);

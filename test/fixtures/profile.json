@@ -13,6 +13,7 @@
   "experience": [
     {
       "id": "examplejob",
+      "story": "",
       "title": "Software Engineer",
       "company": "Example GmbH",
       "location": "",
@@ -23,6 +24,7 @@
     },
     {
       "id": "freelance",
+      "story": "",
       "title": "Freelancer",
       "company": "Side Client",
       "location": "",

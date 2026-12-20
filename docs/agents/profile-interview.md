@@ -22,8 +22,8 @@ you. `examples/user-data/README.md` explains each file.
 - Remove everything of the example person: education, experience, projects, story
   cards (`stories/*.yml`), bullets (`library/bullets/*.yml`), summaries and letter
   blocks, certifications, awards, languages and skills. Leave
-  `profile/personal_profile.yml`'s `personal` and `application_details` blocks as the
-  setup wizard filled them, unless the user corrects them.
+  `profile/profile.json`'s `about` and `forms` blocks as the setup wizard filled them, unless
+  the user corrects them.
 - Do not touch anything outside the user data directory, and never commit it.
 - Do not apply to jobs, open job sites or create accounts. This is only the interview.
 
@@ -31,11 +31,12 @@ you. `examples/user-data/README.md` explains each file.
 
 1. Read the CV. Summarise what you found in a few lines and ask what is missing or
    wrong.
-2. `profile/personal_profile.yml`: education, experience (each with a `story` id),
-   certifications, awards, languages with their CEFR level, research, skills (every
-   skill a CV may show, grouped), and `logistics`: where the user lives and would work,
-   relocation, remote preference, earliest start, weekly hours for students, the end
-   of study, and role types the user does not take.
+2. `profile/profile.json`, shaped like `examples/user-data/profile/profile.json`:
+   education, experience (each with an `id`), certifications, awards, languages with their
+   CEFR level, research, skills (every skill a CV may show), and `availability`: where the
+   user lives and would work, relocation, remote preference, notice days, earliest start,
+   weekly hours, the end of study if the user studies, and role types the user does not
+   take. Setup keeps this file as the profile in `otium.db`; the file is only the way in.
 3. `stories/<id>.yml`, one story card per job or project (see `stories/README.md`):
    what the user did, how, with what, and the true numbers. Ask for one number or
    outcome per story that the CV does not give, if the user has one.

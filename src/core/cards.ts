@@ -2,7 +2,8 @@
 // stories. Owns reading them and the user data paths the core hands to what reads files; the
 // profile is not here: it is core_profile's. A card is never changed.
 
-import { resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
@@ -50,4 +51,18 @@ export function userPaths(dataDir: string, env: Record<string, string | undefine
   const kept = keptDocuments(own.dataDir);
   const files = kept ? { ...own, documentsDir: kept.documentsDir } : own;
   return { ...files, cvDir: cvDirFor(files.dataDir) };
+}
+
+/** Keeps the story cards of a data folder's stories/ as version 1, once: nothing is done when a card is kept or the folder has none. Returns the paths kept. */
+export function keepStoryCards(db: DatabaseSync, dataDir: string, who: string, at: string): string[] {
+  if (cardRows(db).length > 0) return [];
+  const folder = join(dataDir, "stories");
+  const names = existsSync(folder) ? readdirSync(folder).filter((n) => CARD.test(`stories/${n}`)).sort() : [];
+  const kept: string[] = [];
+  for (const name of names) {
+    const content = readFileSync(join(folder, name), "utf8");
+    db.prepare("INSERT INTO core_story_cards (path, version, content, who, note, at) VALUES (?, 1, ?, ?, 'kept with the profile', ?)").run(`stories/${name}`, content, who, at);
+    kept.push(`stories/${name}`);
+  }
+  return kept;
 }

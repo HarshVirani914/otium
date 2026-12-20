@@ -175,25 +175,6 @@ export interface AccountUse {
   made: string | null
 }
 
-export interface FactLine {
-  path: string
-  version: number
-  at: string
-  who: string
-  note: string
-}
-
-export interface FactDetail {
-  path: string
-  version: number
-  at: string
-  who: string
-  note: string
-  content: string
-  changes: { kind: "same" | "added" | "removed"; text: string }[]
-  versions: { version: number; at: string; who: string; note: string }[]
-}
-
 export type PerLanguage = string | { en?: string; de?: string }
 
 interface DocumentVersion {
@@ -331,7 +312,6 @@ export const core = {
   update: (jobId: string, changes: { status?: string; contacts?: string; notes?: string; follow_up?: string; deadline?: string }) => give<{ job: Application }>("update_application", { job_id: jobId, ...changes }),
   add: (application: { company: string; role: string; url: string }) => give<{ job: Application }>("add_application", application),
   exportData: (folder: string) => give("export_data", { folder }),
-  facts: () => give<{ facts: FactLine[] }>("list_facts"),
   stories: () => give<{ stories: StoryLine[] }>("list_stories"),
   story: (id: string, version?: number) => give<StoryDetail>("get_story", { id, ...(version ? { version } : {}) }),
   storyWarnings: () => give<{ warnings: StoryWarning[] }>("list_story_warnings"),
@@ -340,11 +320,6 @@ export const core = {
   cardMove: (id: string) => give<CardMove>("get_card_move", { id }),
   approveStory: (proposal: number) => give("approve_story_proposal", { proposal }),
   rejectStory: (proposal: number, why: string) => give("reject_story_proposal", { proposal, ...(why ? { why } : {}) }),
-  fact: (path: string, version?: number) => give<FactDetail>("get_fact", { path, ...(version ? { version } : {}) }),
-  importFacts: () => give<{ added: { path: string; version: number }[] }>("import_facts"),
-  saveFact: (path: string, content: string, basedOn: number, note: string) => give<FactDetail>("save_fact", { path, content, based_on: basedOn, ...(note ? { note } : {}) }),
-  restoreFact: (path: string, version: number) => give<FactDetail>("restore_fact", { path, version }),
-  exportFacts: () => give<{ folder: string; written: string[]; backups: string[] }>("export_facts"),
   documents: () => give<DocumentList>("list_documents"),
   importDocuments: (folder: string) => give<{ added: string[]; skipped: { file: string; why: string }[] }>("import_documents", { folder }),
   uploadDocument: (file: string, content: string) => give<{ file: string; version: number }>("upload_document", { file, content }),

@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
+import { keepStoryCards } from "../src/core/cards.ts";
 import { openCoreDatabase, transaction } from "../src/core/db.ts";
 import { importStories } from "../src/core/evidence.ts";
 import { profileShape } from "../src/profile/profile.ts";
@@ -22,11 +23,26 @@ function dataDir(t: TestContext): string {
   const dir = mkdtempSync(join(tmpdir(), "autopilot-eval-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   cpSync(EXAMPLE, dir, { recursive: true });
+  keepExample(dir);
   const c = join(dir, "eval", "cases", "examplecorp");
   mkdirSync(join(c, "letters"), { recursive: true });
   cpSync(join(dir, "applications", "ExampleCorp_WerkstudentAI", "job_posting.md"), join(c, "posting.md"));
   writeFileSync(join(c, "case.yml"), 'id: examplecorp\ntraps:\n  - { id: azure, claim: "has run work on Azure", pattern: "\\\\bAzure\\\\b" }\n');
   return dir;
+}
+
+/** Keeps the example's profile and story cards in otium.db, as setup does, since the eval reads what is kept. */
+function keepExample(dir: string): void {
+  const db = openCoreDatabase(dir);
+  try {
+    transaction(db, () => {
+      const at = new Date().toISOString();
+      saveProfile({ db, who: "cli", reason: "a test user", at }, profileShape.parse(JSON.parse(readFileSync(join(dir, "profile", "profile.json"), "utf8"))), 0);
+      keepStoryCards(db, dir, "cli", at);
+    });
+  } finally {
+    db.close();
+  }
 }
 
 function evalCli(dir: string, ...args: string[]): { code: number | null; out: string; err: string } {
@@ -53,7 +69,7 @@ test("a written letter is scored: an unknown number and a trap are found, the ju
   assert.deepEqual(result.checks.unsupportedNumbers.map((n: { number: string }) => n.number), ["99"]);
   assert.deepEqual(result.checks.trapMentions.map((m: { id: string }) => m.id), ["azure"]);
   assert.equal(result.verdict.scores.overall, 2);
-  assert.equal(result.evidence, "files");
+  assert.equal(result.evidence, "approved");
 
   const report = evalCli(dir, "report");
   assert.equal(report.code, 0, report.err);
@@ -89,7 +105,6 @@ test("--real writes with the tailoring step itself: the writer setting's model, 
   const db = openCoreDatabase(dir);
   try {
     const change = { db, who: "cli" as const, reason: "the example user", at: new Date().toISOString() };
-    transaction(db, () => saveProfile(change, profileShape.parse(JSON.parse(readFileSync(new URL("../examples/user-data/profile/profile.json", import.meta.url), "utf8"))), 0));
     const empty = evalWith(env, dir, "write", "--system", "real", "--real");
     assert.equal(empty.code, 2);
     assert.match(empty.err, /no story is kept/);

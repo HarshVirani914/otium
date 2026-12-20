@@ -10,7 +10,7 @@ cp -R examples/user-data user
 
 | Path | What it holds |
 | --- | --- |
-| `profile/personal_profile.yml` | The single source of truth for facts about you: contact details, education, experience, skills, logistics (location, start date, hours, languages) and `application_details` for forms |
+| `profile/profile.json` | Your facts: contact details, education, experience, skills, availability (location, start date, hours) and form details. Setup keeps it as your profile in `otium.db`; after that you change the profile on the dashboard, and this file is only an import and an export |
 | `stories/` | One story card per project or job: what you did, how, and the true numbers. See `stories/README.md` |
 | `evidence/<story>.yml` | The same stories as evidence: single facts with their numbers and qualifiers, the ways each story can be told, and what must not be claimed. Read in with `otium import_stories` |
 | `library/bullets/<story>.yml` | Approved CV bullets per story card, in English and German |

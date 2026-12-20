@@ -2,9 +2,10 @@
 // every other reader, and filled once from profile/profile.json. Owns the dotted-path access the
 // steps use ("about.name", "forms.street"); the shape is profile/profile.ts's.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
+import { keepStoryCards } from "../core/cards.ts";
 import { openCoreDatabase, transaction } from "../core/db.ts";
 import { PROFILE_FILE } from "../profile/commands.ts";
 import { profileShape, type Profile } from "../profile/profile.ts";
@@ -43,7 +44,7 @@ export class ProfileDraft {
     return ProfileDraft.read(dataDir) ?? new ProfileDraft(dataDir, profileShape.parse({}), 0);
   }
 
-  /** Keeps profile/profile.json of the data directory as the next profile; false when there is no such file, or a profile is kept and `replace` is not set. */
+  /** Keeps profile/profile.json of the data directory as the next profile; false when there is no such file, when a profile is kept and `replace` is not set, or when the file is not newer than the kept profile. */
   static importFile(dataDir: string, replace = false): boolean {
     const file = join(dataDir, PROFILE_FILE);
     if (!existsSync(file)) return false;
@@ -51,9 +52,15 @@ export class ProfileDraft {
     try {
       const kept = keptProfile(db);
       if (kept && !replace) return false;
+      // With a profile kept, only a file written since then is the user's newer word; an older copy is the one setup started from.
+      if (kept && statSync(file).mtimeMs <= Date.parse(kept.at)) return false;
       const profile = profileShape.parse(JSON.parse(readFileSync(file, "utf8")));
       if (kept && JSON.stringify(kept.profile) === JSON.stringify(profile)) return false;
-      transaction(db, () => saveProfile({ db, who: "cli", reason: "kept by setup", at: new Date().toISOString() }, profile, kept?.version ?? 0));
+      transaction(db, () => {
+        const at = new Date().toISOString();
+        saveProfile({ db, who: "cli", reason: "kept by setup", at }, profile, kept?.version ?? 0);
+        keepStoryCards(db, dataDir, "cli", at);
+      });
       return true;
     } finally {
       db.close();

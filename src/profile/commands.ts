@@ -1,14 +1,15 @@
 // The commands over the profile: read it, save it, and fill it once from an earlier setup. Owns
 // their inputs and who may give them: reading is anyone's, every change is the user's.
 
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join } from "node:path";
 
 import { z } from "zod";
 
 import { errorMessage } from "../util/error.ts";
 
 import { changing, reading, type Command } from "../core/command.ts";
+import { keepStoryCards } from "../core/cards.ts";
 import { Refusal } from "../core/refusal.ts";
 import { profileShape } from "./profile.ts";
 import { keptProfile, saveProfile } from "./store.ts";
@@ -62,7 +63,10 @@ export const PROFILE_COMMANDS: readonly Command[] = [
       } catch (error) {
         throw new Refusal(`${PROFILE_FILE} is not a profile: ${errorMessage(error)}`);
       }
-      return { version: saveProfile(change, profile, 0), profile };
+      const version = saveProfile(change, profile, 0);
+      // Until the base CVs replace stories, the CV tools read the cards of the same folder.
+      keepStoryCards(change.db, dataDir, change.who, change.at);
+      return { version, profile };
     },
   }),
   changing({
@@ -78,8 +82,11 @@ export const PROFILE_COMMANDS: readonly Command[] = [
     handle: (change, input, { dataDir }) => {
       const kept = keptProfile(change.db);
       if (!kept) throw new Refusal("No profile is kept yet.");
+      if (input.folder !== undefined && !isAbsolute(input.folder)) throw new Refusal(`Give the folder as an absolute path, not ${input.folder}.`);
       const file = join(input.folder ?? dataDir, PROFILE_FILE);
-      mkdirSync(dirname(file), { recursive: true });
+      // The file holds personal details: a folder made here is the owner's only, and a link is never written through.
+      mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+      if (existsSync(file) && lstatSync(file).isSymbolicLink()) throw new Refusal(`${file} is a link; remove it or give another folder.`);
       const backup = existsSync(file) ? `${file}.before-${change.at.replace(/[-:.]/g, "").slice(0, 15)}` : null;
       if (backup) copyFileSync(file, backup);
       writeFileSync(file, `${JSON.stringify(kept.profile, null, 2)}\n`, { mode: 0o600 });

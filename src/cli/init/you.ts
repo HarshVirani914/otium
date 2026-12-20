@@ -16,7 +16,7 @@ export async function stepYou(w: Wizard): Promise<void> {
   const isExample = profile.str("about.name") === EXAMPLE_NAME;
   if (!isExample) {
     const keep = await p.select({
-      message: `Your details are set (${profile.str("about.name")}, ${profile.str("about.city")}, ${profile.str("about.email")}).`,
+      message: `Your details are set (${profile.str("about.name")}, ${profile.str("about.city")}, ${profile.str("forms.country")}).`,
       options: [
         { value: "keep", label: "Keep them" },
         { value: "edit", label: "Go through them again" },

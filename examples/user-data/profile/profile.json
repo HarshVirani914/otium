@@ -13,6 +13,7 @@
   "experience": [
     {
       "id": "northwind_dev",
+      "story": "northwind",
       "title": "Working Student Software Development",
       "company": "Northwind Logistics GmbH",
       "location": "Nuremberg",
@@ -118,6 +119,7 @@
   ],
   "certifications": [
     {
+      "id": "cloud_basics",
       "name": "Cloud Fundamentals",
       "issuer": "Example Academy",
       "date": "2025-06",
@@ -126,6 +128,7 @@
   ],
   "awards": [
     {
+      "id": "",
       "name": "Hackathon Winner",
       "issuer": "Example City Hackathon",
       "date": "2024",

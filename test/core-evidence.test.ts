@@ -92,9 +92,9 @@ test("a story whose parts do not fit together is refused", async (t) => {
 test("a skill is backed when a fact of a story's newest version names it, and listed only otherwise", async (t) => {
   const { http, mcp } = await startCore(t);
   const skill = async (name: string): Promise<any> => (await done(mcp, "list_skills"))["skills"].find((s: any) => s.skill === name);
-  assert.deepEqual(await skill("React"), { group: "web", skill: "React", evidence: "listed_only", facts: [] });
+  assert.deepEqual(await skill("React"), { group: "skills", skill: "React", evidence: "listed_only", facts: [] });
   await done(http, "save_story", { story: STORY, based_on: 0 });
-  assert.deepEqual(await skill("React"), { group: "web", skill: "React", evidence: "backed", facts: [{ story: "bike-shop", fact: "booking" }] });
+  assert.deepEqual(await skill("React"), { group: "skills", skill: "React", evidence: "backed", facts: [{ story: "bike-shop", fact: "booking" }] });
   assert.equal((await skill("Docker")).evidence, "listed_only");
 
   await done(http, "save_story", { story: { ...STORY, facts: [{ ...STORY.facts[0], tools: ["react 19"] }, STORY.facts[1]] }, based_on: 1 });

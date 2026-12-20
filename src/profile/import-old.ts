@@ -45,7 +45,7 @@ export function importOld(profileYaml: string, stories: Story[]): Profile {
   const experience = ((old["experience"] ?? []) as Old[]).map((e) => {
     const story = stories.find((s) => s.id === storyId(e["story"] ?? e["id"]));
     if (story) used.add(story.id);
-    return { id: text(e["id"]), title: text(e["title"]), company: text(e["company"]), location: text(e["location"]), start: text(e["start_date"]), end: text(e["end_date"]), what: whatOf(story), skills: toolsOf(story) };
+    return { id: text(e["id"]), story: story?.id ?? "", title: text(e["title"]), company: text(e["company"]), location: text(e["location"]), start: text(e["start_date"]), end: text(e["end_date"]), what: whatOf(story), skills: toolsOf(story) };
   });
 
   const schools = ((old["education"] ?? []) as Old[]).map((e) => {
@@ -98,7 +98,7 @@ export function importOld(profileYaml: string, stories: Story[]): Profile {
     .filter((p) => !stories.some((s) => listedAs(s.id) === p))
     .map((p) => ({ title: text(p["name"]), link: text(p["live_demo"] || p["github"]), what: text(p["summary"] ?? p["status"]) }));
   const coursework = ((old["academic_projects"] ?? []) as Old[]).map((p) => ({ title: text(p["topic"]), what: text(p["summary"]) }));
-  const awards = ((old["awards"] ?? []) as Old[]).map((a) => ({ name: text(a["title"]), issuer: text(a["organization"]), date: text(a["year"]), link: text(a["proof_url"] || a["news_url"]) }));
+  const awards = ((old["awards"] ?? []) as Old[]).map((a) => ({ id: "", name: text(a["title"]), issuer: text(a["organization"]), date: text(a["year"]), link: text(a["proof_url"] || a["news_url"]) }));
 
   return profileShape.parse({
     about: {
@@ -118,7 +118,7 @@ export function importOld(profileYaml: string, stories: Story[]): Profile {
     education: schools,
     skills: [...new Set(Object.values((old["skills"] ?? {}) as Record<string, unknown[]>).flat().map(text))],
     languages: ((old["languages"] ?? []) as Old[]).map((l) => ({ name: text(l["language"]), level: text(l["display"] ?? l["level"] ?? l["cefr"]) })),
-    certifications: ((old["certifications"] ?? []) as Old[]).map((c) => ({ name: text(c["name"]), issuer: text(c["issuer"]), date: text(c["date"]), link: text(c["credential_url"]) })),
+    certifications: ((old["certifications"] ?? []) as Old[]).map((c) => ({ id: text(c["id"]), name: text(c["name"]), issuer: text(c["issuer"]), date: text(c["date"]), link: text(c["credential_url"]) })),
     awards,
     availability: {
       startDate: text(old["availability"]?.start_date),

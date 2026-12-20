@@ -492,7 +492,7 @@ test("otium init cv-tools sets up only the by-hand tools: data, details, skills 
   await runInit(loadContext(root, mac.system, {}), p.prompter, {}, "cv-tools");
   assert.equal(p.left(), 0);
   assert.ok(p.logs.includes("outro: CV tools ready."), p.logs.join("\n"));
-  assert.ok(existsSync(join(home, "jobs-data", "profile", "personal_profile.yml")));
+  assert.ok(existsSync(join(home, "jobs-data", "profile", "profile.json")));
   for (const dir of [".claude", ".agents"]) {
     for (const skill of ["otium-apply", "otium-tracker", "otium-sync-profile"]) assert.ok(existsSync(join(home, dir, "skills", skill, "SKILL.md")), `${dir}/${skill}`);
   }
