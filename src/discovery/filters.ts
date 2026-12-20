@@ -1,14 +1,13 @@
-// Hard filters: title and exclusions, freshness and the
-// search area from search.yml; on-site rules, start date and study end from profile
+// Hard filters: the title, exclusions, job type and freshness of the user's saved searches and
+// their search area; on-site rules, start date and study end (only for a student) from profile
 // logistics; and the German level. Weekly hours are deliberately not a hard filter:
 // the user is open to more than the semester hours and settles them with the company.
 // A posting is filtered only on clear evidence in its own text; anything the filters
 // cannot read passes on to scoring and the fit gate.
 //
-// The search area is Germany (search.yml `locations.inside`): the user's residence
-// permit covers work in Germany, so a role tied to another country is filtered, while
-// remote roles open to a region in `locations.remote_open_to` pass. Places search.yml
-// does not name are looked up in a GeoNames place list (places.ts): a German town
+// The search area is the places and countries of the saved searches: a role tied to another
+// country is filtered, while remote roles open to a region of the search's country pass. Places a
+// search does not name are looked up in a GeoNames place list (places.ts): a German town
 // passes, a foreign city or country is filtered, and a location naming no known place
 // passes on to scoring.
 
@@ -16,10 +15,12 @@ import { exceedsLevel, germanRequirement } from "./german.ts";
 import { earliestStart, startOfDay, type Logistics } from "./logistics.ts";
 import { placesIn } from "./places.ts";
 import type { NormalisedPosting, Posting } from "./posting.ts";
-import type { SearchConfig } from "./search.ts";
+import { DEFAULT_FRESHNESS_DAYS, type SearchConfig } from "./search.ts";
+import type { SavedSearch } from "../profile/profile.ts";
 
 export type WorkMode = "remote" | "hybrid" | "onsite";
-export type RoleType = "working-student" | "internship" | "part-time" | "full-time";
+export type RoleType = "working-student" | "internship" | "part-time" | "full-time" | "contract";
+export type Level = "entry" | "junior" | "mid" | "senior" | "lead";
 type Region = "inside" | "open" | "foreign" | "unknown";
 
 const DAY_MS = 86_400_000;
@@ -27,9 +28,7 @@ const DAY_MS = 86_400_000;
 /** Returns why the posting is filtered, or null when it passes every hard filter. */
 export function hardFilterReason(p: Posting, l: Logistics, s: SearchConfig, now: Date): string | null {
   return (
-    titleReason(p, s) ??
-    exclusionReason(p, s) ??
-    freshnessReason(p, s, now) ??
+    searchReason(p, s, now) ??
     locationReason(p, s) ??
     onsiteReason(p, l) ??
     startDateReason(p, l, now) ??
@@ -40,21 +39,20 @@ export function hardFilterReason(p: Posting, l: Logistics, s: SearchConfig, now:
 
 // --- dealbreakers -----------------------------------------------------------------
 
-export const DEALBREAKERS = ["work_permit", "location", "german", "enrolment", "hours"] as const;
+export const DEALBREAKERS = ["work_permit", "location", "german", "hours"] as const;
 export type Dealbreaker = (typeof DEALBREAKERS)[number];
 
 export const DEALBREAKER_WORDS: Record<Dealbreaker, string> = {
   work_permit: "work permit",
   location: "place or relocation",
   german: "German level",
-  enrolment: "enrolment",
   hours: "weekly hours",
 };
 
 /** The dealbreakers the user has set. */
 export function activeDealbreakers(s: SearchConfig): Dealbreaker[] {
   const d = s.dealbreakers;
-  const on: Record<Dealbreaker, boolean> = { work_permit: d.workPermit, location: d.location, german: d.german, enrolment: d.enrolment, hours: d.maxHours !== null };
+  const on: Record<Dealbreaker, boolean> = { work_permit: d.workPermit, location: d.location, german: d.german, hours: d.maxHours !== null };
   return DEALBREAKERS.filter((name) => on[name]);
 }
 
@@ -68,29 +66,49 @@ export function rejectionReason(p: Posting, l: Logistics, s: SearchConfig, now: 
     work_permit: () => locationReason(p, s),
     location: () => onsiteReason(p, l),
     german: () => germanReason(p, s),
-    enrolment: () => studyEndReason(p, l, now),
     hours: () => hoursReason(p, s),
   };
-  let reason = titleReason(p, s) ?? exclusionReason(p, s) ?? freshnessReason(p, s, now);
+  // Study end is a fact of a student's profile, not a switch: it rejects only for someone enrolled.
+  let reason = searchReason(p, s, now) ?? studyEndReason(p, l, now);
   for (const name of activeDealbreakers(s)) reason ??= broken[name]();
   return reason;
 }
 
 // --- title and exclusions -------------------------------------------------------
 
-/** Whether a title names a search topic and no exclusion: the title filters it would pass. */
+/** Whether a title names a topic of an enabled saved search and none of that search's exclusions: the title filters it would pass. */
 export function titlePasses(title: string, s: SearchConfig): boolean {
-  return titleReason({ title }, s) === null && exclusionReason({ title }, s) === null;
+  return s.saved.some((search) => titleHit(title, search) && excludedBy(title, search) === null);
 }
 
-function titleReason(p: Pick<NormalisedPosting, "title">, s: SearchConfig): string | null {
-  if (s.titles.some((t) => startsWord(p.title, t))) return null;
-  return "title: names none of the search topics";
-}
+const titleHit = (title: string, search: SavedSearch): boolean => search.keywords.some((k) => startsWord(title, k));
+const excludedBy = (title: string, search: SavedSearch): string | null => search.excluded.find((t) => mentions(title, t, true)) ?? null;
 
-function exclusionReason(p: Pick<NormalisedPosting, "title">, s: SearchConfig): string | null {
-  const hit = s.exclusions.find((t) => mentions(p.title, t, true));
-  return hit ? `exclusion: title contains "${hit}"` : null;
+/**
+ * Why no saved search takes the posting, or null when one does. A search takes it when its title
+ * names a keyword and no exclusion, its job types include the posting's (none named asks for any)
+ * and the posting is inside its window. The reason given is the one of a search whose keywords
+ * matched, since that is the search the posting nearly fits.
+ */
+function searchReason(p: Posting, s: SearchConfig, now: Date): string | null {
+  let nearest: string | null = null;
+  for (const search of s.saved) {
+    if (!titleHit(p.title, search)) continue;
+    const excluded = excludedBy(p.title, search);
+    const type = roleType(p);
+    const days = search.postedWithinDays ?? DEFAULT_FRESHNESS_DAYS;
+    const age = ageDays(p, now);
+    const reason = excluded
+      ? `exclusion: title contains "${excluded}"`
+      : search.jobTypes.length > 0 && !search.jobTypes.includes(type)
+        ? `job type: a ${type} role, but the search "${search.name}" asks for ${search.jobTypes.join(" or ")}`
+        : age > days
+          ? `freshness: ${p.postedAt ? "posted" : "first seen"} ${age} days ago, outside the ${days}-day window of "${search.name}"`
+          : null;
+    if (reason === null) return null;
+    nearest ??= reason;
+  }
+  return nearest ?? "title: names none of the search topics";
 }
 
 // --- freshness ----------------------------------------------------------------
@@ -99,12 +117,6 @@ function exclusionReason(p: Pick<NormalisedPosting, "title">, s: SearchConfig): 
 export function ageDays(p: Posting, now: Date): number {
   const since = Date.parse(p.postedAt ?? p.firstSeen);
   return Math.max(0, Math.floor((now.getTime() - since) / DAY_MS));
-}
-
-function freshnessReason(p: Posting, s: SearchConfig, now: Date): string | null {
-  const age = ageDays(p, now);
-  if (age <= s.freshnessDays) return null;
-  return `freshness: ${p.postedAt ? "posted" : "first seen"} ${age} days ago, outside the ${s.freshnessDays}-day window`;
 }
 
 // --- location ---------------------------------------------------------------
@@ -233,10 +245,21 @@ function expandPlace(place: string): string[] {
 
 /** Read from the title only: descriptions mention student programmes in boilerplate. */
 export function roleType(p: NormalisedPosting): RoleType {
+  if (/\b(contract|contractor|freelance)\b/i.test(p.title)) return "contract";
   if (/werkstudent|working student|studentische|student assistant|student job/i.test(p.title)) return "working-student";
   if (/\bintern(ship)?\b|praktik/i.test(p.title)) return "internship";
   if (/part[- ]time|teilzeit/i.test(p.title)) return "part-time";
   return "full-time";
+}
+
+/** The level a title states, or null when it states none. */
+export function levelOf(p: Pick<NormalisedPosting, "title">): Level | null {
+  if (/\b(intern|entry[- ]level|graduate|trainee|berufseinsteiger|absolvent)/i.test(p.title)) return "entry";
+  if (/\b(junior|jr\.?)\b/i.test(p.title)) return "junior";
+  if (/\b(lead|principal|staff|head of|director)\b/i.test(p.title)) return "lead";
+  if (/\b(senior|sr\.?)\b/i.test(p.title)) return "senior";
+  if (/\b(mid|intermediate)[- ]?(level)?\b/i.test(p.title)) return "mid";
+  return null;
 }
 
 // --- start date and study end -----------------------------------------------------
@@ -282,6 +305,7 @@ function startDateReason(p: NormalisedPosting, l: Logistics, now: Date): string 
 }
 
 function studyEndReason(p: NormalisedPosting, l: Logistics, now: Date): string | null {
+  if (l.studentUntil === null) return null;
   const type = roleType(p);
   if (type !== "working-student" && type !== "internship") return null;
   const stated = statedStart(p.description);

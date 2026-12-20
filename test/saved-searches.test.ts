@@ -92,7 +92,7 @@ test("nothing throws or scores differently because the study fields are missing"
   assert.equal(l.studentUntil, null);
   const config = searchOf(profile);
   assert.equal(hardFilterReason(posting("AI Engineer"), l, config, now), null);
-  assert.equal(hardFilterReason(posting("Werkstudent AI", { description: "Start: 1 October 2027. 12 months." }), l, searchOf(withSearches([STUDENT], (p) => { p.availability.enrolled = false; })), now), null, "no enrolment, no study-end filter");
+  assert.equal(hardFilterReason(posting("Werkstudent AI", { description: "Starting October 2027. 12 months." }), l, searchOf(withSearches([STUDENT], (p) => { p.availability.enrolled = false; })), now), null, "no enrolment, no study-end filter");
   assert.doesNotThrow(() => scorePosting(posting("AI Engineer"), l, config, skillsOf(profile), now));
 });
 
@@ -103,7 +103,7 @@ test("enrolment is a fact only a student has: a student's role that runs past th
   });
   const l = logisticsOf(profile);
   assert.ok(l.studentUntil instanceof Date);
-  const late = posting("Werkstudent AI", { description: "Start: 1 October 2027. 12 months." });
+  const late = posting("Werkstudent AI", { description: "Starting October 2027. 12 months." });
   assert.match(hardFilterReason(late, l, searchOf(profile), now) ?? "", /study end/);
 });
 

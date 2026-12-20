@@ -15,8 +15,8 @@ export interface Logistics {
   noticeDays: number;
   /** Day of the month from which the earliest start moves to the 1st of the next month. */
   monthEndCutoffDay: number;
-  /** Last day the user can work as a student (end of the month in available_as_student_until). */
-  studentUntil: Date;
+  /** Last day an enrolled user can work as a student; null for someone who is not enrolled. */
+  studentUntil: Date | null;
 }
 
 export class LogisticsError extends Error {}

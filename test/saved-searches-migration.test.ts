@@ -11,6 +11,7 @@ import { test } from "node:test";
 
 import { openCoreDatabase } from "../src/core/db.ts";
 import { profileShape } from "../src/profile/profile.ts";
+import { Settings } from "../src/settings/store.ts";
 import { keptProfile } from "../src/profile/store.ts";
 import { fixtureProfile } from "./fixture-boards.ts";
 
@@ -23,6 +24,7 @@ function seed(dir: string, withProfile: boolean, rows: Record<string, unknown>):
     db.prepare("INSERT INTO core_profile (version, data, who, at) VALUES (1, ?, 'user', ?)").run(JSON.stringify({ ...rest, searches: [] }), AT);
   }
   db.close();
+  Settings.open(dir).close();
   const raw = new DatabaseSync(join(dir, "otium.db"));
   for (const [key, value] of Object.entries(rows)) raw.prepare("INSERT INTO settings (key, value, updated_at, updated_by) VALUES (?, ?, ?, 'user')").run(key, JSON.stringify(value), AT);
   raw.close();

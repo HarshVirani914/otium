@@ -127,7 +127,8 @@
     "hoursBreaks": 40,
     "excludedRoleTypes": {},
     "permitFullDaysPerYear": null,
-    "mandatoryInternship": false
+    "mandatoryInternship": false,
+    "enrolled": true
   },
   "forms": {
     "street": "Teststraße 1",
@@ -143,5 +144,76 @@
       "werkstudent": "15 €/h",
       "internship": "2800 €/month"
     }
-  }
+  },
+  "searches": [
+    {
+      "id": "ai-engineer",
+      "name": "AI engineer",
+      "enabled": true,
+      "keywords": [
+        "AI Engineer",
+        "Machine Learning Engineer",
+        "LLM"
+      ],
+      "excluded": [
+        "Sales"
+      ],
+      "places": [
+        "Berlin",
+        "Munich",
+        "Nuremberg",
+        "Hamburg"
+      ],
+      "country": "Germany",
+      "remote": true,
+      "workplace": [],
+      "jobTypes": [
+        "full-time"
+      ],
+      "levels": [
+        "junior",
+        "mid"
+      ],
+      "postedWithinDays": 30
+    },
+    {
+      "id": "working-student",
+      "name": "Working student",
+      "enabled": true,
+      "keywords": [
+        "AI",
+        "ML",
+        "Machine Learning",
+        "Data Science",
+        "NLP",
+        "LLM",
+        "Python",
+        "Software",
+        "Engineer",
+        "Frontend",
+        "KI"
+      ],
+      "excluded": [
+        "Sales"
+      ],
+      "places": [
+        "Berlin",
+        "Munich",
+        "München",
+        "Nuremberg",
+        "Nürnberg",
+        "Hamburg",
+        "Hof"
+      ],
+      "country": "Germany",
+      "remote": true,
+      "workplace": [],
+      "jobTypes": [
+        "working-student",
+        "internship"
+      ],
+      "levels": [],
+      "postedWithinDays": 30
+    }
+  ]
 }

@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import { migrateProfile } from "../profile/migrate.ts";
+import { migrateSearches } from "../profile/migrate-searches.ts";
 import { errorMessage } from "../util/error.ts";
 import { carryOldRules } from "./document-settings.ts";
 import { moveTracker } from "./tracker-move.ts";
@@ -362,5 +363,6 @@ export function openCoreDatabase(dataDir: string): DatabaseSync {
   moved();
   // After the transaction: the backup it takes cannot be made inside one.
   migrateProfile(db, dataDir);
+  migrateSearches(db);
   return db;
 }

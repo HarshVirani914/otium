@@ -1,11 +1,11 @@
-// Weighted scoring of the postings that pass the hard filters:
-// must-have coverage, role type, freshness and angle match, each from 0 to 1,
-// weighted by search.yml. The breakdown is kept with the job so the user can tune the
-// weights.
+// Weighted scoring of the postings that pass the hard filters: must-have coverage, how well the
+// job type and level fit a saved search, freshness and angle match, each from 0 to 1, weighted by
+// the search settings. No kind of role scores higher by itself. The breakdown is kept with the job
+// so the user can tune the weights.
 
 
 
-import { ageDays, roleType, statedStart, type RoleType } from "./filters.ts";
+import { ageDays, levelOf, roleType, type RoleType } from "./filters.ts";
 import { germanRequirement, type GermanRequirement } from "./german.ts";
 import type { Logistics } from "./logistics.ts";
 import type { Posting } from "./posting.ts";
@@ -14,7 +14,7 @@ import type { SearchConfig } from "./search.ts";
 export interface ScoreBreakdown {
   total: number;
   mustHaves: { score: number; weight: number; covered: string[]; missing: string[] };
-  roleType: { score: number; weight: number; type: RoleType; tier: "student" | "full-time after study" | "other" };
+  roleType: { score: number; weight: number; type: RoleType; tier: "job type and level" | "job type" | "other" };
   freshness: { score: number; weight: number; ageDays: number };
   angle: { score: number; weight: number; angle: string | null; keywords: string[] };
   german: GermanRequirement;
@@ -29,10 +29,10 @@ export function skillForms(entry: string): string[] {
 }
 
 /** Scores a posting that passed the hard filters; the breakdown keeps each part with its weight. */
-export function scorePosting(p: Posting, l: Logistics, s: SearchConfig, skills: string[], now: Date): ScoreBreakdown {
+export function scorePosting(p: Posting, _l: Logistics, s: SearchConfig, skills: string[], now: Date): ScoreBreakdown {
   const w = s.weights;
   const mustHaves = { ...mustHaveCoverage(p.description, s, skills), weight: w.must_haves };
-  const role = { ...roleTypeScore(p, l, s), weight: w.role_type };
+  const role = { ...roleTypeScore(p, s), weight: w.role_type };
   const age = ageDays(p, now);
   const freshness = { score: round(Math.max(0, 1 - age / s.freshnessDays)), weight: w.freshness, ageDays: age };
   const angle = { ...angleMatch(p, s), weight: w.angle };
@@ -84,14 +84,15 @@ function mustHaveCoverage(description: string, s: SearchConfig, skills: string[]
 
 // --- role type ------------------------------------------------------------------
 
-function roleTypeScore(p: Posting, l: Logistics, s: SearchConfig): { score: number; type: RoleType; tier: ScoreBreakdown["roleType"]["tier"] } {
+/** How well the posting's job type and level fit the best of the saved searches; a type no search asks for scores `other`. */
+function roleTypeScore(p: Posting, s: SearchConfig): { score: number; type: RoleType; tier: ScoreBreakdown["roleType"]["tier"] } {
   const type = roleType(p);
-  if (type === "working-student" || type === "internship") return { score: s.roleTypeScores.student, type, tier: "student" };
-  const start = statedStart(p.description);
-  if (start && start > l.studentUntil) {
-    return { score: s.roleTypeScores.full_time_after_study, type, tier: "full-time after study" };
-  }
-  return { score: s.roleTypeScores.other, type, tier: "other" };
+  const level = levelOf(p);
+  const fits = s.saved.filter((search) => search.jobTypes.length === 0 || search.jobTypes.includes(type));
+  if (fits.length === 0) return { score: s.roleTypeScores.other, type, tier: "other" };
+  // A level the posting states and a search does not ask for counts less; an unstated level costs nothing.
+  const levelFits = fits.some((search) => level === null || search.levels.length === 0 || search.levels.includes(level));
+  return levelFits ? { score: s.roleTypeScores.match, type, tier: "job type and level" } : { score: round(s.roleTypeScores.match * 0.7), type, tier: "job type" };
 }
 
 // --- angle match ------------------------------------------------------------------
