@@ -98,7 +98,7 @@ comes to need you and a submitted application are said above the prompt.
 | `export_documents` (yours only) | `folder` | Writes the kept PDFs and a `documents.json` into a folder, by default `backup/documents` in the data folder, to seed another database from |
 | `install_plugin` (yours only) | `harness` | Installs Otium's plugin into `claude`, `codex` or `opencode`, see Plugins |
 | `remove_plugin` (yours only) | `harness` | Takes that plugin out again |
-| `list_harnesses` (yours only) | none | Claude Code, Codex, OpenCode and Hermes: found on this Mac, plugin installed, last command from events, own browser tools |
+| `list_harnesses` (yours only) | none | Claude Code, Codex, OpenCode and Hermes, and the custom harness once set: what each can do (`prompt`, `plugin`), found on this Mac, plugin installed, last command from events, own browser tools |
 | `check_harness` (yours only) | `harness` | Asks Claude Code whether the plugin connects; Codex cannot be asked |
 | `get_schedule` (yours only) | none | The schedule that starts a harness headless, and how the last start ended with its log |
 | `show_tab` (yours only) | `job_id` | Brings the tab left for you on a job to the front of the agent's browser window, or opens the job's posting in a new tab there when it is gone (a tab already on the posting is shown instead); never an address on this machine, nor a posting of a stopped board; works with no agent running, and from a terminal reaches the browser at `AUTOPILOT_BROWSER_UPSTREAM`, default `http://127.0.0.1:8931` |

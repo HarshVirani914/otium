@@ -3,7 +3,7 @@
 // whether changing it needs a restart. Owns the list and the value checks of one setting; the
 // checks across a whole document stay in the loaders (search.ts, pacing/config.ts, registry.ts).
 
-import { CLAUDE_DEFAULTS, judgeProblem, MODEL_OPTIONS, modelProblem, PROVIDERS, ROLE_DEFAULTS, type ModelAgent, type ModelRole } from "../agents/models.ts";
+import { CUSTOM_HARNESS, judgeProblem, MODEL_OPTIONS, modelProblem, PROVIDER_CHOICES, ROLE_DEFAULTS, type ModelAgent, type ModelRole } from "../agents/models.ts";
 import { SITES } from "../boards/sites.ts";
 import { DEFAULT_LIMITS } from "../discovery/limiter.ts";
 import { GERMAN_LEVELS } from "../discovery/search.ts";
@@ -97,15 +97,18 @@ const env = (key: string, envName: string, kind: Kind, topic: Topic, label: stri
 });
 
 const modelRole = (role: ModelRole, label: string, what: string): SettingDef[] => [
-  env(`models.${role}`, `AUTOPILOT_ROLE_${role.toUpperCase()}`, { type: "choice", options: PROVIDERS }, "Model", label, `${what} claude: Claude Code on this computer, on your own subscription. lisa: the endpoint above. local: the local model server below.`, ROLE_DEFAULTS[role], {
+  env(`models.${role}`, `AUTOPILOT_ROLE_${role.toUpperCase()}`, { type: "choice", options: PROVIDER_CHOICES }, "Model", label, `${what} A harness (claude, codex, opencode) runs on this computer, on your own subscription. lisa: the endpoint above. local: the local model server below. custom: the program set from the terminal under harness.custom.`, ROLE_DEFAULTS[role], {
     restart: false,
-    check: (_value, get) => (role === "mail" ? null : judgeProblem(get)),
+    check: (value, get) => (value === CUSTOM_HARNESS && !String(get("harness.custom.command")) ? "The custom harness has no command yet. Set it from the terminal: otium settings set harness.custom.command <program>." : role === "mail" ? null : judgeProblem(get)),
   }),
-  env(`models.${role}_model`, `AUTOPILOT_ROLE_${role.toUpperCase()}_MODEL`, { type: "text" }, "Model", `${label} model`, `Empty means ${CLAUDE_DEFAULTS[role]} on claude, the first model of Models on lisa, and the local model on local.`, "", {
+  env(`models.${role}_model`, `AUTOPILOT_ROLE_${role.toUpperCase()}_MODEL`, { type: "text" }, "Model", `${label} model`, "Empty means the harness's own default (sonnet or haiku on claude), the first model of Models on lisa, and the local model on local.", "", {
     restart: false,
+    // Letters, digits and . _ : / - [ ] only, so a name can never reach a shell or a program as more than a name.
     check: (value, get) => modelProblem("claude", String(value), "") ?? (role === "mail" ? null : judgeProblem(get)),
   }),
 ];
+
+const argsProblem = (value: unknown): string | null => (Array.isArray(value) && value.every((a) => typeof a === "string") ? null : "is a list of arguments, each a piece of text.");
 
 const tailoringMode: SettingDef = env("tailoring.mode", "AUTOPILOT_TAILORING_MODE", { type: "choice", options: ["rules", "writer"] }, "Tailoring", "CV and cover letter", "rules: built from your approved library. writer: the writer model writes the cover letter and the CV's summary and bullets from your stories; what passes the checks against them, and the judge, is sent without you; what fails waits for you in Needs you.", "rules", { restart: false });
 
@@ -240,6 +243,9 @@ export const DEFINITIONS: readonly SettingDef[] = [
   ...modelRole("writer", "Writer", "Writes each CV and cover letter."),
   ...modelRole("judge", "Judge", "Checks each claim the writer made against its facts, so a small model is enough. It must not be the writer's model."),
   ...modelRole("mail", "Mail reader", "Reads a confirmation mail when more than one could be the one."),
+  env("harness.custom.command", "AUTOPILOT_CUSTOM_COMMAND", { type: "text" }, "Model", "Custom harness program", "A program that reads a prompt and prints an answer, for a role set to custom. Changed from the terminal only: it names a program to run.", "", { restart: false, cliOnly: true }),
+  env("harness.custom.args", "AUTOPILOT_CUSTOM_ARGS", { type: "json" }, "Model", "Custom harness arguments", "The arguments the program is started with, as a list. {model} is replaced by the role's model name. No shell is involved: each entry is one argument.", [], { restart: false, cliOnly: true, check: argsProblem }),
+  env("harness.custom.input", "AUTOPILOT_CUSTOM_INPUT", { type: "choice", options: ["stdin", "arg"] }, "Model", "Custom harness input", "Where the prompt goes: on the program's input, or as its last argument.", "stdin", { restart: false, cliOnly: true }),
   env("models.local_api", "AUTOPILOT_LOCAL_API", { type: "text", placeholder: "http://localhost:11434/v1" }, "Model", "Local model server", "An OpenAI-compatible server on this computer, such as Ollama or LM Studio. Needs no key.", "", { restart: false, check: (v) => httpUrl(v, false) }),
   env("models.local_model", "AUTOPILOT_LOCAL_MODEL", { type: "text" }, "Model", "Local model", "The model name the local server is asked for.", "", { restart: false, check: (v) => modelProblem("claude", String(v), "") }),
 

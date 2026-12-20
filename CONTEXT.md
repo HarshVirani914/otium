@@ -259,10 +259,13 @@ The paragraph of a cover letter that code builds from the profile and the postin
 hours, location, work permit and availability. Nobody else writes these; the writer may only frame
 a **gap**, where the user falls short of the posting.
 
+**Harness definition**:
+The one file in `src/harnesses/` that describes a coding-agent program (Claude Code, Codex, OpenCode): its program names and, when it can answer a prompt, how to start it, where its answer is and how its failures read. Adding a harness is adding its file. The **custom harness** is the one the user defines in the settings from the terminal. _Avoid_: agent plugin, adapter.
+
 **Writer**, **Judge**, **Mail reader**, **Model role**:
 The three model roles: the writer writes the CV and cover letter, the judge checks each claim in
 them against its facts and is never the writer's own model, the mail reader picks the confirmation
-mail of an application. Each role runs on `claude`, `lisa` or `local`. As the step that does the checking the judge is
+mail of an application. Each role runs on a harness, `lisa`, `local` or `custom`. As the step that does the checking the judge is
 the **verifier**, and what it says of one claim is a **verdict** (not the fit verdict).
 
 **Command**:

@@ -18,9 +18,11 @@ import { Settings } from "../../settings/store.ts";
 import { errorMessage } from "../../util/error.ts";
 import { transaction } from "../db.ts";
 import { appendEvent } from "../events.ts";
-import { modelChoice, type Role } from "../model-call.ts";
+import { CUSTOM_HARNESS } from "../../agents/models.ts";
+import { harnessById } from "../../harnesses/index.ts";
+import { locate } from "../../harnesses/locate.ts";
+import { customHarness, modelChoice, type Role } from "../model-call.ts";
 import type { ModelWatch } from "../model-watch.ts";
-import { targetOf } from "../plugins.ts";
 import { latestRun } from "../runs.ts";
 import { environmentOf, type PreflightPlaces } from "./preflight.ts";
 
@@ -171,18 +173,14 @@ async function endpointAnswers(api: string): Promise<Result> {
 const roleModel = (role: Role, name: string, required: boolean, label: string): HealthCheck => ({
   name,
   required,
-  fix: `Install Claude Code or change Settings, Model, ${label}.`,
-  async run({ places, env, settings }) {
+  fix: `Install the harness or change Settings, Model, ${label}.`,
+  async run({ env, settings }) {
     const { provider } = modelChoice(settings, role);
-    if (provider === "claude") {
-      try {
-        targetOf("claude", places.dataDir, env);
-        return ok("Claude Code is installed.");
-      } catch (error) {
-        return fail(errorMessage(error));
-      }
-    }
-    return endpointAnswers(String(settings.get(provider === "local" ? "models.local_api" : "model.api")));
+    if (provider === "lisa" || provider === "local") return endpointAnswers(String(settings.get(provider === "local" ? "models.local_api" : "model.api")));
+    const harness = provider === CUSTOM_HARNESS ? customHarness(settings) : harnessById(provider);
+    if (!harness?.prompt) return fail(provider === CUSTOM_HARNESS ? "The custom harness has no command yet." : `No harness called ${provider} can answer a prompt.`);
+    const found = locate(harness, env);
+    return "missing" in found ? fail(`${harness.label} is not found on this computer (looked for ${found.missing}). Install it, then try again.`) : ok(`${harness.label} is installed.`);
   },
 });
 
