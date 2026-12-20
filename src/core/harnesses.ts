@@ -10,6 +10,7 @@ import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 
 import { findCommand, realPlatform } from "../agents/platform.ts";
+import { HARNESSES as DEFINED, harnessById } from "../harnesses/index.ts";
 import { HARNESS_LABELS, type PluginHarness, type Target } from "./plugins.ts";
 
 export const HARNESSES = ["claude", "codex", "opencode", "hermes"] as const;
@@ -29,8 +30,11 @@ const BROWSER_TOOL = /playwright|puppeteer|chrome|browser|selenium/i;
 type Env = Record<string, string | undefined>;
 
 export type HarnessRow = {
-  harness: Harness;
+  /** One of the built-in harnesses, or `custom` once the user has set a program. */
+  harness: string;
   label: string;
+  /** What Otium can do with it: `prompt` (answer a model role's prompt), `plugin` (install Otium's plugin). */
+  capabilities: string[];
   found: boolean;
   command: string | null;
   installable: boolean;
@@ -79,13 +83,14 @@ function lastRunOf(db: DatabaseSync, harness: Harness): HarnessRow["lastRun"] {
 export function listHarnesses(db: DatabaseSync, dataDir: string, env: Env): HarnessRow[] {
   const full: Env = { ...process.env, ...env };
   const home = full["HOME"] || homedir();
-  return HARNESSES.map((harness) => {
+  const rows = HARNESSES.map((harness): HarnessRow => {
     const [variable, name] = COMMANDS[harness];
     const command = findCommand(realPlatform(full, home), full[variable] || name) ?? null;
     const installable = harness !== "hermes";
     return {
       harness,
       label: LABELS[harness],
+      capabilities: [...(harnessById(harness, DEFINED)?.prompt ? ["prompt"] : []), ...(installable ? ["plugin"] : [])],
       found: command !== null,
       command,
       installable,
@@ -95,6 +100,12 @@ export function listHarnesses(db: DatabaseSync, dataDir: string, env: Env): Harn
       note: harness === "hermes" ? "Hermes gets Otium's tools and skills from its profile: otium start writes it." : harness === "opencode" ? "Installing copies the skills; you add Otium's two servers to your opencode.json yourself." : "",
     };
   });
+  const custom = full["AUTOPILOT_CUSTOM_COMMAND"];
+  if (custom) {
+    const command = findCommand(realPlatform(full, home), custom) ?? null;
+    rows.push({ harness: "custom", label: "The custom harness", capabilities: ["prompt"], found: command !== null, command, installable: false, installed: false, lastRun: null, ownBrowsers: [], note: "Set from the terminal: harness.custom.command, args and input." });
+  }
+  return rows;
 }
 
 /** Asks Claude Code whether the plugin's server connects; Codex connects only when it starts, so it cannot be asked. */

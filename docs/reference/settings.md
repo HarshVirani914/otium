@@ -237,10 +237,10 @@ decides by it and by the checks of what was built:
 Three **model roles** do Otium's model work. The **writer** writes a CV and cover letter. The **judge**
 is the [verifier](pipeline.md#verifier): it checks single claims against their facts, so a small model is
 enough. The **mail reader** picks the confirmation mail of an application when more than one could be
-it. Each role runs on one of three backends: `claude` (Claude Code on this computer, signed in with
-your own subscription, so no API key is needed), `lisa` (the OpenAI-compatible endpoint of `model.api`,
-whose key is in the Keychain) or `local` (an OpenAI-compatible server on this computer, `models.local_api`,
-which needs no key). Defaults: the writer on `claude`, the judge and the mail reader on `lisa`, so the
+it. Each role runs on one backend: a **harness** on this computer (`claude`, `codex` or `opencode`, signed
+in with your own subscription, so no API key is needed), `lisa` (the OpenAI-compatible endpoint of
+`model.api`, whose key is in the Keychain), `local` (an OpenAI-compatible server on this computer,
+`models.local_api`, which needs no key) or `custom` (a program you set from the terminal, below). Defaults: the writer on `claude`, the judge and the mail reader on `lisa`, so the
 weekly limit is spent on writing only. A change applies to the next call.
 
 The judge is always on and must not be the writer's own model: a setting that would make them the same
@@ -250,21 +250,43 @@ call waits 15 s, 1 min and 4 min and tries again; if the backend is still away t
 that reason. Other failures (not signed in, request refused, no answer in time, empty answer)
 are not retried. Settings, Model has a button that sends each role a short prompt.
 
-Claude Code is run headless with the prompt on its input, in an empty folder, with no saved session
-and without your hooks, plugins, instructions or MCP servers, and gets no tools. The command is looked
-for as for the plugins (`AUTOPILOT_CLAUDE_COMMAND`). A call gives up after 10 minutes, the test
-button after 2. Each call is recorded as a `model_call` event (role, model, run, job, seconds, ok or why
+A harness is run headless with the prompt on its input, in an empty folder of its own, with no saved
+session and without your hooks, plugins, instructions or MCP servers, and without any secret-looking
+variable of Otium's or yours in its environment (only its own sign-in variable passes). Claude Code gets no
+tools. Codex and OpenCode cannot be run without them, and a job posting is part of what they read, so a role
+can use them, or the custom harness, only after you turn on `models.allow_tool_harnesses`; the setting is
+checked when you save a role and again at every call. Codex then gets a read-only sandbox; OpenCode only the
+empty folder (it is never given its automatic approval, but it is not boxed in); the custom harness is unknown
+in this respect. Whatever a harness writes still has to pass the truth checks. The program is looked
+for as `AUTOPILOT_<NAME>_COMMAND`, else by its name (`claude`, `codex`, `opencode`). OpenCode's answer is what
+it prints; that has not been checked against a live run, so use the test button for it before relying on it.
+A call gives up after 10 minutes, the test button after 2.
+
+**Adding a harness** is adding one file, `src/harnesses/<id>.ts`, that says how to start it for one prompt and how
+to read its answer and its failures, and one line in `src/harnesses/index.ts`. Nothing else names a harness: the
+settings choices, the dashboard test button, the health check and `list_harnesses` build themselves from the list.
+For a program that has no such file, use the **custom harness**.
+
+The custom harness is set from the terminal only (it names a program to run; the dashboard and agents cannot
+change it): `otium settings set harness.custom.command <program>`, then `harness.custom.args` (a JSON list, with
+`{model}` replaced by the role's model name) and `harness.custom.input` (`stdin` or `arg`). The program is started
+with exactly those arguments, never through a shell; its output is the answer. It can be chosen for a role only
+once its command is set. Each call is recorded as a `model_call` event (role, model, run, job, seconds, ok or why
 not, tokens when the backend says them; Claude Code does not); `model_usage` sums them per run and per job.
 
 | Key | Default | What it does |
 | --- | --- | --- |
 | `tailoring.mode` | rules | CV and cover letter. `rules`: built from your approved library. `writer`: the cover letter and the CV's summary and bullets are written by the writer model from your stories (see [Writer mode](pipeline.md#writer-mode)) and checked against them. What the checks mark is read once more by the writer model; what it cannot pass or fix, and what the judge rejects, waits for you in Needs you. |
-| `models.writer` | claude | Writer's backend: `claude`, `lisa` or `local`. |
-| `models.writer_model` | (empty) | Writer's model. Empty means `sonnet` on claude, the first of `model.models` on lisa, `models.local_model` on local. |
+| `models.writer` | claude | Writer's backend: `claude`, `codex`, `opencode`, `lisa`, `local` or `custom`. |
+| `models.writer_model` | (empty) | Writer's model. Empty means `sonnet` on claude (the harness's own default on the others), the first of `model.models` on lisa, `models.local_model` on local. |
 | `models.judge` | lisa | Judge's backend. |
 | `models.judge_model` | (empty) | Judge's model. Empty means `haiku` on claude, the first of `model.models` on lisa, `models.local_model` on local. Never the writer's. |
 | `models.mail` | lisa | Mail reader's backend. |
 | `models.mail_model` | (empty) | Mail reader's model. Empty means `haiku` on claude, the first of `model.models` on lisa, `models.local_model` on local. |
+| `models.allow_tool_harnesses` | off | Lets a role use Codex, OpenCode or the custom harness, which can run commands and edit files while they answer. Off, only Claude Code (no tools) can be chosen. |
+| `harness.custom.command` | (empty) | The custom harness's program. Terminal only. |
+| `harness.custom.args` | `[]` | Its arguments, a JSON list; `{model}` is replaced by the role's model. Terminal only. |
+| `harness.custom.input` | stdin | Where the prompt goes: `stdin`, or `arg` as the last argument. Terminal only. |
 | `models.local_api` | (empty) | The local model server's OpenAI-compatible address, such as Ollama's `http://localhost:11434/v1`. |
 | `models.local_model` | (empty) | The model name the local server is asked for. |
 

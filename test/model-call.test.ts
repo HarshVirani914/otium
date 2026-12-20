@@ -71,7 +71,7 @@ test("a setting that makes the judge the writer's own model is refused, whicheve
   assert.throws(() => cfg.settings.apply({ set: { "models.writer_model": "haiku" } }, "cli"), /judge must be a different model than the writer/);
   assert.throws(() => cfg.settings.apply({ set: { "models.judge_model": "sonnet" } }, "cli"), /judge must be a different model than the writer/);
   assert.throws(() => cfg.settings.apply({ set: { "models.judge": "lisa", "models.judge_model": "", "models.writer": "lisa", "model.models": ["one"] } }, "cli"), /different model/);
-  assert.throws(() => cfg.settings.apply({ set: { "models.writer": "off" } }, "cli"), /one of claude, lisa, local/);
+  assert.throws(() => cfg.settings.apply({ set: { "models.writer": "off" } }, "cli"), /one of claude, codex, opencode, lisa, local, custom/);
 });
 
 test("a stored judge that equals the writer is refused at the call too", async () => {

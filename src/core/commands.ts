@@ -33,7 +33,7 @@ import { exportFacts, factDetailShape, factOf, factShape, importFacts, listFacts
 import { addByHand, applicationShape, applications, APPLICATION_STATUSES, updateApplication, importOldStores, importShape, imports, jobShape, ledgerJob, ledgerJobs, reportShape } from "./ledger.ts";
 import { letterOf, paragraphShape } from "./letter.ts";
 import { DAYS, readSchedule, removeSchedule, setSchedule, type Schedule } from "./schedule.ts";
-import { HARNESSES, harnessConnects, listHarnesses, skillsStillUsed } from "./harnesses.ts";
+import { harnessConnects, listHarnesses, skillsStillUsed } from "./harnesses.ts";
 import { HEADLESS_HARNESSES, installPlugin, PLUGIN_HARNESSES, removePlugin, targetOf, type Installed } from "./plugins.ts";
 import { remindersFor } from "./reminders.ts";
 import { askForMail, mailShape, mailState, readReplyMail, replies, replyShape, replyToRead, settleReply } from "./replies.ts";
@@ -914,8 +914,9 @@ export const COMMANDS: readonly Command[] = [
     input: z.strictObject({}),
     output: z.strictObject({
       harnesses: z.array(z.strictObject({
-        harness: z.enum(HARNESSES),
+        harness: z.string(),
         label: z.string(),
+        capabilities: z.array(z.string()),
         found: z.boolean(),
         command: z.string().nullable(),
         installable: z.boolean(),

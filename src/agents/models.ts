@@ -5,9 +5,16 @@
 
 export type ModelAgent = "claude" | "codex";
 
-/** Where a model role runs: Claude Code on this computer, LISA (the endpoint under Model), or a local model server. */
-export const PROVIDERS = ["claude", "lisa", "local"] as const;
-export type Provider = (typeof PROVIDERS)[number];
+import { HARNESSES, PROMPT_HARNESS_IDS, harnessById, type HarnessDefinition } from "../harnesses/index.ts";
+
+/** Where a model role runs: LISA (the endpoint under Model), a local model server, the custom harness, or the id of a harness that can answer a prompt. */
+export type Provider = string;
+
+/** The one id of the harness the user defines in the settings. */
+export const CUSTOM_HARNESS = "custom";
+
+/** What `models.<role>` accepts: every harness that can answer a prompt, then LISA, the local server and the custom harness. */
+export const PROVIDER_CHOICES: readonly string[] = [...PROMPT_HARNESS_IDS, "lisa", "local", CUSTOM_HARNESS];
 
 /** The jobs a model does for Otium: writing the CV and letter, checking the claims, reading a confirmation mail. */
 export const MODEL_ROLES = ["writer", "judge", "mail"] as const;
@@ -16,22 +23,29 @@ export type ModelRole = (typeof MODEL_ROLES)[number];
 /** Where each role runs until the settings say otherwise: the writer on the user's subscription, the rest on the free endpoint. */
 export const ROLE_DEFAULTS: Record<ModelRole, Provider> = { writer: "claude", judge: "lisa", mail: "lisa" };
 
-/** What Claude Code is asked for when a role on `claude` names no model. */
-export const CLAUDE_DEFAULTS: Record<ModelRole, string> = { writer: "sonnet", judge: "haiku", mail: "haiku" };
 
 /** The model a role uses. An empty `model` is the backend's own default. */
 export type ModelChoice = { provider: Provider; model: string };
 
 type Get = (key: string) => unknown;
 
-/** The role's model as the settings say, with what an empty name stands for filled in. */
-export function roleChoice(get: Get, role: ModelRole): ModelChoice {
-  const provider = get(`models.${role}`) as Provider;
+/** Why a role may not use this harness yet, or null: one that can use tools while it answers must be allowed by the user, since a job posting is untrusted text in its prompt. */
+export function toolsProblem(provider: string, get: Get, known: readonly HarnessDefinition[] = HARNESSES): string | null {
+  if (get("models.allow_tool_harnesses")) return null;
+  const tools = provider === CUSTOM_HARNESS ? "unknown" : harnessById(provider, known)?.prompt?.tools;
+  if (!tools || tools === "none") return null;
+  const label = harnessById(provider, known)?.label ?? "The custom harness";
+  return `${label} ${tools === "unknown" ? "is not known to be unable to use tools" : "can use tools"} while it answers, and a job posting is part of what it reads, so it must be allowed first. Turn on models.allow_tool_harnesses (Settings, Model; or otium settings set) if you accept that.`;
+}
+
+/** The role's model as the settings say, with what an empty name stands for filled in (the harness's own default, the first model LISA lists, the local model). */
+export function roleChoice(get: Get, role: ModelRole, known: readonly HarnessDefinition[] = HARNESSES): ModelChoice {
+  const provider = String(get(`models.${role}`));
   const named = String(get(`models.${role}_model`));
   if (named) return { provider, model: named };
-  if (provider === "claude") return { provider, model: CLAUDE_DEFAULTS[role] };
   if (provider === "lisa") return { provider, model: (get("model.models") as string[])[0] ?? "" };
-  return { provider, model: String(get("models.local_model")) };
+  if (provider === "local") return { provider, model: String(get("models.local_model")) };
+  return { provider, model: harnessById(provider, known)?.prompt?.defaultModel?.[role] ?? "" };
 }
 
 /** A problem when the judge would check the writer with the very same model; null when they differ. */

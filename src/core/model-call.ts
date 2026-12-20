@@ -5,17 +5,18 @@
 // an answer. A role never moves to another backend by itself.
 
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleepFor } from "node:timers/promises";
 
-import { judgeProblem, MODEL_ROLES, roleChoice, type ModelChoice, type ModelRole, type Provider } from "../agents/models.ts";
+import { CUSTOM_HARNESS, judgeProblem, MODEL_ROLES, PROVIDER_CHOICES, roleChoice, toolsProblem, type ModelChoice, type ModelRole, type Provider } from "../agents/models.ts";
+import { HARNESSES, harnessById, type HarnessDefinition } from "../harnesses/index.ts";
+import { cleanEnv, locate } from "../harnesses/locate.ts";
 import { isLocalEndpoint } from "../cli/probes.ts";
 import { SERVICES, type System } from "../cli/system.ts";
 import type { Settings } from "../settings/store.ts";
 import { modelScope } from "./model-scope.ts";
-import { HARNESS_LABELS, targetOf } from "./plugins.ts";
 
 export const ROLES = MODEL_ROLES;
 export type Role = ModelRole;
@@ -60,6 +61,8 @@ export type CallDeps = {
   /** How long to wait before each retry of a backend that is away; none left means the call fails. */
   backoffMs?: number[];
   sleep?: (ms: number) => Promise<void>;
+  /** The harnesses that can be chosen; the built-in ones unless a test gives its own. */
+  harnesses?: readonly HarnessDefinition[];
 };
 
 const TIMEOUT_MS = 600_000;
@@ -67,13 +70,40 @@ const TIMEOUT_MS = 600_000;
 const BACKOFF_MS = [15_000, 60_000, 240_000];
 
 /** The role's model as the settings say, with what an empty name stands for filled in. Read on every call, so a change applies at once. */
-export function modelChoice(settings: CallDeps["settings"], role: Role): ModelChoice {
-  return roleChoice((key) => settings.get(key), role);
+export function modelChoice(settings: CallDeps["settings"], role: Role, known: readonly HarnessDefinition[] = HARNESSES): ModelChoice {
+  return roleChoice((key) => settings.get(key), role, known);
 }
 
-export function describeChoice({ provider, model }: ModelChoice): string {
-  const where = provider === "claude" ? HARNESS_LABELS.claude : provider === "lisa" ? "LISA" : "The local model server";
+/** Where a role's model runs, in words: the harness's label, LISA, or the local server, then the model. */
+export function describeChoice({ provider, model }: ModelChoice, known: readonly HarnessDefinition[] = HARNESSES): string {
+  const where = provider === "lisa" ? "LISA" : provider === "local" ? "The local model server" : provider === CUSTOM_HARNESS ? "The custom harness" : (harnessById(provider, known)?.label ?? provider);
   return `${where}, ${model || "its default model"}`;
+}
+
+/**
+ * The user's own harness, from the settings: a program run with the arguments given, the prompt on
+ * its input or as its last argument. Null until a command is set. What it can do with tools is
+ * unknown, and it reports no failure kinds: whatever it prints is the answer.
+ */
+export function customHarness(settings: CallDeps["settings"]): HarnessDefinition | null {
+  const command = String(settings.get("harness.custom.command"));
+  if (!command) return null;
+  const given = settings.get("harness.custom.args") as string[];
+  return {
+    id: CUSTOM_HARNESS,
+    label: "The custom harness",
+    commands: [command],
+    prompt: {
+      args: (model) => given.map((a) => a.replaceAll("{model}", model)),
+      input: settings.get("harness.custom.input") === "arg" ? "arg" : "stdin",
+      answer: "stdout",
+      tools: "unknown",
+      signedOut: /(?!)/,
+      refused: /(?!)/,
+      signIn: "",
+      failureLine: "last",
+    },
+  };
 }
 
 /** Sends `prompt` to the role's model and returns its answer; throws a ModelCallError saying why not. */
@@ -118,10 +148,19 @@ export async function callModel(role: Role, prompt: string, deps: CallDeps): Pro
 
 async function ask(choice: ModelChoice, prompt: string, deps: CallDeps, timeoutMs: number): Promise<{ text: string; tokens: CallRecord["tokens"] }> {
   const { provider, model } = choice;
-  if (provider === "claude") return { text: await callHarness("claude", model, prompt, deps.env, timeoutMs), tokens: { input: null, output: null } };
-  const local = provider === "local";
-  const api = String(deps.settings.get(local ? "models.local_api" : "model.api")).replace(/\/+$/, "");
-  return callEndpoint(local ? "The local model server" : "LISA", local ? "Settings, Model, Local model server" : "Settings, Model, Endpoint", api, model, prompt, deps, timeoutMs, local);
+  if (provider === "lisa" || provider === "local") {
+    const local = provider === "local";
+    const api = String(deps.settings.get(local ? "models.local_api" : "model.api")).replace(/\/+$/, "");
+    return callEndpoint(local ? "The local model server" : "LISA", local ? "Settings, Model, Local model server" : "Settings, Model, Endpoint", api, model, prompt, deps, timeoutMs, local);
+  }
+  const harness = provider === CUSTOM_HARNESS ? customHarness(deps.settings) : harnessById(provider, deps.harnesses ?? HARNESSES);
+  if (!harness?.prompt) {
+    const known = [...(deps.harnesses ?? HARNESSES).filter((h) => h.prompt).map((h) => h.id), "lisa", "local", CUSTOM_HARNESS];
+    throw new ModelCallError("not_set_up", `No harness called ${provider} can answer a prompt. The known ones: ${(known.length > 0 ? known : PROVIDER_CHOICES).join(", ")}.`);
+  }
+  const unallowed = toolsProblem(provider, (key) => deps.settings.get(key), deps.harnesses ?? HARNESSES);
+  if (unallowed) throw new ModelCallError("not_set_up", unallowed);
+  return { text: await callHarness(harness, model, prompt, deps.env, timeoutMs), tokens: { input: null, output: null } };
 }
 
 const waited = (ms: number): string => `no answer within ${Math.round(ms / 1000)} seconds`;
@@ -163,39 +202,33 @@ async function callEndpoint(name: string, where: string, api: string, model: str
   }
 }
 
-/**
- * Claude Code's headless command line, prompt on stdin: no tools, no saved session, and none of
- * the user's hooks, plugins, instructions or MCP servers, which would change what is written.
- */
-function harnessArgs(model: string): string[] {
-  return ["-p", "--safe-mode", "--tools", "", "--strict-mcp-config", "--no-session-persistence", ...(model ? ["--model", model] : [])];
-}
-
-const SIGNED_OUT = /not logged in|please run \/login|invalid api key|authentication_error|401 unauthorized|oauth token (has )?expired/i;
-const REFUSED = /usage limit|rate limit|quota|overloaded|not supported|issue with the selected model|model[^\n]*not (found|exist)|\b(400|403|429|529)\b/i;
-
-async function callHarness(harness: "claude", model: string, prompt: string, env: Env, timeoutMs: number): Promise<string> {
-  const label = HARNESS_LABELS[harness];
+async function callHarness(harness: HarnessDefinition, model: string, prompt: string, env: Env, timeoutMs: number): Promise<string> {
+  const spec = harness.prompt as NonNullable<HarnessDefinition["prompt"]>;
+  const label = harness.label;
   // An empty folder of its own, so that no project's files or instructions reach the model.
   const folder = mkdtempSync(join(tmpdir(), "otium-model-"));
   try {
-    let command: string;
-    let full: Env;
-    try {
-      ({ command, env: full } = targetOf(harness, folder, env));
-    } catch (error) {
-      throw new ModelCallError("not_found", (error as Error).message);
-    }
-    const run = await runWithInput(command, harnessArgs(model), prompt, folder, full, timeoutMs);
+    const found = locate(harness, env);
+    if ("missing" in found) throw new ModelCallError("not_found", `${label} is not found on this computer (looked for ${found.missing}). Install it, then try again.`);
+    const answerFile = join(folder, "answer.txt");
+    // An argument list, never a shell: nothing in the prompt or the model name is read as a command.
+    const argv = [...spec.args(model, answerFile), ...(spec.input === "arg" ? [prompt] : [])];
+    const run = await runWithInput(found.command, argv, spec.input === "stdin" ? prompt : "", folder, cleanEnv(found.env, harness.keepEnv), timeoutMs);
     if (run.timedOut) throw new ModelCallError("timeout", `${label} gave ${waited(timeoutMs)}.`);
     if (run.code !== 0) {
-      // Claude Code prints its failures on stdout.
       const said = `${run.stderr}\n${run.stdout}`;
-      const line = said.split("\n").map((l) => l.trim()).filter(Boolean).at(0)?.slice(0, 300) ?? `it exited with ${run.code}`;
-      if (SIGNED_OUT.test(said)) throw new ModelCallError("not_signed_in", `${label} is not signed in for Otium's service. Run \`claude /login\` in a terminal, then restart Otium. It said: ${line}`);
-      throw new ModelCallError(REFUSED.test(said) ? "refused" : "failed", `${label} ${REFUSED.test(said) ? "refused the request" : "failed"}: ${line}`);
+      const lines = said.split("\n").map((l) => l.trim()).filter(Boolean);
+      const line = (spec.failureLine === "first" ? lines.at(0) : lines.at(-1))?.slice(0, 300) ?? `it exited with ${run.code}`;
+      if (spec.signedOut.test(said)) throw new ModelCallError("not_signed_in", `${label} is not signed in for Otium's service. Run \`${spec.signIn}\` in a terminal, then restart Otium. It said: ${line}`);
+      const refused = spec.refused.test(said);
+      throw new ModelCallError(refused ? "refused" : "failed", `${label} ${refused ? "refused the request" : "failed"}: ${line}`);
     }
-    return run.stdout;
+    if (spec.answer === "stdout") return run.stdout;
+    try {
+      return readFileSync(answerFile, "utf8");
+    } catch {
+      return "";
+    }
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
