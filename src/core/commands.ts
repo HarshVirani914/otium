@@ -34,7 +34,9 @@ import { addByHand, applicationShape, applications, APPLICATION_STATUSES, update
 import { letterOf, paragraphShape } from "./letter.ts";
 import { DAYS, readSchedule, removeSchedule, setSchedule, type Schedule } from "./schedule.ts";
 import { harnessConnects, listHarnesses, skillsStillUsed } from "./harnesses.ts";
-import { HEADLESS_HARNESSES, installPlugin, PLUGIN_HARNESSES, removePlugin, targetOf, type Installed } from "./plugins.ts";
+import { HARNESSES } from "../harnesses/index.ts";
+import type { HarnessDefinition, Target } from "../harnesses/types.ts";
+import { harnessFor, idsWith, targetOf, type Installed } from "./plugins.ts";
 import { remindersFor } from "./reminders.ts";
 import { askForMail, mailShape, mailState, readReplyMail, replies, replyShape, replyToRead, settleReply } from "./replies.ts";
 import { appendHealth, blocking, healthShape, latestHealth, recordHealth, runHealth } from "./preflight/health.ts";
@@ -102,8 +104,14 @@ function factPlaces(places: Places): { dataDir: string; env: Record<string, stri
   }
 }
 
+/** The harnesses commands may name: the registry's, unless a test gives its own. */
+const registry = (places: Places): readonly HarnessDefinition[] => places.harnesses ?? HARNESSES;
+
+/** A harness id; the ones that fit are named when it is not one, by the command's check against the registry. */
+const harnessId = (capability: "plugin" | "run", extra: string[] = []): z.ZodString => z.string().describe(`One of: ${[...idsWith(capability), ...extra].join(", ")}.`);
+
 const scheduleShape = z.strictObject({
-  harness: z.enum(HEADLESS_HARNESSES),
+  harness: z.string(),
   days: z.array(z.enum(DAYS)),
   time: z.string(),
   dryRun: z.boolean(),
@@ -852,9 +860,10 @@ export const COMMANDS: readonly Command[] = [
     title: "Start an agent",
     description: "Start Claude Code or Codex headless, or Hermes through the launcher, to work the run now, the same way the schedule starts one. It starts at once and works in the background; open a run first, or let the agent open it. Refused while an agent was started inside the cooldown or asked for work inside the wake window, unless force is true.",
     givenBy: "user",
-    input: z.strictObject({ harness: z.enum(["claude", "codex", "hermes"]), dry_run: z.boolean().default(true), force: z.boolean().default(false) }),
+    input: z.strictObject({ harness: harnessId("run", ["hermes"]), dry_run: z.boolean().default(true), force: z.boolean().default(false) }),
     output: z.strictObject({ harness: z.string(), log: z.string() }),
     start: (change, input, places) => {
+      if (input.harness !== "hermes") harnessFor(input.harness, "run", registry(places), ["hermes"]);
       const settings = agentSettings(places);
       const busy = input.force || !places.agent ? null : agentBusy(change.db, places.agent.activity, new Date(change.at), settings);
       if (busy) throw new Refusal(busy);
@@ -874,7 +883,7 @@ export const COMMANDS: readonly Command[] = [
     description: "Have launchd start a harness headless on the chosen days at a time to work a run, replacing an earlier schedule of this kind. Hermes's schedule (otium schedule) is separate and left alone. A dry run submits nothing and is the default.",
     givenBy: "user",
     input: z.strictObject({
-      harness: z.enum(HEADLESS_HARNESSES),
+      harness: harnessId("run"),
       days: z.array(z.enum(DAYS)).min(1),
       time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "time is HH:MM, this Mac's time."),
       dry_run: z.boolean().default(true),
@@ -882,9 +891,10 @@ export const COMMANDS: readonly Command[] = [
     output: z.strictObject({ schedule: scheduleShape }),
     start: (_change, input, places) => {
       const { dataDir, env } = factPlaces(places);
-      return { target: targetOf(input.harness, dataDir, env), days: input.days, time: input.time, dryRun: input.dry_run, was: readSchedule(dataDir, env) };
+      const harness = harnessFor(input.harness, "run", registry(places));
+      return { harness, target: targetOf(harness, dataDir, env), days: input.days, time: input.time, dryRun: input.dry_run, was: readSchedule(dataDir, env) };
     },
-    work: ({ target, days, time, dryRun }) => setSchedule(target, days, time, dryRun),
+    work: ({ harness, target, days, time, dryRun }) => setSchedule(harness, target, days, time, dryRun),
     finish: (change, _input, started, schedule: Schedule) => {
       appendEvent(change.db, { subject: { kind: "schedule", id: "core" }, kind: "schedule_set", who: change.who, reason: change.reason, change: { from: started.was ? describeSchedule(started.was) : null, to: describeSchedule(schedule) }, at: change.at });
       return { schedule };
@@ -926,7 +936,7 @@ export const COMMANDS: readonly Command[] = [
         note: z.string(),
       })),
     }),
-    handle: (db, _input, places) => ({ harnesses: listHarnesses(db, places.dataDir, factPlaces(places).env) }),
+    handle: (db, _input, places) => ({ harnesses: listHarnesses(db, places.dataDir, factPlaces(places).env, registry(places)) }),
   }),
   working({
     name: "check_harness",
@@ -935,13 +945,14 @@ export const COMMANDS: readonly Command[] = [
     title: "Check an agent's connection",
     description: "Ask Claude Code whether Otium's plugin connects to the service. Codex cannot be asked and says so.",
     givenBy: "user",
-    input: z.strictObject({ harness: z.enum(PLUGIN_HARNESSES) }),
-    output: z.strictObject({ harness: z.enum(PLUGIN_HARNESSES), connects: z.boolean().nullable(), said: z.string() }),
+    input: z.strictObject({ harness: harnessId("plugin") }),
+    output: z.strictObject({ harness: z.string(), connects: z.boolean().nullable(), said: z.string() }),
     start: (_change, input, places) => {
       const { dataDir, env } = factPlaces(places);
-      return targetOf(input.harness, dataDir, env);
+      const harness = harnessFor(input.harness, "plugin", registry(places));
+      return { harness, target: targetOf(harness, dataDir, env) };
     },
-    work: (target) => harnessConnects(target),
+    work: ({ harness, target }) => harnessConnects(harness, target),
     finish: (_change, input, _target, result) => ({ harness: input.harness, ...result }),
   }),
   ...(["install_plugin", "remove_plugin"] as const).map((name) =>
@@ -955,16 +966,52 @@ export const COMMANDS: readonly Command[] = [
           ? "Install Otium's skills and the service's address into Claude Code or Codex with the harness's own commands, or copy the skills for OpenCode and show the entry for its config, replacing an earlier install. The pipeline token is written nowhere."
           : "Take Otium's plugin out of Claude Code, Codex or OpenCode, and nothing else.",
       givenBy: "user",
-      input: z.strictObject({ harness: z.enum(PLUGIN_HARNESSES) }),
-      output: z.strictObject({ harness: z.enum(PLUGIN_HARNESSES), folder: z.string(), steps: z.array(z.string()), notes: z.array(z.string()) }),
+      input: z.strictObject({ harness: harnessId("plugin").optional() }),
+      output: z.strictObject({
+        harness: z.string(),
+        folder: z.string(),
+        steps: z.array(z.string()),
+        notes: z.array(z.string()),
+        /** Every harness this put the plugin into (or took it out of); the fields above are the first one's, with all steps and notes. */
+        installed: z.array(z.string()),
+        /** The harnesses with a plugin that were left out, and why: only when none was named. */
+        skipped: z.array(z.strictObject({ harness: z.string(), why: z.string() })),
+      }),
       start: (change, input, places) => {
         const { dataDir, env } = factPlaces(places);
-        return { target: targetOf(input.harness, dataDir, env), keepSkills: skillsStillUsed(change.db, input.harness, env, dataDir) };
+        const known = registry(places);
+        if (input.harness !== undefined) {
+          const harness = harnessFor(input.harness, "plugin", known);
+          return { jobs: [{ harness, target: targetOf(harness, dataDir, env), keepSkills: skillsStillUsed(change.db, harness.id, env, dataDir, known) }], skipped: [] };
+        }
+        if (name === "remove_plugin") throw new Refusal(`Name the harness to remove the plugin from: ${idsWith("plugin", known).join(", ")}.`);
+        const jobs: { harness: HarnessDefinition; target: Target; keepSkills: boolean }[] = [];
+        const skipped: { harness: string; why: string }[] = [];
+        for (const harness of known.filter((h) => h.plugin)) {
+          try {
+            jobs.push({ harness, target: targetOf(harness, dataDir, env), keepSkills: false });
+          } catch (error) {
+            if (!(error instanceof Refusal)) throw error;
+            skipped.push({ harness: harness.id, why: error.message });
+          }
+        }
+        if (jobs.length === 0) throw new Refusal(`No harness with a plugin is on this computer. ${skipped.map((s) => s.why).join(" ")}`);
+        return { jobs, skipped };
       },
-      work: ({ target, keepSkills }) => (name === "install_plugin" ? installPlugin(target) : removePlugin(target, keepSkills)),
-      finish: (change, input, _started, result: Installed) => {
-        appendEvent(change.db, { subject: { kind: "harness", id: input.harness }, kind: name === "install_plugin" ? "plugin_installed" : "plugin_removed", who: change.who, reason: change.reason, change: { from: null, to: result.folder }, at: change.at });
-        return result;
+      work: async ({ jobs }) => {
+        const done: Installed[] = [];
+        for (const { harness, target, keepSkills } of jobs) {
+          const plugin = harness.plugin as NonNullable<HarnessDefinition["plugin"]>;
+          done.push(await (name === "install_plugin" ? plugin.install(target) : plugin.remove(target, keepSkills)));
+        }
+        return done;
+      },
+      finish: (change, _input, started, done: Installed[]) => {
+        for (const result of done) {
+          appendEvent(change.db, { subject: { kind: "harness", id: result.harness }, kind: name === "install_plugin" ? "plugin_installed" : "plugin_removed", who: change.who, reason: change.reason, change: { from: null, to: result.folder }, at: change.at });
+        }
+        const first = done[0] as Installed;
+        return { harness: first.harness, folder: first.folder, steps: done.flatMap((d) => d.steps), notes: done.flatMap((d) => d.notes), installed: done.map((d) => d.harness), skipped: started.skipped };
       },
     }),
   ),

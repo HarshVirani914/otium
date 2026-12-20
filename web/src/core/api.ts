@@ -376,8 +376,10 @@ export const core = {
 }
 
 export type HarnessRow = {
-  harness: "claude" | "codex" | "opencode" | "hermes"
+  harness: string
   label: string
+  /** What Otium can do with it: prompt, plugin, run */
+  capabilities: string[]
   found: boolean
   command: string | null
   installable: boolean
@@ -388,7 +390,7 @@ export type HarnessRow = {
 }
 
 export type ScheduleRow = {
-  harness: "claude" | "codex"
+  harness: string
   days: string[]
   time: string
   dryRun: boolean

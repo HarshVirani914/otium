@@ -96,13 +96,13 @@ comes to need you and a submitted application are said above the prompt.
 | `set_document_order` (yours only) | `order` | Orders the documents in the merged PDF |
 | `remove_document` (yours only) | `file` | Stops sending a PDF; its versions are kept |
 | `export_documents` (yours only) | `folder` | Writes the kept PDFs and a `documents.json` into a folder, by default `backup/documents` in the data folder, to seed another database from |
-| `install_plugin` (yours only) | `harness` | Installs Otium's plugin into `claude`, `codex` or `opencode`, see Plugins |
-| `remove_plugin` (yours only) | `harness` | Takes that plugin out again |
+| `install_plugin` (yours only) | `harness` (optional) | Installs Otium's plugin into the harness named, or, with none named, into every harness with a plugin that is on this computer, and lists the others as skipped with the reason; see Plugins |
+| `remove_plugin` (yours only) | `harness` | Takes that plugin out again; the harness must be named |
 | `list_harnesses` (yours only) | none | Claude Code, Codex, OpenCode and Hermes, and the custom harness once set: what each can do (`prompt`, `plugin`), found on this Mac, plugin installed, last command from events, own browser tools |
-| `check_harness` (yours only) | `harness` | Asks Claude Code whether the plugin connects; Codex cannot be asked |
+| `check_harness` (yours only) | `harness` | Asks the harness whether the plugin connects, where it can be asked (Claude Code); the others connect when they start and say so |
 | `get_schedule` (yours only) | none | The schedule that starts a harness headless, and how the last start ended with its log |
 | `show_tab` (yours only) | `job_id` | Brings the tab left for you on a job to the front of the agent's browser window, or opens the job's posting in a new tab there when it is gone (a tab already on the posting is shown instead); never an address on this machine, nor a posting of a stopped board; works with no agent running, and from a terminal reaches the browser at `AUTOPILOT_BROWSER_UPSTREAM`, default `http://127.0.0.1:8931` |
-| `start_agent` (yours only) | `harness`, `dry_run` | Starts Claude Code or Codex headless, or Hermes through the launcher, to work a run now; the dashboard's Start buttons call it after opening the run when an agent is picked. Each started Claude Code or Codex gets a worker id of its own, named in its prompt, and a script of its own (never the schedule's). Refused while an agent was started inside the cooldown or called the core inside the wake window, unless `force` is true |
+| `start_agent` (yours only) | `harness`, `dry_run` | Starts a harness that has a run capability headless, or Hermes through the launcher, to work a run now; the dashboard's Start buttons call it after opening the run when an agent is picked. Each started Claude Code or Codex gets a worker id of its own, named in its prompt, and a script of its own (never the schedule's). Refused while an agent was started inside the cooldown or called the core inside the wake window, unless `force` is true |
 | `set_schedule` (yours only) | `harness`, `days`, `time`, `dry_run` | Sets that schedule, see Schedule |
 | `remove_schedule` (yours only) | none | Removes it |
 | `get_job` | `job_id` | One job's record: its ledger entry, where it stands, every stage it passed and its events |
@@ -502,8 +502,16 @@ file for each language, and every PDF already uploaded stays listed.
 
 ### Plugins
 
+Every command that names a harness takes its id from the registry in `src/harnesses` and refuses an
+unknown one with the ids that fit (those with a plugin for the plugin commands, those that can be
+started for `set_schedule` and `start_agent`, which also takes `hermes`). A harness file says which of
+three things it can do: answer a prompt for a model role, hold Otium's plugin, and be started headless
+for a run; adding a harness is adding that file, nothing in `plugins.ts`, `schedule.ts` or
+`commands.ts` changes. `install_plugin` with no harness named installs for each harness with a plugin
+that is found on this computer and answers `installed` and `skipped` (with the reason, such as "OpenCode is not found").
+
 `install_plugin` puts the same skills (`otium-run` and `apply`, byte for byte those in
-`hermes/skills`) and the address of the service and of the browser into Claude Code or Codex, with
+`hermes/skills`) and the address of the service and of the browser into a harness, with
 the harness's own commands. Installing again replaces the earlier install; `remove_plugin` takes
 it out. No model is chosen and the pipeline token is written nowhere.
 

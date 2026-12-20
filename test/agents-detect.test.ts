@@ -48,7 +48,7 @@ describe("finding a command", () => {
 describe("detecting the agents", () => {
   test("a machine with nothing reports every agent absent, with no login", () => {
     const reports = detectAgents(fake("darwin", "/Users/u", []));
-    assert.deepEqual(reports.map((r) => r.kind), ["hermes", "claude", "codex", "antigravity", "opencode"]);
+    assert.deepEqual(reports.map((r) => r.kind), ["claude", "codex", "opencode", "hermes", "antigravity"]);
     assert.ok(reports.every((r) => r.installed === null && r.configDir === null && !r.connected.pipeline));
     assert.equal(reports.find((r) => r.kind === "codex")?.login, "absent");
     assert.equal(reports.find((r) => r.kind === "hermes")?.login, "unknown");

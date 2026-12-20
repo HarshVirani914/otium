@@ -3,6 +3,7 @@
 // whether changing it needs a restart. Owns the list and the value checks of one setting; the
 // checks across a whole document stay in the loaders (search.ts, pacing/config.ts, registry.ts).
 
+import { HARNESSES } from "../harnesses/index.ts";
 import { CUSTOM_HARNESS, judgeProblem, MODEL_OPTIONS, modelProblem, PROVIDER_CHOICES, ROLE_DEFAULTS, toolsProblem, type ModelAgent, type ModelRole } from "../agents/models.ts";
 import { SITES } from "../boards/sites.ts";
 import { DEFAULT_LIMITS } from "../discovery/limiter.ts";
@@ -231,7 +232,7 @@ export const DEFINITIONS: readonly SettingDef[] = [
   }),
   env("agent.command", "AUTOPILOT_AGENT_COMMAND", { type: "text" }, "Agent", "Agent command", "The command the agent starts with, when not on the usual path.", "", { restart: false, cliOnly: true }),
 
-  env("agent.start", "AUTOPILOT_AGENT_START", { type: "choice", options: ["none", "claude", "codex", "hermes"] }, "Agent", "Agent the dashboard starts", "Started by the Start buttons, and by the service when work waits and no agent asks for it. None means you start the agent yourself.", "none", { restart: false }),
+  env("agent.start", "AUTOPILOT_AGENT_START", { type: "choice", options: ["none", ...HARNESSES.filter((h) => h.run).map((h) => h.id), "hermes"] }, "Agent", "Agent the dashboard starts", "Started by the Start buttons, and by the service when work waits and no agent asks for it. None means you start the agent yourself.", "none", { restart: false }),
   env("agent.wake_minutes", "AUTOPILOT_AGENT_WAKE_MINUTES", { type: "int", min: 0, max: 1440 }, "Agent", "Start the agent after (minutes)", "While a run is open and a task waits, the service starts the agent above once no agent has asked for work for this long. 0 never starts one.", 3, { restart: false }),
   env("agent.cooldown_minutes", "AUTOPILOT_AGENT_COOLDOWN_MINUTES", { type: "int", min: 1, max: 1440 }, "Agent", "Wait between starts (minutes)", "After the agent is started, the service waits this long before it starts one again.", 10, { restart: false }),
 

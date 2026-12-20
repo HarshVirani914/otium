@@ -5,12 +5,13 @@
 
 import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { Refusal } from "./refusal.ts";
-import { targetOf, type HeadlessHarness, type Target } from "./plugins.ts";
+import { harnessFor, targetOf, type Target } from "./plugins.ts";
+import { HARNESSES, type HarnessDefinition } from "../harnesses/index.ts";
 
 export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export type Day = (typeof DAYS)[number];
@@ -20,10 +21,9 @@ export const LAUNCHER = new URL("../../scripts/otium.sh", import.meta.url).pathn
 
 const LABEL = "dev.otium.core-run";
 const SKILL = "otium-run";
-const SERVER = "otium";
 
 export type Schedule = {
-  harness: HeadlessHarness;
+  harness: string;
   days: Day[];
   time: string;
   dryRun: boolean;
@@ -58,21 +58,14 @@ function prompt(dryRun: boolean, worker?: string): string {
   return `Use the ${SKILL} skill. Start ${dryRun ? "a dry run (start_run with dry_run true), so nothing is ever submitted" : "a run"} and work it, or work the one that is open, until the skill says to end your session. Leave the run open unless the user told you to close it.${own}`;
 }
 
-function commandLine(t: Target, dryRun: boolean, worker?: string): string[] {
-  if (t.harness === "claude") {
-    return [t.command, "-p", prompt(dryRun, worker), "--permission-mode", "dontAsk", "--allowedTools", "mcp__plugin_otium_otium,mcp__plugin_otium_browser,Skill,Read"];
-  }
-  return [t.command, "exec", "--skip-git-repo-check", "--sandbox", "read-only", "-c", 'approval_policy="never"', "-c", `mcp_servers.${SERVER}.default_tools_approval_mode="approve"`, "-c", "mcp_servers.otium-browser.default_tools_approval_mode=\"approve\"", prompt(dryRun, worker)];
-}
-
-function wrapperText(t: Target, dryRun: boolean, p: ReturnType<typeof places>, worker?: string): string {
+function wrapperText(harness: HarnessDefinition, t: Target, dryRun: boolean, p: ReturnType<typeof places>, worker?: string): string {
   return `#!/bin/bash
 ${worker ? "# Written by Otium for one start by hand or by the service; it deletes itself and is not the schedule's script.\nrm -f -- \"$0\"" : "# Written by Otium; launchd runs it. It records how the start ended in last-start.json."}
 dir=${quote(p.folder)}
 echo "--- $(date '+%Y-%m-%d %H:%M:%S') start" >> "$dir/run.log"
 : "\${AUTOPILOT_PIPELINE_TOKEN:=$(/usr/bin/security find-generic-password -a "$USER" -s otium.pipeline-token -w 2>/dev/null)}"
 export AUTOPILOT_PIPELINE_TOKEN
-${commandLine(t, dryRun, worker).map(quote).join(" ")} >> "$dir/run.log" 2>&1
+${(harness.run as NonNullable<HarnessDefinition["run"]>).commandLine(t, prompt(dryRun, worker)).map(quote).join(" ")} >> "$dir/run.log" 2>&1
 code=$?
 ${worker ? "" : `printf '{"at":"%s","exit":%d}\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$code" > "$dir/last-start.json"
 `}exit $code
@@ -123,7 +116,7 @@ export function readSchedule(dataDir: string, env: Env): Schedule | null {
   const p = places(dataDir, env);
   if (!existsSync(p.plist)) return null;
   const text = readFileSync(p.plist, "utf8");
-  const harness = /run-(claude|codex)\.sh/.exec(text)?.[1] as HeadlessHarness | undefined;
+  const harness = /run-([a-z0-9-]+)\.sh/.exec(text)?.[1];
   const hour = /<key>Hour<\/key><integer>(\d+)<\/integer>/.exec(text)?.[1];
   const minute = /<key>Minute<\/key><integer>(\d+)<\/integer>/.exec(text)?.[1];
   if (!harness || hour === undefined || minute === undefined) return null;
@@ -143,13 +136,14 @@ export function readSchedule(dataDir: string, env: Env): Schedule | null {
 }
 
 /** Writes the job and loads it into launchd, replacing an earlier one of Otium's; refused when launchd will not load it. */
-export async function setSchedule(t: Target, days: Day[], time: string, dryRun: boolean): Promise<Schedule> {
+export async function setSchedule(harness: HarnessDefinition, t: Target, days: Day[], time: string, dryRun: boolean): Promise<Schedule> {
   const p = places(t.dataDir, t.env);
   mkdirSync(p.folder, { recursive: true });
   mkdirSync(dirname(p.plist), { recursive: true });
-  writeFileSync(p.wrapper(t.harness), wrapperText(t, dryRun, p));
+  writeFileSync(p.wrapper(t.harness), wrapperText(harness, t, dryRun, p));
   chmodSync(p.wrapper(t.harness), 0o755);
-  for (const other of ["claude", "codex"]) if (other !== t.harness) rmSync(p.wrapper(other), { force: true });
+  // One schedule at a time: the script of any other harness it once started is left behind otherwise.
+  for (const name of readdirSync(p.folder)) if (/^run-[a-z0-9-]+\.sh$/.test(name) && name !== `run-${t.harness}.sh`) rmSync(join(p.folder, name), { force: true });
   rmSync(p.last, { force: true });
   await launchctl(p, t.env, ["bootout", `gui/${process.getuid?.() ?? 501}/${LABEL}`], true);
   writeFileSync(p.plist, plistText(t, DAYS.filter((d) => days.includes(d)), time, p));
@@ -177,7 +171,7 @@ export async function removeSchedule(dataDir: string, env: Env): Promise<Schedul
  * the launcher (`otium run`), which owns its profile. `exited` settles with the exit code, or
  * 127 when the process could not start. Refused when the harness is not found.
  */
-export function startAgent(harness: "claude" | "codex" | "hermes", dryRun: boolean, dataDir: string, env: Env, launcher: string): { harness: string; log: string; worker: string | null; exited: Promise<number> } {
+export function startAgent(harness: string, dryRun: boolean, dataDir: string, env: Env, launcher: string, known: readonly HarnessDefinition[] = HARNESSES): { harness: string; log: string; worker: string | null; exited: Promise<number> } {
   const p = places(dataDir, env);
   mkdirSync(p.folder, { recursive: true });
   let args: string[];
@@ -185,10 +179,11 @@ export function startAgent(harness: "claude" | "codex" | "hermes", dryRun: boole
   if (harness === "hermes") {
     args = [launcher, "run", dryRun ? "dry" : "live"];
   } else {
-    const target = targetOf(harness, dataDir, env);
+    const definition = harnessFor(harness, "run", known, ["hermes"]);
+    const target = targetOf(definition, dataDir, env);
     worker = `auto-${randomBytes(3).toString("hex")}`;
     const script = join(p.folder, `start-${harness}-${worker}.sh`);
-    writeFileSync(script, wrapperText(target, dryRun, p, worker));
+    writeFileSync(script, wrapperText(definition, target, dryRun, p, worker));
     chmodSync(script, 0o755);
     args = [script];
   }
