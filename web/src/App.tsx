@@ -5,6 +5,7 @@ import { Answers } from "@/core/answers-page"
 import { CoreNeedsYou } from "@/core/needs-you"
 import { usePoll } from "@/lib/use-poll"
 import { ApplicationsPage } from "@/pages/applications"
+import { BaseCvsPage } from "@/pages/base-cvs"
 import { ProfilePage } from "@/pages/profile"
 import { SettingsPage } from "@/pages/settings"
 import { TodayPage } from "@/pages/today"
@@ -64,6 +65,7 @@ export function App() {
               <div hidden={route.tab !== "about"}>
                 <ProfilePage />
               </div>
+              {route.tab === "base-cvs" ? <BaseCvsPage /> : null}
               {route.tab === "answers" ? <Answers /> : null}
               {route.tab === "documents" ? <UploadsPage /> : null}
             </Page>

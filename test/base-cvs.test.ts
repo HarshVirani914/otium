@@ -65,7 +65,7 @@ test("drafting copies employers, titles and dates from the profile and drops wha
   assert.equal(cv.content.experience.length, 1, "an entry the profile does not have is not taken");
   assert.deepEqual(cv.content.projects.map((p: any) => [p.title, p.bullets.length]), [["Side project", 1]]);
   assert.deepEqual(cv.content.skills, ["Python", "FastAPI"], "a skill the profile lacks is dropped");
-  assert.equal(out["drafts"][0].dropped, 3, "two bullets and one skill were dropped, and the report says so");
+  assert.equal(out["drafts"][0].dropped, 4, "three bullets (no source, a false one, an entry the profile lacks) and one skill were dropped, and the report says so");
   assert.ok(cv.content.education.length === 2 && cv.content.languages.length === 2, "education and languages are copied by code, not written");
 });
 
@@ -136,7 +136,7 @@ test("only the user approves, edits or retires; the agent may list, read and dra
     ["retire_base_cv", { id }],
   ] as const) {
     const refused = await mcp.give(command, input);
-    assert.match(refused.refused ?? "", /user/i, command);
+    assert.match(refused.refused ?? "", /not yours to give/, command);
   }
   const blank = await http.give("approve_base_cv", { id: "nothing", version: 1 });
   assert.match(blank.refused ?? "", /no base CV/i);

@@ -1,0 +1,48 @@
+// What a base CV holds and how a line of it points back at the profile. Owns the shape and the
+// entry references; it stores nothing and asks no model.
+
+import { z } from "zod";
+
+import type { Profile } from "../profile/profile.ts";
+
+const text = z.string().trim().max(400).default("");
+
+/** A line of a base CV. `from` is the reference of the profile entry it is told from; `id` stays the same through every version. */
+export const bulletShape = z.strictObject({ id: z.string().regex(/^b\d+$/), text: z.string().trim().min(1).max(400), from: z.string().min(1) });
+export type Bullet = z.output<typeof bulletShape>;
+
+const bullets = z.array(bulletShape).max(12).default([]);
+
+export const contentShape = z.strictObject({
+  headline: z.string().trim().max(120).default(""),
+  summary: z.string().trim().max(1200).default(""),
+  experience: z.array(z.strictObject({ ref: z.string(), employer: text, title: text, location: text, start: text, end: text, bullets })).max(30).default([]),
+  projects: z.array(z.strictObject({ ref: z.string(), title: text, link: text, start: text, end: text, bullets })).max(30).default([]),
+  education: z.array(z.strictObject({ ref: z.string(), degree: text, school: text, location: text, start: text, end: text, grade: text })).max(20).default([]),
+  skills: z.array(z.string().trim().min(1).max(100)).max(80).default([]),
+  languages: z.array(z.strictObject({ name: text, level: text })).max(30).default([]),
+  certificates: z.array(z.strictObject({ name: text, issuer: text, date: text })).max(50).default([]),
+});
+export type Content = z.output<typeof contentShape>;
+
+export const SECTIONS = ["experience", "projects"] as const;
+export type Section = (typeof SECTIONS)[number];
+
+/** The reference of a profile entry: its id when it has one, else its place in the list, so a base CV and a model can name it. */
+export function refOf(section: Section | "education", entry: { id: string }, index: number): string {
+  return `${section}:${entry.id || `#${index}`}`;
+}
+
+/** The profile entry a reference names, or null when the profile has none. */
+export function entryOf(profile: Profile, ref: string): { section: Section | "education"; index: number } | null {
+  const [section, key = ""] = ref.split(/:(.*)/s, 2) as [string, string | undefined];
+  if (section !== "experience" && section !== "projects" && section !== "education") return null;
+  const list: { id: string }[] = profile[section];
+  const index = key.startsWith("#") ? Number(key.slice(1)) : list.findIndex((e) => e.id === key);
+  return Number.isInteger(index) && index >= 0 && index < list.length && (key.startsWith("#") ? true : list[index]!.id === key) ? { section, index } : null;
+}
+
+/** A name turned into the id of its role family: "AI engineer" is "ai-engineer". */
+export function familyId(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+}

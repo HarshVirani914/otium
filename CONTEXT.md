@@ -28,6 +28,19 @@ can be on; a posting is taken when any one of them takes it. Nothing is assumed 
 user's own searches are the only definition of the roles to find.
 _Avoid_: search settings, titles list, role filter
 
+**Base CV**:
+A complete, true CV for one role family that the user approved once, kept in `otium.db` with a
+stable id on every bullet. The agent drafts it from the profile (every employer, title and date is
+copied from there, every bullet names the profile entry it comes from) and the user edits and
+approves it. Only an approved version is tailored from; editing one makes a new draft and the
+approved version stays in use until the draft is approved.
+_Avoid_: master CV, template, story
+
+**Role family**:
+A kind of role the user applies for, such as "AI engineer", with the titles its base CV may use as
+a headline. One base CV per role family.
+_Avoid_: persona, track
+
 **Job type**:
 The kind of employment a posting offers: full-time, part-time, working student, internship or
 contract. Read from the title. "Working student" is one value among the others, never a default.

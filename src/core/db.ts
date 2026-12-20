@@ -317,6 +317,20 @@ const MIGRATIONS: string[] = [
   // The table of approved text versions now holds only story cards: the profile lives in core_profile.
   // The profile rows stay in it, as the history the one-time move reads.
   `ALTER TABLE core_facts RENAME TO core_story_cards;`,
+  // One row per version of a role family's CV; only an approved version is ever tailored from.
+  `CREATE TABLE core_base_cvs (
+    id TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    family TEXT NOT NULL,
+    titles TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('draft', 'approved', 'retired')),
+    content TEXT NOT NULL,
+    who TEXT NOT NULL,
+    at TEXT NOT NULL,
+    approved_at TEXT,
+    PRIMARY KEY (id, version)
+  );
+  CREATE UNIQUE INDEX core_base_cvs_one_approved ON core_base_cvs (id) WHERE status = 'approved';`,
 ];
 
 /** One write transaction; the lock is taken first so a check and its change cannot be split by another process. */
