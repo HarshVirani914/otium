@@ -3,7 +3,7 @@
 // whether changing it needs a restart. Owns the list and the value checks of one setting; the
 // checks across a whole document stay in the loaders (search.ts, pacing/config.ts, registry.ts).
 
-import { MODEL_OPTIONS, modelProblem, JUDGE_PROVIDERS, PROVIDERS, type ModelAgent } from "../agents/models.ts";
+import { CLAUDE_DEFAULTS, judgeProblem, MODEL_OPTIONS, modelProblem, PROVIDERS, ROLE_DEFAULTS, type ModelAgent, type ModelRole } from "../agents/models.ts";
 import { SITES } from "../boards/sites.ts";
 import { DEFAULT_LIMITS } from "../discovery/limiter.ts";
 import { GERMAN_LEVELS } from "../discovery/search.ts";
@@ -96,15 +96,18 @@ const env = (key: string, envName: string, kind: Kind, topic: Topic, label: stri
   ...more,
 });
 
-const tailoringModel = (role: "writer" | "judge", label: string, what: string, claudeModel: string): SettingDef[] => [
-  env(`tailoring.${role}`, `AUTOPILOT_${role.toUpperCase()}`, { type: "choice", options: role === "judge" ? JUDGE_PROVIDERS : PROVIDERS }, "Tailoring", label, `${what} claude or codex: that program on this computer, on your own subscription. endpoint: the one under Model.${role === "judge" ? " off: no judge, the code checks alone decide." : ""}`, role === "judge" ? "off" : "claude", { restart: false }),
-  env(`tailoring.${role}_model`, `AUTOPILOT_${role.toUpperCase()}_MODEL`, { type: "text" }, "Tailoring", `${label} model`, `Empty means ${claudeModel} on claude, codex's own default on codex, and the first model under Model on endpoint.`, "", {
+const modelRole = (role: ModelRole, label: string, what: string): SettingDef[] => [
+  env(`models.${role}`, `AUTOPILOT_ROLE_${role.toUpperCase()}`, { type: "choice", options: PROVIDERS }, "Model", label, `${what} claude: Claude Code on this computer, on your own subscription. lisa: the endpoint above. local: the local model server below.`, ROLE_DEFAULTS[role], {
     restart: false,
-    check: (value) => modelProblem("claude", String(value), ""),
+    check: (_value, get) => (role === "mail" ? null : judgeProblem(get)),
+  }),
+  env(`models.${role}_model`, `AUTOPILOT_ROLE_${role.toUpperCase()}_MODEL`, { type: "text" }, "Model", `${label} model`, `Empty means ${CLAUDE_DEFAULTS[role]} on claude, the first model of Models on lisa, and the local model on local.`, "", {
+    restart: false,
+    check: (value, get) => modelProblem("claude", String(value), "") ?? (role === "mail" ? null : judgeProblem(get)),
   }),
 ];
 
-const tailoringMode: SettingDef = env("tailoring.mode", "AUTOPILOT_TAILORING_MODE", { type: "choice", options: ["rules", "writer"] }, "Tailoring", "CV and cover letter", "rules: built from your approved library. writer: the writer model writes the cover letter and the CV's summary and bullets from your stories; what passes the checks against them, and the judge unless it is off, is sent without you; what fails waits for you in Needs you.", "rules", { restart: false });
+const tailoringMode: SettingDef = env("tailoring.mode", "AUTOPILOT_TAILORING_MODE", { type: "choice", options: ["rules", "writer"] }, "Tailoring", "CV and cover letter", "rules: built from your approved library. writer: the writer model writes the cover letter and the CV's summary and bullets from your stories; what passes the checks against them, and the judge, is sent without you; what fails waits for you in Needs you.", "rules", { restart: false });
 
 const capHelp = (what: string, site: string): string => `The most ${what} on ${site} in any 24 hours. Empty means no cap.`;
 const capLabels = { views: ["job pages", "Job pages"], searches: ["search pages", "Search pages"], applications: ["applications", "Applications"] } as const;
@@ -234,8 +237,11 @@ export const DEFINITIONS: readonly SettingDef[] = [
   env("model.vision_models", "AUTOPILOT_MODEL_VISION_MODELS", { type: "terms" }, "Model", "Vision models", "Models that read screenshots, tried in this order.", []),
 
   tailoringMode,
-  ...tailoringModel("writer", "Writer", "Writes each CV and cover letter.", "sonnet"),
-  ...tailoringModel("judge", "Judge", "Checks each claim the writer made against its facts, so a small model is enough. Off unless you turn it on: it also holds many letters that are fine.", "haiku"),
+  ...modelRole("writer", "Writer", "Writes each CV and cover letter."),
+  ...modelRole("judge", "Judge", "Checks each claim the writer made against its facts, so a small model is enough. It must not be the writer's model."),
+  ...modelRole("mail", "Mail reader", "Reads a confirmation mail when more than one could be the one."),
+  env("models.local_api", "AUTOPILOT_LOCAL_API", { type: "text", placeholder: "http://localhost:11434/v1" }, "Model", "Local model server", "An OpenAI-compatible server on this computer, such as Ollama or LM Studio. Needs no key.", "", { restart: false, check: (v) => httpUrl(v, false) }),
+  env("models.local_model", "AUTOPILOT_LOCAL_MODEL", { type: "text" }, "Model", "Local model", "The model name the local server is asked for.", "", { restart: false, check: (v) => modelProblem("claude", String(v), "") }),
 
   env("mail.provider", "AUTOPILOT_MAIL", { type: "choice", options: ["", "imap", "mailflare", "none"] }, "Mailbox", "Mailbox", "Empty chooses IMAP when its host is set, else Mailflare.", ""),
   env("mail.imap_host", "AUTOPILOT_IMAP_HOST", { type: "text" }, "Mailbox", "IMAP host", "The password is in the Keychain.", "", { secretOf: "imap-password" }),

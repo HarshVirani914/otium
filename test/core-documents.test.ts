@@ -153,7 +153,7 @@ test("a job is staged from the database, with the files the settings send", asyn
   await on("record_fit", { judgements: [], verdict: "apply", reason: "fits" });
   await on("build_application");
   await on("report_task", { outcome: "done" });
-  const record = await kit.settle(task.jobId, "needs_you");
+  const record = await kit.settle(task.jobId, "staged");
   const staged = record["stages"].find((s: any) => s.stage === "staged");
   assert.deepEqual(staged["produced"].warnings, []);
   assert.deepEqual(readFileSync(join(staged["produced"].folder, "Alex_Muster_Transcript.pdf")).length, bytes.length);

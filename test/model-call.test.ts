@@ -1,16 +1,17 @@
-// The writer and judge models: what the settings choose, a harness call through a fake command
+// The model roles (writer, judge, mail reader): what the settings choose, a harness call through a fake command
 // (no real model), an endpoint call against a fake endpoint, each way either fails, and the
 // dashboard's test button over both.
 
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 
 import { macSystem, SERVICES, type System } from "../src/cli/system.ts";
-import { callModel, ModelCallError, modelChoice, sameModelNote } from "../src/core/model-call.ts";
-import { tailoringView, testTailoringModel } from "../src/review/connections.ts";
+import { callModel, ModelCallError, modelChoice, type CallRecord } from "../src/core/model-call.ts";
+import { withModelScope } from "../src/core/model-scope.ts";
+import { testTailoringModel } from "../src/review/connections.ts";
 import type { ControlConfig } from "../src/review/control-config.ts";
 import { FakeModel } from "./fake-model.ts";
 import { seeded } from "./settings-kit.ts";
@@ -47,38 +48,38 @@ const failsWith = (reason: string, message: RegExp) => (error: unknown) => {
   return true;
 };
 
-test("by default the judge is off", () => {
-  assert.deepEqual(modelChoice(rig().cfg.settings, "judge"), { provider: "off", model: "" });
-});
-
-test("turned on, the judge is a smaller Claude Code model than the writer", () => {
-  const { cfg } = rig({ "tailoring.judge": "claude" });
+test("by default the writer is Claude Code and the judge and mail reader are on LISA", () => {
+  const { cfg } = rig({ "model.models": ["main-model", "other"] });
   assert.deepEqual(modelChoice(cfg.settings, "writer"), { provider: "claude", model: "sonnet" });
+  assert.deepEqual(modelChoice(cfg.settings, "judge"), { provider: "lisa", model: "main-model" });
+  assert.deepEqual(modelChoice(cfg.settings, "mail"), { provider: "lisa", model: "main-model" });
+});
+
+test("a role on Claude Code with no model named gets the small model for the judge and mail", () => {
+  const { cfg } = rig({ "models.judge": "claude", "models.mail": "claude" });
   assert.deepEqual(modelChoice(cfg.settings, "judge"), { provider: "claude", model: "haiku" });
-  assert.equal(sameModelNote(cfg.settings), null);
+  assert.deepEqual(modelChoice(cfg.settings, "mail"), { provider: "claude", model: "haiku" });
 });
 
-test("one model for both is allowed, with a note", () => {
-  const { cfg } = rig({ "tailoring.judge": "claude", "tailoring.judge_model": "sonnet" });
-  assert.match(tailoringView(cfg).note ?? "", /same model as the writer/);
+test("a role on the local model server uses its model, whatever LISA lists", () => {
+  const { cfg } = rig({ "models.mail": "local", "models.local_model": "llama3:8b", "model.models": ["main-model"] });
+  assert.deepEqual(modelChoice(cfg.settings, "mail"), { provider: "local", model: "llama3:8b" });
 });
 
-test("a judge that is off is never called, and the test button says so", async () => {
-  const claude = fake("never", "echo called");
-  const { cfg, deps } = rig({ "tailoring.judge": "off", "tailoring.judge_model": "sonnet" }, { claude });
-  assert.deepEqual(modelChoice(cfg.settings, "judge"), { provider: "off", model: "" });
-  assert.equal(tailoringView(cfg).note, null);
-  await assert.rejects(callModel("judge", "x", deps), failsWith("off", /judge is off/));
-  const result = await testTailoringModel(cfg, { role: "judge" });
-  assert.deepEqual([result.ok, result.reason], [false, "off"]);
-  assert.ok(!existsSync(`${claude}.args`), "nothing was run");
-  assert.throws(() => cfg.settings.apply({ set: { "tailoring.writer": "off" } }, "cli"), /one of claude, codex, endpoint/);
+test("a setting that makes the judge the writer's own model is refused, whichever side is edited", () => {
+  const { cfg } = rig({ "models.judge": "claude", "models.judge_model": "haiku" });
+  assert.throws(() => cfg.settings.apply({ set: { "models.writer_model": "haiku" } }, "cli"), /judge must be a different model than the writer/);
+  assert.throws(() => cfg.settings.apply({ set: { "models.judge_model": "sonnet" } }, "cli"), /judge must be a different model than the writer/);
+  assert.throws(() => cfg.settings.apply({ set: { "models.judge": "lisa", "models.judge_model": "", "models.writer": "lisa", "model.models": ["one"] } }, "cli"), /different model/);
+  assert.throws(() => cfg.settings.apply({ set: { "models.writer": "off" } }, "cli"), /one of claude, lisa, local/);
 });
 
-test("an empty model name follows the provider", () => {
-  const { cfg } = rig({ "tailoring.writer": "codex", "tailoring.judge": "endpoint", "model.models": ["main-model", "other"] });
-  assert.deepEqual(modelChoice(cfg.settings, "writer"), { provider: "codex", model: "" });
-  assert.deepEqual(modelChoice(cfg.settings, "judge"), { provider: "endpoint", model: "main-model" });
+test("a stored judge that equals the writer is refused at the call too", async () => {
+  const { deps } = rig({}, {});
+  // The check at save time cannot see a change to the models LISA lists, so the call looks again.
+  deps.settings.apply({ set: { "models.writer": "lisa", "models.writer_model": "one", "models.judge": "lisa", "model.models": ["two"] } }, "cli");
+  deps.settings.apply({ set: { "model.models": ["one"] } }, "cli");
+  await assert.rejects(callModel("judge", "x", { ...deps, backoffMs: [] }), failsWith("same_model", /different model/));
 });
 
 test("Claude Code gets the prompt on stdin, no tools, no saved session, in an empty folder", async () => {
@@ -89,13 +90,6 @@ test("Claude Code gets the prompt on stdin, no tools, no saved session, in an em
   const args = readFileSync(`${claude}.args`, "utf8").split("\n");
   assert.deepEqual(args.slice(0, -1), ["-p", "--safe-mode", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--model", "sonnet"]);
   assert.match(readFileSync(`${claude}.cwd`, "utf8"), /otium-model-/);
-});
-
-test("Codex answers through its last-message file, not its progress output", async () => {
-  const codex = fake("codex-ok", 'while [ $# -gt 0 ]; do [ "$1" = --output-last-message ] && echo "the answer" > "$2"; shift; done\necho progress');
-  const { deps } = rig({ "tailoring.judge": "codex", "tailoring.judge_model": "some-model" }, { codex });
-  assert.equal(await callModel("judge", "Judge this.", deps), "the answer");
-  assert.match(readFileSync(`${codex}.args`, "utf8"), /--ephemeral[\s\S]*--model\nsome-model\n-\n$/);
 });
 
 test("a harness failure says which kind it is", async () => {
@@ -119,26 +113,85 @@ test("a harness that hangs is stopped at the time limit, with what it started", 
   assert.ok(Date.now() - started < 10_000);
 });
 
-const onEndpoint = { "tailoring.writer": "endpoint", "tailoring.writer_model": "main-model", "model.api": api };
+const onLisa = { "models.writer": "lisa", "models.writer_model": "main-model", "model.api": api };
 
-test("an endpoint gets a chat request with the Keychain key", async () => {
+test("LISA gets a chat request with the Keychain key", async () => {
   endpoint.reset();
-  assert.equal(await callModel("writer", "Hello", rig(onEndpoint).deps), "OK");
+  assert.equal(await callModel("writer", "Hello", rig(onLisa).deps), "OK");
   assert.equal(endpoint.requests[0]?.authorization, "Bearer sk-test-key");
   assert.equal(endpoint.requests[0]?.model, "main-model");
   assert.deepEqual(endpoint.requests[0]?.messages, [{ role: "user", content: "Hello" }]);
 });
 
-test("an endpoint failure says which kind it is, without the key", async () => {
+test("each role reaches the backend its setting names", async () => {
+  const local = new FakeModel();
+  const localApi = await local.start();
+  try {
+    endpoint.reset();
+    const claude = fake("route-claude", 'echo "from claude"');
+    const { deps } = rig({ "models.writer": "claude", "models.judge": "lisa", "models.mail": "local", "models.judge_model": "main-model", "models.local_api": localApi, "models.local_model": "tiny", "model.api": api }, { claude });
+    assert.equal(await callModel("writer", "w", deps), "from claude");
+    assert.equal(await callModel("judge", "j", deps), "OK");
+    assert.equal(await callModel("mail", "m", deps), "OK");
+    assert.deepEqual(endpoint.requests.map((r) => [r.model, r.authorization]), [["main-model", "Bearer sk-test-key"]]);
+    assert.deepEqual(local.requests.map((r) => [r.model, r.authorization]), [["tiny", "Bearer local"]]);
+  } finally {
+    local.stop();
+  }
+});
+
+test("a failure says which kind it is, without the key", async () => {
   endpoint.reset();
-  const { deps } = rig(onEndpoint);
+  const { deps } = rig(onLisa);
+  const once = { ...deps, backoffMs: [] };
   endpoint.script({ status: 401 });
-  await assert.rejects(callModel("writer", "x", deps), failsWith("not_signed_in", /refused the key \(HTTP 401\)/));
+  await assert.rejects(callModel("writer", "x", once), failsWith("not_signed_in", /refused the key \(HTTP 401\)/));
+  endpoint.script({ status: 400, message: "bad request sk-test-key" });
+  await assert.rejects(callModel("writer", "x", once), failsWith("refused", /HTTP 400.*bad request \*\*\*/));
   endpoint.script({ status: 429, message: "slow down sk-test-key" });
-  await assert.rejects(callModel("writer", "x", deps), (e: Error) => failsWith("refused", /HTTP 429.*slow down \*\*\*/)(e));
+  await assert.rejects(callModel("writer", "x", once), failsWith("unavailable", /HTTP 429.*slow down \*\*\*/));
   endpoint.script({ status: 200, delayMs: 2000 });
-  await assert.rejects(callModel("writer", "x", { ...deps, timeoutMs: 200 }), failsWith("timeout", /no answer within/));
-  await assert.rejects(callModel("writer", "x", rig({ "tailoring.writer": "endpoint", "tailoring.writer_model": "m" }).deps), failsWith("not_set_up", /No endpoint is set/));
+  await assert.rejects(callModel("writer", "x", { ...once, timeoutMs: 200 }), failsWith("timeout", /no answer within/));
+  await assert.rejects(callModel("writer", "x", rig({ "models.writer": "lisa", "models.writer_model": "m" }).deps), failsWith("not_set_up", /No address is set for LISA/));
+  await assert.rejects(callModel("mail", "x", rig({ "models.mail": "local", "models.local_model": "m" }).deps), failsWith("not_set_up", /No address is set for The local model server/));
+});
+
+test("a backend that is away is waited for and tried again, and never replaced by another", async () => {
+  endpoint.reset();
+  const { deps } = rig(onLisa);
+  const waits: number[] = [];
+  const patient = { ...deps, backoffMs: [5, 10, 20], sleep: async (ms: number) => void waits.push(ms) };
+  endpoint.script({ status: 503 }, { status: 429 });
+  assert.equal(await callModel("writer", "x", patient), "OK");
+  assert.deepEqual(waits, [5, 10]);
+  assert.equal(endpoint.requests.length, 3);
+  waits.length = 0;
+  endpoint.reset();
+  endpoint.down = "503";
+  await assert.rejects(callModel("writer", "x", patient), failsWith("unavailable", /HTTP 503/));
+  assert.deepEqual(waits, [5, 10, 20]);
+  assert.equal(endpoint.requests.length, 4);
+  endpoint.down = false;
+});
+
+test("every call is recorded once, with what it came to", async () => {
+  endpoint.reset();
+  const { deps } = rig(onLisa);
+  const seen: CallRecord[] = [];
+  const watched = { ...deps, backoffMs: [1], sleep: async () => {}, usage: (c: CallRecord) => void seen.push(c) };
+  endpoint.script({ status: 503 });
+  await callModel("writer", "x", watched);
+  await withModelScope({ run: "run-3", job: "job-9" }, () => callModel("writer", "x", watched).then(() => {}));
+  endpoint.script({ status: 401 });
+  await assert.rejects(callModel("writer", "x", watched));
+  assert.deepEqual(seen.map((c) => [c.role, c.provider, c.model, c.run, c.job, c.ok, c.reason, c.attempts]), [
+    ["writer", "lisa", "main-model", null, null, true, null, 2],
+    ["writer", "lisa", "main-model", "run-3", "job-9", true, null, 1],
+    ["writer", "lisa", "main-model", null, null, false, "not_signed_in", 1],
+  ]);
+  assert.ok(seen.every((c) => c.ms >= 0));
+  // A sink that fails does not fail the call.
+  assert.equal(await callModel("writer", "x", { ...deps, usage: () => { throw new Error("disk full"); } }), "OK");
 });
 
 test("the test button shows the answer, or why there is none", async () => {
@@ -146,10 +199,10 @@ test("the test button shows the answer, or why there is none", async () => {
   const ok = await testTailoringModel(good.cfg, { role: "writer" });
   assert.deepEqual([ok.ok, ok.answer, ok.error], [true, "I am a fake.", null]);
 
-  const bad = rig({ "tailoring.judge": "claude" }, { claude: fake("button-out", 'echo "Not logged in"; exit 1') });
+  const bad = rig({ "models.judge": "claude" }, { claude: fake("button-out", 'echo "Not logged in"; exit 1') });
   const no = await testTailoringModel(bad.cfg, { role: "judge" });
   assert.deepEqual([no.ok, no.reason], [false, "not_signed_in"]);
   assert.match(no.error ?? "", /not signed in/);
 
-  await assert.rejects(testTailoringModel(bad.cfg, { role: "reader" }), /writer or judge/);
+  await assert.rejects(testTailoringModel(bad.cfg, { role: "reader" }), /writer, judge or mail/);
 });

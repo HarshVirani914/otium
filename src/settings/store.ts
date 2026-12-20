@@ -13,6 +13,7 @@ import { parseManual } from "../discovery/registry.ts";
 import { parsePipeline } from "../pacing/config.ts";
 import { errorMessage } from "../util/error.ts";
 import { DEFINITIONS, definition, normalise, type SettingDef } from "./definitions.ts";
+import { migrateSettings } from "./migrate.ts";
 import type { DocumentName, SettingsReader } from "./source.ts";
 
 /** A value was refused: `problems` names each setting and why. */
@@ -106,6 +107,7 @@ export class Settings implements SettingsReader {
       const db = new DatabaseSync(file);
       db.exec("PRAGMA busy_timeout = 10000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
       db.exec(SCHEMA);
+      migrateSettings(db, now());
       return new Settings(db, now);
     } catch (error) {
       throw new SettingsError([{ key: "", message: `Cannot open the settings ${file}: ${errorMessage(error)}` }]);

@@ -204,6 +204,8 @@ test("health: every dependency present is ok, and the results are kept for healt
       ["proxy chrome", "ok", false],
       ["mailbox", "ok", true],
       ["writer model", "ok", true],
+      ["judge model", "ok", true],
+      ["mail reader model", "ok", false],
       ["agent model", "ok", false],
       ["scheduler", "ok", false],
       ["stopped run", "ok", false],

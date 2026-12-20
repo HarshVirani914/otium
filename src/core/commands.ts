@@ -39,6 +39,7 @@ import { remindersFor } from "./reminders.ts";
 import { askForMail, mailShape, mailState, readReplyMail, replies, replyShape, replyToRead, settleReply } from "./replies.ts";
 import { appendHealth, blocking, healthShape, latestHealth, recordHealth, runHealth } from "./preflight/health.ts";
 import { environmentOf, preflightShape, refusalOf, runPreflight } from "./preflight/preflight.ts";
+import { modelUsage, usageShape } from "./model-usage.ts";
 import { systemEvents } from "./system-events.ts";
 import { readRunHistory, type Reading } from "./old-stores.ts";
 import { Refusal } from "./refusal.ts";
@@ -152,6 +153,15 @@ export const COMMANDS: readonly Command[] = [
       carryOver(change, run.id);
       return { run, preflight, health };
     },
+  }),
+  reading({
+    name: "model_usage",
+    title: "Model usage",
+    description: "What the models were asked, summed per run and per job and split by role: calls, failures, seconds and tokens where the backend said them (Claude Code does not). Pass a run to see only its calls.",
+    givenBy: "both",
+    input: z.strictObject({ run: z.string().optional() }),
+    output: z.strictObject({ runs: z.array(usageShape), jobs: z.array(usageShape) }),
+    handle: (db, input) => modelUsage(db, input.run),
   }),
   reading({
     name: "health",

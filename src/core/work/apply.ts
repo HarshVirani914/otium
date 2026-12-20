@@ -36,7 +36,8 @@ import { userPaths } from "../facts.ts";
 import { eventsOf } from "../events.ts";
 import { ledgerJob, rivalsOf } from "../ledger.ts";
 import { macSystem } from "../../cli/system.ts";
-import { callModel, ModelCallError, modelChoice } from "../model-call.ts";
+import { callModel, ModelCallError } from "../model-call.ts";
+import { usageSink } from "../model-usage.ts";
 import { environmentOf } from "../preflight/preflight.ts";
 import { Refusal } from "../refusal.ts";
 import { findRun, type Change } from "../runs.ts";
@@ -86,12 +87,11 @@ function formPlaces(places: Places): Form {
 /** How long the model may take to read the mail. */
 const JUDGE_TIMEOUT_MS = 120_000;
 
-/** Asks the settings' judge, or the writer when the judge is off. */
+/** Asks the settings' mail reader; when it is away the call waits and retries, and never moves to another model. */
 async function readByModel(places: Places, prompt: string): Promise<string> {
   const settings = Settings.open(places.dataDir);
   try {
-    const role = modelChoice(settings, "judge").provider === "off" ? "writer" : "judge";
-    return await callModel(role, prompt, { settings, env: environmentOf(places, settings), system: macSystem(), timeoutMs: JUDGE_TIMEOUT_MS });
+    return await callModel("mail", prompt, { settings, env: environmentOf(places, settings), system: macSystem(), timeoutMs: JUDGE_TIMEOUT_MS, usage: usageSink(places.dataDir) });
   } finally {
     settings.close();
   }

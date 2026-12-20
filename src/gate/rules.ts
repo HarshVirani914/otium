@@ -1,7 +1,7 @@
 // The overnight submit rules: a tailored application may be applied to unattended only when
 // its fit verdict is apply with no must-have missing, its truth and ATS checks passed, it
-// needed no critical new text, and what the writer model wrote passed its checks and, unless
-// the judge is off, the verifier. Pure rules over what tailoring recorded; the callers decide what happens to a job that fails them.
+// needed no critical new text, and what the writer model wrote passed its checks and the
+// verifier. Pure rules over what tailoring recorded; the callers decide what happens to a job that fails them.
 
 import type { CvCheck, LetterCheck } from "../tailoring/checks.ts";
 import type { CvResult } from "../tailoring/cv.ts";

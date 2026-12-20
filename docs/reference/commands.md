@@ -35,6 +35,7 @@ comes to need you and a submitted application are said above the prompt.
 | `preflight` | none | The checklist a run must pass before it starts |
 | `health` | none | The latest result of every health check, and the newest loop errors and service starts and stops |
 | `check_health` | `reason` | Runs the health checks now and records them |
+| `model_usage` | `run` (optional) | What the models were asked, summed per run and per job and split by role: calls, failures, seconds, tokens where the backend says them |
 | `stop_run` | `run_id`, `reason` | Stops the running run |
 | `resume_run` | `run_id`, `reason` | Resumes a stopped run, and tries failed sourcing again; a closed run is never resumed |
 | `close_run` | `run_id`, `reason` | Closes a stopped run for good; a job it was applying to goes back to staged, or to unconfirmed if Submit was clicked |
@@ -227,7 +228,9 @@ latest back.
 | `cv browser` | yes | Playwright's headless shell, which the CV build prints with, at the revision Playwright expects |
 | `proxy chrome` | no | Google Chrome, which the browser proxy opens |
 | `mailbox` | yes | the mailbox answers for the portal account address and the reserve; it warns when no mail reached them within `health.mail_quiet_hours`. Mail is only listed, never opened |
-| `writer model` | yes | the writer's program is installed, or its endpoint answers |
+| `writer model` | yes | the writer's backend answers: Claude Code is installed, or LISA or the local server answers |
+| `judge model` | yes | the same for the judge |
+| `mail reader model` | no | the same for the mail reader |
 | `agent model` | no | the agent's model answers through the model proxy; while it is away a run pauses |
 | `scheduler` | no | at most one of the launchd schedules is installed |
 | `stopped run` | no | no run has been stopped longer than `health.stuck_hours` with jobs left between open check and Submit |
@@ -555,7 +558,7 @@ to `staged`, and an applying task to `applied`.
 The pipeline server gates every tailored job of the running run itself. A job is skipped when its
 fit check says skip, or when its match is below the ask band and it misses more must-haves than
 you tolerate. Any other job passes when its truth and ATS checks passed, it needed no critical new
-text, and what the writer model wrote passed its checks (and the judge, unless it is off); it is
+text, and what the writer model wrote passed its checks and the judge; it is
 staged by itself, whatever its match band or application system. A job that fails a check is
 `needs_you`, stopped at `gated`, with every reason after "the gate's checks failed:"; it is never
 sent as it is, so `hand_back_job` is refused for it: apply yourself and drop it as already

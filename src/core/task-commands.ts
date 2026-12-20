@@ -22,6 +22,7 @@ import { Refusal } from "./refusal.ts";
 import { latestRun, type Change } from "./runs.ts";
 import { sourcingState } from "./sourcing-store.ts";
 import { advance, backToStaged, dropJob, jobRecord, park, recordShape, type JobRecord } from "./stages.ts";
+import { withModelScope } from "./model-scope.ts";
 import { claimTask, heldTask, holderOf, holdBack, reportTask, syncTask, type Task } from "./tasks.ts";
 import { AGENT_STAGES, stageOf } from "./work/list.ts";
 import type { AgentStage, Toolkit } from "./work/stage.ts";
@@ -76,10 +77,10 @@ function toolkit<U>(stage: AgentStage<U>): Toolkit<U> {
           const started = steps.start(change, task, stage.read(places), input as never);
           const key = busyKey(places.dataDir, task);
           busy.set(key, c.name);
-          return { started, key };
+          return { started, key, scope: { run: task.runId, job: task.jobId } };
         },
         // Freed here, so that a command that fails leaves the task usable; `finish` follows at once.
-        work: ({ started, key }) => steps.work(started).finally(() => busy.delete(key)),
+        work: ({ started, key, scope }) => withModelScope(scope, () => steps.work(started)).finally(() => busy.delete(key)),
         finish: (change, input, _started, result) => {
           return (steps.record(change, held(change, input as OnTask), result) ?? result) as typeof result;
         },
