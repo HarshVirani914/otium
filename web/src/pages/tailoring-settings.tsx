@@ -1,6 +1,5 @@
-// Settings, Tailoring, under the two choices: a test button each for the writer and the judge that
-// sends one short prompt and shows the answer or why there is none (or that the judge is off), and a
-// note when both are the same model. It tests what is saved; the choices themselves are drawn by settings-topics.tsx.
+// Settings, Model: a test button each for the writer, the judge and the mail reader that sends one
+// short prompt and shows the answer or why there is none. It tests what is saved; the choices themselves are drawn by settings-topics.tsx.
 
 import { useState } from "react"
 import { ZapIcon } from "lucide-react"
@@ -11,9 +10,9 @@ import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { usePoll } from "@/lib/use-poll"
 
-type Role = "writer" | "judge"
+type Role = "writer" | "judge" | "mail"
 
-const NAMES: Record<Role, string> = { writer: "Writer", judge: "Judge" }
+const NAMES: Record<Role, string> = { writer: "Writer", judge: "Judge", mail: "Mail reader" }
 
 export function TailoringTest() {
   // Polled, so a save in the form above is reflected without a reload.
@@ -21,7 +20,6 @@ export function TailoringTest() {
   if (!view.data) return view.error ? <NoticeAlert notice={{ tone: "error", title: "Could not load the models", text: view.error }} /> : null
   return (
     <>
-      {view.data.note ? <NoticeAlert notice={{ tone: "info", title: "One model for both", text: view.data.note }} /> : null}
       <Frame title="Try them">
         <Well>
           <div className="flex flex-col gap-4">
@@ -48,9 +46,7 @@ function Test({ role, label }: { role: Role; label: string }) {
       setResult(
         r.ok
           ? { tone: "info", title: `${NAMES[role]} answered in ${((r.ms ?? 0) / 1000).toFixed(1)} s`, text: r.answer ?? "" }
-          : r.reason === "off"
-            ? { tone: "info", title: `The ${role} is off`, text: r.error ?? "" }
-            : { tone: "error", title: `${NAMES[role]} did not answer`, text: r.error ?? "No answer." },
+          : { tone: "error", title: `${NAMES[role]} did not answer`, text: r.error ?? "No answer." },
       )
     } catch (e) {
       setResult({ tone: "error", title: "That did not work", text: errorText(e) })

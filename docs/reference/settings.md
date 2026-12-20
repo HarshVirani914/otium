@@ -234,29 +234,39 @@ decides by it and by the checks of what was built:
 
 ### Tailoring
 
-Two models tailor a CV and cover letter: the **writer** writes them and the **judge** checks them.
-The judge is the [verifier](pipeline.md#verifier): it checks single claims against their facts, so a small
-model is enough. It is optional and
-`off` by default, which pays for no second model and leaves the decision to the code checks. Each runs either in a harness on this computer (Claude Code or Codex, signed in with your own
-subscription, so no API key is needed) or on the OpenAI-compatible endpoint of `model.api`, whose
-key is in the Keychain. A change applies to the next call. Settings, Tailoring has a button that
-sends each a short prompt and shows the answer or why there is none (not signed in, no answer in
-time, request refused, empty answer) or says the judge is off. One model for both is allowed; the
-page notes that another one catches more.
+Three **model roles** do Otium's model work. The **writer** writes a CV and cover letter. The **judge**
+is the [verifier](pipeline.md#verifier): it checks single claims against their facts, so a small model is
+enough. The **mail reader** picks the confirmation mail of an application when more than one could be
+it. Each role runs on one of three backends: `claude` (Claude Code on this computer, signed in with
+your own subscription, so no API key is needed), `lisa` (the OpenAI-compatible endpoint of `model.api`,
+whose key is in the Keychain) or `local` (an OpenAI-compatible server on this computer, `models.local_api`,
+which needs no key). Defaults: the writer on `claude`, the judge and the mail reader on `lisa`, so the
+weekly limit is spent on writing only. A change applies to the next call.
 
-A harness is run headless with the prompt on its input, in an empty folder, with no saved session
-and without your hooks, plugins, instructions or MCP servers. Claude Code gets no tools; Codex
-cannot be run without them and gets a read-only sandbox. The command is looked for as for the
-plugins (`AUTOPILOT_CLAUDE_COMMAND`, `AUTOPILOT_CODEX_COMMAND`). A call gives up after 10 minutes,
-the test button after 2.
+The judge is always on and must not be the writer's own model: a setting that would make them the same
+provider and model is refused, and a call that finds them the same fails. A role never moves to
+another backend by itself. When LISA or the local server is away (no connection, HTTP 429 or 5xx), the
+call waits 15 s, 1 min and 4 min and tries again; if the backend is still away the call fails with
+that reason. Other failures (not signed in, request refused, no answer in time, empty answer)
+are not retried. Settings, Model has a button that sends each role a short prompt.
+
+Claude Code is run headless with the prompt on its input, in an empty folder, with no saved session
+and without your hooks, plugins, instructions or MCP servers, and gets no tools. The command is looked
+for as for the plugins (`AUTOPILOT_CLAUDE_COMMAND`). A call gives up after 10 minutes, the test
+button after 2. Each call is recorded as a `model_call` event (role, model, run, job, seconds, ok or why
+not, tokens when the backend says them; Claude Code does not); `model_usage` sums them per run and per job.
 
 | Key | Default | What it does |
 | --- | --- | --- |
 | `tailoring.mode` | rules | CV and cover letter. `rules`: built from your approved library. `writer`: the cover letter and the CV's summary and bullets are written by the writer model from your stories (see [Writer mode](pipeline.md#writer-mode)) and checked against them. What the checks mark is read once more by the writer model; what it cannot pass or fix, and what the judge rejects, waits for you in Needs you. |
-| `tailoring.writer` | claude | Writer. `claude`, `codex` or `endpoint`. |
-| `tailoring.writer_model` | (empty) | Writer model. Empty means `sonnet` on claude, Codex's own default on codex, and the first of `model.models` on endpoint. |
-| `tailoring.judge` | off | Judge. `claude`, `codex`, `endpoint` or `off`. Off by default: turned on, it catches invented claims the checks miss, and also holds many letters that are fine. |
-| `tailoring.judge_model` | (empty) | Judge model. Empty means `haiku` on claude, Codex's own default on codex, and the first of `model.models` on endpoint. |
+| `models.writer` | claude | Writer's backend: `claude`, `lisa` or `local`. |
+| `models.writer_model` | (empty) | Writer's model. Empty means `sonnet` on claude, the first of `model.models` on lisa, `models.local_model` on local. |
+| `models.judge` | lisa | Judge's backend. |
+| `models.judge_model` | (empty) | Judge's model. Empty means `haiku` on claude, the first of `model.models` on lisa, `models.local_model` on local. Never the writer's. |
+| `models.mail` | lisa | Mail reader's backend. |
+| `models.mail_model` | (empty) | Mail reader's model. Empty means `haiku` on claude, the first of `model.models` on lisa, `models.local_model` on local. |
+| `models.local_api` | (empty) | The local model server's OpenAI-compatible address, such as Ollama's `http://localhost:11434/v1`. |
+| `models.local_model` | (empty) | The model name the local server is asked for. |
 
 ### Mailbox
 

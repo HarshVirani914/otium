@@ -44,6 +44,7 @@ import { listStories, storyOf } from "../evidence.ts";
 import { factOf, PROFILE, userPaths } from "../facts.ts";
 import { keepFiles } from "../ledger.ts";
 import { callModel, modelChoice, type ModelChoice, type Role } from "../model-call.ts";
+import { usageSink } from "../model-usage.ts";
 import { environmentOf } from "../preflight/preflight.ts";
 import { Refusal } from "../refusal.ts";
 import { findRun, type Change } from "../runs.ts";
@@ -67,7 +68,7 @@ export interface Applying {
   runner: CvRunner;
   /** The model that writes the CV and cover letter; null in rules mode, where select's stand. */
   writer: Model | null;
-  /** The judge model, which checks the written claims one by one; null in rules mode and when the judge is off. */
+  /** The judge model, which checks the written claims one by one; null in rules mode. */
   verifier: Model | null;
 }
 
@@ -85,8 +86,7 @@ export function applyingPlaces(places: Places): Applying {
     const runner: CvRunner = { dataDir: cvDir, node: process.execPath, cvScript: env["AUTOPILOT_CV_SCRIPT"] || CV_SCRIPT, timeoutMs: CV_TIMEOUT_MS };
     const writing = env["AUTOPILOT_TAILORING_MODE"] === "writer";
     const writer = writing ? { model: modelChoice(settings, "writer"), ask: (prompt: string) => askModel(places, "writer", prompt) } : null;
-    const judge = modelChoice(settings, "judge");
-    const verifier = writing && judge.provider !== "off" ? { model: judge, ask: (prompt: string) => askModel(places, "judge", prompt) } : null;
+    const verifier = writing ? { model: modelChoice(settings, "judge"), ask: (prompt: string) => askModel(places, "judge", prompt) } : null;
     return { paths, logistics: loadLogistics(paths.profilePath), search: loadSearch(settings), runner, writer, verifier, stagingDir: env["AUTOPILOT_STAGING"] || "runs/staging" };
   } catch (error) {
     throw new Refusal(errorMessage(error));
@@ -101,7 +101,7 @@ async function askModel(places: WriterPlaces, role: Role, prompt: string): Promi
   const settings = Settings.open(places.dataDir);
   try {
     const timeoutMs = role === "writer" ? WRITER_TIMEOUT_MS : VERIFIER_TIMEOUT_MS;
-    return await callModel(role, prompt, { settings, env: environmentOf(places as Places, settings), system: macSystem(), timeoutMs });
+    return await callModel(role, prompt, { settings, env: environmentOf(places as Places, settings), system: macSystem(), timeoutMs, usage: usageSink(places.dataDir) });
   } finally {
     settings.close();
   }

@@ -1,29 +1,27 @@
-// The writer and judge models of tailoring: one call that sends a prompt to the model the
-// settings name (an installed harness run headless, or the OpenAI-compatible endpoint) and
-// returns its text, or fails with a reason the user can act on. It owns the command lines and
-// the reading of a failure; it does not build prompts, retry or judge the answer.
+// The models Otium asks: one call that sends a prompt to the backend a role's setting names
+// (Claude Code run headless, LISA, or a local model server) and returns its text, or fails with a
+// reason the user can act on. It owns the command lines, the reading of a failure, the wait and
+// retry while a backend is away, and the record of each call; it does not build prompts or judge
+// an answer. A role never moves to another backend by itself.
 
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleepFor } from "node:timers/promises";
 
-import type { JudgeProvider } from "../agents/models.ts";
+import { judgeProblem, MODEL_ROLES, roleChoice, type ModelChoice, type ModelRole, type Provider } from "../agents/models.ts";
 import { isLocalEndpoint } from "../cli/probes.ts";
 import { SERVICES, type System } from "../cli/system.ts";
 import type { Settings } from "../settings/store.ts";
-import { HARNESS_LABELS, targetOf, type HeadlessHarness } from "./plugins.ts";
+import { modelScope } from "./model-scope.ts";
+import { HARNESS_LABELS, targetOf } from "./plugins.ts";
 
-export const ROLES = ["writer", "judge"] as const;
-export type Role = (typeof ROLES)[number];
+export const ROLES = MODEL_ROLES;
+export type Role = ModelRole;
+export type { ModelChoice };
 
-/** What Claude Code is asked for when the settings name no model: the writer that stayed within the facts, and a small one to check it claim by claim. */
-const CLAUDE_MODEL: Record<Role, string> = { writer: "sonnet", judge: "haiku" };
-
-/** The model a role uses. An empty `model` is the harness's own default. Only the judge can be `off`: a caller looks before it calls. */
-export type ModelChoice = { provider: JudgeProvider; model: string };
-
-export type Failure = "off" | "not_found" | "not_set_up" | "not_signed_in" | "timeout" | "refused" | "empty" | "failed";
+export type Failure = "not_found" | "not_set_up" | "not_signed_in" | "timeout" | "refused" | "unavailable" | "empty" | "same_model" | "failed";
 
 export class ModelCallError extends Error {
   readonly reason: Failure;
@@ -36,6 +34,20 @@ export class ModelCallError extends Error {
 
 type Env = Record<string, string | undefined>;
 
+/** What one call to a model came to, for the usage record. Tokens are null where the backend does not say. */
+export type CallRecord = {
+  role: Role;
+  provider: Provider;
+  model: string;
+  run: string | null;
+  job: string | null;
+  ms: number;
+  ok: boolean;
+  reason: Failure | null;
+  attempts: number;
+  tokens: { input: number | null; output: number | null };
+};
+
 export type CallDeps = {
   settings: Pick<Settings, "get">;
   /** The process environment: where the harness is looked for and what it runs with. */
@@ -43,54 +55,83 @@ export type CallDeps = {
   system: Pick<System, "keychain" | "fetch">;
   /** How long one call may take; an endpoint can need minutes to wake. */
   timeoutMs?: number;
+  /** Told how each call ended, once, after any retries. A failing sink never fails the call. */
+  usage?: (call: CallRecord) => void;
+  /** How long to wait before each retry of a backend that is away; none left means the call fails. */
+  backoffMs?: number[];
+  sleep?: (ms: number) => Promise<void>;
 };
 
 const TIMEOUT_MS = 600_000;
+/** A backend that is away is tried again after these waits, so a restart or a short outage costs no job. */
+const BACKOFF_MS = [15_000, 60_000, 240_000];
 
 /** The role's model as the settings say, with what an empty name stands for filled in. Read on every call, so a change applies at once. */
 export function modelChoice(settings: CallDeps["settings"], role: Role): ModelChoice {
-  const provider = settings.get(`tailoring.${role}`) as JudgeProvider;
-  if (provider === "off") return { provider, model: "" };
-  const named = String(settings.get(`tailoring.${role}_model`));
-  if (named) return { provider, model: named };
-  if (provider === "claude") return { provider, model: CLAUDE_MODEL[role] };
-  if (provider === "endpoint") return { provider, model: (settings.get("model.models") as string[])[0] ?? "" };
-  return { provider, model: "" };
+  return roleChoice((key) => settings.get(key), role);
 }
 
 export function describeChoice({ provider, model }: ModelChoice): string {
-  if (provider === "off") return "Off";
-  const where = provider === "endpoint" ? "The endpoint" : HARNESS_LABELS[provider];
+  const where = provider === "claude" ? HARNESS_LABELS.claude : provider === "lisa" ? "LISA" : "The local model server";
   return `${where}, ${model || "its default model"}`;
-}
-
-/** A note when the judge is the writer's own model, which is allowed but catches less; else null. */
-export function sameModelNote(settings: CallDeps["settings"]): string | null {
-  const writer = modelChoice(settings, "writer");
-  const judge = modelChoice(settings, "judge");
-  if (writer.provider !== judge.provider || writer.model !== judge.model) return null;
-  return "The judge is the same model as the writer. It still checks each claim in a fresh context, but another model catches more.";
 }
 
 /** Sends `prompt` to the role's model and returns its answer; throws a ModelCallError saying why not. */
 export async function callModel(role: Role, prompt: string, deps: CallDeps): Promise<string> {
   const choice = modelChoice(deps.settings, role);
+  const scope = modelScope();
+  const started = Date.now();
+  let attempts = 0;
+  let tokens: CallRecord["tokens"] = { input: null, output: null };
+  let failure: ModelCallError | null = null;
+  let text = "";
+  const waits = [...(deps.backoffMs ?? BACKOFF_MS)];
+  for (;;) {
+    attempts++;
+    try {
+      if (role === "judge") {
+        const same = judgeProblem((key) => deps.settings.get(key));
+        if (same) throw new ModelCallError("same_model", same);
+      }
+      const answered = await ask(choice, prompt, deps, deps.timeoutMs ?? TIMEOUT_MS);
+      if (!answered.text.trim()) throw new ModelCallError("empty", `${describeChoice(choice)} answered with nothing.`);
+      text = answered.text.trim();
+      tokens = answered.tokens;
+      failure = null;
+      break;
+    } catch (error) {
+      if (!(error instanceof ModelCallError)) throw error;
+      failure = error;
+      const wait = waits.shift();
+      if (error.reason !== "unavailable" || wait === undefined) break;
+      await (deps.sleep ?? ((ms) => sleepFor(ms)))(wait);
+    }
+  }
+  try {
+    deps.usage?.({ role, provider: choice.provider, model: choice.model, run: scope.run ?? null, job: scope.job ?? null, ms: Date.now() - started, ok: failure === null, reason: failure?.reason ?? null, attempts, tokens });
+  } catch (error) {
+    console.error(`model usage was not recorded: ${(error as Error).message}`);
+  }
+  if (failure) throw failure;
+  return text;
+}
+
+async function ask(choice: ModelChoice, prompt: string, deps: CallDeps, timeoutMs: number): Promise<{ text: string; tokens: CallRecord["tokens"] }> {
   const { provider, model } = choice;
-  if (provider === "off") throw new ModelCallError("off", "The judge is off: the code checks alone decide.");
-  const timeoutMs = deps.timeoutMs ?? TIMEOUT_MS;
-  const text = provider === "endpoint" ? await callEndpoint(model, prompt, deps, timeoutMs) : await callHarness(provider, model, prompt, deps.env, timeoutMs);
-  if (!text.trim()) throw new ModelCallError("empty", `${describeChoice(choice)} answered with nothing.`);
-  return text.trim();
+  if (provider === "claude") return { text: await callHarness("claude", model, prompt, deps.env, timeoutMs), tokens: { input: null, output: null } };
+  const local = provider === "local";
+  const api = String(deps.settings.get(local ? "models.local_api" : "model.api")).replace(/\/+$/, "");
+  return callEndpoint(local ? "The local model server" : "LISA", local ? "Settings, Model, Local model server" : "Settings, Model, Endpoint", api, model, prompt, deps, timeoutMs, local);
 }
 
 const waited = (ms: number): string => `no answer within ${Math.round(ms / 1000)} seconds`;
 
-async function callEndpoint(model: string, prompt: string, deps: CallDeps, timeoutMs: number): Promise<string> {
-  const api = String(deps.settings.get("model.api")).replace(/\/+$/, "");
-  if (!api) throw new ModelCallError("not_set_up", "No endpoint is set. Set it under Settings, Model.");
-  if (!model) throw new ModelCallError("not_set_up", "No model is named for the endpoint.");
-  const key = (await deps.system.keychain.get(SERVICES.model)) ?? (isLocalEndpoint(api) ? "local" : null);
-  if (!key) throw new ModelCallError("not_signed_in", "The endpoint's key is not in the Keychain. Save it under Settings, Model.");
+async function callEndpoint(name: string, where: string, api: string, model: string, prompt: string, deps: CallDeps, timeoutMs: number, local: boolean): Promise<{ text: string; tokens: CallRecord["tokens"] }> {
+  if (!api) throw new ModelCallError("not_set_up", `No address is set for ${name}. Set it under ${where}.`);
+  if (!model) throw new ModelCallError("not_set_up", `No model is named for ${name}. Name one under Settings, Model.`);
+  // A server on this computer needs no key; LISA's is in the Keychain.
+  const key = local ? "local" : (await deps.system.keychain.get(SERVICES.model)) ?? (isLocalEndpoint(api) ? "local" : null);
+  if (!key) throw new ModelCallError("not_signed_in", `${name}'s key is not in the Keychain. Save it under Settings, Model.`);
   let status: number;
   let body: string;
   try {
@@ -104,37 +145,36 @@ async function callEndpoint(model: string, prompt: string, deps: CallDeps, timeo
     body = await response.text();
   } catch (error) {
     const e = error as { name?: string; message?: string; cause?: { code?: string } };
-    if (e.name === "TimeoutError") throw new ModelCallError("timeout", `The endpoint gave ${waited(timeoutMs)}.`);
-    throw new ModelCallError("failed", `The endpoint could not be reached: ${e.cause?.code ?? e.message}.`);
+    if (e.name === "TimeoutError") throw new ModelCallError("timeout", `${name} gave ${waited(timeoutMs)}.`);
+    throw new ModelCallError("unavailable", `${name} could not be reached: ${e.cause?.code ?? e.message}.`);
   }
   // The key must not travel back in an error some server echoes.
   const said = body.replaceAll(key, "***").slice(0, 300);
-  if (status === 401 || status === 403) throw new ModelCallError("not_signed_in", `The endpoint refused the key (HTTP ${status}).`);
-  if (status < 200 || status >= 300) throw new ModelCallError("refused", `The endpoint refused the request (HTTP ${status}): ${said}`);
+  if (status === 401 || status === 403) throw new ModelCallError("not_signed_in", `${name} refused the key (HTTP ${status}).`);
+  if (status === 429 || status >= 500) throw new ModelCallError("unavailable", `${name} is not answering right now (HTTP ${status}): ${said}`);
+  if (status < 200 || status >= 300) throw new ModelCallError("refused", `${name} refused the request (HTTP ${status}): ${said}`);
   try {
-    const content = (JSON.parse(body) as { choices?: { message?: { content?: unknown } }[] }).choices?.[0]?.message?.content;
-    return typeof content === "string" ? content : "";
+    const parsed = JSON.parse(body) as { choices?: { message?: { content?: unknown } }[]; usage?: { prompt_tokens?: unknown; completion_tokens?: unknown } };
+    const count = (n: unknown): number | null => (typeof n === "number" && Number.isFinite(n) ? n : null);
+    const content = parsed.choices?.[0]?.message?.content;
+    return { text: typeof content === "string" ? content : "", tokens: { input: count(parsed.usage?.prompt_tokens), output: count(parsed.usage?.completion_tokens) } };
   } catch {
-    throw new ModelCallError("failed", `The endpoint's answer is not JSON: ${said}`);
+    throw new ModelCallError("failed", `${name}'s answer is not JSON: ${said}`);
   }
 }
 
 /**
- * The harness's headless command line, prompt on stdin: no tools, no saved session, and none of
+ * Claude Code's headless command line, prompt on stdin: no tools, no saved session, and none of
  * the user's hooks, plugins, instructions or MCP servers, which would change what is written.
  */
-function harnessArgs(harness: HeadlessHarness, model: string, answerFile: string): string[] {
-  if (harness === "claude") {
-    return ["-p", "--safe-mode", "--tools", "", "--strict-mcp-config", "--no-session-persistence", ...(model ? ["--model", model] : [])];
-  }
-  // Codex cannot be run without tools; the read-only sandbox in an empty folder is the closest.
-  return ["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--output-last-message", answerFile, ...(model ? ["--model", model] : []), "-"];
+function harnessArgs(model: string): string[] {
+  return ["-p", "--safe-mode", "--tools", "", "--strict-mcp-config", "--no-session-persistence", ...(model ? ["--model", model] : [])];
 }
 
-const SIGNED_OUT = /not logged in|please run \/login|codex login|invalid api key|authentication_error|401 unauthorized|oauth token (has )?expired/i;
+const SIGNED_OUT = /not logged in|please run \/login|invalid api key|authentication_error|401 unauthorized|oauth token (has )?expired/i;
 const REFUSED = /usage limit|rate limit|quota|overloaded|not supported|issue with the selected model|model[^\n]*not (found|exist)|\b(400|403|429|529)\b/i;
 
-async function callHarness(harness: HeadlessHarness, model: string, prompt: string, env: Env, timeoutMs: number): Promise<string> {
+async function callHarness(harness: "claude", model: string, prompt: string, env: Env, timeoutMs: number): Promise<string> {
   const label = HARNESS_LABELS[harness];
   // An empty folder of its own, so that no project's files or instructions reach the model.
   const folder = mkdtempSync(join(tmpdir(), "otium-model-"));
@@ -146,22 +186,16 @@ async function callHarness(harness: HeadlessHarness, model: string, prompt: stri
     } catch (error) {
       throw new ModelCallError("not_found", (error as Error).message);
     }
-    const answerFile = join(folder, "answer.txt");
-    const run = await runWithInput(command, harnessArgs(harness, model, answerFile), prompt, folder, full, timeoutMs);
+    const run = await runWithInput(command, harnessArgs(model), prompt, folder, full, timeoutMs);
     if (run.timedOut) throw new ModelCallError("timeout", `${label} gave ${waited(timeoutMs)}.`);
     if (run.code !== 0) {
-      // Claude Code prints its failures on stdout, Codex on stderr.
+      // Claude Code prints its failures on stdout.
       const said = `${run.stderr}\n${run.stdout}`;
-      const line = said.split("\n").map((l) => l.trim()).filter(Boolean).at(harness === "claude" ? 0 : -1)?.slice(0, 300) ?? `it exited with ${run.code}`;
-      if (SIGNED_OUT.test(said)) throw new ModelCallError("not_signed_in", `${label} is not signed in for Otium's service. Run \`${harness === "claude" ? "claude /login" : "codex login"}\` in a terminal, then restart Otium. It said: ${line}`);
+      const line = said.split("\n").map((l) => l.trim()).filter(Boolean).at(0)?.slice(0, 300) ?? `it exited with ${run.code}`;
+      if (SIGNED_OUT.test(said)) throw new ModelCallError("not_signed_in", `${label} is not signed in for Otium's service. Run \`claude /login\` in a terminal, then restart Otium. It said: ${line}`);
       throw new ModelCallError(REFUSED.test(said) ? "refused" : "failed", `${label} ${REFUSED.test(said) ? "refused the request" : "failed"}: ${line}`);
     }
-    if (harness === "claude") return run.stdout;
-    try {
-      return readFileSync(answerFile, "utf8");
-    } catch {
-      return "";
-    }
+    return run.stdout;
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

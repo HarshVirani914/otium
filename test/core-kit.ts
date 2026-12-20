@@ -2,6 +2,7 @@
 // on the real service, the dashboard's HTTP API on the real review process and
 // `otium <command>` on the real CLI, all over one user data directory.
 
+import { Settings } from "../src/settings/store.ts";
 import { execFile } from "node:child_process";
 import { copyFileSync, cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -59,6 +60,13 @@ export function makeReady(data: string, documents = true, profile?: string, fact
     } finally {
       kept.close();
     }
+  }
+  // The judge and the mail reader run where the writer does, so no test needs LISA to be up.
+  const roles = Settings.open(data);
+  try {
+    roles.apply({ set: { "models.judge": "claude", "models.mail": "claude" } }, "cli");
+  } finally {
+    roles.close();
   }
   if (!documents) return;
   // The documents of the example user, kept in the database as an import would keep them.

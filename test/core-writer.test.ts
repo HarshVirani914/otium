@@ -294,7 +294,7 @@ test("writer mode: a review cannot pass an unknown number or a ruled-out claim",
 
 test("writer mode: the verifier is asked about each claim with its own sources, and the verdicts are kept", async (t) => {
   const { data, take, writer, gated } = await ready(t, { mode: "writer" });
-  setSetting(data, "tailoring.judge", "claude");
+  setSetting(data, "models.judge", "claude");
   const job = await take(["Python experience"]);
   assert.equal((await job.on("build_application"))["ok"], true);
   const { written } = await job.tailored();
@@ -313,7 +313,7 @@ test("writer mode: the verifier is asked about each claim with its own sources, 
 test("writer mode: a claim the verifier does not find supported waits for the user, and the next job goes out", async (t) => {
   const verdict = `if grep -q '^I added a test set' "$in" && mkdir "$0.once" 2>/dev/null; then echo '{"reason": "no source gives the number", "supported": false}'; else ${SUPPORTED}; fi`;
   const { data, take, gated } = await ready(t, { mode: "writer", batch: 2, verdict });
-  setSetting(data, "tailoring.judge", "claude");
+  setSetting(data, "models.judge", "claude");
   const bad = await take(["Python experience"]);
   assert.equal((await bad.on("build_application"))["ok"], true);
   await bad.tailored();
@@ -329,7 +329,7 @@ test("writer mode: a claim the verifier does not find supported waits for the us
 
 test("writer mode: a verifier that fails holds the job, though the documents are built", async (t) => {
   const { data, take, gated } = await ready(t, { mode: "writer", verdict: 'echo "usage limit reached"; exit 1' });
-  setSetting(data, "tailoring.judge", "claude");
+  setSetting(data, "models.judge", "claude");
   const job = await take(["Python experience"]);
   assert.equal((await job.on("build_application"))["ok"], true);
   const { written } = await job.tailored();
@@ -339,11 +339,11 @@ test("writer mode: a verifier that fails holds the job, though the documents are
   assert.match(held.progress.why, /the verifier could not check the claims/);
 });
 
-test("writer mode with the judge off, the default, asks no verifier, and the checks alone release the job", async (t) => {
+test("writer mode always asks the judge, and a judge that cannot answer holds the job", async (t) => {
   const { take, writer, gated } = await ready(t, { mode: "writer", verdict: "exit 1" });
   const job = await take(["Python experience"]);
   assert.equal((await job.on("build_application"))["ok"], true);
-  assert.equal("verified" in (await job.tailored())["written"], false);
-  assert.deepEqual(writer.verifierPrompts(), []);
-  assert.equal((await gated(job.task.jobId)).decision.passed, true);
+  assert.ok(writer.verifierPrompts().length > 0, "the judge was asked");
+  assert.match((await job.tailored())["written"].verified.failed, /./);
+  assert.equal((await gated(job.task.jobId)).decision.passed, false);
 });

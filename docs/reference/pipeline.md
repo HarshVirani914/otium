@@ -428,8 +428,8 @@ fails, gives no verdict or takes more than 2 minutes. The results are kept with 
 `written.verified`: the model and either `verdicts`, one `{ where, claim, from, supported, reason }`
 per claim, or `failed` with why.
 
-With `tailoring.judge` set to `off`, the default, no model is asked and the checks alone decide. Nor is one
-asked about a job the checks already hold. The verifier is strict: it also holds some letters that
+The judge (`models.judge`) is always on in writer mode. No model is asked about a job the checks
+already hold. The verifier is strict: it also holds some letters that
 have nothing wrong in them.
 
 #### Tailoring eval
@@ -447,7 +447,7 @@ never sends anything. Everything it reads and writes is in the user data directo
 - `write --system NAME --writer "COMMAND"` asks the writer for a plan and a letter per case
   (prompt: `src/eval/writer-prompt.md`) and keeps them as `letters/NAME.md` and `plans/NAME.md`.
   With `--real` in place of `--writer`, the tailoring writer step writes them: its own prompt, the
-  `tailoring.writer` model and the evidence store, whatever `tailoring.mode` says. `score` judges
+  `models.writer` model and the evidence store, whatever `tailoring.mode` says. `score` judges
   against the story cards, so keep cards and stories saying the same while comparing.
 - `score --system NAME [--judge "COMMAND"] [--no-judge]` runs the checks and the judge
   (prompt and rubric: `src/eval/judge-prompt.md`) on every letter of that system and keeps
@@ -773,7 +773,7 @@ touch them. When the user allows their own address for the Mailflare key too,
 mail from the application's system or the company's domain, after the submission. When a
 portal lands on no confirmation page, `record_submission` gives the mail to these
 addresses since the Submit click that names the company, comes from its domain or reads as a
-confirmation to a model that has no tools (the judge, or the writer when the judge is off),
+confirmation to a model that has no tools (the mail reader, `models.mail`),
 which picks the one that confirms the application. The applying agent never sees mail.
 
 Every `account_outcome` leaves an event on the job: `account_made` (signed-up), `account_signed_in`

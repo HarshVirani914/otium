@@ -18,6 +18,7 @@ import { Settings } from "../../settings/store.ts";
 import { errorMessage } from "../../util/error.ts";
 import { transaction } from "../db.ts";
 import { appendEvent } from "../events.ts";
+import { modelChoice, type Role } from "../model-call.ts";
 import type { ModelWatch } from "../model-watch.ts";
 import { targetOf } from "../plugins.ts";
 import { latestRun } from "../runs.ts";
@@ -165,25 +166,29 @@ async function endpointAnswers(api: string): Promise<Result> {
   }
 }
 
-// Every job is written by the writer, so a writer that is not there stops the run.
-const writerModel: HealthCheck = {
-  name: "writer model",
-  required: true,
-  fix: "Install the writer's program or change Settings, Tailoring, Writer.",
+// A role whose backend is not there stops the work that needs it: every job is written by the
+// writer and checked by the judge, so those stop a run; the mail reader only reads confirmations.
+const roleModel = (role: Role, name: string, required: boolean, label: string): HealthCheck => ({
+  name,
+  required,
+  fix: `Install Claude Code or change Settings, Model, ${label}.`,
   async run({ places, env, settings }) {
-    const writer = String(settings.get("tailoring.writer"));
-    if (writer === "claude" || writer === "codex") {
+    const { provider } = modelChoice(settings, role);
+    if (provider === "claude") {
       try {
-        targetOf(writer, places.dataDir, env);
-        return ok(`${writer === "claude" ? "Claude Code" : "Codex"} is installed.`);
+        targetOf("claude", places.dataDir, env);
+        return ok("Claude Code is installed.");
       } catch (error) {
         return fail(errorMessage(error));
       }
     }
-    if (writer === "endpoint") return endpointAnswers(String(settings.get("model.api")));
-    return fail(`The writer setting names no known model: ${writer}.`);
+    return endpointAnswers(String(settings.get(provider === "local" ? "models.local_api" : "model.api")));
   },
-};
+});
+
+const writerModel = roleModel("writer", "writer model", true, "Writer");
+const judgeModel = roleModel("judge", "judge model", true, "Judge");
+const mailModel = roleModel("mail", "mail reader model", false, "Mail reader");
 
 // The agent's model going away pauses a running run rather than refusing one, so this only reports.
 const agentModel: HealthCheck = {
@@ -236,7 +241,7 @@ const frozenRun: HealthCheck = {
   },
 };
 
-const CHECKS: readonly HealthCheck[] = [cvBrowser, proxyChrome, mailbox, writerModel, agentModel, scheduler, frozenRun];
+const CHECKS: readonly HealthCheck[] = [cvBrowser, proxyChrome, mailbox, writerModel, judgeModel, mailModel, agentModel, scheduler, frozenRun];
 
 /** Runs every check; a check that throws is reported as failed, never thrown. */
 export async function runHealth(db: DatabaseSync, places: HealthPlaces, now: Date): Promise<Health[]> {
