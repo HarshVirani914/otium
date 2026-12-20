@@ -123,6 +123,8 @@ export function importOld(profileYaml: string, stories: Story[]): Profile {
     availability: {
       startDate: text(old["availability"]?.start_date),
       hoursPerWeek: text(old["availability"]?.weekly_hours),
+      // An earlier profile named a study end only for a student.
+      enrolled: text(logistics["study_end"]?.available_as_student_until) !== "",
       studentUntil: text(logistics["study_end"]?.available_as_student_until),
       places: ((logistics["onsite_without_relocation"] ?? []) as unknown[]).map(text),
       willRelocate: logistics["relocation"]?.willing === true,

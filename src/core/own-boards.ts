@@ -7,7 +7,7 @@ import { z } from "zod";
 import { apisFromEnv } from "../discovery/adapters.ts";
 import { HostLimiter } from "../discovery/limiter.ts";
 import { BOARD_SYSTEMS, boardFromUrl, canonicalBoard, isBoardSystem, type BoardSystem } from "../discovery/registry.ts";
-import { loadSearch } from "../discovery/search.ts";
+import { searchOf } from "./search-of.ts";
 import { Settings } from "../settings/store.ts";
 import { errorMessage } from "../util/error.ts";
 import { environmentOf } from "./preflight/preflight.ts";
@@ -106,7 +106,7 @@ export const listedBoards = (places: SourcingPlaces): Set<string> => settingsOf(
 
 /** Reads a recognised board once. Nothing is saved; refused when the board cannot be read. */
 export async function previewBoard(places: SourcingPlaces, found: Found, now: Date): Promise<Preview> {
-  const { search, apis } = settingsOf(places, (settings) => ({ search: loadSearch(settings), apis: apisFromEnv(environmentOf(places, settings)) }));
+  const { search, apis } = settingsOf(places, (settings) => ({ search: searchOf(settings, places.dataDir), apis: apisFromEnv(environmentOf(places, settings)) }));
   const source = sourceKey(found);
   const read = await boardSource(found).read(readContext(search, new HostLimiter(search.limits), apis, now, () => undefined));
   if (read.error !== null && read.postings.length === 0) throw new Refusal(`${source} could not be read: ${read.error}`);

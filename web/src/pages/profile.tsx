@@ -19,12 +19,14 @@ interface Profile {
   research: Research[]
   education: School[]
   skills: string[]
+  searches: Search[]
   languages: { name: string; level: string }[]
   certifications: Credential[]
   awards: Credential[]
-  availability: { startDate: string; hoursPerWeek: string; studentUntil: string; places: string[]; willRelocate: boolean; workPermit: string }
+  availability: { startDate: string; hoursPerWeek: string; enrolled: boolean; studentUntil: string; places: string[]; willRelocate: boolean; workPermit: string }
   forms: { street: string; postalCode: string; city: string; country: string; nationality: string; salutation: string; dateOfBirth: string; salary: string }
 }
+interface Search { id: string; name: string; enabled: boolean; keywords: string[]; excluded: string[]; places: string[]; country: string; remote: boolean; workplace: string[]; jobTypes: string[]; levels: string[]; postedWithinDays: number | null }
 interface Answer { version: number; profile: Profile }
 
 const give = (command: string, input: object = {}) => post<Answer>(`/api/commands/${command}`, input)
@@ -156,6 +158,36 @@ export function ProfilePage() {
           </Entries>
         </Section>
 
+        <Section id="searches" title="Searches" about="What to look for, like the saved searches of a job portal. Each one finds the kinds of job it names">
+          <Entries<Search>
+            items={draft.searches}
+            onChange={(v) => set("searches", v)}
+            add="Add a search"
+            blank={() => ({ id: "", name: "", enabled: true, keywords: [], excluded: [], places: [], country: draft.forms.country, remote: false, workplace: [], jobTypes: [], levels: [], postedWithinDays: null })}
+            title={(s) => s.name || "New search"}
+            detail={(s) => (s.enabled ? s.jobTypes.join(", ") || "any kind of job" : "off")}
+          >
+            {(s, change) => (
+              <>
+                <TextField name="Name" value={s.name} onChange={(name) => change({ name })} />
+                <div className="flex items-end">
+                  <SwitchField name="On" checked={s.enabled} onChange={(enabled) => change({ enabled })} />
+                </div>
+                <TagField name="Job titles or topics" values={s.keywords} onChange={(keywords) => change({ keywords })} className={wide} hint="A title must start a word with one of these" />
+                <TagField name="Words to leave out" values={s.excluded} onChange={(excluded) => change({ excluded })} className={wide} hint="Whole words in a title" />
+                <TagField name="Kinds of job" values={s.jobTypes} onChange={(jobTypes) => change({ jobTypes })} className={wide} hint="full-time, part-time, working-student, internship, contract. Empty is any" />
+                <TagField name="Levels" values={s.levels} onChange={(levels) => change({ levels })} className={wide} hint="entry, junior, mid, senior, lead. Empty is any" />
+                <TagField name="Places" values={s.places} onChange={(places) => change({ places })} className={wide} />
+                <TextField name="Country" value={s.country} onChange={(country) => change({ country })} />
+                <TextField name="Posted within (days)" value={s.postedWithinDays === null ? "" : String(s.postedWithinDays)} onChange={(v) => change({ postedWithinDays: v.trim() === "" ? null : Number(v) })} placeholder="30" />
+                <div className="flex items-end">
+                  <SwitchField name="Remote roles open to the country" checked={s.remote} onChange={(remote) => change({ remote })} />
+                </div>
+              </>
+            )}
+          </Entries>
+        </Section>
+
         <Section id="skills" title="Skills and languages">
           <div className="flex flex-col gap-4">
             <TagField name="Skills" values={draft.skills} onChange={(v) => set("skills", v)} hint="Jobs are matched on these" />
@@ -194,7 +226,10 @@ export function ProfilePage() {
           <div className={grid}>
             <TextField name="Can start" value={draft.availability.startDate} onChange={(startDate) => when({ startDate })} />
             <TextField name="Hours a week" value={draft.availability.hoursPerWeek} onChange={(hoursPerWeek) => when({ hoursPerWeek })} />
-            <TextField name="Student until" value={draft.availability.studentUntil} onChange={(studentUntil) => when({ studentUntil })} placeholder="Empty if you are not a student" />
+            <div className="flex items-end">
+              <SwitchField name="I am a student" checked={draft.availability.enrolled} onChange={(enrolled) => when({ enrolled })} />
+            </div>
+            {draft.availability.enrolled ? <TextField name="Enrolled until" value={draft.availability.studentUntil} onChange={(studentUntil) => when({ studentUntil })} placeholder="2027-05" /> : null}
             <div className="flex items-end">
               <SwitchField name="Willing to relocate" checked={draft.availability.willRelocate} onChange={(willRelocate) => when({ willRelocate })} />
             </div>

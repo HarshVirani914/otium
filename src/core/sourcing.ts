@@ -21,6 +21,7 @@ import { loadManual } from "../discovery/registry.ts";
 import { scorePosting, type ScoreBreakdown } from "../discovery/scoring.ts";
 import { logisticsOf, skillsOf } from "../profile/facts.ts";
 import { readProfile } from "../profile/store.ts";
+import { searchOf } from "./search-of.ts";
 import { loadSearch, type SearchConfig, type ShareKind } from "../discovery/search.ts";
 import { Settings } from "../settings/store.ts";
 import { errorMessage } from "../util/error.ts";
@@ -128,7 +129,8 @@ export interface Configured {
 export function configuredSources(places: SourcingPlaces, now: Date): Configured {
   const settings = Settings.open(places.dataDir);
   try {
-    const search = loadSearch(settings);
+    // Shown before a profile exists too, so a missing profile or search here is not an error.
+    const search = searchOf(settings, places.dataDir);
     return { search, sources: sourcesOf(places, settings, search, now).sources, portals: portalSites(settings), stops: portalStops(places, settings, now) };
   } finally {
     settings.close();
@@ -148,7 +150,7 @@ function prepare(db: DatabaseSync, places: SourcingPlaces, runId: string, now: (
   try {
     const env = environmentOf(places, settings);
     const profile = readProfile(places.dataDir);
-    const search = loadSearch(settings);
+    const search = loadSearch(settings, profile);
     const { sources, status } = sourcesOf(places, settings, search, now());
     const leftOut = new Set(latestRun(db)?.leftOut ?? []);
     const stops = portalStops(places, settings, now());

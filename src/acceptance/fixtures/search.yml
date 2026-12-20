@@ -660,12 +660,10 @@ scoring:
     freshness: 0.15
     angle: 0.1
 
-  # Role type, read from the title: Werkstudent = internship > full-time starting after
-  # enrolment ends (May 2027) > other full-time. Full-time with an early start is not
-  # penalised much: The user settles the start date with the company.
+  # Role type, read from the title: a kind of job a saved search asks for scores `match`, any
+  # other kind scores `other`. Nothing favours a kind of role by itself.
   role_type:
-    student: 1.0
-    full_time_after_study: 0.8
+    match: 1.0
     other: 0.6
 
   # Must-have coverage: the technical terms named in the posting's requirements

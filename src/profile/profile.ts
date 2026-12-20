@@ -42,6 +42,34 @@ const research = z.strictObject({ id, title: line, link: line, start: month, end
 /** A certificate or an award, with the page that proves it. */
 const credential = z.strictObject({ id, name: line, issuer: line, date: month, link: z.string().trim().max(1000).default("") });
 
+/** The kinds of job a search can ask for; "working-student" is one of them, never the default. */
+export const JOB_TYPES = ["full-time", "part-time", "working-student", "internship", "contract"] as const;
+export const LEVELS = ["entry", "junior", "mid", "senior", "lead"] as const;
+export const WORKPLACES = ["onsite", "hybrid", "remote"] as const;
+
+/** A search saved the way a job portal keeps one: words to find, words to avoid, where, which kinds of job. */
+export const savedSearchShape = z.strictObject({
+  id: line,
+  name: z.string().trim().min(1).max(80),
+  enabled: z.boolean().default(true),
+  /** Title words: a posting is kept when its title starts a word with one of them. */
+  keywords: list,
+  /** Whole words a title may not contain. */
+  excluded: list,
+  /** Places with the country they are in; empty with remote on means anywhere remote. */
+  places: list,
+  country: line,
+  /** Whether remote roles open to the country count. */
+  remote: z.boolean().default(false),
+  workplace: z.array(z.enum(WORKPLACES)).max(3).default([]),
+  /** Empty asks for any kind. */
+  jobTypes: z.array(z.enum(JOB_TYPES)).max(5).default([]),
+  levels: z.array(z.enum(LEVELS)).max(5).default([]),
+  /** Null uses the freshness setting. */
+  postedWithinDays: z.number().int().min(1).max(365).nullable().default(null),
+});
+export type SavedSearch = z.output<typeof savedSearchShape>;
+
 export const profileShape = z.strictObject({
   about: z
     // `photo` is the picture's path inside the user data directory.
@@ -52,6 +80,8 @@ export const profileShape = z.strictObject({
   research: z.array(research).max(50).default([]),
   education: z.array(education).max(30).default([]),
   skills: list,
+  /** What discovery looks for, filters and scores by. */
+  searches: z.array(savedSearchShape).max(20).default([]),
   languages: z.array(z.strictObject({ name: line, level: line })).max(30).default([]),
   certifications: z.array(credential).max(50).default([]),
   awards: z.array(credential).max(50).default([]),
@@ -60,6 +90,8 @@ export const profileShape = z.strictObject({
     .strictObject({
       startDate: line,
       hoursPerWeek: line,
+      /** Whether the user studies; only then does "studentUntil" mean anything. */
+      enrolled: z.boolean().default(false),
       studentUntil: month,
       places: list,
       willRelocate: z.boolean().default(false),

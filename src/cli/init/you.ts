@@ -35,6 +35,10 @@ export async function stepYou(w: Wizard): Promise<void> {
     const f = profile.profile.forms;
     Object.assign(f, { street: "", postalCode: "", nationality: "", dateOfBirth: "", salutation: "", salutationDe: "", salary: "", salaryByRole: {} });
     Object.assign(profile.profile.about, { linkedin: "", github: "", website: "" });
+    // The example's searches look for the example person's roles; the search step asks for the user's own.
+    profile.profile.searches = [];
+    profile.profile.availability.enrolled = false;
+    profile.profile.availability.studentUntil = "";
   }
 
   p.section("You");

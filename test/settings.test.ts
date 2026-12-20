@@ -27,10 +27,9 @@ test("a saved value is what the loaders read, and survives reopening the databas
   const dir = mkdtempSync(join(tmpdir(), "otium-settings-"));
   try {
     const first = Settings.open(dir);
-    first.apply({ set: { "search.titles.en": [" Python ", "Python", "Data"], "search.job_boards.keywords": ["Werkstudent KI"], "pipeline.caps.linkedin.views": null, "pipeline.timezone": "Europe/Lisbon" } }, "test");
+    first.apply({ set: { "search.job_boards.keywords": ["Werkstudent KI"], "pipeline.caps.linkedin.views": null, "pipeline.timezone": "Europe/Lisbon" } }, "test");
     first.close();
     const settings = Settings.open(dir);
-    assert.deepEqual(loadSearch(settings).titles, ["Python", "Data"]);
     assert.equal(loadBoards(settings).searches[0]?.keywords, "Werkstudent KI");
     assert.equal(loadPipelineConfig(settings).caps.linkedin.view, null);
     assert.equal(loadPipelineConfig(settings).timezone, "Europe/Lisbon");
@@ -47,7 +46,7 @@ test("a value the loaders would refuse is refused whole, naming the problem, and
   assert.throws(() => settings.set("pipeline.pacing.max_gap_seconds", 5, "test"), /less than min_gap_seconds/);
   assert.throws(() => settings.set("pipeline.notifications.quiet_hours.start", "08:00", "test"), /must differ/);
   assert.throws(() => settings.set("pipeline.timezone", "Not/AZone", "test"), /not a known time zone/);
-  assert.throws(() => settings.set("search.freshness_days", 0, "test"), /whole number from 1/);
+  assert.throws(() => settings.set("search.batch_size", 0, "test"), /whole number from 1/);
   assert.throws(() => settings.set("search.nothing", 1, "test"), /is no setting/);
   // Weights that move together are accepted.
   settings.apply({ set: { "search.scoring.weights.angle": 0.2, "search.scoring.weights.must_haves": 0.4 } }, "test");
@@ -84,8 +83,7 @@ test("the first start imports the files once and leaves them alone; the store is
     writeFileSync(files.env, "AUTOPILOT_AGENT=codex\nAUTOPILOT_LISA_API=https://old.example/v1\nAUTOPILOT_LISA_MODELS=a, b\nAUTOPILOT_DATA=/somewhere\n");
     const settings = Settings.memory();
     const report = firstStart(settings, files);
-    assert.deepEqual(report?.ignored.sort(), ["autopilot.env: AUTOPILOT_DATA", "pipeline: run_window", "search: legacy_key"]);
-    assert.deepEqual(loadSearch(settings).titles, ["Python", "RAG"]);
+    assert.deepEqual(report?.ignored.sort(), ["autopilot.env: AUTOPILOT_DATA", "pipeline: run_window", "search: legacy_key", "search: titles"]);
     assert.equal(loadSearch(settings).batchSize, 9);
     assert.deepEqual([loadPipelineConfig(settings).caps.linkedin.view, loadPipelineConfig(settings).caps.linkedin.apply], [12, null]);
     assert.deepEqual(settings.env(), { AUTOPILOT_AGENT: "codex", AUTOPILOT_MODEL_API: "https://old.example/v1", AUTOPILOT_MODEL_MODELS: "a,b" });
@@ -102,7 +100,6 @@ test("the first start imports the files once and leaves them alone; the store is
     earlier.set("search.batch_size", 3, "cli");
     firstStart(earlier, files);
     assert.equal(loadSearch(earlier).batchSize, 3);
-    assert.deepEqual(loadSearch(earlier).titles, ["Python", "RAG"]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -136,11 +133,10 @@ test("a value kept for a setting that is gone is left alone: nothing reads it, n
 test("a value the files hold that is refused is reported and the rest is imported", () => {
   const dir = mkdtempSync(join(tmpdir(), "otium-refused-"));
   try {
-    writeFileSync(join(dir, "search.yml"), "batch_size: 0\nfreshness_days: 21\n");
+    writeFileSync(join(dir, "search.yml"), "batch_size: 0\nearly_select_score: 0.8\n");
     const settings = Settings.memory();
     const report = importFiles(settings, { search: join(dir, "search.yml") }, "import");
     assert.deepEqual(report.refused.map((r) => r.key), ["search.batch_size"]);
-    assert.equal(loadSearch(settings).freshnessDays, 21);
     assert.equal(loadSearch(settings).batchSize, 15);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -149,7 +145,7 @@ test("a value the files hold that is refused is reported and the rest is importe
 
 test("export writes files the loaders read back as the same settings, and no secret", () => {
   const settings = Settings.memory();
-  settings.apply({ set: { "search.titles.en": ["Python"], "search.job_boards.keywords": ["KI"], "pipeline.caps.xing.views": 7, "pipeline.accounts.address": "jobs@example.org", "companies.companies": [{ system: "personio", board: "acme" }], "agent.kind": "claude", "model.models": ["a", "b"] } }, "test");
+  settings.apply({ set: { "search.job_boards.keywords": ["KI"], "pipeline.caps.xing.views": 7, "pipeline.accounts.address": "jobs@example.org", "companies.companies": [{ system: "personio", board: "acme" }], "agent.kind": "claude", "model.models": ["a", "b"] } }, "test");
   const dir = mkdtempSync(join(tmpdir(), "otium-export-"));
   try {
     const written = writeExport(settings, dir);

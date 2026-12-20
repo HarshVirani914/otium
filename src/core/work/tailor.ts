@@ -87,7 +87,7 @@ export function applyingPlaces(places: Places): Applying {
     const writer = writing ? { model: modelChoice(settings, "writer"), ask: (prompt: string) => askModel(places, "writer", prompt) } : null;
     const verifier = writing ? { model: modelChoice(settings, "judge"), ask: (prompt: string) => askModel(places, "judge", prompt) } : null;
     const profile = readProfile(places.dataDir);
-    return { paths, logistics: logisticsOf(profile), profile, search: loadSearch(settings), runner, writer, verifier, stagingDir: env["AUTOPILOT_STAGING"] || "runs/staging" };
+    return { paths, logistics: logisticsOf(profile), profile, search: loadSearch(settings, profile), runner, writer, verifier, stagingDir: env["AUTOPILOT_STAGING"] || "runs/staging" };
   } catch (error) {
     throw new Refusal(errorMessage(error));
   } finally {

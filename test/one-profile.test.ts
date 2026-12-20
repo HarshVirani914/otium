@@ -113,7 +113,7 @@ test("the readers take their values from the profile alone", (t) => {
   const l = logisticsOf(p);
   assert.deepEqual(l.onsiteWithoutRelocation, ["Nuremberg area"]);
   assert.deepEqual([l.remotePreference, l.noticeDays, l.monthEndCutoffDay, l.relocationWilling], ["any", 14, 21, true]);
-  assert.equal(l.studentUntil.toISOString().slice(0, 10), "2027-09-30");
+  assert.equal(l.studentUntil?.toISOString().slice(0, 10), "2027-09-30");
   assert.ok(skillsOf(p).includes("react") && skillsOf(p).includes("fastapi"));
 
   const d = applicationDetailsOf(p) as Record<string, any>;

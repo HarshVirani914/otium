@@ -21,6 +21,18 @@ they can work) and form details (address, salutation, salary), kept as versions 
 only place the facts live; a file is only for a one-time import and an export.
 _Avoid_: personal data, settings
 
+**Saved search**:
+One named set of what to look for, kept in the profile like a saved search on a job portal: title
+keywords, words to leave out, places or remote, job types, levels and how recently posted. Several
+can be on; a posting is taken when any one of them takes it. Nothing is assumed about the user: the
+user's own searches are the only definition of the roles to find.
+_Avoid_: search settings, titles list, role filter
+
+**Job type**:
+The kind of employment a posting offers: full-time, part-time, working student, internship or
+contract. Read from the title. "Working student" is one value among the others, never a default.
+_Avoid_: role type (the code still says `roleType`), student role
+
 **Settings**:
 Everything the user may change about how Otium works (titles, places, caps, pacing, notifications,
 the model, the mailbox, the agent), kept in Otium's own settings store in the user data directory

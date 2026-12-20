@@ -13,7 +13,7 @@ import { after, afterEach, before, describe, test } from "node:test";
 import { parse } from "yaml";
 
 import { checkAcceptance, mockKey, readSite, type PipelineJob, type PipelineRecord, type SiteRecord } from "../src/acceptance/check.ts";
-import { ACCEPTANCE_MAILBOX, writeAcceptanceConfigs } from "../src/acceptance/config.ts";
+import { ACCEPTANCE_MAILBOX, ACCEPTANCE_SEARCH, writeAcceptanceConfigs } from "../src/acceptance/config.ts";
 import { ACCEPTANCE_LINKEDIN_CAP, SCENARIO_RUN_KEYS } from "../src/acceptance/scenario.ts";
 import { loadAnswers } from "../src/answers/bank.ts";
 import { runPreflight } from "../src/core/preflight/preflight.ts";
@@ -29,7 +29,8 @@ import { DISCOVERY_POSTINGS, DISCOVERY_SOURCES, realApplyUrl } from "../src/mock
 import { FakeMailflare, HttpMailbox } from "../src/mock-site/mailflare.ts";
 import { startMockSite, type MockSite } from "../src/mock-site/server.ts";
 import { loadPipelineConfig } from "../src/pacing/config.ts";
-import { idIn, SEARCH } from "./fixture-boards.ts";
+import { profileShape } from "../src/profile/profile.ts";
+import { fixtureProfile, idIn, SEARCH } from "./fixture-boards.ts";
 import { Browser } from "./mock-browser.ts";
 
 const ROOT = new URL("../", import.meta.url).pathname;
@@ -60,7 +61,7 @@ describe("the mock site's discovery APIs", () => {
       AUTOPILOT_WORKDAY_API: `${site.url}/api/workday`,
       AUTOPILOT_PERSONIO_API: `${site.url}/api/personio/{board}`,
     });
-    const search = loadSearch(SEARCH);
+    const search = loadSearch(SEARCH, fixtureProfile());
     const context = readContext(search, new HostLimiter(search.limits), apis, new Date(), () => undefined);
     const reads = [];
     for (const source of DISCOVERY_SOURCES) reads.push({ system: source.system, read: await boardSource({ ...source }).read(context) });
@@ -89,7 +90,7 @@ describe("acceptance configs", () => {
   test("derived from the fixed inputs, never the user's: mock boards only, every mock title passes", () => {
     const fixedSearch = join(ROOT, "src/acceptance/fixtures/search.yml");
     const paths = writeAcceptanceConfigs(join(scratch, "config"), { search: fixedSearch, pipeline: join(ROOT, "examples/user-data/pipeline.yml") });
-    const search = loadSearch(paths.search);
+    const search = loadSearch(paths.search, profileShape.parse({ ...fixtureProfile(), searches: [ACCEPTANCE_SEARCH] }));
     assert.deepEqual(search.sources, DISCOVERY_SOURCES.map((s) => ({ ...s })));
     assert.deepEqual(search.bundesagenturSearches, []);
     const titles = [
@@ -98,9 +99,9 @@ describe("acceptance configs", () => {
       ...BOARD_POSTINGS.xing.map((p) => p.title),
     ];
     assert.deepEqual(titles.filter((t) => !titlePasses(t, search)), [], "every mock posting passes the title filters");
-    assert.ok(search.freshnessDays >= 3650);
+    assert.ok(search.freshnessDays >= 365);
     assert.ok(search.batchSize >= SCENARIO_RUN_KEYS.length, "the selection takes every posting of the night, so none is cut by rank");
-    assert.equal(search.earlySelectScore, loadSearch(fixedSearch).earlySelectScore, "early_select_score keeps the fixed input's value");
+    assert.equal(search.earlySelectScore, loadSearch(fixedSearch, fixtureProfile()).earlySelectScore, "early_select_score keeps the fixed input's value");
 
     const pipeline = loadPipelineConfig(paths.pipeline);
     assert.equal(pipeline.accounts.address, ACCEPTANCE_MAILBOX);

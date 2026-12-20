@@ -243,7 +243,7 @@ test("a first run sets up everything: data folder, profile, search, mailbox, mod
   const fresh = openCoreDatabase(data);
   assert.deepEqual(ledgerJobs(fresh), [], "the tracker starts empty");
   fresh.close();
-  assert.deepEqual([settings.get("search.titles.en"), settings.get("search.titles.de")], [["Data Engineer", "Backend"], ["Dateningenieur"]]);
+  assert.deepEqual(profile.searches.map((s) => [s.name, s.keywords, s.jobTypes]), [["My search", ["Data Engineer", "Backend", "Dateningenieur"], ["full-time", "working-student"]]]);
   assert.equal(loadSearch(settings).parallelBoards, 4, "the rest of the search settings is kept");
 
   assert.equal(mac.keychain.get("otium.imap"), "app-password");
@@ -293,8 +293,7 @@ test("outside Germany: no working-student or German questions, local currency an
   assert.deepEqual([profile.forms.street, profile.forms.postalCode, profile.forms.city, profile.forms.country], ["", "", "Pune", "India"], "nothing of the example person is left");
   assert.equal(profile.forms.nationality, "");
   assert.deepEqual(profile.forms.salaryByRole, { werkstudent: "", internship: "", full_time: "" });
-  const settings = Settings.open(ctx.paths.dataDir);
-  assert.deepEqual([settings.get("search.titles.en"), settings.get("search.titles.de")], [["Backend Engineer"], []]);
+  assert.deepEqual(profile.searches.map((s) => s.keywords), [["Backend Engineer"]]);
 });
 
 test("the CV step keeps a profile that is the user's own, so the first run is not refused", async () => {
@@ -327,7 +326,7 @@ test("a second run keeps every answer when the user keeps them", async () => {
     [/Your data is in ~\/jobs-data/, "keep"],
     [/Your details are set \(Mira Beispiel, Berlin, Germany/, "keep"],
     [/How do you want to fill them/, "later"],
-    [/You look for Data Engineer, Backend; salary: full-time 60000 € a year, working student/, "keep"],
+    [/You look for Data Engineer, Backend, Dateningenieur; salary: full-time 60000 € a year, working student/, "keep"],
     [/Which mailbox/, "imap"],
     [/Which provider/, "gmail"],
     [/Your Gmail address/, "mira.b@gmail.com"],

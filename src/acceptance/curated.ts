@@ -11,6 +11,7 @@ import { openCoreDatabase, transaction } from "../core/db.ts";
 import { readForSeed, seedDocuments } from "../core/documents.ts";
 import { PROFILE_FILE } from "../profile/commands.ts";
 import { profileShape } from "../profile/profile.ts";
+import { ACCEPTANCE_SEARCH } from "./config.ts";
 import { saveProfile } from "../profile/store.ts";
 
 const data = process.argv[2];
@@ -29,7 +30,7 @@ const db = openCoreDatabase(data);
 try {
   const at = new Date().toISOString();
   transaction(db, () => seedDocuments({ db, who: "cli", reason: "the acceptance user's documents", at }, read));
-  transaction(db, () => saveProfile({ db, who: "cli", reason: "the acceptance user's profile", at }, profileShape.parse(JSON.parse(readFileSync(join(data, PROFILE_FILE), "utf8"))), 0));
+  transaction(db, () => saveProfile({ db, who: "cli", reason: "the acceptance user's profile", at }, profileShape.parse({ ...(JSON.parse(readFileSync(join(data, PROFILE_FILE), "utf8")) as object), searches: [ACCEPTANCE_SEARCH] }), 0));
 } finally {
   db.close();
 }

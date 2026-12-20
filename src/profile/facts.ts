@@ -12,8 +12,9 @@ const filled = (v: string): v is string => v.trim() !== "";
 /** The profile's logistics as the hard filters read them; throws LogisticsError naming the field that is not answered. */
 export function logisticsOf(p: Profile): Logistics {
   const a = p.availability;
-  const month = /(\d{4})-(\d{2})/.exec(a.studentUntil);
-  if (!month) throw new LogisticsError("availability.studentUntil has no YYYY-MM date.");
+  // Enrolment is a fact only a student has: without it, nothing asks for a study end.
+  const month = a.enrolled ? /(\d{4})-(\d{2})/.exec(a.studentUntil) : null;
+  if (a.enrolled && !month) throw new LogisticsError("availability.studentUntil has no YYYY-MM date, and the profile says the user is enrolled.");
   if (a.noticeDays === null) throw new LogisticsError("availability.noticeDays is not answered.");
   if (a.monthEndCutoffDay === null) throw new LogisticsError("availability.monthEndCutoffDay is not answered.");
   if (!(REMOTE_PREFERENCES as readonly string[]).includes(a.remote)) throw new LogisticsError(`availability.remote must be one of ${REMOTE_PREFERENCES.join(", ")}.`);
@@ -25,7 +26,7 @@ export function logisticsOf(p: Profile): Logistics {
     noticeDays: a.noticeDays,
     monthEndCutoffDay: a.monthEndCutoffDay,
     // Day 0 of the following month is the last day of the named month.
-    studentUntil: new Date(Date.UTC(Number(month[1]), Number(month[2]), 0)),
+    studentUntil: month ? new Date(Date.UTC(Number(month[1]), Number(month[2]), 0)) : null,
   };
 }
 

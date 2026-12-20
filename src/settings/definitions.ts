@@ -25,7 +25,6 @@ export type Kind =
 
 /** The topics the dashboard groups settings by, in the order it shows them. */
 export const TOPICS = [
-  "What to look for",
   "Places and language",
   "Job boards",
   "Company boards",
@@ -126,13 +125,7 @@ const limits = DEFAULT_LIMITS;
 const rate = (field: string, label: string, help: string, kind: Kind, def: unknown): SettingDef => doc("search", `rate_limit.${field}`, kind, "Discovery limits", label, help, def);
 
 export const DEFINITIONS: readonly SettingDef[] = [
-  doc("search", "titles.en", { type: "terms" }, "What to look for", "Titles and topics (English)", "A posting is kept only when its title names one of these. Each entry must start a word; entries of three letters or fewer must be the whole word.", []),
-  doc("search", "titles.de", { type: "terms" }, "What to look for", "Titles and topics (German)", "The same for German postings. A German compound needs its own entry.", []),
-  doc("search", "exclusions", { type: "terms" }, "What to look for", "Excluded words", "A posting whose title contains one of these as a whole word is dropped.", []),
 
-  doc("search", "locations.inside", { type: "terms" }, "Places and language", "Places inside the search area", "A posting in one of these places is inside the search area; one tied to another place is dropped. At least one.", ["Germany", "Deutschland"]),
-  doc("search", "locations.remote_open_to", { type: "terms" }, "Places and language", "Regions a remote job may be open to", "A remote role may name one of these and still pass.", ["EMEA", "Europe", "European Union", "EU", "DACH", "Worldwide", "Anywhere", "Global"]),
-  doc("search", "freshness_days", { type: "int", min: 1, max: 3650 }, "Places and language", "Freshness (days)", "Postings older than this are dropped; younger ones score from 1 (today) to 0 (the window's end).", 30),
   doc("search", "german.max_level", { type: "choice", options: GERMAN_LEVELS }, "Places and language", "Highest German level a posting may ask for", "A posting asking for more is dropped (only when the requirement was read with confidence of at least 0.7).", "native"),
 
   doc("search", "job_boards.sites", { type: "terms" }, "Job boards", "Boards the browser reads", `Which of ${SITES.join(", ")} the logged-in browser reads. Each is read under its own caps.`, [...SITES]),
@@ -157,7 +150,6 @@ export const DEFINITIONS: readonly SettingDef[] = [
       ["work_permit", "work permit", "Reject a posting tied to a country outside the search area."],
       ["location", "place or relocation", "Reject a posting your profile's work mode or willingness to relocate rules out."],
       ["german", "German level", "Reject a posting that clearly asks for more German than your highest level."],
-      ["enrolment", "enrolment", "Reject a student role that would run past the end of your enrolment."],
     ] as const
   ).map(([name, label, help]) => doc("search", `dealbreakers.${name}`, { type: "bool" }, "Dealbreakers and match", `Dealbreaker: ${label}`, help, true)),
   doc("search", "dealbreakers.max_hours", { type: "int", min: 1, max: 80, nullable: true }, "Dealbreakers and match", "Dealbreaker: most weekly hours", "Reject a posting that asks for more hours a week than this. Empty rejects none for its hours.", null, { absentWhenNull: true }),
@@ -181,9 +173,8 @@ export const DEFINITIONS: readonly SettingDef[] = [
   doc("search", "scoring.weights.role_type", { type: "number", min: 0, max: 1 }, "Scoring and selection", "Weight: kind of role", "The four weights must add up to 1.", 0.25),
   doc("search", "scoring.weights.freshness", { type: "number", min: 0, max: 1 }, "Scoring and selection", "Weight: freshness", "The four weights must add up to 1.", 0.15),
   doc("search", "scoring.weights.angle", { type: "number", min: 0, max: 1 }, "Scoring and selection", "Weight: angle", "The four weights must add up to 1.", 0.1),
-  doc("search", "scoring.role_type.student", { type: "number", min: 0, max: 1 }, "Scoring and selection", "Score of a student role", "What a working-student or internship role scores as the kind of role.", 1),
-  doc("search", "scoring.role_type.full_time_after_study", { type: "number", min: 0, max: 1 }, "Scoring and selection", "Score of a full-time role after study", "", 0.8),
-  doc("search", "scoring.role_type.other", { type: "number", min: 0, max: 1 }, "Scoring and selection", "Score of any other role", "", 0.6),
+  doc("search", "scoring.role_type.match", { type: "number", min: 0, max: 1 }, "Scoring and selection", "Score of a kind of role a search asks for", "What a posting scores as the kind of role when its job type is one a saved search asks for.", 1),
+  doc("search", "scoring.role_type.other", { type: "number", min: 0, max: 1 }, "Scoring and selection", "Score of any other kind of role", "What a posting scores when no saved search asks for its job type.", 0.6),
   doc("search", "scoring.must_haves.also_covered", { type: "terms" }, "Scoring and selection", "Skills your CV covers", "Requirements a posting may name that your CV covers beyond the obvious.", []),
   doc("search", "scoring.must_haves.known_terms", { type: "terms" }, "Scoring and selection", "Skills you do not have", "Requirements that count against a posting when it names them.", []),
   doc("search", "scoring.angles.full_at", { type: "number", min: 0.0001 }, "Scoring and selection", "Angle matches for a full score", "", 6),

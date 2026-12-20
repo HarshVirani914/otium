@@ -1,11 +1,15 @@
-// Reads search.yml: what discovery searches for and how it scores. An unreadable or
-// invalid file stops the tool with an error naming the problem, the same way unanswered profile logistics do.
+// Reads the search settings and the profile's saved searches: what discovery searches for and how
+// it scores. The settings hold how discovery reads (sources, limits, weights); the saved searches
+// hold what it looks for. An unreadable document or a profile with no enabled search stops the tool
+// with an error naming the problem.
 
 import { z } from "zod";
 
 import { searchBoard } from "./bundesagentur.ts";
+import { namesOf, remoteRegionsOf } from "./countries.ts";
 import { DEFAULT_LIMITS, type HostLimits } from "./limiter.ts";
 import { SOURCES } from "./posting.ts";
+import type { Profile, SavedSearch } from "../profile/profile.ts";
 import { readDocument, type ConfigSource } from "../settings/source.ts";
 import { errorMessage } from "../util/error.ts";
 
@@ -25,10 +29,6 @@ const most = z.number().int().min(1).optional();
 const schema = z.object({
   shares: z.object({ portals: percent.default(70), agency: percent.default(20), company_boards: percent.default(10) }).prefault({}),
   budgets: z.object({ portals: most, agency: most, company_boards: most }).optional(),
-  titles: z.object({ en: terms, de: terms }),
-  exclusions: terms,
-  locations: z.object({ inside: terms.min(1), remote_open_to: terms }),
-  freshness_days: z.number().int().min(1),
   german: z.object({ max_level: z.enum(GERMAN_LEVELS) }),
   sources: z.array(z.object({ system: z.enum(SOURCES), board: z.string().min(1), company: z.string().min(1).optional() })),
   bundesagentur: z
@@ -46,7 +46,6 @@ const schema = z.object({
       work_permit: z.boolean().default(true),
       location: z.boolean().default(true),
       german: z.boolean().default(true),
-      enrolment: z.boolean().default(true),
       max_hours: z.number().int().min(1).optional(),
     })
     .prefault({}),
@@ -58,7 +57,8 @@ const schema = z.object({
     weights: z
       .object({ must_haves: unit, role_type: unit, freshness: unit, angle: unit })
       .refine((w) => Math.abs(w.must_haves + w.role_type + w.freshness + w.angle - 1) < 1e-6, "must sum to 1"),
-    role_type: z.object({ student: unit, full_time_after_study: unit, other: unit }),
+    // A role of a kind a saved search asks for scores `match`, any other `other`.
+    role_type: z.object({ match: unit.default(1), other: unit.default(0.6) }).prefault({}),
     must_haves: z.object({ also_covered: terms, known_terms: terms }),
     angles: z.object({ full_at: z.number().positive(), keywords: z.record(z.string(), terms) }),
   }),
@@ -90,11 +90,17 @@ const schema = z.object({
 
 type Raw = z.infer<typeof schema>;
 
+/** The days a posting counts as fresh for a search that does not say. */
+export const DEFAULT_FRESHNESS_DAYS = 30;
+
 export interface SearchConfig {
-  titles: string[];
-  exclusions: string[];
+  /** The enabled saved searches; empty only for a reader that needs no search (shares, limits). */
+  saved: SavedSearch[];
+  /** Every place and country name the saved searches look in. */
   insidePlaces: string[];
+  /** Regions a remote role may name for the countries of the saved searches. */
   remoteOpenTo: string[];
+  /** The widest window of the saved searches, in days. */
   freshnessDays: number;
   germanMaxLevel: GermanLevel;
   sources: Raw["sources"];
@@ -106,7 +112,7 @@ export interface SearchConfig {
   /** Result pages read per Bundesagentur search at most. */
   bundesagenturMaxPages: number;
   /** Which of the user's conditions reject a job; maxHours null leaves weekly hours open. */
-  dealbreakers: { workPermit: boolean; location: boolean; german: boolean; enrolment: boolean; maxHours: number | null };
+  dealbreakers: { workPermit: boolean; location: boolean; german: boolean; maxHours: number | null };
   /** The match percentages from which a job is applied to or asked about, and the must-haves it may miss. */
   match: { applyFrom: number; askFrom: number; gapTolerance: number };
   weights: Raw["scoring"]["weights"];
@@ -148,36 +154,40 @@ export interface SearchConfig {
 
 export class SearchConfigError extends Error {}
 
-/** Reads the search settings (or a search.yml at a path); throws SearchConfigError naming the problem when unreadable or invalid. */
-export function loadSearch(source: ConfigSource): SearchConfig {
+/**
+ * Reads the search settings (or a search.yml at a path) and, with a profile, its saved searches;
+ * throws SearchConfigError naming the problem when unreadable, invalid or the profile has no enabled search.
+ */
+export function loadSearch(source: ConfigSource, profile?: Profile): SearchConfig {
   let read: { doc: unknown; where: string };
   try {
     read = readDocument(source, "search", "search config");
   } catch (error) {
     throw new SearchConfigError(`Cannot read the search config ${String(source)}: ${errorMessage(error)}`);
   }
-  return parseSearch(read.doc, read.where);
+  return parseSearch(read.doc, read.where, profile);
 }
 
 /** Validates a search document as loadSearch does; throws SearchConfigError naming `where` and every problem. */
-export function parseSearch(doc: unknown, where: string): SearchConfig {
+export function parseSearch(doc: unknown, where: string, profile?: Profile): SearchConfig {
   const parsed = schema.safeParse(doc);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ");
     throw new SearchConfigError(`The ${where} is invalid: ${issues}`);
   }
   const s = parsed.data;
+  const saved = profile ? profile.searches.filter((search) => search.enabled) : [];
+  if (profile && saved.length === 0) throw new SearchConfigError("The profile has no enabled saved search. Add one on the Profile page: what to look for, where, and which kinds of job.");
   return {
-    titles: [...s.titles.en, ...s.titles.de],
-    exclusions: s.exclusions,
-    insidePlaces: s.locations.inside,
-    remoteOpenTo: s.locations.remote_open_to,
-    freshnessDays: s.freshness_days,
+    saved,
+    insidePlaces: [...new Set(saved.flatMap((x) => [...x.places, ...namesOf(x.country)]))],
+    remoteOpenTo: [...new Set(saved.flatMap((x) => (x.remote ? remoteRegionsOf(x.country) : [])))],
+    freshnessDays: saved.length > 0 ? Math.max(...saved.map((x) => x.postedWithinDays ?? DEFAULT_FRESHNESS_DAYS)) : DEFAULT_FRESHNESS_DAYS,
     germanMaxLevel: s.german.max_level,
     sources: s.sources,
     bundesagenturSearches: bundesagenturSearches(s.bundesagentur),
     bundesagenturMaxPages: s.bundesagentur?.max_pages ?? 2,
-    dealbreakers: { workPermit: s.dealbreakers.work_permit, location: s.dealbreakers.location, german: s.dealbreakers.german, enrolment: s.dealbreakers.enrolment, maxHours: s.dealbreakers.max_hours ?? null },
+    dealbreakers: { workPermit: s.dealbreakers.work_permit, location: s.dealbreakers.location, german: s.dealbreakers.german, maxHours: s.dealbreakers.max_hours ?? null },
     match: { applyFrom: s.match.apply_from, askFrom: s.match.ask_from, gapTolerance: s.match.gap_tolerance },
     weights: s.scoring.weights,
     roleTypeScores: s.scoring.role_type,

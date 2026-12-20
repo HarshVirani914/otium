@@ -25,12 +25,12 @@ test("set changes a setting as the dashboard would, names what changed and says 
   const settings = Settings.memory();
   assert.deepEqual(run(settings, root, "set", "search.batch_size", "9").out, ["search.batch_size: 15 -> 9"]);
   assert.equal(loadSearch(settings).batchSize, 9);
-  assert.deepEqual(run(settings, root, "set", "search.titles.en", "Python,", "Data", "Engineer").out, ["search.titles.en: (none) -> Python, Data, Engineer"]);
+  assert.deepEqual(run(settings, root, "set", "search.job_boards.keywords", "Python,", "Data", "Engineer").out, ["search.job_boards.keywords: (none) -> Python, Data, Engineer"]);
   assert.deepEqual(run(settings, root, "set", "pipeline.caps.linkedin.views", "none").out, ["pipeline.caps.linkedin.views: 40 -> (none)"]);
   assert.deepEqual(run(settings, root, "set", "pipeline.notifications.silent", "on").out, ["pipeline.notifications.silent: false -> true"]);
   const model = run(settings, root, "set", "model.api", "http://localhost:11434/v1");
   assert.match(model.out.join("\n"), /services restart: otium stop, then otium start/);
-  assert.deepEqual(run(settings, root, "get", "search.titles.en").out, ['["Python","Data","Engineer"]']);
+  assert.deepEqual(run(settings, root, "get", "search.job_boards.keywords").out, ['["Python","Data","Engineer"]']);
   assert.deepEqual(run(settings, root, "set", "search.batch_size", "9").out, ["Nothing changed."]);
 });
 
@@ -51,17 +51,16 @@ test("a refused value, an unknown key and a bad word are reported with a non-zer
 test("list shows every setting by topic and marks those that were set; reset and history follow the changes", () => {
   const root = mkdtempSync(join(tmpdir(), "otium-cli-settings-"));
   const settings = Settings.memory();
-  run(settings, root, "set", "search.freshness_days", "14");
+  run(settings, root, "set", "search.german.max_level", "B2");
   const listed = run(settings, root, "list", "places and language").out;
   assert.equal(listed[0], "Places and language");
-  assert.ok(listed.includes("  * search.freshness_days = 14"));
-  assert.ok(listed.includes("    search.german.max_level = native"));
-  assert.match(run(settings, root, "list", "nonsense").err, /No topic/);
+  assert.ok(listed.includes("  * search.german.max_level = B2"));
+    assert.match(run(settings, root, "list", "nonsense").err, /No topic/);
 
-  assert.deepEqual(run(settings, root, "reset", "search.freshness_days").out, ["search.freshness_days: 14 -> 30"]);
-  const log = run(settings, root, "history", "search.freshness_days").out;
+  assert.deepEqual(run(settings, root, "reset", "search.german.max_level").out, ["search.german.max_level: B2 -> native"]);
+  const log = run(settings, root, "history", "search.german.max_level").out;
   assert.equal(log.length, 2);
-  assert.match(log[0] ?? "", /search\.freshness_days: 14 -> 30 {2}\(cli\)$/);
+  assert.match(log[0] ?? "", /search\.german\.max_level: B2 -> native {2}\(cli\)$/);
 });
 
 test("export writes the four files without a secret, and import reads them back", () => {
