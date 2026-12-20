@@ -5,13 +5,13 @@ import { appendEvent } from "./events.ts";
 import type { Change } from "./runs.ts";
 import { syncTask } from "./tasks.ts";
 
-/** Puts every job that is neither applied, closed nor skipped into the batch of `runId`. */
+/** Puts every job that is neither applied, unconfirmed (it may have been sent), closed nor skipped into the batch of `runId`. */
 export function carryOver(c: Change, runId: string): void {
   const run = Number(runId.slice(4));
   const rows = c.db
     .prepare(
       `SELECT p.job, p.run, p.id FROM core_postings p JOIN core_jobs j ON j.number = p.job
-       WHERE p.outcome = 'selected' AND j.state NOT IN ('applied', 'closed', 'skipped')
+       WHERE p.outcome = 'selected' AND j.state NOT IN ('applied', 'unconfirmed', 'closed', 'skipped')
        AND p.run = (SELECT MAX(run) FROM core_postings q WHERE q.job = p.job AND q.outcome = 'selected')
        ORDER BY p.job`,
     )

@@ -62,15 +62,19 @@ test("past the runbook's step cap the job gets no clearance to submit", async (t
   await assert.rejects(on("ready_to_submit", { submit_ref: "e1" }), /past the step cap/);
 });
 
-test("after a clicked Submit a job that fails goes to the user, never back to be submitted again", async (t) => {
-  const { give, jobId, core } = await applyingCore(t);
+test("after a clicked Submit a job that fails waits for its confirmation, then goes to the user, never back to be submitted again", async (t) => {
+  const { give, jobId, core, pass, settle } = await applyingCore(t);
   const task = (await give("next_task"))["task"];
   await give("ready_to_submit", { task_id: task.id, submit_ref: "e1" });
   clickSubmit(core);
   await assert.rejects(give("report_task", { task_id: task.id, outcome: "closed", reason: "gone" }), /cannot be reported closed/);
   const record = await give("report_task", { task_id: task.id, outcome: "failed", reason: "the page crashed" });
-  assert.equal(record["progress"].state, "needs_you");
+  assert.equal(record["progress"].state, "unconfirmed");
   assert.match(record["progress"].why, /Submit was clicked/);
+  await assert.rejects(give("hand_back_job", { job_id: jobId }), /not waiting for you/);
+  assert.equal((await give("next_task"))["task"], null);
+  pass(24 * 60);
+  await settle(jobId, "needs_you");
   await give("hand_back_job", { job_id: jobId });
   const again = (await give("next_task"))["task"];
   assert.ok(again.submitClickedAt);

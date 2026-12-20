@@ -31,6 +31,8 @@ export interface RunSummary {
   stopReason: string | null;
   applied: (SummaryJob & { at: string; proof: { by: string; url: string; screenshot: string; page: string } | null })[];
   needsYou: (SummaryJob & { why: string })[];
+  /** Submitted, waiting for the confirmation mail. */
+  unconfirmed: (SummaryJob & { why: string })[];
   retrying: (SummaryJob & { why: string })[];
   dropped: (SummaryJob & { why: string })[];
   /** Jobs of the batch the run did not finish; they carry over. */
@@ -57,6 +59,7 @@ function build(db: DatabaseSync, run: Run, now: Date): RunSummary {
     stopReason: stop && stop.reason !== "no reason given" ? stop.reason : null,
     applied: [],
     needsYou: [],
+    unconfirmed: [],
     retrying: [],
     dropped: [],
     unfinished: 0,
@@ -70,6 +73,7 @@ function build(db: DatabaseSync, run: Run, now: Date): RunSummary {
       const produced = JSON.parse(row.produced ?? "{}") as { proof?: RunSummary["applied"][number]["proof"] };
       summary.applied.push({ ...job, at: row.applied_at ?? end, proof: produced.proof ?? null });
     } else if (row.state === "needs_you") summary.needsYou.push({ ...job, why });
+    else if (row.state === "unconfirmed") summary.unconfirmed.push({ ...job, why });
     else if (row.state === "retrying") summary.retrying.push({ ...job, why });
     else if (row.state === "skipped" || row.state === "closed") summary.dropped.push({ ...job, why });
     else summary.unfinished += 1;
@@ -93,8 +97,9 @@ function render(s: RunSummary): string {
     `# ${s.run.id}: ${s.run.status}${s.stopReason ? ` (${s.stopReason})` : ""}`,
     "",
     `${s.run.dryRun ? "Dry run" : "Live run"}, started ${s.run.startedAt}, ${s.minutes} minutes.`,
-    `${s.applied.length} applied, ${s.needsYou.length} wait for you, ${s.retrying.length} set aside to try again, ${s.unfinished} unfinished.`,
+    `${s.applied.length} applied, ${s.unconfirmed.length} sent and waiting for a confirmation, ${s.needsYou.length} wait for you, ${s.retrying.length} set aside to try again, ${s.unfinished} unfinished.`,
     ...section("Applied", s.applied.map((j) => line(j, j.proof ? `: proof ${j.proof.screenshot}` : ": no proof recorded"))),
+    ...section("Sent, waiting for a confirmation", s.unconfirmed.map((j) => line(j, ""))),
     ...section("Waiting for you", s.needsYou.map((j) => line(j, `: ${j.why}${j.url ? `\n  ${j.url}` : ""}`))),
     ...section("Set aside to try again", s.retrying.map((j) => line(j, `: ${j.why}`))),
     ...section("Dropped", s.dropped.map((j) => line(j, `: ${j.why}`))),

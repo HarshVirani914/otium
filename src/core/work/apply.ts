@@ -27,7 +27,6 @@ import { answerShape, attemptOf, keepAttempt, proofShape, type Answered, type At
 import { addressesOf, keepConfirmation, proofMails, trackSent, type Mailbox } from "../replies.ts";
 import { capturePage, belongs, decodePng, type PageBrowser } from "../../applying/page.ts";
 import { ApplyingError, applyOrigins, describeSuccess, GENERIC, loadRunbook, rewrite, type Runbook } from "../../applying/runbook.ts";
-import { nameCore } from "../../replies/match.ts";
 import { type DataPaths } from "../../config/data-dir.ts";
 import { readStaging } from "../../documents/stage-files.ts";
 import { Settings } from "../../settings/store.ts";
@@ -35,7 +34,7 @@ import { errorMessage } from "../../util/error.ts";
 import type { Places } from "../command.ts";
 import { userPaths } from "../facts.ts";
 import { eventsOf } from "../events.ts";
-import { appliedAt, ledgerJob, ledgerJobs } from "../ledger.ts";
+import { ledgerJob, rivalsOf } from "../ledger.ts";
 import { macSystem } from "../../cli/system.ts";
 import { callModel, ModelCallError, modelChoice } from "../model-call.ts";
 import { environmentOf } from "../preflight/preflight.ts";
@@ -278,18 +277,6 @@ interface Proving {
   judge: (prompt: string) => Promise<string>;
 }
 
-/** How far back another application at the same company makes a confirmation mail name the job's title. */
-const RIVAL_DAYS = 30;
-
-/** Titles of the other jobs at this company applied to in the last RIVAL_DAYS before `at`. */
-function rivalsOf(db: DatabaseSync, jobId: string, at: string): string[] {
-  const me = ledgerJob(db, jobId);
-  const company = nameCore(me.company);
-  const since = Date.parse(at) - RIVAL_DAYS * 86_400_000;
-  return ledgerJobs(db)
-    .filter((j) => j.id !== jobId && nameCore(j.company) === company && !["Evaluated", "Skipped", "Drafting"].includes(j.status) && Date.parse(appliedAt(db, j)) >= since)
-    .map((j) => j.role);
-}
 
 function startProof(c: Change, task: Task, form: Form): Proving {
   const { clearedAt, submitRef, submitClickedAt } = attemptOf(c.db, task.jobId);
@@ -390,6 +377,7 @@ export const apply: AgentStage<Form> = {
     const attempt = attemptOf(db, jobId);
     if (attempt.clearedAt !== null) keepAttempt(db, jobId, { ...attempt, clearedAt: null, submitRef: null });
   },
+  waitsFor: "unconfirmed",
   mustAsk: (db, jobId) => {
     const at = attemptOf(db, jobId).submitClickedAt;
     return at ? `Submit was clicked at ${at}: check whether the application went through` : null;

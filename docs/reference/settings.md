@@ -170,6 +170,8 @@ decides by it and by the checks of what was built:
 | Key | Default | What it does |
 | --- | --- | --- |
 | `pipeline.max_rounds` | 4 | Search rounds. Discovery rounds a run may have: once applying drains a round, the next reads the boards again. |
+| `pipeline.unconfirmed.recheck_minutes` | 30 | Look for an unconfirmed job's mail every (minutes). A job whose Submit was clicked but nothing proves yet: how often the mailbox is read for its confirmation, at most every 30 minutes as for all mail. |
+| `pipeline.unconfirmed.window_hours` | 24 | Wait for a confirmation (hours). How long an unconfirmed job waits for its confirmation mail before it goes to you. |
 | `pipeline.tracker.follow_up_days` | 14 | Follow up after (days). An application with no reply and no follow-up date asks for one after this many days. |
 | `pipeline.timezone` | Europe/Berlin | Time zone. The time zone clock times (a daily start, quiet hours) are read in. |
 | `health.mail_quiet_hours` | 168 | Quiet mailbox warning (hours). The health check warns when no mail reached the portal account address, or the reserve, for this long. Mail is only listed, never opened. |

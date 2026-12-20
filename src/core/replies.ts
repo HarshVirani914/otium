@@ -11,13 +11,14 @@ import { loadApplicationDetails } from "../answers/personal.ts";
 import { fromSender, loadRunbook } from "../applying/runbook.ts";
 import { loadPipelineConfig } from "../pacing/config.ts";
 import { classifyReply, isAccountMail, REPLY_CLASSES, type ReplyClass } from "../replies/classify.ts";
+import { namesJob, senderBelongs, type About } from "../replies/confirmation.ts";
 import { domainNamesCompany, key, matchApplication, type Sent } from "../replies/match.ts";
 import { Settings } from "../settings/store.ts";
 import { transaction } from "./db.ts";
-import { applications, appliedAt, keepFiles, keepNotes, ledgerJob, setChannel, type LedgerJob, updateApplication } from "./ledger.ts";
+import { applications, appliedAt, keepFiles, keepNotes, ledgerJob, rivalsOf, setChannel, type LedgerJob, updateApplication } from "./ledger.ts";
 import { attemptOf, keepAttempt, type Proof } from "./attempts.ts";
 import { routeOf } from "./routes.ts";
-import { advance, handBackJob, retryAgain } from "./stages.ts";
+import { advance, handBackJob, retryAgain, unconfirmedToUser } from "./stages.ts";
 import { checkContext } from "./causes.ts";
 import { Refusal } from "./refusal.ts";
 import type { Change } from "./runs.ts";
@@ -166,25 +167,25 @@ export function trackSent(c: Change, jobId: string, proof: Proof): void {
   if (ledgerJob(c.db, jobId).notes === "") keepNotes(c, jobId, `Submitted by autopilot; proof: ${proof.screenshot ?? `confirmation mail from ${proof.mail?.from}`}`);
 }
 
-/** The jobs whose Submit was clicked and that nothing confirms yet, waiting for the user or another try. */
+/** The jobs whose Submit was clicked and that nothing confirms yet: unconfirmed, or waiting for the user or another try. */
 function unproven(db: DatabaseSync): { id: string; submittedAt: string; state: string }[] {
-  const rows = db.prepare("SELECT number, state FROM core_jobs WHERE state IN ('needs_you', 'retrying') AND stopped_at = 'applying'").all() as { number: number; state: string }[];
+  const rows = db.prepare("SELECT number, state FROM core_jobs WHERE state IN ('unconfirmed', 'needs_you', 'retrying') AND stopped_at = 'applying'").all() as { number: number; state: string }[];
   return rows.flatMap((r) => {
     const { submitClickedAt, proof } = attemptOf(db, `job-${r.number}`);
     return submitClickedAt && !proof ? [{ id: `job-${r.number}`, submittedAt: submitClickedAt, state: r.state }] : [];
   });
 }
 
-/** Records a job nothing confirmed as applied, by the employer's mail. False when it is not such a job. */
-function confirm(c: Change, jobId: string, mail: { id: string; from: string; receivedAt: string }): boolean {
+/** Records a job nothing confirmed as applied, by the employer's mail (strong proof). False when it is not such a job. */
+function confirm(c: Change, jobId: string, mail: { id: string; from: string; receivedAt: string; subject?: string }): boolean {
   const job = unproven(c.db).find((j) => j.id === jobId);
   if (!job) return false;
   const change: Change = { ...c, reason: `confirmation mail ${mail.id}` };
   const attempt = attemptOf(c.db, jobId);
-  const proof: Proof = { by: "mail", url: "", screenshot: null, page: null, mail: { id: mail.id, from: mail.from, receivedAt: mail.receivedAt } };
+  const proof: Proof = { level: "strong", by: "mail", ...(mail.subject ? { evidence: mail.subject } : {}), url: "", screenshot: null, page: null, mail: { id: mail.id, from: mail.from, receivedAt: mail.receivedAt } };
   keepAttempt(c.db, jobId, { ...attempt, proof });
   if (job.state === "retrying") retryAgain(change, jobId);
-  else handBackJob(change, jobId);
+  else if (job.state === "needs_you") handBackJob(change, jobId);
   advance(change, jobId, "applied", { produced: { submitClickedAt: attempt.submitClickedAt, proof, answers: attempt.answers } });
   trackSent(c, jobId, proof);
   return true;
@@ -222,7 +223,7 @@ export function addressesOf(places: SourcingPlaces, now: Date): string[] {
   }
 }
 
-type Waited = Sent & { job: LedgerJob; senders: string[]; unconfirmed: boolean };
+type Waited = Sent & { job: LedgerJob; senders: string[]; unconfirmed: boolean; about: About };
 
 function waited(db: DatabaseSync, places: SourcingPlaces, mailbox: Mailbox, now: Date): Waited[] {
   const runbooks = places.env["AUTOPILOT_RUNBOOKS"] || "runbooks";
@@ -230,13 +231,18 @@ function waited(db: DatabaseSync, places: SourcingPlaces, mailbox: Mailbox, now:
   const expected = (job: LedgerJob, submittedAt: string, unconfirmed: boolean): Waited => {
     const url = routeOf(db, job.id)?.url ?? job.url;
     const system = url ? systemOf(runbooks, "", url) : "";
-    const senders = mailbox.senders[system] ?? (system ? loadRunbook(runbooks, system)?.mailFrom : undefined) ?? [];
-    return { runId: "core", jobId: job.id, company: job.company, role: job.role, applyUrl: url, submittedAt, job, senders, unconfirmed };
+    const runbook = system ? loadRunbook(runbooks, system) : undefined;
+    const senders = mailbox.senders[system] ?? runbook?.mailFrom ?? [];
+    const about: About = { company: job.company, role: job.role, applyUrl: url, senders, hosts: runbook?.hosts ?? [], rivals: unconfirmed ? rivalsOf(db, job.id, submittedAt) : [] };
+    return { runId: "core", jobId: job.id, company: job.company, role: job.role, applyUrl: url, submittedAt, job, senders, unconfirmed, about };
   };
+  const waiting = unproven(db);
+  const unsure = new Set(waiting.map((j) => j.id));
+  // An unconfirmed job is Submitted in the ledger too; it is read as unconfirmed, once.
   const sent = applications(db, { today: now.toISOString().slice(0, 10), followUpDays: 1 })
-    .filter((job) => RANK[job.status] !== undefined)
+    .filter((job) => RANK[job.status] !== undefined && !unsure.has(job.id))
     .map((job) => expected(job, appliedAt(db, job), false));
-  return [...sent, ...unproven(db).map((j) => expected(ledgerJob(db, j.id), j.submittedAt, true))]
+  return [...sent, ...waiting.map((j) => expected(ledgerJob(db, j.id), j.submittedAt, true))]
     .filter((a) => a.submittedAt >= earliest)
     .sort((a, b) => a.submittedAt.localeCompare(b.submittedAt));
 }
@@ -280,9 +286,12 @@ function take(c: Change, sent: Waited[], mail: Mail): void {
   // A mail that reads two ways, or fits several applications, is the user's to place.
   if (conflict || match.ambiguous) return record(c.db, mail, kind, null, among.map((a) => a.jobId), among.length > 0 ? "to_confirm" : "noted");
   if (!match.app) return record(c.db, mail, kind, null, [], "noted");
-  // A mail about an application nothing confirmed yet decides no tracker status: only its confirmation records it.
-  const unconfirmed = sent.find((a) => a.jobId === match.app?.jobId)?.unconfirmed;
-  const moved = unconfirmed ? kind === "confirmation" && confirm(c, match.app.jobId, mail) : move(c, match.app.jobId, { id: mail.id, receivedAt: mail.receivedAt, class: kind });
+  // A mail about an application nothing confirmed yet decides no tracker status: only its confirmation records it,
+  // by the same rules as a confirmation mail at Submit (src/replies/confirmation.ts): after the click, from the
+  // employer or its system, naming the job.
+  const waiting = sent.find((a) => a.jobId === match.app?.jobId);
+  const proves = waiting !== undefined && kind === "confirmation" && mail.receivedAt >= waiting.submittedAt && senderBelongs(mail.from, waiting.about) && namesJob(mail, waiting.about);
+  const moved = waiting?.unconfirmed ? proves && confirm(c, match.app.jobId, mail) : move(c, match.app.jobId, { id: mail.id, receivedAt: mail.receivedAt, class: kind });
   record(c.db, mail, kind, match.app.jobId, [], moved ? "applied" : "noted");
 }
 
@@ -292,7 +301,8 @@ export async function readMailWhenDue(db: DatabaseSync, places: SourcingPlaces, 
   const state = mailState(db);
   const at = now();
   const asked = state.requestedAt !== null && (state.readAt === null || state.requestedAt > state.readAt);
-  const old = mailbox.source !== null && (state.readAt === null || at.getTime() - Date.parse(state.readAt) >= EVERY_MS);
+  const every = hasUnconfirmed(db) ? Math.min(EVERY_MS, unconfirmedConfig(places).recheckMinutes * 60_000) : EVERY_MS;
+  const old = mailbox.source !== null && (state.readAt === null || at.getTime() - Date.parse(state.readAt) >= every);
   if (!asked && !old) return;
   let error: string | null = null;
   try {
@@ -306,4 +316,31 @@ export async function readMailWhenDue(db: DatabaseSync, places: SourcingPlaces, 
     error = caught instanceof Error ? caught.message : String(caught);
   }
   db.prepare("INSERT INTO core_mail (one, read_at, error) VALUES (1, ?, ?) ON CONFLICT (one) DO UPDATE SET read_at = excluded.read_at, error = excluded.error").run(at.toISOString(), error);
+}
+
+const hasUnconfirmed = (db: DatabaseSync): boolean => db.prepare("SELECT 1 FROM core_jobs WHERE state = 'unconfirmed' LIMIT 1").get() !== undefined;
+
+function unconfirmedConfig(places: SourcingPlaces): { recheckMinutes: number; windowHours: number } {
+  const settings = Settings.open(places.dataDir);
+  try {
+    return loadPipelineConfig(settings).unconfirmed;
+  } finally {
+    settings.close();
+  }
+}
+
+/**
+ * Sends to the user every unconfirmed job whose confirmation did not come within the window
+ * (pipeline.unconfirmed.window_hours) after its Submit click.
+ */
+export function expireUnconfirmed(db: DatabaseSync, places: SourcingPlaces, now: () => Date): void {
+  if (!hasUnconfirmed(db)) return;
+  const { windowHours } = unconfirmedConfig(places);
+  const at = now();
+  const due = unproven(db).filter((j) => j.state === "unconfirmed" && at.getTime() - Date.parse(j.submittedAt) >= windowHours * 3_600_000);
+  if (due.length === 0) return;
+  transaction(db, () => {
+    const why = `Submitted, no confirmation after ${windowHours} h: check your mail or the employer's portal`;
+    for (const j of due) unconfirmedToUser({ db, who: "pipeline", reason: why, at: at.toISOString() }, j.id, why);
+  });
 }

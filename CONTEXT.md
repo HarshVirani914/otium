@@ -184,7 +184,8 @@ How sure the pipeline is that an application went out. Strong: the system's own 
 address or page marker, or a confirmation mail after the Submit click from the employer or its
 application system that names the job. Medium: confirmation wording, or the job listed as
 applied, on the job's own site (the page or one of its frames) with the form gone. Weak: only the
-agent says it went through. Only strong and medium make a job applied.
+agent says it went through. Only strong and medium make a job applied; a weak one makes it
+unconfirmed.
 
 **Open check**:
 Confirming that a posting still takes applications before the run spends effort on it.
@@ -281,6 +282,12 @@ The always-on processes on the Mac: the pipeline, the dashboard and the browser.
 **Needs you**:
 A job paused on something only the user can do: a CAPTCHA, a login, an unbacked question.
 _Avoid_: blocked, flagged (a flag is the reason, not the state)
+
+**Unconfirmed**:
+A job whose Submit was clicked but whose proof is weak or missing. The pipeline reads the mailbox
+for its confirmation mail for a set time; the mail makes it applied, and without one it goes to the
+user. It counts as sent: it is never applied to again and stays in the board's caps.
+_Avoid_: pending, maybe applied
 
 **Runbook**:
 The per-system instructions for applying through one applicant tracking system.

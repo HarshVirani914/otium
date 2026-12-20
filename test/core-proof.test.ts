@@ -142,18 +142,53 @@ test("between two candidate mails the model decides, and its pick counts only wi
   assert.deepEqual([proof["level"], proof["by"]], ["strong", "mail"]);
 });
 
-test("a confirmation mail that arrives after the job went to the user records it as applied", async (t) => {
+test("a Submit with no proof waits as unconfirmed, and its confirmation mail later makes it applied with strong proof", async (t) => {
   const { give, on, record, confirmation, settle, jobId, pass, core } = await applying(t);
   await on("ready_to_submit", { submit_ref: "e1" });
   clickSubmit(core);
   await on("report_task", { outcome: "needs_you", reason: "no confirmation came" });
-  assert.equal((await record())["progress"].state, "needs_you");
+  const waiting = await record();
+  // It may have gone out, so the ledger already has it as sent and nothing applies to it again.
+  assert.deepEqual([waiting["progress"].state, waiting["job"].status], ["unconfirmed", "Submitted"]);
+  assert.match(waiting["progress"].why, /^Submit was clicked at /);
   confirmation();
   // The fixed clock has to move for a read to count as asked after the last one.
   pass(1);
   await give("read_replies", {}, "dashboard");
   const done = await settle(jobId, "applied");
-  assert.deepEqual([done["job"].status, done["application"].proof.by], ["Submitted", "mail"]);
+  assert.deepEqual([done["job"].status, done["application"].proof.by, done["application"].proof.level], ["Submitted", "mail", "strong"]);
   assert.match(done["job"].notes, /^Submitted by autopilot; proof: confirmation mail from /);
   assert.ok(done["job"].folder.startsWith("applications/"));
+});
+
+test("an unconfirmed job takes only a mail from the employer that names it, and goes to the user when none comes in time", async (t) => {
+  const { give, on, record, inbox, settle, jobId, pass, core } = await applying(t);
+  await on("ready_to_submit", { submit_ref: "e1" });
+  clickSubmit(core);
+  await on("report_task", { outcome: "failed", reason: "the page did not change" });
+  assert.equal((await record())["progress"].state, "unconfirmed");
+  // From a stranger, and from the system but about nothing this job is: neither proves it.
+  inbox.push({ id: "m5", from: "jobs@stranger.example.org", subject: "Thank you for applying", text: "We have received your application." });
+  pass(1);
+  await give("read_replies", {}, "dashboard");
+  pass(23 * 60);
+  assert.equal((await record())["progress"].state, "unconfirmed");
+  pass(60);
+  const late = await settle(jobId, "needs_you");
+  assert.match(late["progress"].why, /^Submitted, no confirmation after 24 h: check your mail or the employer's portal/);
+  assert.equal(late["job"].status, "NeedsYou");
+});
+
+test("an unconfirmed job is never applied to again: a new run does not carry it over", async (t) => {
+  const { give, on, record, core } = await applying(t);
+  await on("ready_to_submit", { submit_ref: "e1" });
+  clickSubmit(core);
+  await on("report_task", { outcome: "needs_you", reason: "no confirmation came" });
+  await give("stop_run", { reason: "test" }, "dashboard");
+  await give("start_run", {}, "dashboard");
+  assert.equal((await record())["progress"].state, "unconfirmed");
+  for (let task = (await give("next_task"))["task"]; task; task = (await give("next_task"))["task"]) {
+    assert.notEqual(task.jobId, (await record())["job"].id, `${task.kind} task handed out for an unconfirmed job`);
+    await give("report_task", { task_id: task.id, outcome: "failed", reason: "test" });
+  }
 });

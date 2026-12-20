@@ -59,6 +59,8 @@ export interface PipelineConfig {
   maxRounds: number;
   /** Days without a reply after which an application asks for a follow-up. */
   followUpDays: number;
+  /** A job whose Submit was clicked but nothing proves: how often its confirmation mail is looked for, and for how long before it goes to the user. */
+  unconfirmed: { recheckMinutes: number; windowHours: number };
 }
 
 /** The default values: Germany's time zone, LinkedIn 40 job-page views, 16 search pages and 5 Easy Apply applications, XING 5, StepStone and Indeed 10 each. */
@@ -76,6 +78,7 @@ export const DEFAULT_PIPELINE_CONFIG: PipelineConfig = {
   accounts: { address: "", reserve: null },
   maxRounds: 4,
   followUpDays: 14,
+  unconfirmed: { recheckMinutes: 30, windowHours: 24 },
 };
 
 export class PipelineConfigError extends Error {}
@@ -110,6 +113,7 @@ const schema = z.object({
   accounts: z.object({ address: z.union([z.literal(""), z.email()]).optional(), reserve: z.email().nullable().optional() }).optional(),
   max_rounds: z.number().int().min(1).optional(),
   tracker: z.object({ follow_up_days: z.number().int().min(1).max(365).optional() }).optional(),
+  unconfirmed: z.object({ recheck_minutes: z.number().int().min(5).max(30).optional(), window_hours: z.number().int().min(1).max(336).optional() }).optional(),
 });
 
 /** Reads the pipeline settings, or the pipeline.yml at a path (a file that does not exist gives the defaults). */
@@ -178,6 +182,7 @@ export function parsePipeline(doc: unknown, where: string): PipelineConfig {
     accounts,
     maxRounds: raw.max_rounds ?? d.maxRounds,
     followUpDays: raw.tracker?.follow_up_days ?? d.followUpDays,
+    unconfirmed: { recheckMinutes: raw.unconfirmed?.recheck_minutes ?? d.unconfirmed.recheckMinutes, windowHours: raw.unconfirmed?.window_hours ?? d.unconfirmed.windowHours },
   };
 }
 

@@ -65,8 +65,10 @@ export interface AgentStage<U = unknown> {
   finish(change: Change, task: Task): { produced: Record<string, unknown>; back?: string };
   /** True when this run has nothing more to do on a job that is in one of the stage's states. */
   idle?(db: DatabaseSync, runId: string, jobId: string): boolean;
-  /** Why a job whose work failed must go to the user rather than be tried again, if it must. */
+  /** Why a job whose work failed must not be tried again, if it must not: it goes to the user, or (with waitsFor) waits first. */
   mustAsk?(db: DatabaseSync, jobId: string): string | null;
+  /** Where a job mustAsk holds back goes instead of the user: unconfirmed, to wait for the confirmation mail. */
+  waitsFor?: "unconfirmed";
   /** Forgets what an attempt that ended without a report left that only that attempt may use (a Submit clearance). */
   release?(db: DatabaseSync, jobId: string): void;
   commands(kit: Toolkit<U>): Command[];

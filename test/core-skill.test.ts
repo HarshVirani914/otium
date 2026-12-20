@@ -23,7 +23,7 @@ test("every tool the core run skill names is one the agent has", (t) => {
   const named = [...readFileSync(SKILL, "utf8").matchAll(/`([a-z]+(?:_[a-z]+)+|wait|preflight)`/g)].map((m) => m[1] as string);
   assert.ok(named.includes("next_task"));
   // Backticked words that are inputs or answer fields, not tools.
-  const fields = new Set(["dry_run", "task_id", "needs_you", "run_id"]);
+  const fields = new Set(["dry_run", "task_id", "needs_you", "run_id", "submit_ref"]);
   assert.deepEqual([...new Set(named)].filter((n) => !fields.has(n) && !offered.has(n)), []);
 });
 
