@@ -47,7 +47,6 @@ function resolve(root: string, system: System, envFile: EnvFile, processEnv: Rec
     env,
     paths: {
       dataDir: abs(paths.dataDir),
-      profilePath: abs(paths.profilePath),
       documentsDir: abs(paths.documentsDir),
       pipelinePath: abs(paths.pipelinePath),
     },

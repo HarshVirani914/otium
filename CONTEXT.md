@@ -16,8 +16,9 @@ applications and tracker. Never part of the repository.
 _Avoid_: Resumes repo, resumes dir, home
 
 **Profile**:
-The user's facts: identity, contact, logistics (where and when they can work) and
-application details (address, salutation, salary) for forms.
+The user's facts: identity, contact, experience, education, skills, availability (where and when
+they can work) and form details (address, salutation, salary), kept as versions in `otium.db`. The
+only place the facts live; a file is only for a one-time import and an export.
 _Avoid_: personal data, settings
 
 **Settings**:
@@ -68,8 +69,8 @@ What must never be claimed about a story.
 Whether a skill of the profile is backed by at least one fact or listed only.
 
 **Fact version**:
-One approved text of the profile or of a story card, as the core keeps it. Only the user
-approves one; none is edited or removed, and tailoring reads the newest.
+One version of the profile, as the core keeps it in `otium.db`. Only the user saves one; none is
+edited or removed, and every run reads the newest.
 _Avoid_: revision, draft
 
 **Plugin**:

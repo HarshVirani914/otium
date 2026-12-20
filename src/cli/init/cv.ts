@@ -4,10 +4,8 @@
 
 import { cpSync, existsSync, mkdirSync } from "node:fs";
 import { basename, join } from "node:path";
-import { openCoreDatabase, transaction } from "../../core/db.ts";
-import { importFacts, listFacts } from "../../core/facts.ts";
-import { errorMessage } from "../../util/error.ts";
-import { YamlFile } from "../yamlfile.ts";
+import { PROFILE_FILE } from "../../profile/commands.ts";
+import { EXAMPLE_NAME, ProfileDraft } from "../profilefile.ts";
 import { type Wizard, absolute, shown } from "./shared.ts";
 
 const AGENTS: { command: string; label: string; args: (prompt: string) => string[] | null }[] = [
@@ -21,13 +19,15 @@ const AGENTS: { command: string; label: string; args: (prompt: string) => string
 /** Offers the by-hand or interviewed way to replace the example person's stories; a non-zero exit of the agent is reported, not thrown. */
 export async function stepCv(w: Wizard): Promise<void> {
   const { ctx, p } = w;
-  if (!existsSync(ctx.paths.profilePath)) return;
-  const stillExample = (): boolean =>
-    String(new YamlFile(ctx.paths.profilePath).get(["education", 0, "institution"]) ?? "").startsWith("Example ") ||
-    existsSync(join(ctx.paths.dataDir, "stories", "northwind.yml"));
+  if (!ProfileDraft.read(ctx.paths.dataDir)) return;
+  // A profile.json the user wrote by hand since the last run replaces the one kept.
+  if (ProfileDraft.importFile(ctx.paths.dataDir, true)) p.log("success", "Kept your profile.json. From now on you change the profile on the Profile page.");
+  const stillExample = (): boolean => {
+    const kept = ProfileDraft.read(ctx.paths.dataDir);
+    return !kept || kept.str("about.name") === EXAMPLE_NAME || kept.profile.education.some((e) => e.school.startsWith("Example ")) || existsSync(join(ctx.paths.dataDir, "stories", "northwind.yml"));
+  };
   if (!stillExample()) {
     p.log("success", "Your experience and stories are in place.");
-    keepProfile(w);
     return;
   }
   p.note(
@@ -48,7 +48,7 @@ export async function stepCv(w: Wizard): Promise<void> {
     ],
   });
   if (choice === "self") {
-    p.note(`Edit the files in ${shown(w, ctx.paths.dataDir)}: profile/, stories/, library/ and config/selection.yml.\nDelete stories/*.yml, evidence/*.yml and library/bullets/*.yml of the example first. Then run \`otium init cv\` again: the files are read once, and from then on you change your profile and answers in the dashboard.`, "By hand");
+    p.note(`Fill in your profile on the dashboard's Profile page, or write ${shown(w, join(ctx.paths.dataDir, PROFILE_FILE))} and run \`otium init cv\` again. Edit the files in ${shown(w, ctx.paths.dataDir)}: stories/, library/ and config/selection.yml.\nDelete stories/*.yml, evidence/*.yml and library/bullets/*.yml of the example first. Then run \`otium init cv\` again: the files are read once, and from then on you change your profile and answers in the dashboard.`, "By hand");
     return;
   }
   if (choice === "later") {
@@ -84,21 +84,7 @@ export async function stepCv(w: Wizard): Promise<void> {
   if (code !== 0) p.log("warn", `${agent.label} exited with ${code}. Run \`otium init cv\` to go on later.`);
   else {
     p.log("success", "Back from the interview.");
-    if (!stillExample()) keepProfile(w);
-  }
-}
-
-/** Seeds an empty database with the user's profile and stories, which a run reads from nowhere else; a file that cannot be read is reported, not thrown. */
-function keepProfile({ ctx, p }: Wizard): void {
-  const db = openCoreDatabase(ctx.paths.dataDir);
-  try {
-    if (listFacts(db).length > 0) return;
-    transaction(db, () => importFacts({ db, who: "cli", reason: "kept by setup", at: new Date().toISOString() }, ctx.paths.dataDir, { AUTOPILOT_PROFILE: ctx.paths.profilePath }));
-    p.log("success", "Kept your profile and stories. From now on you change them on the Profile page.");
-  } catch (error) {
-    p.log("warn", `Your profile is not kept yet: ${errorMessage(error)} Repair the file, then run \`otium init cv\` again.`);
-  } finally {
-    db.close();
+    if (ProfileDraft.importFile(ctx.paths.dataDir, true)) p.log("success", "Kept your profile. From now on you change it on the Profile page.");
   }
 }
 

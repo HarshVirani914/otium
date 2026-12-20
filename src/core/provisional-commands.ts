@@ -9,7 +9,7 @@ import { loadProvisional, promote, reject } from "../cv/provisional.ts";
 import { errorMessage } from "../util/error.ts";
 import { changing, reading, type Command, type Places } from "./command.ts";
 import { appendEvent } from "./events.ts";
-import { userPaths } from "./facts.ts";
+import { userPaths } from "./cards.ts";
 import { environmentOf } from "./preflight/preflight.ts";
 import { Refusal } from "./refusal.ts";
 import type { Change } from "./runs.ts";

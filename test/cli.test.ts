@@ -8,7 +8,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { parse } from "yaml";
 
 import type { MailSource } from "../src/accounts/mail.ts";
 import { formatChecks, runChecks } from "../src/cli/checks.ts";
@@ -16,7 +15,7 @@ import { loadContext } from "../src/cli/context.ts";
 import { EnvFile } from "../src/cli/envfile.ts";
 import { runInit } from "../src/cli/init.ts";
 import { openCoreDatabase } from "../src/core/db.ts";
-import { listFacts } from "../src/core/facts.ts";
+import { ProfileDraft } from "../src/cli/profilefile.ts";
 import type { Prompter } from "../src/cli/prompter.ts";
 import type { System } from "../src/cli/system.ts";
 import { loadSearch } from "../src/discovery/search.ts";
@@ -229,16 +228,13 @@ test("a first run sets up everything: data folder, profile, search, mailbox, mod
   });
   assert.ok(!JSON.stringify(settings.list().map((x) => x.value)).match(/app-password|model-key/), "no secret in the settings");
 
-  const profile = parse(readFileSync(join(data, "profile", "personal_profile.yml"), "utf8"));
-  assert.equal(profile.personal.full_name, "Mira Beispiel");
-  assert.equal(profile.personal.preferred_name, "Mira");
-  assert.equal(profile.personal.location.display, "Berlin, Germany");
-  assert.equal(profile.personal.links.linkedin.handle, "mira-b");
-  assert.equal(profile.personal.links.github.url, "");
-  assert.deepEqual(profile.application_details.address, { street: "Hauptstraße 5", postal_code: "10115", city: "Berlin", country: "Germany" });
-  assert.equal(profile.application_details.salary_expectation.internship, "");
-  assert.equal(profile.logistics.current_location, "Berlin");
-  assert.match(readFileSync(join(data, "profile", "personal_profile.yml"), "utf8"), /^# The user's profile/m, "comments are kept");
+  const profile = ProfileDraft.read(data)!.profile;
+  assert.equal(profile.about.name, "Mira Beispiel");
+  assert.equal(profile.about.city, "Berlin");
+  assert.equal(profile.about.linkedin, "https://www.linkedin.com/in/mira-b");
+  assert.equal(profile.about.github, "");
+  assert.deepEqual([profile.forms.street, profile.forms.postalCode, profile.forms.city, profile.forms.country], ["Hauptstraße 5", "10115", "Berlin", "Germany"]);
+  assert.equal(profile.forms.salaryByRole["internship"] ?? "", "");
 
   assert.equal(settings.get("pipeline.accounts.address"), "mira.b+jobs@gmail.com");
   assert.ok(!existsSync(join(data, "applications", "ExampleCorp_WerkstudentAI")), "the example application is not copied");
@@ -293,10 +289,10 @@ test("outside Germany: no working-student or German questions, local currency an
   assert.equal(look.left(), 0, "no German titles asked");
   assert.ok(look.placeholders.includes("Full-time, a year: ₹60000"));
   const ctx = loadContext(root, mac.system, {});
-  const profile = parse(readFileSync(ctx.paths.profilePath, "utf8"));
-  assert.deepEqual(profile.application_details.address, { street: "", postal_code: "", city: "Pune", country: "India" }, "nothing of the example person is left");
-  assert.equal(profile.application_details.nationality, "");
-  assert.deepEqual(profile.application_details.salary_expectation, { werkstudent: "", internship: "", full_time: "" });
+  const profile = ProfileDraft.read(ctx.paths.dataDir)!.profile;
+  assert.deepEqual([profile.forms.street, profile.forms.postalCode, profile.forms.city, profile.forms.country], ["", "", "Pune", "India"], "nothing of the example person is left");
+  assert.equal(profile.forms.nationality, "");
+  assert.deepEqual(profile.forms.salaryByRole, { werkstudent: "", internship: "", full_time: "" });
   const settings = Settings.open(ctx.paths.dataDir);
   assert.deepEqual([settings.get("search.titles.en"), settings.get("search.titles.de")], [["Backend Engineer"], []]);
 });
@@ -306,22 +302,15 @@ test("the CV step keeps a profile that is the user's own, so the first run is no
   const mac = fakeMac(home);
   await runInit(loadContext(root, mac.system, {}), scripted([[/Where should your profile/, "new"], [/Folder for your data/, "~/d"]]).prompter, {}, "data");
   const data = join(home, "d");
-  const kept = () => {
-    const db = openCoreDatabase(data);
-    try {
-      return listFacts(db).map((f) => f.path);
-    } finally {
-      db.close();
-    }
-  };
+  const kept = () => ProfileDraft.read(data)?.str("about.name") ?? null;
   await runInit(loadContext(root, mac.system, {}), scripted([[/How do you want to fill them/, "later"]]).prompter, {}, "cv");
-  assert.deepEqual(kept(), [], "the example person is not kept");
+  assert.equal(kept(), "Alex Muster", "the example person is what is kept until the user's own replaces it");
 
-  const profile = join(data, "profile", "personal_profile.yml");
-  writeFileSync(profile, readFileSync(profile, "utf8").replaceAll("Example ", "Real "));
+  const file = join(data, "profile", "profile.json");
+  writeFileSync(file, readFileSync(file, "utf8").replaceAll("Example ", "Real ").replaceAll("Alex Muster", "Real Person"));
   rmSync(join(data, "stories", "northwind.yml"));
   await runInit(loadContext(root, mac.system, {}), scripted([]).prompter, {}, "cv");
-  assert.ok(kept().includes("profile/personal_profile.yml"), kept().join());
+  assert.equal(kept(), "Real Person");
   const again = scripted([]);
   await runInit(loadContext(root, mac.system, {}), again.prompter, {}, "cv");
   assert.ok(!again.logs.some((l) => l.startsWith("warn")), again.logs.join("\n"));
@@ -503,7 +492,7 @@ test("otium init cv-tools sets up only the by-hand tools: data, details, skills 
   await runInit(loadContext(root, mac.system, {}), p.prompter, {}, "cv-tools");
   assert.equal(p.left(), 0);
   assert.ok(p.logs.includes("outro: CV tools ready."), p.logs.join("\n"));
-  assert.ok(existsSync(join(home, "jobs-data", "profile", "personal_profile.yml")));
+  assert.ok(existsSync(join(home, "jobs-data", "profile", "profile.json")));
   for (const dir of [".claude", ".agents"]) {
     for (const skill of ["otium-apply", "otium-tracker", "otium-sync-profile"]) assert.ok(existsSync(join(home, dir, "skills", skill, "SKILL.md")), `${dir}/${skill}`);
   }

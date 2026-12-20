@@ -12,7 +12,10 @@ import { promisify } from "node:util";
 import { gunzipSync, gzipSync } from "node:zlib";
 
 import { loadCollection } from "../src/collect/set.ts";
+import { openCoreDatabase, transaction } from "../src/core/db.ts";
 import { runSources } from "../src/core/sources/list.ts";
+import { profileShape } from "../src/profile/profile.ts";
+import { saveProfile } from "../src/profile/store.ts";
 import { loadSearch } from "../src/discovery/search.ts";
 import { COMPANIES, expectedId, NOW, SEARCH } from "./fixture-boards.ts";
 import { SourceKit } from "./source-kit.ts";
@@ -241,28 +244,20 @@ describe("leak check", () => {
     github: "testcandidate42",
   };
 
-  /** A guard built from a profile naming PERSONAL, the way the user builds theirs. */
+  /** A guard built from a profile naming PERSONAL, the way the user builds theirs: from the profile kept in otium.db. */
   async function guard(dir: string): Promise<string> {
-    const profile = join(dir, "profile.yml");
-    writeFileSync(
-      profile,
-      [
-        "personal:",
-        `  full_name: "${PERSONAL.name}"`,
-        `  email: "${PERSONAL.email}"`,
-        "  phone:",
-        `    e164: "${PERSONAL.phone.replace(/ /g, "")}"`,
-        "  links:",
-        "    github:",
-        `      handle: "${PERSONAL.github}"`,
-        "application_details:",
-        "  address:",
-        `    street: "${PERSONAL.street}"`,
-        "",
-      ].join("\n"),
-    );
+    const db = openCoreDatabase(dir);
+    try {
+      const profile = profileShape.parse({
+        about: { name: PERSONAL.name, email: PERSONAL.email, phone: PERSONAL.phone, github: `https://github.com/${PERSONAL.github}` },
+        forms: { street: PERSONAL.street },
+      });
+      transaction(db, () => saveProfile({ db, who: "cli", reason: "a test user", at: new Date().toISOString() }, profile, 0));
+    } finally {
+      db.close();
+    }
     const out = join(dir, "guard.json");
-    const res = await cli(["guard", "--profile", profile, "--out", out], { AUTOPILOT_GUARD_KEY: GUARD_KEY });
+    const res = await cli(["guard", "--data", dir, "--out", out], { AUTOPILOT_GUARD_KEY: GUARD_KEY });
     assert.equal(res.code, 0, res.stderr);
     return out;
   }

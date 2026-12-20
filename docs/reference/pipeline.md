@@ -150,7 +150,7 @@ For each posting, `run_discovery`:
    "fließend", "gute Deutschkenntnisse", "native", "fluent") into a level and a
    confidence; only a clear requirement (confidence 0.7 or more) filters, and German
    named as a wish never does. Weekly hours are not filtered. Logistics come from the
-   profile at `AUTOPILOT_PROFILE` (default `profile/personal_profile.yml` in the user data directory).
+   kept profile (its availability).
 4. **Scores the rest** from 0 to 1: must-have coverage (50%: the known terms in the
    posting's requirements that the profile's skills cover), role type (25%: Werkstudent
    = internship > full-time starting after enrolment > other full-time), freshness

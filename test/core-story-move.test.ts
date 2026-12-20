@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { cpSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { DatabaseSync } from "node:sqlite";
 import { parse } from "yaml";
 
 import { storyShape } from "../src/core/evidence.ts";
@@ -78,9 +79,21 @@ test("a proposal that drops a number, a qualifier or an absence item of the card
   assert.deepEqual(await states(mcp), NOT_MOVED);
 });
 
+/** Keeps a card's next version. Seeded through SQL because no command writes a story card any more; the move still has to hold for an older edit. */
+function keepCard(data: string, path: string, content: string): void {
+  const db = new DatabaseSync(join(data, "otium.db"));
+  try {
+    db.exec("PRAGMA busy_timeout = 10000;");
+    const next = Number((db.prepare("SELECT COALESCE(MAX(version), 0) AS v FROM core_story_cards WHERE path = ?").get(path) as { v: number }).v) + 1;
+    db.prepare("INSERT INTO core_story_cards (path, version, content, who, note, at) VALUES (?, ?, ?, 'user', 'edited', ?)").run(path, next, content, new Date().toISOString());
+  } finally {
+    db.close();
+  }
+}
+
 test("a qualifier written in the card's words must stay", async (t) => {
-  const { http, mcp } = await start(t);
-  await done(http, "save_fact", { path: "stories/side.yml", content: "id: side\nwhat_i_did: Co-developed an early version of a parser, now in testing.\n", based_on: 0 });
+  const { mcp, data } = await start(t);
+  keepCard(data, "stories/side.yml", "id: side\nwhat_i_did: Co-developed an early version of a parser, now in testing.\n");
   const side = { id: "side", kind: "project", for_whom: "A friend", dates: "2025", role: "", team: "with_others", facts: [{ id: "parser", says: "Developed a parser.", kind: "action", tools: [], qualifiers: ["co-developed"] }], facets: [], absences: [] };
   assert.equal((await mcp.give("propose_story", { story: side })).refused, "The proposal loses part of the card side. Missing: the qualifier “early version”; the qualifier “in testing”.");
   await done(mcp, "propose_story", { story: { ...side, facts: [{ ...side.facts[0], qualifiers: ["co-developed", "early version", "in testing"] }] } });
@@ -99,10 +112,10 @@ test("a rejected proposal leaves the card unmoved and tells the agent why; a new
 });
 
 test("a proposal is checked against the card as it is when the user approves", async (t) => {
-  const { http, mcp } = await start(t);
+  const { http, mcp, data } = await start(t);
   const { proposal } = await done(mcp, "propose_story", { story: story("northwind") });
-  const { content, version } = await done(http, "get_fact", { path: "stories/northwind.yml" });
-  await done(http, "save_fact", { path: "stories/northwind.yml", content: `${content}also: Cut processing to 7 minutes.\n`, based_on: version });
+  const { content } = await done(mcp, "get_story_card", { path: "stories/northwind.yml" });
+  keepCard(data, "stories/northwind.yml", `${content}also: Cut processing to 7 minutes.\n`);
   assert.equal((await http.give("approve_story_proposal", { proposal })).refused, "The proposal loses part of the card northwind. Missing: the number 7.");
 });
 

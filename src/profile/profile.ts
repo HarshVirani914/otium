@@ -3,20 +3,44 @@
 
 import { z } from "zod";
 
+const days = z.number().int().min(0).max(365);
+const hours = z.number().int().min(0).max(80);
 const line = z.string().trim().max(300).default("");
 const long = z.string().trim().max(8000).default("");
 const list = z.array(z.string().trim().min(1).max(300)).max(200).default([]);
 /** Usually "2025-10", but free text such as "since spring 2025" is kept; an empty end means it is still going on. */
 const month = line;
 
-const experience = z.strictObject({ title: line, company: line, location: line, start: month, end: month, what: long, skills: list });
-const project = z.strictObject({ title: line, link: line, start: month, end: month, what: long, skills: list });
-const education = z.strictObject({ degree: line, school: line, location: line, start: month, end: month, grade: line, what: long });
+/** Keeps the name a library item or an earlier file points at; empty for an entry added in the dashboard. */
+const id = line;
+
+/** The story card a job was told from; the CV builder picks bullets by it. Goes with the stories. */
+const story = line;
+
+const experience = z.strictObject({ id, story, title: line, company: line, location: line, start: month, end: month, what: long, skills: list });
+const project = z.strictObject({ id, title: line, link: line, start: month, end: month, what: long, skills: list });
+const education = z.strictObject({
+  id,
+  degree: line,
+  school: line,
+  location: line,
+  start: month,
+  end: month,
+  grade: line,
+  what: long,
+  field: line,
+  /** When a degree still in progress is expected to end. */
+  expectedEnd: month,
+  /** What forms in German show for the same degree, school and grade. */
+  degreeDe: line,
+  schoolDe: line,
+  gradeDe: line,
+});
 /** A thesis or a paper: kept apart from projects, so neither is written up as the other. */
-const research = z.strictObject({ title: line, link: line, start: month, end: month, what: long });
+const research = z.strictObject({ id, title: line, link: line, start: month, end: month, what: long });
 
 /** A certificate or an award, with the page that proves it. */
-const credential = z.strictObject({ name: line, issuer: line, date: month, link: z.string().trim().max(1000).default("") });
+const credential = z.strictObject({ id, name: line, issuer: line, date: month, link: z.string().trim().max(1000).default("") });
 
 export const profileShape = z.strictObject({
   about: z
@@ -40,11 +64,37 @@ export const profileShape = z.strictObject({
       places: list,
       willRelocate: z.boolean().default(false),
       workPermit: long,
+      /** Places reachable for occasional office days (hybrid work). */
+      occasionalPlaces: list,
+      remote: z.enum(["any", "remote", "hybrid", "onsite"]).default("any"),
+      /** Days between an application and the earliest start; empty until the user says. */
+      noticeDays: days.nullable().default(null),
+      /** From this day of the month the earliest start moves to the 1st of the next month. */
+      monthEndCutoffDay: z.number().int().min(1).max(32).nullable().default(null),
+      hoursSemester: hours.nullable().default(null),
+      hoursBreaks: hours.nullable().default(null),
+      /** Role types the user does not take, each with the reason the fit check gives. */
+      excludedRoleTypes: z.record(z.string(), line).default({}),
+      /** A work permit's limit on full days a year, when it has one. */
+      permitFullDaysPerYear: z.number().int().min(0).max(366).nullable().default(null),
+      mandatoryInternship: z.boolean().default(false),
     })
     .prefault({}),
   /** For application forms only: never shown to a model or put on a CV. */
   forms: z
-    .strictObject({ street: line, postalCode: line, city: line, country: line, nationality: line, salutation: line, dateOfBirth: line, salary: line })
+    .strictObject({
+      street: line,
+      postalCode: line,
+      city: line,
+      country: line,
+      nationality: line,
+      salutation: line,
+      salutationDe: line,
+      dateOfBirth: line,
+      salary: line,
+      /** The salary to give for a role type (werkstudent, internship, full_time) a form names. */
+      salaryByRole: z.record(z.string(), line).default({}),
+    })
     .prefault({}),
 });
 export type Profile = z.output<typeof profileShape>;

@@ -2,6 +2,8 @@
 // and read by anyone.
 
 import assert from "node:assert/strict";
+import { cpSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import { startCore, type Surface } from "./core-kit.ts";
@@ -15,8 +17,7 @@ async function done(surface: Surface, command: string, input: Record<string, unk
 }
 
 test("the user imports the earlier setup once, then edits the profile; an agent only reads it", async (t) => {
-  const { cli, mcp } = await startCore(t);
-  await done(cli, "import_stories", { folder: EXAMPLE });
+  const { cli, mcp } = await startCore(t, { seed: (d) => cpSync(join(EXAMPLE, "profile"), join(d, "profile"), { recursive: true }), facts: false });
   assert.equal((await done(cli, "get_profile"))["version"], 0);
 
   const imported = await done(cli, "import_profile");

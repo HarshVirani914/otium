@@ -3,16 +3,13 @@
 // weighted by search.yml. The breakdown is kept with the job so the user can tune the
 // weights.
 
-import { readFileSync } from "node:fs";
 
-import { parse } from "yaml";
 
 import { ageDays, roleType, statedStart, type RoleType } from "./filters.ts";
 import { germanRequirement, type GermanRequirement } from "./german.ts";
 import type { Logistics } from "./logistics.ts";
 import type { Posting } from "./posting.ts";
 import type { SearchConfig } from "./search.ts";
-import { errorMessage } from "../util/error.ts";
 
 export interface ScoreBreakdown {
   total: number;
@@ -29,29 +26,6 @@ export class ProfileSkillsError extends Error {}
 export function skillForms(entry: string): string[] {
   const short = entry.replace(/\s*\(.*\)$/, "").replace(/\s+\d.*$/, "").trim().toLowerCase();
   return short.length > 1 ? [entry.toLowerCase(), short] : [entry.toLowerCase()];
-}
-
-/** The user's skills: every form of every entry of the profile's `skills` groups; throws ProfileSkillsError without them. */
-export function loadSkills(profilePath: string): string[] {
-  let doc: unknown;
-  try {
-    doc = parse(readFileSync(profilePath, "utf8"));
-  } catch (error) {
-    throw new ProfileSkillsError(
-      `Cannot read profile skills from ${profilePath}: ${errorMessage(error)}`,
-    );
-  }
-  const groups = typeof doc === "object" && doc !== null ? (doc as Record<string, unknown>)["skills"] : undefined;
-  if (typeof groups !== "object" || groups === null) throw new ProfileSkillsError("Profile field skills is not answered.");
-  const skills = new Set<string>();
-  for (const list of Object.values(groups)) {
-    if (!Array.isArray(list)) continue;
-    for (const entry of list) {
-      if (typeof entry !== "string") continue;
-      for (const form of skillForms(entry)) skills.add(form);
-    }
-  }
-  return [...skills];
 }
 
 /** Scores a posting that passed the hard filters; the breakdown keeps each part with its weight. */

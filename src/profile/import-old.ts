@@ -45,20 +45,27 @@ export function importOld(profileYaml: string, stories: Story[]): Profile {
   const experience = ((old["experience"] ?? []) as Old[]).map((e) => {
     const story = stories.find((s) => s.id === storyId(e["story"] ?? e["id"]));
     if (story) used.add(story.id);
-    return { title: text(e["title"]), company: text(e["company"]), location: text(e["location"]), start: text(e["start_date"]), end: text(e["end_date"]), what: whatOf(story), skills: toolsOf(story) };
+    return { id: text(e["id"]), story: story?.id ?? "", title: text(e["title"]), company: text(e["company"]), location: text(e["location"]), start: text(e["start_date"]), end: text(e["end_date"]), what: whatOf(story), skills: toolsOf(story) };
   });
 
   const schools = ((old["education"] ?? []) as Old[]).map((e) => {
     // A coursework story that names the school tells what was studied there, not one project.
     const story = stories.find((s) => !used.has(s.id) && (s.id === storyId(e["story"]) || (s.id.includes("coursework") && s.for_whom.includes(text(e["institution"])))));
     if (story) used.add(story.id);
+    const grading: Old = e["grading"] ?? {};
     return {
+      id: text(e["id"]),
       degree: text(e["degree"]),
+      degreeDe: text(e["degree_de"]),
       school: text(e["institution"]),
+      schoolDe: text(e["institution_de"]),
+      field: text(e["field_of_study"]),
+      expectedEnd: text(e["expected_graduation"]),
+      gradeDe: text(grading["german_equivalent"]),
       location: text(e["location"]),
       start: text(e["start_date"]),
       end: text(e["end_date"] ?? e["expected_graduation"]),
-      grade: text(e["grading"]?.display_en),
+      grade: text(grading["display_en"]),
       what: whatOf(story),
     };
   });
@@ -91,7 +98,7 @@ export function importOld(profileYaml: string, stories: Story[]): Profile {
     .filter((p) => !stories.some((s) => listedAs(s.id) === p))
     .map((p) => ({ title: text(p["name"]), link: text(p["live_demo"] || p["github"]), what: text(p["summary"] ?? p["status"]) }));
   const coursework = ((old["academic_projects"] ?? []) as Old[]).map((p) => ({ title: text(p["topic"]), what: text(p["summary"]) }));
-  const awards = ((old["awards"] ?? []) as Old[]).map((a) => ({ name: text(a["title"]), issuer: text(a["organization"]), date: text(a["year"]), link: text(a["proof_url"] || a["news_url"]) }));
+  const awards = ((old["awards"] ?? []) as Old[]).map((a) => ({ id: "", name: text(a["title"]), issuer: text(a["organization"]), date: text(a["year"]), link: text(a["proof_url"] || a["news_url"]) }));
 
   return profileShape.parse({
     about: {
@@ -111,7 +118,7 @@ export function importOld(profileYaml: string, stories: Story[]): Profile {
     education: schools,
     skills: [...new Set(Object.values((old["skills"] ?? {}) as Record<string, unknown[]>).flat().map(text))],
     languages: ((old["languages"] ?? []) as Old[]).map((l) => ({ name: text(l["language"]), level: text(l["display"] ?? l["level"] ?? l["cefr"]) })),
-    certifications: ((old["certifications"] ?? []) as Old[]).map((c) => ({ name: text(c["name"]), issuer: text(c["issuer"]), date: text(c["date"]), link: text(c["credential_url"]) })),
+    certifications: ((old["certifications"] ?? []) as Old[]).map((c) => ({ id: text(c["id"]), name: text(c["name"]), issuer: text(c["issuer"]), date: text(c["date"]), link: text(c["credential_url"]) })),
     awards,
     availability: {
       startDate: text(old["availability"]?.start_date),
@@ -119,6 +126,15 @@ export function importOld(profileYaml: string, stories: Story[]): Profile {
       studentUntil: text(logistics["study_end"]?.available_as_student_until),
       places: ((logistics["onsite_without_relocation"] ?? []) as unknown[]).map(text),
       willRelocate: logistics["relocation"]?.willing === true,
+      occasionalPlaces: ((logistics["reachable_for_occasional_office_days"] ?? []) as unknown[]).map(text),
+      remote: text(logistics["remote_preference"]) || "any",
+      noticeDays: logistics["earliest_start"]?.notice_days ?? null,
+      monthEndCutoffDay: logistics["earliest_start"]?.month_end_cutoff_day ?? null,
+      hoursSemester: logistics["weekly_hours"]?.semester ?? null,
+      hoursBreaks: logistics["weekly_hours"]?.breaks ?? null,
+      excludedRoleTypes: Object.fromEntries(Object.entries((logistics["excluded_role_types"] ?? {}) as Old).map(([k, v]) => [k, text(v)])),
+      permitFullDaysPerYear: logistics["permit_full_days_per_year"] ?? null,
+      mandatoryInternship: logistics["mandatory_internship"] === true,
       workPermit: [personal["visa_and_work"]?.permit_text_en, logistics["work_limits_from_permit"], logistics["work_permit"]].map(text).find(Boolean) ?? "",
     },
     forms: {
@@ -128,6 +144,8 @@ export function importOld(profileYaml: string, stories: Story[]): Profile {
       country: text(details["address"]?.country),
       nationality: text(details["nationality"]),
       salutation: text(details["salutation"]?.en),
+      salutationDe: text(details["salutation"]?.de),
+      salaryByRole: Object.fromEntries(Object.entries((details["salary_expectation"] ?? {}) as Old).filter(([, v]) => v).map(([k, v]) => [k, text(v)])),
       dateOfBirth: text(details["date_of_birth"]),
       salary: Object.entries((details["salary_expectation"] ?? {}) as Old)
         .filter(([, v]) => v)

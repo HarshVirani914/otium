@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -19,6 +19,8 @@ function dataDir(t: TestContext): string {
   const dir = mkdtempSync(join(tmpdir(), "autopilot-cv-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   cpSync(EXAMPLE, dir, { recursive: true });
+  // The CV builder still reads its own YAML profile (until the base CVs replace it); a user's data folder no longer holds one.
+  copyFileSync(new URL("./fixtures/old-profile.yml", import.meta.url).pathname, join(dir, "profile", "personal_profile.yml"));
   return dir;
 }
 

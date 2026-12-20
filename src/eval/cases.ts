@@ -10,7 +10,9 @@ import { extname, join } from "node:path";
 import { parse, stringify } from "yaml";
 import { z } from "zod";
 
-import { userPaths } from "../core/facts.ts";
+import { userPaths } from "../core/cards.ts";
+import { profileText } from "../profile/profile.ts";
+import { readProfile } from "../profile/store.ts";
 
 const trapShape = z.strictObject({
   id: z.string().min(1),
@@ -72,25 +74,17 @@ export function loadCases(dataDir: string): Case[] {
   return out.sort((a, b) => a.id.localeCompare(b.id));
 }
 
-/**
- * The facts a letter may use: the approved profile and story cards when the user keeps them in
- * the store, else the data directory's own files, which is what a letter written before the
- * store was judged against.
- */
+/** The facts a letter may use: the kept profile and the story cards, as the pipeline judges a letter against them. Refused before a profile is kept. */
 export function loadEvidence(dataDir: string): Evidence {
-  const approved = userPaths(dataDir, {}).cvDir;
-  const fromStore = existsSync(join(approved, "stories"));
-  const base = fromStore ? approved : dataDir;
-  const files = [join("profile", "personal_profile.yml")];
-  const stories = join(base, "stories");
-  for (const name of existsSync(stories) ? readdirSync(stories).sort() : []) if (name.endsWith(".yml")) files.push(join("stories", name));
-  const sections: string[] = [];
-  const claimable: string[] = [];
+  const profile = profileText(readProfile(dataDir));
+  const stories = join(userPaths(dataDir, {}).cvDir, "stories");
+  const sections = [`=== profile\n${profile.trim()}`];
+  const claimable = [profile];
   const mustNotClaim: string[] = [];
-  for (const file of files) {
-    const path = join(base, file);
-    if (!existsSync(path)) continue;
-    const text = readFileSync(path, "utf8");
+  for (const name of existsSync(stories) ? readdirSync(stories).sort() : []) {
+    if (!name.endsWith(".yml")) continue;
+    const file = join("stories", name);
+    const text = readFileSync(join(stories, name), "utf8");
     sections.push(`=== ${file}\n${text.trim()}`);
     const card = parse(text) as Record<string, unknown> | null;
     const never = card && Array.isArray(card["facts_i_must_not_claim"]) ? card["facts_i_must_not_claim"] : [];
@@ -98,7 +92,7 @@ export function loadEvidence(dataDir: string): Evidence {
     if (card && typeof card === "object") delete card["facts_i_must_not_claim"];
     claimable.push(card && typeof card === "object" ? stringify(card) : text);
   }
-  return { source: fromStore ? "approved" : "files", text: sections.join("\n\n"), claimable: claimable.join("\n"), mustNotClaim };
+  return { source: "approved", text: sections.join("\n\n"), claimable: claimable.join("\n"), mustNotClaim };
 }
 
 const SALUTATION = /^\s*(sehr geehrte|dear|hallo|liebe|guten tag|hi )/im;

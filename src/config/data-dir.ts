@@ -11,8 +11,6 @@ export const DEFAULT_DATA_DIR = "user";
 export type DataPaths = {
   /** The user data directory. */
   dataDir: string;
-  /** profile/personal_profile.yml: facts, logistics and application_details. */
-  profilePath: string;
   /** The kept documents laid out as files for staging; the database holds them. */
   documentsDir: string;
   /** pipeline.yml: time zone, per-site caps, pacing and the account address. */
@@ -24,7 +22,6 @@ export function dataPaths(env: Record<string, string | undefined>): DataPaths {
   const dataDir = env["AUTOPILOT_RESUMES"] || env["AUTOPILOT_DATA"] || DEFAULT_DATA_DIR;
   return {
     dataDir,
-    profilePath: env["AUTOPILOT_PROFILE"] || join(dataDir, "profile", "personal_profile.yml"),
     documentsDir: env["AUTOPILOT_DOCUMENTS"] || join(dataDir, "documents"),
     pipelinePath: env["AUTOPILOT_PIPELINE"] || join(dataDir, "pipeline.yml"),
   };

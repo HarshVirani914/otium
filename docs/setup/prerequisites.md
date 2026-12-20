@@ -22,7 +22,7 @@ Copy the example and point `AUTOPILOT_DATA` at it (default `./user`, which git i
 cp -R examples/user-data user
 ```
 
-Then replace the example person with yourself, above all `profile/personal_profile.yml`.
+Then replace the example person with yourself: `otium init` asks for your details and keeps them as your profile, which you change afterwards on the dashboard's Profile page.
 Its `application_details` block holds the values the autopilot types into forms
 unchanged, so check each one:
 

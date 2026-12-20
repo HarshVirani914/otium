@@ -108,7 +108,7 @@ test("a reopened core hands the holder the same task", async (t) => {
 test("a profile that is gone refuses the claim and leaves the task queued", async (t) => {
   const { give, data } = await tailoringCore(t, { batch: 1 });
   hideFacts(data, true);
-  await assert.rejects(give("next_task"), (error: Error) => error.name === "Refusal" && /Cannot read profile/.test(error.message));
+  await assert.rejects(give("next_task"), (error: Error) => error.name === "Refusal" && /No profile is kept yet/.test(error.message));
   hideFacts(data, false);
   assert.notEqual((await give("next_task"))["task"], null);
 });

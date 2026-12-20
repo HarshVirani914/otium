@@ -6,7 +6,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
 import { listStories, skillsWithEvidence, storyOf, type Story } from "./evidence.ts";
-import { listFacts, PROFILE } from "./facts.ts";
+import { keptProfile } from "../profile/store.ts";
 
 export const storyWarningShape = z.strictObject({
   kind: z.enum(["number_without_source", "unbacked_skill", "near_duplicate", "no_facets"]),
@@ -55,7 +55,7 @@ function ofStory(story: Story): StoryWarning[] {
 export function storyWarnings(db: DatabaseSync): StoryWarning[] {
   const stories = listStories(db).flatMap(({ id }) => ofStory(storyOf(db, id).story));
   // With no story kept, every skill would be unbacked, which says nothing.
-  if (listStories(db).length === 0 || !listFacts(db).some((f) => f.path === PROFILE)) return stories;
+  if (listStories(db).length === 0 || !keptProfile(db)) return stories;
   const skills = skillsWithEvidence(db)
     .filter((s) => s.evidence === "listed_only")
     .map((s): StoryWarning => ({ kind: "unbacked_skill", story: null, facts: [], skill: s.skill, text: `No fact backs the skill ${s.skill}.` }));

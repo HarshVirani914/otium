@@ -2,7 +2,7 @@
 // running them into one checklist and wording the refusal; each check is a file of its own.
 
 import { z } from "zod";
-import { userPaths } from "../facts.ts";
+import { userPaths } from "../cards.ts";
 
 import { Settings } from "../../settings/store.ts";
 import { errorMessage } from "../../util/error.ts";

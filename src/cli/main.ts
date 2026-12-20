@@ -33,6 +33,8 @@ import { splash } from "./splash.ts";
 import { stackState } from "./stack.ts";
 import { runUpdate } from "./update.ts";
 import { errorMessage } from "../util/error.ts";
+import { cvDirFor } from "../profile/cv-handoff.ts";
+import { readProfile } from "../profile/store.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const version = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version: string }).version;
@@ -181,10 +183,22 @@ function skills(args: string[], home: string): number {
   return 0;
 }
 
+/** `otium cv`: the CV tools on the kept profile, which the tools are handed as a file made for this command. */
+async function cvByHand(args: string[], dataDir: string): Promise<number> {
+  if (args[0] === "tracker") return runCvCommand("tracker", args.slice(1), dataDir);
+  try {
+    readProfile(dataDir);
+  } catch (error) {
+    process.stderr.write(`${errorMessage(error)}\n`);
+    return 1;
+  }
+  return runCvCommand(args[0], args.slice(1), cvDirFor(dataDir));
+}
+
 function cliCore({ env, paths }: Context): Core {
   return openCore(paths.dataDir, undefined, {
     stateDb: env["AUTOPILOT_STATE_DB"] ?? join(ROOT, "runs", "state.db"),
-    env: { ...env, AUTOPILOT_DOCUMENTS: paths.documentsDir, AUTOPILOT_PROFILE: paths.profilePath },
+    env: { ...env, AUTOPILOT_DOCUMENTS: paths.documentsDir },
     boardSessions: env["AUTOPILOT_BOARD_SESSIONS"] ?? join(ROOT, "runs", "board-sessions.json"),
   });
 }
@@ -286,7 +300,7 @@ async function main(argv: string[]): Promise<number> {
     case "login":
       return login(ctx(), rest);
     case "cv":
-      return runCvCommand(rest[0], rest.slice(1), ctx().paths.dataDir);
+      return cvByHand(rest, ctx().paths.dataDir);
     case "tracker":
       return runCvCommand("tracker", rest, ctx().paths.dataDir);
     case "skills":

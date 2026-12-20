@@ -16,7 +16,7 @@ import { keptProfile, saveProfile } from "../src/profile/store.ts";
 
 const example = (path: string): string => readFileSync(new URL(`../examples/user-data/${path}`, import.meta.url), "utf8");
 const stories = ["northwind", "price-watch", "ticket-triage"].map((id) => storyShape.parse(parse(example(`evidence/${id}.yml`))));
-const imported = importOld(example("profile/personal_profile.yml"), stories);
+const imported = importOld(readFileSync(new URL("./fixtures/old-profile.yml", import.meta.url), "utf8"), stories);
 
 test("a job's story becomes what the user did there", () => {
   assert.equal(imported.experience[0]!.title, "Working Student Software Development");

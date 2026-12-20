@@ -68,12 +68,12 @@ comes to need you and a submitted application are said above the prompt.
 | `add_application` | `company`, `role`, `url`, `status`, `reason` | Adds an application you made yourself; refused when the ledger has the role |
 | `run_retention` (yours only) | none | Deletes the artefacts that are due, and says which |
 | `export_data` | `folder` | Writes the ledger and the events to a folder as JSON and CSV |
-| `list_facts` | none | The approved version of the profile and of every story card, and whether your file now says something else |
-| `get_fact` | `path`, `version` | One version's text, what it changed and every version before it |
-| `import_facts` (yours only) | none | Seeds an empty database with the profile and every story card from your data folder; refused once any is kept |
-| `save_fact` (yours only) | `path`, `content`, `based_on`, `note` | Approves a new text as the next version |
-| `restore_fact` (yours only) | `path`, `version` | Approves an earlier version's text again |
-| `export_facts` (yours only) | `folder` | Writes the approved versions into a folder, by default over your files |
+| `get_profile` | none | The newest profile: identity, contact, experience, education, skills, availability and form details |
+| `save_profile` (yours only) | `profile`, `based_on` | Keeps a new profile as the next version; refused when `based_on` is not the newest version or a field fails its check |
+| `import_profile` (yours only) | none | Keeps `profile/profile.json` of your data folder as the first profile; refused once one is kept |
+| `export_profile` (yours only) | `folder` | Writes the newest profile as `profile/profile.json` under an absolute folder, by default your data folder; a file it replaces is copied beside it |
+| `list_story_cards` | none | The story cards an earlier Otium kept, until the base CVs replace stories (read only) |
+| `get_story_card` | `path` | The text of one story card, by its path `stories/<name>.yml` |
 | `list_stories` | none | Every story kept as evidence, at its newest version |
 | `get_story` | `id`, `version` | One version of a story: its facts, facets and absence list, and every version |
 | `list_card_moves` | none | Every story card and whether its move into the evidence store is `not_moved`, `proposed` or `moved` |
@@ -420,19 +420,24 @@ CSV a value that a spreadsheet would run as a formula starts with `'`; the JSON 
 
 ### Profile and stories
 
-`import_facts` seeds an empty database with `profile/personal_profile.yml` and every
-`stories/*.yml` of the user data directory, as approved versions; it is refused once any is kept
-and changes no file. A run reads only the approved versions: its checks, sourcing, tailoring and
-answers never fall back to your files, and a run is refused until a profile is kept. For CV
-commands they are laid out under `.approved/` in the user data directory, with the rest of the
-directory linked beside them.
+The profile is the only place your facts live: `otium.db` keeps every version, and a run reads
+the newest, never a file. A run is refused until a profile is kept. You change it on the
+**Profile** page or with `save_profile`; a field that fails its check, or an edit made from a
+version that has moved on, is refused. An agent can read the profile and propose a sentence for
+one application (`propose_provisional`); it cannot change a fact.
 
-Only you change a fact, on the **Profile and stories** page or with `save_fact` and
-`restore_fact`. A text that cannot be read, or one edited from a version that has moved on, is
-refused. An agent can read the facts and propose a sentence for one application
-(`propose_provisional`); it cannot write a fact. `export_facts` writes the approved versions back;
-a file it replaces is copied beside it as `<name>.before-export-<time>`. Editing a file by hand
-changes nothing: the database is the only place the facts live.
+`import_profile` keeps `profile/profile.json` of your data folder as the first profile, once; it
+is refused when one is kept. `export_profile` writes the newest profile back as that file, owner
+readable only, and copies a file it replaces beside it as `<name>.before-<time>`. Editing the file
+by hand changes nothing until you import it. The first time a database that an earlier Otium
+filled with the profile as text is opened, the profile is moved into the new store: a copy of
+`otium.db` is made first as `otium.db.before-one-profile-<time>`, a value you already set is never
+replaced, and each difference is listed in the `profile_migrated` event.
+
+The CV commands still read a profile in their own text format. For each command the core makes
+that text from the kept profile in a temporary directory, with the story cards beside it; it is
+never kept. Story cards stay read only (`list_story_cards`, `get_story_card`) until the base CVs
+replace stories.
 
 ### Evidence
 

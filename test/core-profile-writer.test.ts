@@ -58,7 +58,6 @@ async function built(t: TestContext, reading: object) {
     },
   });
   await done(cli, "import_stories", { folder: EXAMPLE });
-  await done(cli, "import_profile");
   await done(mcp, "start_run");
   for (const end = Date.now() + 20_000; Date.now() < end; await sleep(50)) {
     const sourcing = (await done(mcp, "get_status"))["sourcing"];

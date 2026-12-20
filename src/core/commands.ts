@@ -29,7 +29,7 @@ import { PROFILE_COMMANDS } from "../profile/commands.ts";
 import { STORY_MOVE_COMMANDS } from "./story-move-commands.ts";
 import { checkFolder, exportTables, writeExport } from "./export.ts";
 import { addDocument, documentListShape, documentOf, exportDocuments, hasDocuments, incoming, listDocuments, pagesOf, perLanguageShape, readForSeed, removeDocument, restoreDocument, seedDocuments, setBuilt, setDocument, setOrder } from "./documents.ts";
-import { exportFacts, factDetailShape, factOf, factShape, importFacts, listFacts, restoreFact, saveFact } from "./facts.ts";
+import { cardDetailShape, cardOf, cardShape, listCards } from "./cards.ts";
 import { addByHand, applicationShape, applications, APPLICATION_STATUSES, updateApplication, importOldStores, importShape, imports, jobShape, ledgerJob, ledgerJobs, reportShape } from "./ledger.ts";
 import { letterOf, paragraphShape } from "./letter.ts";
 import { DAYS, readSchedule, removeSchedule, setSchedule, type Schedule } from "./schedule.ts";
@@ -90,12 +90,12 @@ function onJob(name: string, title: string, description: string, hints: Hints, a
   });
 }
 
-const factPath = z.string().trim().min(1).max(300).describe("profile/personal_profile.yml, or a story card as stories/<name>.yml.");
+const cardPath = z.string().trim().min(1).max(300).describe("A story card as stories/<name>.yml.");
 
 const documentFile = z.string().trim().min(1).max(200).describe("The document's file name, as list_documents gives it.");
 
 /** Where the user's facts and documents are, with the environment the settings give. */
-function factPlaces(places: Places): { dataDir: string; env: Record<string, string | undefined> } {
+function userPlaces(places: Places): { dataDir: string; env: Record<string, string | undefined> } {
   const settings = Settings.open(places.dataDir);
   try {
     return { dataDir: places.dataDir, env: environmentOf(places, settings) };
@@ -619,75 +619,23 @@ export const COMMANDS: readonly Command[] = [
       return jobRecord(change.db, input.job_id);
     },
   }),
-  changing({
-    name: "import_facts",
-    destructive: false,
-    idempotent: true,
-    title: "Import profile and stories",
-    description: "Seed an empty database with the profile and every story card of the user data directory, as approved versions. Refused once any is kept; no file is changed and none is read again.",
-    givenBy: "user",
-    input: z.strictObject({}),
-    output: z.strictObject({ added: z.array(z.strictObject({ path: z.string(), version: z.number().int() })) }),
-    before: factPlaces,
-    handle: (change, _input, { dataDir, env }) => importFacts(change, dataDir, env),
-  }),
   reading({
-    name: "list_facts",
-    title: "Profile and stories",
-    description: "The approved version of the profile and of every story card.",
+    name: "list_story_cards",
+    title: "Story cards",
+    description: "The story cards an earlier Otium kept, until the base CVs replace stories. They are read only: the profile is get_profile's.",
     givenBy: "both",
     input: z.strictObject({}),
-    output: z.strictObject({ facts: z.array(factShape) }),
-    handle: (db) => ({ facts: listFacts(db) }),
+    output: z.strictObject({ cards: z.array(cardShape) }),
+    handle: (db) => ({ cards: listCards(db) }),
   }),
   reading({
-    name: "get_fact",
-    title: "One fact",
-    description: "One version of the profile or a story card, what it changed and every version before it. Only the user changes a fact; an agent proposes a sentence as a provisional item.",
+    name: "get_story_card",
+    title: "One story card",
+    description: "The text of one story card, by its path stories/<name>.yml.",
     givenBy: "both",
-    input: z.strictObject({ path: factPath, version: z.number().int().positive().optional() }),
-    output: factDetailShape,
-    handle: (db, input) => factOf(db, input.path, input.version),
-  }),
-  changing({
-    name: "save_fact",
-    destructive: false,
-    idempotent: true,
-    title: "Save a fact",
-    description: "Approve a new text for the profile or a story card as its next version. The user's file is not written.",
-    givenBy: "user",
-    input: z.strictObject({ path: factPath, content: z.string().max(200_000), based_on: z.number().int().min(0).describe("The version the text was edited from; 0 for a new story card."), note: z.string().trim().max(200).optional() }),
-    output: factDetailShape,
-    handle: (change, input) => {
-      saveFact(change, input.path, input.content, input.based_on, input.note ?? "");
-      return factOf(change.db, input.path);
-    },
-  }),
-  changing({
-    name: "restore_fact",
-    destructive: false,
-    idempotent: false,
-    title: "Restore a fact",
-    description: "Approve an earlier version of the profile or a story card again, as a new version.",
-    givenBy: "user",
-    input: z.strictObject({ path: factPath, version: z.number().int().positive() }),
-    output: factDetailShape,
-    handle: (change, input) => {
-      restoreFact(change, input.path, input.version);
-      return factOf(change.db, input.path);
-    },
-  }),
-  changing({
-    name: "export_facts",
-    destructive: false,
-    idempotent: true,
-    title: "Export profile and stories",
-    description: "Write the approved versions into a folder, by default over the files in the user data directory. A file that is replaced is kept beside it.",
-    givenBy: "user",
-    input: z.strictObject({ folder: z.string().trim().min(1).max(1000).optional().describe("An absolute path; without one, the user data directory.") }),
-    output: z.strictObject({ folder: z.string(), written: z.array(z.string()), backups: z.array(z.string()) }),
-    before: factPlaces,
-    handle: (change, input, { dataDir, env }) => exportFacts(change, dataDir, env, input.folder),
+    input: z.strictObject({ path: cardPath }),
+    output: cardDetailShape,
+    handle: (db, input) => cardOf(db, input.path),
   }),
   working({
     name: "import_documents",
@@ -828,7 +776,7 @@ export const COMMANDS: readonly Command[] = [
     input: z.strictObject({}),
     output: z.strictObject({ schedule: scheduleShape.nullable() }),
     handle: (_db, _input, places) => {
-      const { dataDir, env } = factPlaces(places);
+      const { dataDir, env } = userPlaces(places);
       return { schedule: readSchedule(dataDir, env) };
     },
   }),
@@ -843,7 +791,7 @@ export const COMMANDS: readonly Command[] = [
     input: z.strictObject({ job_id: jobId }),
     output: shownShape,
     start: (change, input, places) => {
-      const { env } = factPlaces(places);
+      const { env } = userPlaces(places);
       return showingOf(change.db, input.job_id, env["AUTOPILOT_BROWSER_UPSTREAM"], (posting) => {
         const site = siteOfUrl(posting, applyOrigins(env));
         return site && boardsHeld(boardsOf(places), change.at).stopped.includes(site) ? `${site} is left alone for now (a board stop is in force), so its posting is not opened in the agent's browser.` : null;
@@ -890,7 +838,7 @@ export const COMMANDS: readonly Command[] = [
     }),
     output: z.strictObject({ schedule: scheduleShape }),
     start: (_change, input, places) => {
-      const { dataDir, env } = factPlaces(places);
+      const { dataDir, env } = userPlaces(places);
       const harness = harnessFor(input.harness, "run", registry(places));
       return { harness, target: targetOf(harness, dataDir, env), days: input.days, time: input.time, dryRun: input.dry_run, was: readSchedule(dataDir, env) };
     },
@@ -909,7 +857,7 @@ export const COMMANDS: readonly Command[] = [
     givenBy: "user",
     input: z.strictObject({}),
     output: z.strictObject({ removed: scheduleShape }),
-    start: (_change, _input, places) => factPlaces(places),
+    start: (_change, _input, places) => userPlaces(places),
     work: ({ dataDir, env }) => removeSchedule(dataDir, env),
     finish: (change, _input, _started, was: Schedule) => {
       appendEvent(change.db, { subject: { kind: "schedule", id: "core" }, kind: "schedule_removed", who: change.who, reason: change.reason, change: { from: describeSchedule(was), to: "none" }, at: change.at });
@@ -936,7 +884,7 @@ export const COMMANDS: readonly Command[] = [
         note: z.string(),
       })),
     }),
-    handle: (db, _input, places) => ({ harnesses: listHarnesses(db, places.dataDir, factPlaces(places).env, registry(places)) }),
+    handle: (db, _input, places) => ({ harnesses: listHarnesses(db, places.dataDir, userPlaces(places).env, registry(places)) }),
   }),
   working({
     name: "check_harness",
@@ -948,7 +896,7 @@ export const COMMANDS: readonly Command[] = [
     input: z.strictObject({ harness: harnessId("plugin") }),
     output: z.strictObject({ harness: z.string(), connects: z.boolean().nullable(), said: z.string() }),
     start: (_change, input, places) => {
-      const { dataDir, env } = factPlaces(places);
+      const { dataDir, env } = userPlaces(places);
       const harness = harnessFor(input.harness, "plugin", registry(places));
       return { harness, target: targetOf(harness, dataDir, env) };
     },
@@ -978,7 +926,7 @@ export const COMMANDS: readonly Command[] = [
         skipped: z.array(z.strictObject({ harness: z.string(), why: z.string() })),
       }),
       start: (change, input, places) => {
-        const { dataDir, env } = factPlaces(places);
+        const { dataDir, env } = userPlaces(places);
         const known = registry(places);
         if (input.harness !== undefined) {
           const harness = harnessFor(input.harness, "plugin", known);

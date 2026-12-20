@@ -1,9 +1,8 @@
 // Init step "search": what the user is looking for (kinds of work, titles, places,
 // salary) saved to the settings and the profile. Does not run discovery.
 
-import { existsSync } from "node:fs";
 import { needSettings } from "../context.ts";
-import { YamlFile } from "../yamlfile.ts";
+import { ProfileDraft } from "../profilefile.ts";
 import { type Wizard } from "./shared.ts";
 import { region, money } from "./region.ts";
 
@@ -18,9 +17,9 @@ export async function stepSearch(w: Wizard): Promise<void> {
   const { ctx, p } = w;
   const settings = needSettings(ctx);
   const titles = (lang: "en" | "de") => settings.get(`search.titles.${lang}`) as string[];
-  const profile = existsSync(ctx.paths.profilePath) ? new YamlFile(ctx.paths.profilePath) : null;
-  const r = region(profile?.str(["application_details", "address", "country"]) ?? "");
-  const salary = (key: string) => profile?.str(["application_details", "salary_expectation", key]) ?? "";
+  const profile = ProfileDraft.read(ctx.paths.dataDir);
+  const r = region(profile?.str("forms.country") ?? "");
+  const salary = (key: string) => profile?.profile.forms.salaryByRole[key] ?? "";
   // Titles the user (not the import of the shipped search.yml) chose are theirs to keep.
   const ownSearch = settings.history("search.titles.en").some((h) => h.by !== "import");
   if (ownSearch) {
@@ -60,7 +59,7 @@ export async function stepSearch(w: Wizard): Promise<void> {
       const value = chosen.includes(k.key)
         ? await p.text({ message: `${k.label}, ${k.per}`, initial: salary(k.key) || undefined, placeholder: money(r, k.amount), optional: true })
         : "";
-      profile.set(["application_details", "salary_expectation", k.key], value);
+      profile.profile.forms.salaryByRole[k.key] = value;
     }
     profile.save();
   }
