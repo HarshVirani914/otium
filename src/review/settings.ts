@@ -17,11 +17,6 @@ import { settingsEnv, type ControlConfig } from "./control-config.ts";
 export interface SettingsView {
   search: {
     path: string;
-    titles: { en: string[]; de: string[] };
-    exclusions: string[];
-    /** Where a job may be: places inside the search area, and regions a remote job may be open to. */
-    locations: { inside: string[]; remoteOpenTo: string[] };
-    freshnessDays: number | null;
     germanMaxLevel: string | null;
     batchSize: number | null;
     /** A job scoring at least this is selected while discovery still reads; null selects only at the end. */
@@ -65,10 +60,6 @@ export function settingsView(cfg: ControlConfig): SettingsView {
 
   const search: SettingsView["search"] = {
     path: "settings",
-    titles: { en: [], de: [] },
-    exclusions: [],
-    locations: { inside: [], remoteOpenTo: [] },
-    freshnessDays: null,
     germanMaxLevel: null,
     batchSize: null,
     earlySelectScore: null,
@@ -78,12 +69,8 @@ export function settingsView(cfg: ControlConfig): SettingsView {
     error: null,
   };
   try {
-    search.titles = { en: settings.get("search.titles.en") as string[], de: settings.get("search.titles.de") as string[] };
-    search.exclusions = settings.get("search.exclusions") as string[];
     const loaded = loadSearch(settings);
     search.batchSize = loaded.batchSize;
-    search.locations = { inside: loaded.insidePlaces, remoteOpenTo: loaded.remoteOpenTo };
-    search.freshnessDays = loaded.freshnessDays;
     search.germanMaxLevel = loaded.germanMaxLevel;
     search.earlySelectScore = loaded.earlySelectScore;
     search.routeBoardJobs = loaded.routeBoardJobs;
@@ -147,19 +134,13 @@ export function saveSettings(cfg: ControlConfig, body: Record<string, unknown>):
   const set: Record<string, unknown> = {};
   const search = body["search"] as Record<string, unknown> | undefined;
   if (search) {
-    const titles = search["titles"] as Record<string, unknown> | undefined;
-    if (titles) for (const lang of ["en", "de"] as const) if (titles[lang] !== undefined) set[`search.titles.${lang}`] = titles[lang];
     const map: [string, unknown][] = [
-      ["search.exclusions", search["exclusions"]],
       ["search.batch_size", search["batchSize"]],
-      ["search.freshness_days", search["freshnessDays"]],
       ["search.german.max_level", search["germanMaxLevel"]],
       ["search.early_select_score", search["earlySelectScore"]],
       ["search.route_board_jobs", search["routeBoardJobs"]],
       ["search.discovery_budget_minutes", search["discoveryBudgetMinutes"]],
     ];
-    const locations = search["locations"] as Record<string, unknown> | undefined;
-    if (locations) map.push(["search.locations.inside", locations["inside"]], ["search.locations.remote_open_to", locations["remoteOpenTo"]]);
     const boards = search["boards"] as Record<string, unknown> | undefined;
     if (boards) map.push(["search.job_boards.sites", boards["sites"]], ["search.job_boards.keywords", boards["keywords"]], ["search.job_boards.location", boards["location"]], ["search.job_boards.posted_within_days", boards["postedWithinDays"]]);
     for (const [key, value] of map) if (value !== undefined) set[key] = value;

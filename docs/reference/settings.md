@@ -57,21 +57,10 @@ An agent you connect by hand reads the token once with
 
 Defaults are those of a store with nothing set. Topics are the dashboard's.
 
-### What to look for
-
-| Key | Default | What it does |
-| --- | --- | --- |
-| `search.titles.en` | (none) | Titles and topics (English). A posting is kept only when its title names one of these. Each entry must start a word; entries of three letters or fewer must be the whole word. |
-| `search.titles.de` | (none) | Titles and topics (German). The same for German postings. A German compound needs its own entry. |
-| `search.exclusions` | (none) | Excluded words. A posting whose title contains one of these as a whole word is dropped. |
-
 ### Places and language
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `search.locations.inside` | Germany, Deutschland | Places inside the search area. A posting in one of these places is inside the search area; one tied to another place is dropped. At least one. |
-| `search.locations.remote_open_to` | EMEA, Europe, European Union, EU, DACH, ... | Regions a remote job may be open to. A remote role may name one of these and still pass. |
-| `search.freshness_days` | 30 | Freshness (days). Postings older than this are dropped; younger ones score from 1 (today) to 0 (the window's end). |
 | `search.german.max_level` | native | Highest German level a posting may ask for. A posting asking for more is dropped (only when the requirement was read with confidence of at least 0.7). |
 
 ### Job boards
@@ -115,8 +104,7 @@ Defaults are those of a store with nothing set. Topics are the dashboard's.
 | `search.scoring.weights.role_type` | 0.25 | Weight: kind of role. The four weights must add up to 1. |
 | `search.scoring.weights.freshness` | 0.15 | Weight: freshness. The four weights must add up to 1. |
 | `search.scoring.weights.angle` | 0.1 | Weight: angle. The four weights must add up to 1. |
-| `search.scoring.role_type.student` | 1 | Score of a student role. What a working-student or internship role scores as the kind of role. |
-| `search.scoring.role_type.full_time_after_study` | 0.8 | Score of a full-time role after study |
+| `search.scoring.role_type.match` | 1 | Score of a kind of role a search asks for. What a posting scores as the kind of role when its job type is one a saved search asks for. |
 | `search.scoring.role_type.other` | 0.6 | Score of any other role |
 | `search.scoring.must_haves.also_covered` | (none) | Skills your CV covers. Requirements a posting may name that your CV covers beyond the obvious. |
 | `search.scoring.must_haves.known_terms` | (none) | Skills you do not have. Requirements that count against a posting when it names them. |
@@ -131,7 +119,6 @@ Defaults are those of a store with nothing set. Topics are the dashboard's.
 | `search.dealbreakers.work_permit` | on | Dealbreaker: work permit. Reject a posting tied to a country outside the search area. |
 | `search.dealbreakers.location` | on | Dealbreaker: place or relocation. Reject a posting your profile's work mode or willingness to relocate rules out. |
 | `search.dealbreakers.german` | on | Dealbreaker: German level. Reject a posting that clearly asks for more German than your highest level. |
-| `search.dealbreakers.enrolment` | on | Dealbreaker: enrolment. Reject a student role that would run past the end of your enrolment. |
 | `search.dealbreakers.max_hours` | empty | Dealbreaker: most weekly hours. Reject a posting that asks for more hours a week than this. Empty rejects none for its hours. |
 | `search.match.apply_from` | 80 | Apply from this match (%). The apply band starts here. The band is shown on the job; a weaker match goes on too unless it is skipped. |
 | `search.match.ask_from` | 60 | Ask from this match (%). Below this, a job missing more must-haves than you tolerate is skipped at the gate. |

@@ -9,17 +9,27 @@ import { join } from "node:path";
 import { parse, stringify } from "yaml";
 
 import { DISCOVERY_SOURCES } from "../mock-site/discovery.ts";
+import type { SavedSearch } from "../profile/profile.ts";
 import { ACCEPTANCE_LINKEDIN_CAP, SCENARIO_RUN_KEYS } from "./scenario.ts";
 
 /** The mailbox ATS accounts are created with in the acceptance run; the fake Mailflare reads it. */
 export const ACCEPTANCE_MAILBOX = "autopilot@mailflare.mock";
 
-/** Title topics the mock postings need on top of the real ones. */
-const EXTRA_TITLES = ["Computer Vision", "Robotics"];
-/** Exclusions that would drop a mock posting the acceptance run must apply to. */
-const DROPPED_EXCLUSIONS = ["Computer Vision"];
-/** Days: the board postings carry fixed dates, so the window must reach far back. */
-const FRESHNESS_DAYS = 3650;
+/** The one saved search of the acceptance user: every mock posting's topic, any kind of job, and the longest window, since the board postings carry fixed dates. */
+export const ACCEPTANCE_SEARCH: SavedSearch = {
+  id: "acceptance",
+  name: "Acceptance",
+  enabled: true,
+  keywords: ["AI", "ML", "KI", "Machine Learning", "Data Science", "NLP", "LLM", "Python", "Software", "Engineer", "Frontend", "Computer Vision", "Robotics"],
+  excluded: [],
+  places: ["Nuremberg", "Nürnberg", "Berlin", "Munich", "München", "Hamburg", "Hof"],
+  country: "Germany",
+  remote: true,
+  workplace: [],
+  jobTypes: [],
+  levels: [],
+  postedWithinDays: 365,
+};
 
 /**
  * Every mock posting is selected: the criteria need Greenhouse 1003, Personio 3001 and
@@ -40,11 +50,6 @@ function strings(value: unknown): string[] {
 
 export function acceptanceSearch(realYaml: string): Doc {
   const doc = record(parse(realYaml));
-  const titles = record(doc["titles"]);
-  const en = strings(titles["en"]);
-  doc["titles"] = { ...titles, en: [...en, ...EXTRA_TITLES.filter((t) => !en.includes(t))], de: strings(titles["de"]) };
-  doc["exclusions"] = strings(doc["exclusions"]).filter((e) => !DROPPED_EXCLUSIONS.includes(e));
-  doc["freshness_days"] = Math.max(Number(doc["freshness_days"]) || 0, FRESHNESS_DAYS);
   doc["sources"] = DISCOVERY_SOURCES.map((s) => ({ ...s }));
   delete doc["bundesagentur"];
   doc["batch_size"] = Math.max(Number(doc["batch_size"]) || 0, ACCEPTANCE_BATCH_SIZE);

@@ -1,29 +1,28 @@
 // Init step "search": what the user is looking for (kinds of work, titles, places,
-// salary) saved to the settings and the profile. Does not run discovery.
+// salary) saved as a saved search and salaries of the profile. Does not run discovery.
 
-import { needSettings } from "../context.ts";
 import { ProfileDraft } from "../profilefile.ts";
 import { type Wizard } from "./shared.ts";
 import { region, money } from "./region.ts";
 
-const KINDS: { key: string; label: string; dach?: boolean; per: string; amount: string }[] = [
-  { key: "full_time", label: "Full-time", per: "a year", amount: "60000" },
-  { key: "internship", label: "Internship", per: "a month", amount: "1800" },
-  { key: "werkstudent", label: "Working student (Werkstudent)", dach: true, per: "an hour", amount: "18" },
+const KINDS: { key: string; type: "full-time" | "internship" | "working-student"; label: string; dach?: boolean; per: string; amount: string }[] = [
+  { key: "full_time", type: "full-time", label: "Full-time", per: "a year", amount: "60000" },
+  { key: "internship", type: "internship", label: "Internship", per: "a month", amount: "1800" },
+  { key: "werkstudent", type: "working-student", label: "Working student (Werkstudent)", dach: true, per: "an hour", amount: "18" },
 ];
 
-/** Saves the user's titles to the settings, and the salary to the profile. */
+/** Saves the user's titles as a saved search of the profile, and the salary to the profile. */
 export async function stepSearch(w: Wizard): Promise<void> {
   const { ctx, p } = w;
-  const settings = needSettings(ctx);
-  const titles = (lang: "en" | "de") => settings.get(`search.titles.${lang}`) as string[];
   const profile = ProfileDraft.read(ctx.paths.dataDir);
+  const own = profile?.profile.searches.find((x) => x.id === "setup");
+  const titles = (): string[] => own?.keywords ?? [];
   const r = region(profile?.str("forms.country") ?? "");
   const salary = (key: string) => profile?.profile.forms.salaryByRole[key] ?? "";
-  // Titles the user (not the import of the shipped search.yml) chose are theirs to keep.
-  const ownSearch = settings.history("search.titles.en").some((h) => h.by !== "import");
+  // A search the user saved is theirs to keep.
+  const ownSearch = own !== undefined && own.keywords.length > 0;
   if (ownSearch) {
-    const en = titles("en");
+    const en = titles();
     const set = KINDS.filter((k) => salary(k.key)).map((k) => `${k.label.toLowerCase()} ${salary(k.key)}`);
     const keep = await p.select({
       message: `You look for ${en.slice(0, 6).join(", ")}${en.length > 6 ? ", ..." : ""}${set.length ? `; salary: ${set.join(", ")}` : ""}.`,
@@ -45,11 +44,11 @@ export async function stepSearch(w: Wizard): Promise<void> {
   const list = (v: string) => v.split(",").map((s) => s.trim()).filter(Boolean);
   const en = list(await p.text({
     message: "Job titles or topics, comma-separated",
-    initial: ownSearch ? titles("en").join(", ") : undefined,
+    initial: ownSearch ? titles().join(", ") : undefined,
     placeholder: "Data Engineer, Backend, Python, Platform",
   }));
-  const de = r.dach || (ownSearch && titles("de").length)
-    ? list(await p.text({ message: "The same in German, for German postings (optional)", initial: ownSearch ? titles("de").join(", ") || undefined : undefined, optional: true, placeholder: "Dateningenieur, Softwareentwicklung" }))
+  const de = r.dach
+    ? list(await p.text({ message: "The same in German, for German postings (optional)", optional: true, placeholder: "Dateningenieur, Softwareentwicklung" }))
     : [];
 
   if (profile) {
@@ -61,11 +60,16 @@ export async function stepSearch(w: Wizard): Promise<void> {
         : "";
       profile.profile.forms.salaryByRole[k.key] = value;
     }
+    const types = KINDS.filter((k) => chosen.includes(k.key)).map((k) => k.type);
+    const country = profile.str("forms.country");
+    const rest = profile.profile.searches.filter((x) => x.id !== "setup");
+    profile.profile.searches = [
+      ...rest,
+      { id: "setup", name: "My search", enabled: true, keywords: [...en, ...de], excluded: own?.excluded ?? [], places: own?.places ?? [profile.str("about.city")].filter(Boolean), country, remote: true, workplace: [], jobTypes: types, levels: own?.levels ?? [], postedWithinDays: own?.postedWithinDays ?? null },
+    ];
     profile.save();
   }
-
-  settings.apply({ set: { "search.titles.en": en, "search.titles.de": de } }, "init");
-  p.log("success", "Saved to the settings. Places, exclusions and scoring are there too: the dashboard's Settings page, or otium settings.");
+  p.log("success", "Saved to your profile. Places, exclusions and levels are there too: the Profile page.");
 }
 
 // --- 6. Mailbox --------------------------------------------------------------------------

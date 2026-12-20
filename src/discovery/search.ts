@@ -58,7 +58,7 @@ const schema = z.object({
       .object({ must_haves: unit, role_type: unit, freshness: unit, angle: unit })
       .refine((w) => Math.abs(w.must_haves + w.role_type + w.freshness + w.angle - 1) < 1e-6, "must sum to 1"),
     // A role of a kind a saved search asks for scores `match`, any other `other`.
-    role_type: z.object({ match: unit.default(1), other: unit.default(0.3) }).prefault({}),
+    role_type: z.object({ match: unit.default(1), other: unit.default(0.6) }).prefault({}),
     must_haves: z.object({ also_covered: terms, known_terms: terms }),
     angles: z.object({ full_at: z.number().positive(), keywords: z.record(z.string(), terms) }),
   }),

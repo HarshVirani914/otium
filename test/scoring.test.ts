@@ -27,7 +27,7 @@ async function read(...boards: string[]): Promise<void> {
 
 /** The score of a posting that was read, under `search`. */
 function score(sourceId: string, search: string = SEARCH): ScoreBreakdown {
-  return scorePosting(kit.job(sourceId), logisticsOf(fixtureProfile()), loadSearch(search), skillsOf(fixtureProfile()), new Date(NOW));
+  return scorePosting(kit.job(sourceId), logisticsOf(fixtureProfile()), loadSearch(search, fixtureProfile()), skillsOf(fixtureProfile()), new Date(NOW));
 }
 
 /** A copy of the test search.yml with `edit` applied, removed after the test. */
@@ -87,7 +87,7 @@ describe("search.yml filters", () => {
       const job = kit.job(id);
       return [job.state, job.reason];
     };
-    assert.deepEqual(state("9204"), ["filtered", "freshness: posted 45 days ago, outside the 30-day window"]);
+    assert.deepEqual(state("9204"), ["filtered", "freshness: posted 45 days ago, outside the 30-day window of \"Working student\""]);
     assert.deepEqual(state("9205"), ["filtered", 'exclusion: title contains "Sales"']);
     assert.deepEqual(state("9206"), ["filtered", "title: names none of the search topics"]);
     // A role word alone is not a topic: a working student role in marketing is filtered.
@@ -136,7 +136,7 @@ describe("weighted scoring", () => {
       total: 0.983,
       // Kubernetes is a wish ("Ideally") and Java sits under "What we offer": neither counts.
       mustHaves: { score: 1, weight: 0.5, covered: ["langchain", "python", "pytorch", "rag"], missing: [] },
-      roleType: { score: 1, weight: 0.25, type: "working-student", tier: "student" },
+      roleType: { score: 1, weight: 0.25, type: "working-student", tier: "job type and level" },
       freshness: { score: 1, weight: 0.15, ageDays: 0 },
       angle: { score: 0.833, weight: 0.1, angle: "ai-engineering", keywords: ["rag", "agents", "langchain", "pytorch", "python"] },
       german: { level: null, confidence: 0, required: false, evidence: null },
@@ -152,17 +152,17 @@ describe("weighted scoring", () => {
     assert.deepEqual([data.score, data.covered, data.missing], [0.5, ["python"], ["kubernetes"]]);
   });
 
-  test("role type ranks Werkstudent = internship > full-time after enrolment > other full-time", async () => {
+  test("a kind of job a saved search asks for scores the same, whichever kind it is", async () => {
     await read("scored", "acme");
 
     const tier = (id: string): unknown => {
       const r = score(id).roleType;
       return [r.type, r.tier, r.score];
     };
-    assert.deepEqual(tier("9201"), ["working-student", "student", 1]);
-    // "Start: 01.07.2027" is after enrolment ends on 31 May 2027.
-    assert.deepEqual(tier("9202"), ["full-time", "full-time after study", 0.8]);
-    assert.deepEqual(tier("9203"), ["full-time", "other", 0.6]);
+    // The example user has one search for full-time and one for working-student roles: neither is favoured.
+    assert.deepEqual(tier("9201"), ["working-student", "job type and level", 1]);
+    assert.deepEqual(tier("9202"), ["full-time", "job type and level", 1]);
+    assert.deepEqual(tier("9203"), ["full-time", "job type and level", 1]);
   });
 
   test("weights come from search.yml", async (t) => {

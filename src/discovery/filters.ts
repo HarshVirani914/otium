@@ -92,10 +92,12 @@ const excludedBy = (title: string, search: SavedSearch): string | null => search
  */
 function searchReason(p: Posting, s: SearchConfig, now: Date): string | null {
   let nearest: string | null = null;
-  for (const search of s.saved) {
+  const type = roleType(p);
+  // A search that asks for this job type is the one the posting nearly fits, so its reason comes first.
+  const fitting = (x: SavedSearch): number => (x.jobTypes.length === 0 || x.jobTypes.includes(type) ? 0 : 1);
+  for (const search of [...s.saved].sort((a, b) => fitting(a) - fitting(b))) {
     if (!titleHit(p.title, search)) continue;
     const excluded = excludedBy(p.title, search);
-    const type = roleType(p);
     const days = search.postedWithinDays ?? DEFAULT_FRESHNESS_DAYS;
     const age = ageDays(p, now);
     const reason = excluded

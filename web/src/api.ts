@@ -52,10 +52,6 @@ export const vault = {
 export interface SettingsView {
   search: {
     path: string
-    titles: { en: string[]; de: string[] }
-    exclusions: string[]
-    locations: { inside: string[]; remoteOpenTo: string[] }
-    freshnessDays: number | null
     germanMaxLevel: string | null
     batchSize: number | null
     /** A job scoring at least this is selected while discovery still reads; null selects only at the end. */
@@ -80,10 +76,6 @@ export interface SettingsView {
 
 export type SettingsChange = {
   search?: {
-    titles?: { en?: string[]; de?: string[] }
-    exclusions?: string[]
-    locations?: { inside?: string[]; remoteOpenTo?: string[] }
-    freshnessDays?: number
     germanMaxLevel?: string
     batchSize?: number
     earlySelectScore?: number | null

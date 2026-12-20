@@ -169,11 +169,11 @@ test("a saved model replaces the value the service started with", async () => {
   assert.equal(settingsView(cfg).model.api, "https://new.example/v1");
 });
 
-test("exclusions and the timezone save with the other search and night settings", () => {
+test("the timezone saves with the other search and night settings", () => {
   const { cfg } = rig();
-  saveSettings(cfg, { search: { exclusions: ["Senior", " Java ", "Senior"] }, pipeline: { timezone: "Europe/London" } });
+  saveSettings(cfg, { search: { batchSize: 12 }, pipeline: { timezone: "Europe/London" } });
   const view = settingsView(cfg);
-  assert.deepEqual(view.search.exclusions, ["Senior", "Java"]);
+  assert.equal(view.search.batchSize, 12);
   assert.equal(view.pipeline.timezone, "Europe/London");
   assert.throws(() => saveSettings(cfg, { pipeline: { timezone: "Not/AZone" } }), /timezone|invalid/i);
 });

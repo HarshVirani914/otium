@@ -8,7 +8,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 
 import { siteOfUrl } from "../boards/sites.ts";
-import { loadSearch, type SearchConfig } from "../discovery/search.ts";
+import type { SearchConfig } from "../discovery/search.ts";
+import { searchOf } from "./search-of.ts";
 import { rulesOf } from "./documents.ts";
 import { readStaging, stageFiles } from "../documents/stage-files.ts";
 import { checkReasons } from "../gate/rules.ts";
@@ -43,7 +44,7 @@ function prepare(places: Places, now: Date): Ready {
       context,
       runbooksDir: env["AUTOPILOT_RUNBOOKS"] || "runbooks",
       stagingDir: env["AUTOPILOT_STAGING"] || "runs/staging",
-      search: loadSearch(settings),
+      search: searchOf(settings, places.dataDir),
     };
   } finally {
     settings.close();

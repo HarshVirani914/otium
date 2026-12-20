@@ -174,7 +174,7 @@ export const DEFINITIONS: readonly SettingDef[] = [
   doc("search", "scoring.weights.freshness", { type: "number", min: 0, max: 1 }, "Scoring and selection", "Weight: freshness", "The four weights must add up to 1.", 0.15),
   doc("search", "scoring.weights.angle", { type: "number", min: 0, max: 1 }, "Scoring and selection", "Weight: angle", "The four weights must add up to 1.", 0.1),
   doc("search", "scoring.role_type.match", { type: "number", min: 0, max: 1 }, "Scoring and selection", "Score of a kind of role a search asks for", "What a posting scores as the kind of role when its job type is one a saved search asks for.", 1),
-  doc("search", "scoring.role_type.other", { type: "number", min: 0, max: 1 }, "Scoring and selection", "Score of any other kind of role", "What a posting scores when no saved search asks for its job type.", 0.3),
+  doc("search", "scoring.role_type.other", { type: "number", min: 0, max: 1 }, "Scoring and selection", "Score of any other kind of role", "What a posting scores when no saved search asks for its job type.", 0.6),
   doc("search", "scoring.must_haves.also_covered", { type: "terms" }, "Scoring and selection", "Skills your CV covers", "Requirements a posting may name that your CV covers beyond the obvious.", []),
   doc("search", "scoring.must_haves.known_terms", { type: "terms" }, "Scoring and selection", "Skills you do not have", "Requirements that count against a posting when it names them.", []),
   doc("search", "scoring.angles.full_at", { type: "number", min: 0.0001 }, "Scoring and selection", "Angle matches for a full score", "", 6),

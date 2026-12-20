@@ -19,9 +19,9 @@ import type { AdapterContext, Posting } from "../discovery/posting.ts";
 import { rankJobs } from "../discovery/rank.ts";
 import { loadManual } from "../discovery/registry.ts";
 import { scorePosting, type ScoreBreakdown } from "../discovery/scoring.ts";
-import type { Profile } from "../profile/profile.ts";
 import { logisticsOf, skillsOf } from "../profile/facts.ts";
 import { readProfile } from "../profile/store.ts";
+import { searchOf } from "./search-of.ts";
 import { loadSearch, type SearchConfig, type ShareKind } from "../discovery/search.ts";
 import { Settings } from "../settings/store.ts";
 import { errorMessage } from "../util/error.ts";
@@ -130,13 +130,7 @@ export function configuredSources(places: SourcingPlaces, now: Date): Configured
   const settings = Settings.open(places.dataDir);
   try {
     // Shown before a profile exists too, so a missing profile or search here is not an error.
-    let profile: Profile | undefined;
-    try {
-      profile = readProfile(places.dataDir);
-    } catch {
-      profile = undefined;
-    }
-    const search = profile && profile.searches.some((s) => s.enabled) ? loadSearch(settings, profile) : loadSearch(settings);
+    const search = searchOf(settings, places.dataDir);
     return { search, sources: sourcesOf(places, settings, search, now).sources, portals: portalSites(settings), stops: portalStops(places, settings, now) };
   } finally {
     settings.close();

@@ -11,7 +11,8 @@ import { type Logistics } from "../discovery/logistics.ts";
 import { normalised, stableId } from "../discovery/posting.ts";
 import { logisticsOf, skillsOf } from "../profile/facts.ts";
 import { readProfile } from "../profile/store.ts";
-import { loadSearch, type SearchConfig } from "../discovery/search.ts";
+import type { SearchConfig } from "../discovery/search.ts";
+import { searchOf } from "./search-of.ts";
 import { loadPipelineConfig, WARNING_KINDS, type PipelineConfig } from "../pacing/config.ts";
 import { PacingError, SiteLimits, type SiteView } from "../pacing/limits.ts";
 import { Settings } from "../settings/store.ts";
@@ -45,7 +46,7 @@ export function portalPlaces(places: Places): PortalPlaces {
     const env = environmentOf(places, settings);
     const profile = readProfile(places.dataDir);
     return {
-      search: loadSearch(settings),
+      search: searchOf(settings, places.dataDir),
       logistics: logisticsOf(profile),
       skills: skillsOf(profile),
       searches: savedSearches(settings),

@@ -70,7 +70,7 @@ export class SourceKit {
 
   /** Begins a run: every host is open again. `search` is a search.yml other than the test one. */
   startRun(options: { search?: string; now?: string } = {}): void {
-    this.#search = loadSearch(options.search ?? SEARCH);
+    this.#search = loadSearch(options.search ?? SEARCH, fixtureProfile());
     this.#limiter = new HostLimiter(this.#search.limits);
     this.#now = new Date(options.now ?? NOW);
   }

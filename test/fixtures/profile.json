@@ -151,9 +151,18 @@
       "name": "AI engineer",
       "enabled": true,
       "keywords": [
-        "AI Engineer",
-        "Machine Learning Engineer",
-        "LLM"
+        "AI",
+        "ML",
+        "Machine Learning",
+        "Engineer",
+        "Software",
+        "Data Science",
+        "NLP",
+        "LLM",
+        "RAG",
+        "Python",
+        "Frontend",
+        "KI"
       ],
       "excluded": [
         "Sales"
@@ -170,10 +179,7 @@
       "jobTypes": [
         "full-time"
       ],
-      "levels": [
-        "junior",
-        "mid"
-      ],
+      "levels": [],
       "postedWithinDays": 30
     },
     {
@@ -184,12 +190,13 @@
         "AI",
         "ML",
         "Machine Learning",
+        "Engineer",
+        "Software",
         "Data Science",
         "NLP",
         "LLM",
+        "RAG",
         "Python",
-        "Software",
-        "Engineer",
         "Frontend",
         "KI"
       ],

@@ -1,5 +1,5 @@
-// Settings, Search: what a run looks for, as four short answers. Each long list is shown by its
-// first few words and edited in a panel; the rules touched rarely are folded away.
+// Settings, Search: how a run reads and judges what it finds. What it looks for (titles, places,
+// kinds of job) is the saved searches of the profile, edited on the Profile page.
 
 import { useState } from "react"
 
@@ -9,32 +9,21 @@ import { NoticeAlert, errorText, type Notice } from "@/components/frame"
 import { Skeleton } from "@/components/ui/skeleton"
 import { usePoll } from "@/lib/use-poll"
 import { TopicsForm } from "@/pages/settings-topics"
-import { Button } from "@/ui/button"
 import { Fold } from "@/ui/fold"
-import { Panel } from "@/ui/panel"
 import { Segments } from "@/ui/segments"
 
-const TOPICS = ["What to look for", "Places and language", "Dealbreakers and match"]
-const LISTS = [
-  { title: "Roles you want", about: "A job's title must name one", keys: ["search.titles.en", "search.titles.de"], none: "No roles yet, so no job matches" },
-  { title: "Never show", about: "A title with one of these is dropped", keys: ["search.exclusions"], none: "Nothing is excluded" },
-  { title: "Where", about: "Places, and regions for remote work", keys: ["search.locations.inside", "search.locations.remote_open_to"], none: "Anywhere" },
-]
+const TOPICS = ["Places and language", "Dealbreakers and match"]
 const GERMAN = "search.german.max_level"
-const SHOWN = 7
 
 export function SearchSettings() {
   const all = usePoll(control.settingsAll, 3000)
   const status = usePoll(core.status, 10_000)
-  const [editing, setEditing] = useState<string | null>(null)
   const [notice, setNotice] = useState<Notice>(null)
   if (!all.data) return all.error ? <NoticeAlert notice={{ tone: "error", title: "Could not load the settings", text: all.error }} /> : <Skeleton className="h-64" />
 
   const items = new Map(all.data.topics.flatMap((t) => t.settings.map((s) => [s.key, s] as const)))
-  const words = (keys: string[]) => keys.flatMap((k) => (items.get(k)?.value as string[] | undefined) ?? [])
   const german = items.get(GERMAN)
   const sourcing = status.data?.sourcing
-  const list = LISTS.find((l) => l.title === editing)
 
   const setGerman = async (value: string) => {
     try {
@@ -55,21 +44,6 @@ export function SearchSettings() {
         </p>
       ) : null}
       <dl className="divide-y border-y">
-        {LISTS.map((l) => {
-          const values = words(l.keys)
-          return (
-            <Answer key={l.title} title={l.title} about={l.about}>
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
-                {values.slice(0, SHOWN).map((v) => (
-                  <span key={v} className="rounded-[6px] bg-accent px-2 py-0.5 text-[13px]">{v}</span>
-                ))}
-                {values.length > SHOWN ? <span className="px-1 text-[13px] text-muted-foreground">+{values.length - SHOWN} more</span> : null}
-                {values.length === 0 ? <span className="text-[13px] text-muted-foreground">{l.none}</span> : null}
-              </div>
-              <Button look="quiet" aria-label={`Edit ${l.title.toLowerCase()}`} onClick={() => setEditing(l.title)}>Edit</Button>
-            </Answer>
-          )
-        })}
         {german ? (
           <Answer title="German level" about="The most a posting may ask for">
             <Levels item={german} onChange={(v) => void setGerman(v)} />
@@ -77,11 +51,8 @@ export function SearchSettings() {
         ) : null}
       </dl>
       <Fold title="More rules" aside="Freshness, hours, match">
-        <TopicsForm topics={TOPICS.slice(1)} skip={[...LISTS.flatMap((l) => l.keys), GERMAN]} />
+        <TopicsForm topics={TOPICS.slice(1)} skip={[GERMAN]} />
       </Fold>
-      <Panel open={list !== undefined} onClose={() => setEditing(null)} title={list?.title ?? ""} about={list?.about ?? ""}>
-        {list ? <TopicsForm key={list.title} topics={TOPICS} only={list.keys} /> : null}
-      </Panel>
     </div>
   )
 }
