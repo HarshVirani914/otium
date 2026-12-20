@@ -1,0 +1,42 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - text: Zum Hauptinhalt springen
+    - link:
+      - /url: http://www.Acme.com/careers
+    - button "Deutsch (‏Deutschland)" [ref=e3]
+    - button "Home" [ref=e4]
+    - button "Stellen suchen" [ref=e5]
+    - button "main menu" [ref=e6]
+  - iframe [aria-hidden] [ref=e7]
+  - iframe [aria-hidden] [ref=e8]
+  - main [ref=e9]:
+    - button [aria-hidden] [ref=e10]: Anmelden
+    - heading "Anmelden" [level=3] [ref=e11]
+    - alert [ref=e12]: Eine E-Mail wurde an Sie gesendet. Verifizieren Sie Ihr Konto.
+    - generic [ref=e13]:
+      - generic [ref=e14]: E-Mail-Adresse*
+      - textbox [ref=e15]
+      - generic [ref=e16]: Kennwort*
+      - textbox [ref=e17]
+      - button "Anmelden"
+      - button [aria-hidden] [ref=e18]: Anmelden
+    - text: Sie haben noch kein Konto?
+    - button "Konto erstellen" [ref=e19]
+    - button "Kennwort vergessen?" [ref=e20]
+    - text: Enter website. This input is for robots only, do not enter if you're human.
+    - textbox [ref=e21]
+    - text: Folgen Sie uns
+    - list [ref=e23]:
+      - listitem [ref=e24]:
+        - button "X" [ref=e25]
+      - listitem [ref=e26]:
+        - button "Facebook" [ref=e27]
+      - listitem [ref=e28]:
+        - button "LinkedIn" [ref=e29]
+    - generic "Datenschutzrichtlinie" [ref=e30]:
+      - link "\"Datenschutzrichtlinie\" öffnet neues Fenster" [ref=e31]: Datenschutzrichtlinie
+      - link
+  - contentinfo [ref=e32]:
+    - generic "© 2026 Workday, Inc. Alle Rechte vorbehalten." [ref=e33]
+  - region [ref=e34]:
+    - button [ref=e35]

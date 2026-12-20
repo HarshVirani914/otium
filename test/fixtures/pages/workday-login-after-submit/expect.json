@@ -3,5 +3,5 @@
   "url": "https://acme.wd3.myworkdayjobs.com/de-DE/acme-group/login",
   "system": "workday",
   "frames": [],
-  "expect": "landing"
+  "expect": "login"
 }

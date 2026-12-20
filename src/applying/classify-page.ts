@@ -1,6 +1,6 @@
-// What a page is, going by its URL and HTML: a system with a runbook, a job board's own form,
-// LinkedIn's Easy Apply, a login wall or no application form yet, and whether an Easy Apply
-// review step shows the job's own CV. Owns those rules; what becomes of a job is the caller's.
+// What a page is, going by its URL and accessibility snapshot: a system with a runbook, a job
+// board's own form, LinkedIn's Easy Apply, a login wall or no application form yet, and whether
+// an Easy Apply review step shows the job's own CV. Owns those rules; what becomes of a job is the caller's.
 
 import { readdirSync } from "node:fs";
 
@@ -8,7 +8,9 @@ import { onPosting } from "../boards/guard.ts";
 import { siteOfUrl, SITES, type SiteOrigins } from "../boards/sites.ts";
 import { readStaging } from "../documents/stage-files.ts";
 import { escapeHtml } from "../util/html.ts";
-import { capturePage, type PageBrowser } from "./page.ts";
+import type { PageNode } from "../accounts/page.ts";
+import { APPLICANT_FIELD, APPLY_ACTION_LABEL, APPLY_PATH, COMPANY_LINK_LABEL, EASY_APPLY_LABEL, LOGIN_URL, PASSWORD_FIELD, UPLOAD_LABEL } from "./labels.ts";
+import { capturePage, type PageBrowser, type PageRead } from "./page.ts";
 import { ApplyingError, coversHost, GENERIC, loadRunbook, type Runbook } from "./runbook.ts";
 
 /** Where the runbooks are, and the origins that stand in for a system's hosts. */
@@ -23,75 +25,113 @@ export const BOARD_FORM = "board-form";
 /** The runbook (and system) for a LinkedIn posting applied to through Easy Apply. */
 export const EASY_APPLY = "linkedin-easy-apply";
 
-/** A login, sign-in or checkpoint page, by URL. */
-export const LOGIN_URL = /\/(login|signin|sign-in|uas|checkpoint|challenge|auth|authwall|account\/login)\b|^https?:\/\/(login|secure|auth)\./i;
-/** A password field: a login wall wherever it is. */
-export const PASSWORD_FIELD = /<input\b[^>]*\btype\s*=\s*["']?password\b/i;
-/** An application form: a form with a file upload, or a form on an apply page. */
-export const FILE_FIELD = /<input\b[^>]*\btype\s*=\s*["']?file\b/i;
-export const APPLY_PATH = /\/(apply|bewerb|bewerbung|application)\b/i;
-/** LinkedIn's link to the company's own application page, by its label. */
-export const COMPANY_LINK = /apply[^<>"]{0,60}(on\s+)?company('s)?\s+(web)?site|unternehmenswebsite|website\s+des\s+unternehmens/i;
+/** LinkedIn's Easy Apply flow, from a posting's own page, /jobs/view/{id}/ (under a configured origin's prefix in tests). */
+export const LINKEDIN_POSTING_PATH = /^(.*\/jobs\/view\/[^/]+)(\/|$)/;
 
-/**
- * Whether a link or button of the page carries that label. The words also sit in the data and
- * texts LinkedIn embeds in every page (script, code, template), where they are no link at all.
- */
-export function hasCompanyLink(html: string): boolean {
-  const visible = html.replace(/<(script|style|code|template|noscript)\b[\s\S]*?<\/\1>/gi, "").replace(/<!--[\s\S]*?-->/g, "");
-  for (const [, , attributes = "", inner = ""] of visible.matchAll(/<(a|button)\b([^>]*)>([\s\S]*?)<\/\1>/gi)) {
-    if (COMPANY_LINK.test(`${attributes} ${inner.replace(/<[^>]*>/g, " ")}`)) return true;
-  }
-  return false;
+/** What a page is, read from its accessibility snapshot. Matches the page fixtures' kinds. */
+export type PageKind = "form" | "form_in_modal" | "form_in_iframe" | "easy_apply" | "landing" | "login" | "error";
+
+/** A page as page reading sees it: what it is, and the controls the route decision needs. */
+export interface Reading {
+  kind: PageKind;
+  /** A password field shows, or the URL is a sign-in page. */
+  login: boolean;
+  /** A link or button to the company's own application page. */
+  companyLink: boolean;
+  /** LinkedIn's Easy Apply button. */
+  easyApply: boolean;
 }
 
-/** LinkedIn's Easy Apply button, by its label. */
-export const EASY_APPLY_BUTTON = /easy\s*apply|einfach\s+bewerben/i;
-/** A LinkedIn posting's own page, /jobs/view/{id}/ (under a configured origin's prefix in tests). */
-export const LINKEDIN_POSTING_PATH = /^(.*\/jobs\/view\/[^/]+)(\/|$)/;
-/** The Easy Apply flow or its success page under a posting. */
-export const LINKEDIN_APPLY_PATH = /\/jobs\/view\/[^/]+\/(apply|post-apply)(\/|$)/;
-/** LinkedIn telling the browser it looks automated: an unusual-activity notice or a security check. */
-export const LINKEDIN_WARNING = /unusual\s+activity|ungewöhnliche\s+aktivität|quick\s+security\s+check|kurze\s+sicherheitsüberprüfung/i;
+/** Fields a person fills. A search box is none: careers pages have one beside every list. */
+const FIELD_ROLES = new Set(["textbox", "combobox", "checkbox", "radio", "spinbutton", "listbox"]);
+const PRESSED = new Set(["button", "link", "menuitem"]);
+
+interface Scope {
+  fields: number;
+  applicant: number;
+  upload: boolean;
+}
 
 /**
- * What an application page found in selection is, from its URL and HTML, by the
- * same rules the route stage uses; null when the page has no application form yet. A
- * login wall counts as found: it is where the job is applied to, and applying flags it.
+ * Reads what a page is from what the browser renders: form controls wherever they are (the top
+ * page, a dialog, a frame), the controls that start an application, and a password field. A form
+ * is a file upload, or three fields of which two ask for what an applicant gives with a control to
+ * go on, or an applicant field on an apply page. A frame from an application system's host (an
+ * embedded Greenhouse form) is a form even when its content could not be read.
  */
-export function applicationPageKind(rules: PageRules, boardOrigins: SiteOrigins | undefined, url: string, html: string): "runbook" | "board-form" | "linkedin-easy-apply" | "form" | "login-wall" | null {
-  const site = siteOfUrl(url, boardOrigins);
-  const login = LOGIN_URL.test(url) || PASSWORD_FIELD.test(html);
+export function readPageKind(rules: PageRules, read: PageRead): Reading {
+  const scopes = { top: newScope(), dialog: newScope(), frame: newScope() };
+  let action = false;
+  let password = false;
+  let alert = false;
+  let companyLink = false;
+  let easyApply = false;
+  const walk = (node: PageNode, where: keyof typeof scopes): void => {
+    const here = node.role === "iframe" || /^f\d+e\d+$/.test(node.ref ?? "") ? "frame" : where === "top" && (node.role === "dialog" || node.role === "alertdialog") ? "dialog" : where;
+    const scope = scopes[here];
+    const label = `${node.name} ${node.own.join(" ")}`.replace(/\s+/g, " ").trim();
+    if (FIELD_ROLES.has(node.role)) {
+      scope.fields += 1;
+      if (APPLICANT_FIELD.test(label)) scope.applicant += 1;
+      if (node.role === "textbox" && PASSWORD_FIELD.test(label)) password = true;
+    }
+    if (PRESSED.has(node.role)) {
+      if (node.role === "button" && UPLOAD_LABEL.test(label)) scope.upload = true;
+      if (EASY_APPLY_LABEL.test(label)) easyApply = true;
+      else if (COMPANY_LINK_LABEL.test(label)) companyLink = true;
+      if (APPLY_ACTION_LABEL.test(label)) action = true;
+    }
+    if (node.role === "alert" && label !== "") alert = true;
+    for (const child of node.children) walk(child, here);
+  };
+  for (const node of read.tree) walk(node, "top");
+
+  const applyPage = URL.canParse(read.url) && APPLY_PATH.test(new URL(read.url).pathname);
+  const isForm = (scope: Scope): boolean =>
+    scope.upload || (scope.fields >= 3 && scope.applicant >= 2 && action) || (applyPage && scope.applicant >= 1);
+  const host = URL.canParse(read.url) ? new URL(read.url).host : "";
+  const embedded = read.frames.some((f) => URL.canParse(f) && new URL(f).host !== host && runbookForUrl(rules, f) !== undefined);
+  const login = password || LOGIN_URL.test(read.url);
+  const kind: PageKind = isForm(scopes.dialog)
+    ? "form_in_modal"
+    : isForm(scopes.frame) || embedded
+      ? "form_in_iframe"
+      : isForm(scopes.top)
+        ? alert ? "error" : "form"
+        : login
+          ? "login"
+          : easyApply
+            ? "easy_apply"
+            : "landing";
+  return { kind, login, companyLink, easyApply };
+}
+
+function newScope(): Scope {
+  return { fields: 0, applicant: 0, upload: false };
+}
+
+/**
+ * What an application page found in selection is, from its URL and snapshot, by the same rules
+ * the route stage uses; null when the page has no application form yet. A login wall counts as
+ * found: it is where the job is applied to, and applying flags it.
+ */
+export function applicationPageKind(rules: PageRules, boardOrigins: SiteOrigins | undefined, read: PageRead): "runbook" | "board-form" | "linkedin-easy-apply" | "form" | "login-wall" | null {
+  const site = siteOfUrl(read.url, boardOrigins);
+  const reading = readPageKind(rules, read);
   if (site === "linkedin") {
-    if (login) return "login-wall";
-    if (hasCompanyLink(html)) {
+    if (reading.login) return "login-wall";
+    if (reading.companyLink) {
       throw new ApplyingError(
         "This LinkedIn posting links to the company's own application page, which is preferred: follow that link (Apply on company website) and record the page it leads to. Easy Apply is used only when it is the only way to apply.",
       );
     }
-    return LINKEDIN_POSTING_PATH.test(new URL(url).pathname) && EASY_APPLY_BUTTON.test(html) ? "linkedin-easy-apply" : null;
+    return LINKEDIN_POSTING_PATH.test(new URL(read.url).pathname) && reading.easyApply ? "linkedin-easy-apply" : null;
   }
-  if (runbookForUrl(rules, url)) return "runbook";
+  if (runbookForUrl(rules, read.url)) return "runbook";
   // A company portal's sign-in is applied to with the generic runbook, which makes the account.
-  if (login) return site !== null ? "login-wall" : "form";
-  if (!isApplicationForm(html, new URL(url).pathname)) return null;
+  if (reading.login) return site !== null ? "login-wall" : "form";
+  if (reading.kind === "landing" || reading.kind === "easy_apply") return null;
   return site !== null ? "board-form" : "form";
-}
-
-/** Fields a person fills, not buttons or hidden values. */
-const FIELD = /<(?:input(?![^>]*\btype\s*=\s*["']?(?:hidden|submit|button|search|image|reset)\b)|textarea|select)\b/gi;
-const APPLICANT_WORDS = /lebenslauf|resume|\bcv\b|vorname|first\s*name|e-?mail/i;
-const ACTION_WORDS = /bewerbung|bewerben|apply|application|submit|absenden|abschicken|weiter\b|next\b|continue/i;
-
-/**
- * Whether the page shows an application form: a file upload anywhere (a single-page app has no
- * form element), a form on an apply page, or the fields of one (three or more, asking for what
- * an applicant gives, with a button to go on), as in a modal or a wizard.
- */
-function isApplicationForm(html: string, path: string): boolean {
-  if (FILE_FIELD.test(html)) return true;
-  if (/<form\b/i.test(html) && APPLY_PATH.test(path)) return true;
-  return (html.match(FIELD)?.length ?? 0) >= 3 && APPLICANT_WORDS.test(html) && ACTION_WORDS.test(html);
 }
 
 /** What the agent does on a page that has no application form yet. */

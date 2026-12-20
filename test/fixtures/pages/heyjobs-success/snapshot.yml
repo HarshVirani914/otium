@@ -1,0 +1,182 @@
+- generic [active] [ref=e1]:
+  - button "Zum Hauptinhalt springen" [ref=e2]
+  - link "HeyJobs":
+    - /url: /de-de/dashboard
+  - link "Jobs finden" [ref=e3] [cursor=pointer]:
+    - /url: /de-de/dashboard
+  - link "Deine Bewerbungen" [ref=e4] [cursor=pointer]:
+    - /url: /de-de/applications
+  - link "Gespeicherte Jobs" [ref=e5] [cursor=pointer]:
+    - /url: /de-de/bookmarked-jobs
+  - text: AMAlex M.
+  - heading "Deine Bewerbung wurde erfolgreich abgeschickt!" [level=1] [ref=e6]
+  - heading "Vervollständige dein Profil und erhöhe deine Jobchancen – Prüfe einfach die Informationen aus deinem Lebenslauf." [level=6] [ref=e7]
+  - link "Informationen prüfen" [ref=e8] [cursor=pointer]:
+    - /url: /de-de/profile/confirmation-flow
+  - heading "Erhöhe Deine Chancen und bewirb Dich auch für diese Jobs:" [level=2] [ref=e9]
+  - list [ref=e10]:
+    - listitem [ref=e11]:
+      - article [ref=e12]:
+        - button "Job speichern" [ref=e13]
+        - link [ref=e14] [cursor=pointer]:
+          - /url: /de-de/jobs/00000000-0000-4000-8000-000000000001
+          - heading "Werkstudent Digitalisierung im Einkauf & in der Logistik (all genders)" [level=3] [ref=e15]
+        - heading "Acme Engines AG" [level=4] [ref=e16]
+        - paragraph [ref=e17]: HeyJobs-geprüft
+        - paragraph [ref=e18]: Feldmoching-Hasenbergl, München
+        - paragraph [ref=e19]: Teilzeit / Vollzeit
+        - button "Schneller bewerben" [ref=e20]
+    - listitem [ref=e21]:
+      - article [ref=e22]:
+        - button "Job speichern" [ref=e23]
+        - link [ref=e24] [cursor=pointer]:
+          - /url: /de-de/jobs/00000000-0000-4000-8000-000000000001
+          - heading "Werkstudent als Servicemitarbeiter und Kioskmitarbeiter (m/w/d)" [level=3] [ref=e25]
+        - heading "DO & CO Deutschland Holding" [level=4] [ref=e26]
+        - paragraph [ref=e27]: HeyJobs-geprüft
+        - paragraph [ref=e28]: München
+        - paragraph [ref=e29]: Teilzeit
+        - button "Schneller bewerben" [ref=e30]
+    - listitem [ref=e31]:
+      - article [ref=e32]:
+        - button "Job speichern" [ref=e33]
+        - link [ref=e34] [cursor=pointer]:
+          - /url: /de-de/jobs/00000000-0000-4000-8000-000000000001
+          - heading "Prüffeldelektroniker/Elektroniker für Geräte und Systeme (m/w/d)" [level=3] [ref=e35]
+        - heading "EP Electronic Print GmbH" [level=4] [ref=e36]
+        - paragraph [ref=e37]: HeyJobs-geprüft
+        - paragraph [ref=e38]: Gröbenzell
+        - paragraph [ref=e39]: Teilzeit / Vollzeit
+        - paragraph [ref=e40]: Ab mehr als 4 Jahren Erfahrung
+        - paragraph [ref=e41]: Ausbildung benötigt
+        - paragraph [ref=e42]: Flexible Arbeitszeiten
+        - button "Schneller bewerben" [ref=e43]
+    - listitem [ref=e44]:
+      - article [ref=e45]:
+        - button "Job speichern" [ref=e46]
+        - link [ref=e47] [cursor=pointer]:
+          - /url: /de-de/jobs/00000000-0000-4000-8000-000000000001
+          - heading "Bauleiter (m/w/d) Kanalbau / Allgemeiner Tiefbau für München / Holzkirchen" [level=3] [ref=e48]
+        - heading "vitronet Holding GmbH" [level=4] [ref=e49]
+        - paragraph [ref=e50]: HeyJobs-geprüft
+        - paragraph [ref=e51]: München
+        - paragraph [ref=e52]: Vollzeit
+        - paragraph [ref=e53]: Kein Lebenslauf benötigt
+        - paragraph [ref=e54]: Ab 3-4 Jahren Erfahrung
+        - button "Schneller bewerben" [ref=e55]
+    - listitem [ref=e56]:
+      - article [ref=e57]:
+        - button "Job speichern" [ref=e58]
+        - link [ref=e59] [cursor=pointer]:
+          - /url: /de-de/jobs/00000000-0000-4000-8000-000000000001
+          - heading "Facharbeiter (m/w/d) für den Bereich Kanalbau in München" [level=3] [ref=e60]
+        - heading "vitronet Holding GmbH" [level=4] [ref=e61]
+        - paragraph [ref=e62]: HeyJobs-geprüft
+        - paragraph [ref=e63]: München
+        - paragraph [ref=e64]: Vollzeit
+        - paragraph [ref=e65]: Ab 3-4 Jahren Erfahrung
+        - button "Schneller bewerben" [ref=e66]
+    - listitem [ref=e67]:
+      - article [ref=e68]:
+        - button "Job speichern" [ref=e69]
+        - link [ref=e70] [cursor=pointer]:
+          - /url: /de-de/jobs/00000000-0000-4000-8000-000000000001
+          - heading "Sachbearbeitung Entgeltabrechnung (m/w/d)" [level=3] [ref=e71]
+        - heading "Landeskirchenamt der Evangelisch-Lutherischen Kirche in Bayern" [level=4] [ref=e72]
+        - paragraph [ref=e73]: HeyJobs-geprüft
+        - paragraph [ref=e74]: München
+        - paragraph [ref=e75]: Teilweise Homeoffice
+        - paragraph [ref=e76]: Bis zu 52.000 €/Jahr
+        - paragraph [ref=e77]: Vollzeit
+        - paragraph [ref=e78]: Ab 1-2 Jahren Erfahrung
+        - paragraph [ref=e79]: Ausbildung benötigt
+        - paragraph [ref=e80]: Flexible Arbeitszeiten
+        - button "Jetzt bewerben" [ref=e81]
+    - listitem [ref=e82]:
+      - article [ref=e83]:
+        - button "Job speichern" [ref=e84]
+        - link [ref=e85] [cursor=pointer]:
+          - /url: /de-de/jobs/00000000-0000-4000-8000-000000000001
+          - heading "Kfz-Mechatroniker (m/w/d) in der Technischen Dokumentation" [level=3] [ref=e86]
+        - heading "2W Technische Informations GmbH & Co. KG" [level=4] [ref=e87]
+        - paragraph [ref=e88]: HeyJobs-geprüft
+        - paragraph [ref=e89]: München
+        - paragraph [ref=e90]: Teilweise Homeoffice
+        - paragraph [ref=e91]: Vollzeit
+        - paragraph [ref=e92]: Ab 1-2 Jahren Erfahrung
+        - paragraph [ref=e93]: Ausbildung benötigt
+        - paragraph [ref=e94]: Flexible Arbeitszeiten
+        - button "Jetzt bewerben" [ref=e95]
+    - listitem [ref=e96]:
+      - article [ref=e97]:
+        - button "Job speichern" [ref=e98]
+        - link [ref=e99] [cursor=pointer]:
+          - /url: /de-de/jobs/00000000-0000-4000-8000-000000000001
+          - heading "Werde Sicherheits-Mitarbeiter:in bei der DB in München" [level=3] [ref=e100]
+        - heading "Deutsche Bahn AG" [level=4] [ref=e101]
+        - paragraph [ref=e102]: HeyJobs-geprüft
+        - paragraph [ref=e103]: München
+        - paragraph [ref=e104]: Vollzeit
+        - paragraph [ref=e105]: Keine Arbeitserfahrung nötig
+        - button "Jetzt bewerben" [ref=e106]
+    - listitem [ref=e107]:
+      - article [ref=e108]:
+        - button "Job speichern" [ref=e109]
+        - link [ref=e110] [cursor=pointer]:
+          - /url: /de-de/jobs/00000000-0000-4000-8000-000000000001
+          - heading "Projektleiter (w/m/d) Brückenbau mit Entwicklungsperspektive" [level=3] [ref=e111]
+        - heading "INGÉROP Deutschland GmbH" [level=4] [ref=e112]
+        - paragraph [ref=e113]: HeyJobs-geprüft
+        - paragraph [ref=e114]: Schwanthalerhöhe, München
+        - paragraph [ref=e115]: Teilweise Homeoffice
+        - paragraph [ref=e116]: Teilzeit / Vollzeit
+        - paragraph [ref=e117]: Ab mehr als 4 Jahren Erfahrung
+        - paragraph [ref=e118]: Hochschulabschluss benötigt
+        - paragraph [ref=e119]: Flexible Arbeitszeiten
+        - button "Jetzt bewerben" [ref=e120]
+    - listitem [ref=e121]:
+      - article [ref=e122]:
+        - button "Job speichern" [ref=e123]
+        - link [ref=e124] [cursor=pointer]:
+          - /url: /de-de/jobs/00000000-0000-4000-8000-000000000001
+          - heading "Ausbildung Soldatin / Soldat für den Waffeneinsatz der Marine (m/w/d)" [level=3] [ref=e125]
+        - heading "Bundeswehr" [level=4] [ref=e126]
+        - paragraph [ref=e127]: HeyJobs-geprüft
+        - paragraph [ref=e128]: München
+        - paragraph [ref=e129]: Vollzeit
+        - paragraph [ref=e130]: Keine Arbeitserfahrung nötig
+        - paragraph [ref=e131]: Realschulabschluss benötigt
+        - button "Jetzt bewerben" [ref=e132]
+  - list [ref=e133]:
+    - listitem [ref=e134]:
+      - link "Alle Jobs" [ref=e135] [cursor=pointer]:
+        - /url: /de-de/alle-jobs
+    - listitem [ref=e136]:
+      - link "Switch to English" [ref=e137] [cursor=pointer]:
+        - /url: /en-de/jobs/00000000-0000-4000-8000-000000000001/apply/success
+    - listitem [ref=e138]:
+      - link "Für Arbeitgeber" [ref=e139] [cursor=pointer]:
+        - /url: https://www.heyjobs.co/recruiting/
+    - listitem [ref=e140]:
+      - link "Impressum" [ref=e141] [cursor=pointer]:
+        - /url: https://www.heyjobs.co/recruiting/impressum/
+    - listitem [ref=e142]:
+      - link "AGB" [ref=e143] [cursor=pointer]:
+        - /url: https://www.heyjobs.co/de-de/agb
+    - listitem [ref=e144]:
+      - link "Datenschutzerklärung" [ref=e145] [cursor=pointer]:
+        - /url: https://www.heyjobs.co/recruiting/datenschutzerklaerung/
+    - listitem [ref=e146]:
+      - paragraph [ref=e147]: Cookie-Einstellungen
+    - listitem [ref=e148]:
+      - link "Karriere bei HeyJobs" [ref=e149] [cursor=pointer]:
+        - /url: https://www.heyjobs.co/recruiting/karriere/
+    - listitem [ref=e150]:
+      - link "Karriere-Ratgeber" [ref=e151] [cursor=pointer]:
+        - /url: https://www.heyjobs.co/services/
+    - listitem [ref=e152]:
+      - link "FAQ" [ref=e153] [cursor=pointer]:
+        - /url: /de-de/faq
+  - alert [ref=e155]: Deine Bewerbung wurde erfolgreich abgeschickt!
+  - iframe [ref=e156]
+  - iframe [aria-hidden] [ref=e157]

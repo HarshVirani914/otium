@@ -1,5 +1,5 @@
 // What a test playing the applying agent needs: a browser that shows whatever page the test
-// puts in it, and runs taken as far as tailored or staged jobs through commands alone.
+// puts in it (HTML for the proof check, a snapshot for page reading), and runs taken as far as tailored or staged jobs through commands alone.
 
 import { cpSync } from "node:fs";
 import { join } from "node:path";
@@ -17,16 +17,20 @@ export const FAKE_CV = new URL("./fixtures/fake-cv.mjs", import.meta.url).pathna
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).toString("base64");
 
 export interface FakeBrowser extends PageBrowser {
-  /** The page the browser shows from now on. */
-  show(url: string, html?: string): void;
+  /** The page the browser shows from now on: its HTML, and its accessibility snapshot as browser_snapshot's YAML. */
+  show(url: string, html?: string, tree?: string, frames?: string[]): void;
 }
 
 export function fakeBrowser(): FakeBrowser {
-  let page = { url: "about:blank", html: "" };
+  let page = { url: "about:blank", html: "", tree: "", frames: [] as string[] };
   return {
-    show: (url, html = "<html></html>") => void (page = { url, html }),
-    async callTool(name) {
+    show: (url, html = "<html></html>", tree = "- generic [ref=e1]", frames = []) => void (page = { url, html, tree, frames }),
+    async callTool(name, args) {
       if (name === "browser_take_screenshot") return { isError: false, text: "", images: [PNG] };
+      if (name === "browser_run_code_unsafe" && String(args["code"]).includes("AUTOPILOT_FRAME_URLS_")) {
+        return { isError: false, text: `AUTOPILOT_FRAME_URLS_${Buffer.from(JSON.stringify(page.frames)).toString("base64")}`, images: [] };
+      }
+      if (name === "browser_snapshot") return { isError: false, text: `### Page\n- Page URL: ${page.url}\n### Snapshot\n\`\`\`yaml\n${page.tree}\n\`\`\``, images: [] };
       return { isError: false, text: `AUTOPILOT_PAGE_${Buffer.from(JSON.stringify(page)).toString("base64")}`, images: [] };
     },
     scrub: async (text) => text,

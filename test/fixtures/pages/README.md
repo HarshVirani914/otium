@@ -2,7 +2,8 @@
 
 Pages the pipeline sees while applying, kept so the proof check and page reading are tested
 against real page structure instead of the mock site's idea of each ATS.
-`test/page-fixtures.test.ts` runs today's `isSuccess` and `applicationPageKind` over every case.
+`test/page-fixtures.test.ts` runs the proof check (`pageProof`) on each page's HTML and page reading
+(`readPageKind`) on its accessibility snapshot.
 
 **Never commit personal data.** Every page here was reduced by `scripts/scrub-fixture.ts`, or
 written by hand, and holds only the fictional user from `examples/user-data` (Alex Muster,
@@ -18,13 +19,14 @@ AUTOPILOT_DATA=/path/to/your/data node scripts/scrub-fixture.ts check
 One folder per case:
 
 - `page.html`: the top page as the pipeline reads it.
+- `snapshot.yml` and `frames.json`: the page's accessibility snapshot, as Playwright MCP's `browser_snapshot` gives it, and its frames' addresses. Written by `node scripts/snapshot-fixture.ts [dir] [case ...]` from `page.html` and the frame files, with every other request answered empty; never edit them by hand.
 - `frame-N.html`: the HTML of each frame, where the case needs it.
 - `expect.json`:
   - `source`: where the page came from: a real page, reduced, or rebuilt by hand from what the agent reported about a real page.
   - `url`: the page's address.
   - `system`: the runbook the job was applied with.
   - `frames`: each frame's `url` and `file`.
-  - `expect`: what the page really is: `success`, `form`, `form_in_modal`, `form_in_iframe`, `easy_apply`, `landing` or `error`.
+  - `expect`: what the page really is: `success`, `form`, `form_in_modal`, `form_in_iframe`, `easy_apply`, `landing`, `login` or `error`.
   - `proof`: for a success, the proof level it should get: `strong` (a known confirmation URL or page marker) or `medium` (confirmation wording, with the form gone).
   - `known_failure`: when today's code gets the page wrong. It names the finding in `docs/research/system-review-2026-12-19.md`, the checks that fail (`proof`, `page`) and why. The test fails once such a check passes, so the fix also removes the marker.
 
@@ -46,4 +48,4 @@ One folder per case:
    of value it found, never the value itself.
 3. Read the reduced page through once: the check knows the profile, account addresses and the
    companies and roles in the ledger, but not everything a page can say about you.
-4. Write `expect.json`, run `node --test test/page-fixtures.test.ts`, and mark a case today's code gets wrong as `known_failure`.
+4. Write `expect.json` and the snapshot (`node scripts/snapshot-fixture.ts test/fixtures/pages <case>`), run `node --test test/page-fixtures.test.ts`, and mark a case today's code gets wrong as `known_failure`.

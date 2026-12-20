@@ -1,0 +1,25 @@
+- generic [active] [ref=e1]:
+  - link:
+    - /url: https://www.acme.com/career
+  - paragraph [ref=e2]: Thank you for submitting your application.
+  - paragraph [ref=e3]: We know there are a lot of companies out there that are hiring and we are always delighted when candidates choose Acme Rockets.
+  - paragraph [ref=e4]:
+    - text: Your application will be reviewed by our team, and we will contact you should it be appropriate to move forward with the next steps. In order to avoid unpleasant missed communications, please also check your spam folder in case any email is erroneously redirected there.While we review your application, please feel free to learn more about careers and life at Acme Rockets
+    - link "here." [ref=e5] [cursor=pointer]:
+      - /url: https://www.acme.com/career
+  - paragraph [ref=e6]: Your Talent Team
+  - link "View more jobs at Acme Rockets SE" [ref=e7] [cursor=pointer]:
+    - /url: https://job-boards.eu.greenhouse.io/acme
+  - link "Back to job post" [ref=e8] [cursor=pointer]:
+    - /url: https://job-boards.eu.greenhouse.io/acme/jobs/1000001
+  - paragraph [ref=e9]: Track your application
+  - paragraph [ref=e10]: Sign in to keep tabs on your application, get status updates and more.
+  - paragraph [ref=e11]: Initial screen
+  - paragraph [ref=e12]: Team interview
+  - paragraph [ref=e13]: Onsite interview
+  - paragraph [ref=e14]: Offer
+  - link "Track your application" [ref=e15] [cursor=pointer]:
+    - /url: https://my.greenhouse.io/users/sign_in
+  - paragraph [ref=e16]: Powered by
+  - link:
+    - /url: https://www.greenhouse.com/

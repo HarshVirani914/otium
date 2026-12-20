@@ -179,6 +179,14 @@ _Avoid_: approval, queued, released (no job waits for a yes)
 Putting one application's uploads into the job's upload folder, the only files the browser
 receives.
 
+**Page kind**:
+What a page in the agent's browser is, read from its accessibility snapshot (what the browser
+renders, frames included), never from its HTML: a form, a form in a modal, a form in a frame (an
+embedded application system's frame counts even unread), Easy Apply, a landing page, a login or a
+form showing an error. The route stage records a page as found when its address belongs to an
+application system with a runbook, or it is a form, a login, or a LinkedIn posting with Easy Apply only.
+_Avoid_: page type, page class
+
 **Proof level**:
 How sure the pipeline is that an application went out. Strong: the system's own confirmation
 address or page marker, or a confirmation mail after the Submit click from the employer or its

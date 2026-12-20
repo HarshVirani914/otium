@@ -34,6 +34,18 @@ export interface Page {
   tree: string;
 }
 
+/** One node of the snapshot tree, as page reading walks it. Everything here comes from the page itself. */
+export interface PageNode {
+  readonly role: string;
+  readonly name: string;
+  readonly ref: string | null;
+  /** Its own text: the value after the colon, text children, a placeholder. */
+  readonly own: readonly string[];
+  /** A link's address (its /url child), else null. */
+  readonly url: string | null;
+  readonly children: readonly PageNode[];
+}
+
 export const NO_PAGE: Page = { url: null, elements: new Map(), humanCheck: false, header: "", tree: "" };
 
 const CONTROLS = new Set([
@@ -72,6 +84,7 @@ interface Node {
   role: string;
   name: string;
   ref: string | null;
+  url: string | null;
   checked: boolean;
   /** Its own text: the value after the colon, text children, a placeholder. */
   own: string[];
@@ -115,6 +128,11 @@ export function readPage(answer: string): Page | null {
   return { url, elements, humanCheck, header, tree };
 }
 
+/** The snapshot tree of a browser_snapshot answer's YAML; empty when it does not parse. */
+export function snapshotTree(tree: string): PageNode[] {
+  return parseTree(tree);
+}
+
 /** The tree's nodes; none when it does not parse (the guards then know no element, and refuse). */
 function parseTree(tree: string): Node[] {
   const roots: Node[] = [];
@@ -139,6 +157,10 @@ function addItems(value: unknown, parent: Node | null, into: Node[]): void {
       if (typeof body === "string") parent?.own.push(body);
       continue;
     }
+    if (key === "/url") {
+      if (typeof body === "string" && parent) parent.url = body;
+      continue;
+    }
     if (key.startsWith("/")) continue;
     const m = /^([\w-]+)(?:\s+("(?:[^"\\]|\\.)*"))?(.*)$/s.exec(key);
     if (!m) continue;
@@ -148,6 +170,7 @@ function addItems(value: unknown, parent: Node | null, into: Node[]): void {
       role: m[1] as string,
       name: unquote(m[2]),
       ref,
+      url: null,
       checked: attributes.includes("checked") || attributes.includes("checked=true"),
       own: [],
       children: [],

@@ -24,6 +24,7 @@ import { realpathSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 import type { Page, PageElement } from "../accounts/page.ts";
+import { COMPANY_LINK_LABEL, EASY_APPLY_LABEL, LOGIN_URL } from "../applying/labels.ts";
 import { loadPipelineConfig } from "../pacing/config.ts";
 import type { SiteLimits } from "../pacing/limits.ts";
 import { pageKind, siteOfUrl, type Site, type SiteOrigins } from "./sites.ts";
@@ -78,12 +79,8 @@ const WRITING = new Set(["browser_type", "browser_fill_form", "browser_select_op
 
 /** An apply control on LinkedIn: Easy Apply and anything else that says apply. */
 const APPLY_LABEL = /easy\s*apply|einfach\s+bewerben|\bapply\b|bewerb|submit|absenden|senden/i;
-/** LinkedIn's Easy Apply button. */
-const EASY_APPLY_LABEL = /easy\s*apply|einfach\s+bewerben/i;
 /** A control that sends the application. */
 const SUBMIT_LABEL = /submit|absenden|abschicken|einreichen|\bsenden\b|\bsend\b/i;
-/** The only apply control that may be followed on LinkedIn: a link to the company's own page. */
-const COMPANY_LINK = /company('s)?\s+(web)?site|on\s+company|unternehmenswebsite|website\s+des\s+unternehmens|arbeitgeberwebsite/i;
 /** Controls that reach out to people or change the profile: never clicked on LinkedIn. */
 const SOCIAL_LABEL = /\bconnect\b|vernetzen|\bmessage\b|nachricht|\binvite\b|einladen|\bfollow\b|\bfolgen\b|edit\s+profile|profil\s+bearbeiten|\bendorse|\brepost\b|\bcomment\b|kommentieren|\blike\b|gefällt\s+mir|start\s+a\s+post|beitrag\s+beginnen|open\s+to\b/i;
 const UNKNOWN_ELEMENT =
@@ -94,8 +91,6 @@ const EASY_APPLY_DIALOG = /easy\s*apply|\bapply\s+to\b|bewerbung\s+bei|einfach\s
 const LINKEDIN_APPLY_URL = /\/apply\b|easy-?apply|openSDUIApplyFlow|SDUIApply/i;
 /** LinkedIn pages that are about people or the profile, not postings: never opened. */
 const LINKEDIN_OFF_LIMITS_URL = /\/(messaging|mynetwork|psettings|mypreferences)(\/|$|\?)|\/in\/[^/]+\/(edit|details|add-edit)\b|\/post\/new\b|\/feed\/update\b/i;
-/** A login, checkpoint or verification page on any board, by URL. */
-const LOGIN_URL = /\/(login|signin|sign-in|uas|checkpoint|challenge|auth|authwall|account\/login)\b|^https?:\/\/(login|secure|auth)\./i;
 /** What is written into in the Easy Apply modal. Typing on a button or link presses it (Space, Enter). */
 const FIELD_ROLES = new Set(["textbox", "searchbox", "combobox", "checkbox", "radio", "switch", "slider", "spinbutton", "listbox"]);
 /** Keys that only move around a page. */
@@ -258,7 +253,7 @@ function labelOf(args: Record<string, unknown>, element: PageElement): string {
 
 /** The one apply control that is followed on LinkedIn, by the page's own label alone. */
 function isCompanyLink(element: PageElement): boolean {
-  return (element.role === "link" || element.role === "button") && COMPANY_LINK.test(element.text) && !EASY_APPLY_LABEL.test(element.text);
+  return (element.role === "link" || element.role === "button") && COMPANY_LINK_LABEL.test(element.text) && !EASY_APPLY_LABEL.test(element.text);
 }
 
 /**

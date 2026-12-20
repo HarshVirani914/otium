@@ -1,0 +1,20 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - link "Acme Logistics" [ref=e3] [cursor=pointer]:
+      - /url: /
+    - link "Careers" [ref=e4] [cursor=pointer]:
+      - /url: /careers
+    - link "Contact" [ref=e5] [cursor=pointer]:
+      - /url: /contact
+  - main [ref=e6]:
+    - heading "Work with us" [level=1] [ref=e7]
+    - paragraph [ref=e8]: We are always looking for people who want to move things. Browse our open positions below and send us your application.
+    - paragraph [ref=e9]: Every application is read by a person, and we will get back to you within two weeks.
+    - heading "Open positions" [level=2] [ref=e10]
+    - link "Working Student Data (m/f/d)" [ref=e11] [cursor=pointer]:
+      - /url: /careers/working-student-data
+    - link "Warehouse Planner (m/f/d)" [ref=e12] [cursor=pointer]:
+      - /url: /careers/warehouse-planner
+  - contentinfo [ref=e13]:
+    - link "Privacy" [ref=e14] [cursor=pointer]:
+      - /url: /privacy

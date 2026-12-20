@@ -6,7 +6,7 @@
 import { z } from "zod";
 
 import { applicationPageKind, BOARD_FORM, EASY_APPLY, LINKEDIN_POSTING_PATH, noFormYet, samePage } from "../../applying/classify-page.ts";
-import { capturePage, type PageBrowser } from "../../applying/page.ts";
+import { capturePage, readOpenPage, type PageBrowser, type PageRead } from "../../applying/page.ts";
 import { namesPosting, samePostingIds } from "../../applying/portal.ts";
 import { applyOrigins, ApplyingError, findRunbook, GENERIC, rewrite } from "../../applying/runbook.ts";
 import { siteOfUrl, withOrigin } from "../../boards/sites.ts";
@@ -56,7 +56,10 @@ interface Seen {
   outcome: Outcome;
   detail: string;
   block: (typeof WARNING_KINDS)[number] | undefined;
+  /** The employer's description page, as HTML (outcome page). */
   page: { url: string; html: string } | null;
+  /** The application page, as its accessibility snapshot (outcome found). */
+  read: PageRead | null;
 }
 
 const answer = z.strictObject({ status: z.enum(["page", "found", "skipped", "closed", "needs_you"]), url: z.string().nullable(), system: z.string().nullable(), detail: z.string() });
@@ -64,13 +67,21 @@ type Answer = z.infer<typeof answer>;
 
 const OVER = "The task is over; ask next_task.";
 
-async function look(user: Following, outcome: Outcome): Promise<{ url: string; html: string } | null> {
-  if (outcome === "none" || outcome === "blocked") return null;
+async function look(user: Following, outcome: Outcome): Promise<Pick<Seen, "page" | "read">> {
+  if (outcome === "none" || outcome === "blocked") return { page: null, read: null };
   if (!user.browser) throw new Refusal("The browser proxy is not configured (AUTOPILOT_BROWSER_UPSTREAM), so the page cannot be read.");
+  const web = (url: string): void => {
+    if (!URL.canParse(url) || !/^https?:$/.test(new URL(url).protocol)) throw new Refusal(`The browser shows ${url}, not a web page: open the job's posting first.`);
+  };
   try {
+    if (outcome === "found") {
+      const read = await readOpenPage(user.browser);
+      web(read.url);
+      return { page: null, read };
+    }
     const page = await capturePage(user.browser);
-    if (!URL.canParse(page.url) || !/^https?:$/.test(new URL(page.url).protocol)) throw new Refusal(`The browser shows ${page.url}, not a web page: open the job's posting first.`);
-    return page;
+    web(page.url);
+    return { page, read: null };
   } catch (error) {
     if (error instanceof ApplyingError) throw new Refusal(error.message);
     throw error;
@@ -107,12 +118,12 @@ function twinOf(c: Change, task: Task, user: Following, url: string, portal: boo
   });
 }
 
-function found(c: Change, task: Task, user: Following, page: { url: string; html: string }): Answer {
+function found(c: Change, task: Task, user: Following, page: PageRead): Answer {
   const site = siteOfUrl(page.url, user.origins);
   const rules = { runbooksDir: user.runbooksDir, origins: user.origins };
   let kind: ReturnType<typeof applicationPageKind>;
   try {
-    kind = applicationPageKind(rules, user.origins, page.url, page.html);
+    kind = applicationPageKind(rules, user.origins, page);
   } catch (error) {
     if (error instanceof ApplyingError) throw new Refusal(error.message);
     throw error;
@@ -146,8 +157,7 @@ function record(c: Change, task: Task, user: Following, seen: Seen): Answer {
     if (site && seen.block) stopBoard(user.boards, c.at, site, seen.block, seen.detail);
     return toUser(c, task, `blocked while following the job: ${seen.detail}`);
   }
-  const page = seen.page as { url: string; html: string };
-  return seen.outcome === "page" ? described(c, task, page) : found(c, task, user, page);
+  return seen.outcome === "page" ? described(c, task, seen.page as { url: string; html: string }) : found(c, task, user, seen.read as PageRead);
 }
 
 export const route: AgentStage<Following> = {
@@ -186,10 +196,10 @@ export const route: AgentStage<Following> = {
           if ((input.outcome === "none" || input.outcome === "blocked") && !input.detail) throw new Refusal(`Outcome ${input.outcome} needs detail: what the pages offered.`);
           if (input.outcome === "blocked" && !input.block) throw new Refusal("Outcome blocked needs block: what blocked you.");
           const over = countRoutePage(change.db, task.jobId) > PAGE_CAP;
-          return { user, seen: { outcome: input.outcome, detail: input.detail ?? "", block: input.block, page: null } as Seen, over };
+          return { user, seen: { outcome: input.outcome, detail: input.detail ?? "", block: input.block, page: null, read: null } as Seen, over };
         },
         async work({ user, seen, over }) {
-          return { user, over, seen: { ...seen, page: over ? null : await look(user, seen.outcome) } };
+          return { user, over, seen: over ? seen : { ...seen, ...(await look(user, seen.outcome)) } };
         },
         record(change, task, { user, seen, over }) {
           return over ? toUser(change, task, `more than ${PAGE_CAP} pages without reaching an application form`) : record(change, task, user, seen);

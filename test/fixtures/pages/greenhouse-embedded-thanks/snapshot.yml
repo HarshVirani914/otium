@@ -1,0 +1,14 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - link "Acme Promo" [ref=e3] [cursor=pointer]:
+      - /url: /
+    - link "Careers" [ref=e4] [cursor=pointer]:
+      - /url: /careers
+  - main [ref=e5]:
+    - heading "Working Student Data (all genders)" [level=1] [ref=e6]
+    - paragraph [ref=e7]: Berlin · Working student · 20 hours a week
+    - paragraph [ref=e8]: We build promotion software for retailers. In this role you support our data team.
+    - iframe [ref=e10]
+  - contentinfo [ref=e11]:
+    - link "Privacy" [ref=e12] [cursor=pointer]:
+      - /url: /privacy

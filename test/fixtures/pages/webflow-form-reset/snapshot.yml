@@ -1,0 +1,24 @@
+- generic [active] [ref=e1]:
+  - navigation [ref=e2]:
+    - link "Acme Cloud" [ref=e3] [cursor=pointer]:
+      - /url: /
+    - link "Careers" [ref=e4] [cursor=pointer]:
+      - /url: /careers
+  - main [ref=e5]:
+    - heading "Working Student Cloud Engineering (m/f/d)" [level=1] [ref=e6]
+    - paragraph [ref=e7]: Munich · Working student
+    - generic [ref=e8]:
+      - form "Application form" [ref=e9]:
+        - text: Full name
+        - textbox "Full name" [ref=e10]
+        - text: E-mail
+        - textbox "E-mail" [ref=e11]
+        - text: CV (PDF)
+        - button "CV (PDF)" [ref=e12]
+        - text: Message
+        - textbox "Message" [ref=e13]
+        - button "Submit application" [ref=e14]
+      - region "Application form success" [ref=e15]:
+        - generic [ref=e16]: Thank you! Your submission has been received!
+      - region "Application form failure" [ref=e17]:
+        - generic [ref=e18]: Oops! Something went wrong while submitting the form.
