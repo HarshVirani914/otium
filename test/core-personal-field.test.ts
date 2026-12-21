@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 
+import { Settings } from "../src/settings/store.ts";
 import { applyingCore, setSetting } from "./core-apply-kit.ts";
 
 const BORN = "1999-04-02";
@@ -59,4 +60,16 @@ test("a salutation or salary needs its language or role type, and an unknown fie
   const { on } = await applying(t);
   await assert.rejects(on("get_personal_field", { field: "salutation", reason: "The form has a salutation field" }), /lang/);
   await assert.rejects(on("get_personal_field", { field: "shoe_size", reason: "The form asks it" }));
+});
+
+test("the withheld list takes only personal field names, and spelling variants of a name still withhold it", async (t) => {
+  const kit = await applying(t);
+  const settings = Settings.open(kit.data);
+  t.after(() => settings.close());
+  assert.throws(() => settings.set("pipeline.personal.withheld", ["shoe_size"], "test"), /not a personal field/);
+  assert.throws(() => settings.set("pipeline.personal.withheld", ["date_of_birth", "birthday"], "test"), /birthday/);
+  settings.set("pipeline.personal.withheld", ["Date Of Birth"], "test");
+  const out = await kit.on("get_personal_field", { field: "date_of_birth", reason: "The form marks it required" });
+  assert.equal(out["value"], null, "a variant spelling still withholds");
+  assert.match(out["needsYou"], /date_of_birth/);
 });
