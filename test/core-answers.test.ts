@@ -172,3 +172,22 @@ test("the skill no longer holds the consent and answer rules as their only enfor
   assert.match(skill, /record_form_value/);
   assert.match(skill, /needsYou/);
 });
+
+test("a value that rests on a story or document follows the same kind rules as a written one", async (t) => {
+  const { on, parked } = await applying(t);
+  const yesNo = await on("record_form_value", { field: "Do you hold a forklift licence?", value: "Yes", required: true, source: "story", ref: "story-1", confidence: 0.9 });
+  assert.ok(yesNo["needsYou"], "a yes/no from a story");
+  assert.match((await parked()) ?? "", /forklift licence/);
+  const b = await applying(t);
+  await assert.rejects(b.on("record_form_value", { field: "Anything else you want to add?", value: "I have 14 years of Kubernetes and Terraform experience.", required: false, control: "textarea", source: "document", ref: "cv", confidence: 0.9 }), /14|Kubernetes|Terraform/);
+  const c = await applying(t);
+  const other = await c.on("record_form_value", { field: "Describe your experience with SAP S/4HANA", value: "I worked with it.", required: true, control: "textarea", source: "story", ref: "story-2", confidence: 0.9 });
+  assert.ok(other["needsYou"], "free text that is not a motivation question");
+});
+
+test("a marketing box is never ticked even when the agent calls it a text field", async (t) => {
+  const { on } = await applying(t);
+  await assert.rejects(on("record_form_value", { field: "Send me our newsletter and job alerts", value: "ticked", required: false, control: "text", source: "rule" }), /never|marketing/i);
+  const terms = await on("record_form_value", { field: "I accept the general terms and conditions of the platform", value: "yes", required: true, control: "select", options: ["yes", "no"], source: "rule" });
+  assert.match(terms["needsYou"], /terms|consent/i);
+});
