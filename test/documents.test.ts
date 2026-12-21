@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import { createCipheriv, createHash, randomBytes } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
 
@@ -59,9 +59,12 @@ function setup(t: TestContext, language: "en" | "de" = "en"): Setup {
   return { data, appDir, documents, staging: join(data, "staging"), config };
 }
 
+/** The user's documents as a test keeps them: the files of a folder. */
+const inFolder = (folder: string) => (file: string): Buffer | null => (existsSync(join(folder, file)) ? readFileSync(join(folder, file)) : null);
+
 async function stage(s: Setup, job: Partial<StagedJob> = {}): Promise<Staging> {
   return stageFiles(
-    { rules: loadDocuments(s.config), documentsDir: s.documents, stagingDir: s.staging, dataDir: s.data },
+    { rules: loadDocuments(s.config), document: inFolder(s.documents), stagingDir: s.staging, dataDir: s.data },
     { jobId: "job-1", app: APP, language: "en", roleType: "werkstudent", coverLetter: true, ...job },
   );
 }
@@ -309,36 +312,6 @@ describe("staging", () => {
   });
 
   describe("only curated copies from the documents folder", () => {
-    test("refuses a rule whose file lies outside the documents folder", async (t) => {
-      const s = setup(t);
-      const outside = join(s.documents, "..", "secrets");
-      mkdirSync(outside);
-      cpSync(join(DOCUMENTS, "deans-list.pdf"), join(outside, "passport.pdf"));
-      edit(s, "file: deans-list.pdf", "file: ../secrets/passport.pdf");
-
-      await assert.rejects(stage(s), /deans-list.*\.\.\/secrets\/passport\.pdf.*outside the documents folder/);
-      assert.deepEqual(filesIn(s.staging), [], "nothing is staged");
-    });
-
-    test("refuses an absolute path", async (t) => {
-      const s = setup(t);
-      edit(s, "file: deans-list.pdf", `file: ${join(DOCUMENTS, "deans-list.pdf")}`);
-
-      await assert.rejects(stage(s), /deans-list.*outside the documents folder/);
-      assert.deepEqual(filesIn(s.staging), []);
-    });
-
-    test("refuses a link in the documents folder that points outside it", async (t) => {
-      const s = setup(t);
-      const outside = tempDir(t, "autopilot-outside-");
-      cpSync(join(DOCUMENTS, "deans-list.pdf"), join(outside, "residence-permit.pdf"));
-      rmSync(join(s.documents, "deans-list.pdf"));
-      symlinkSync(join(outside, "residence-permit.pdf"), join(s.documents, "deans-list.pdf"));
-
-      await assert.rejects(stage(s), /deans-list\.pdf.*outside the documents folder/);
-      assert.deepEqual(filesIn(s.staging), []);
-    });
-
     for (const cipher of ["rc4", "aes128"] as const) {
       test(`stages and merges an owner-encrypted (${cipher}) PDF, which opens without a password`, async (t) => {
         const s = setup(t);
@@ -375,8 +348,8 @@ describe("staging", () => {
       rmSync(join(s.documents, "enrollment.pdf"));
       const staged = await stage(s);
       assert.deepEqual(staged.documents.map((d) => d.id), ["cv", "cover-letter", "transcript", "deans-list", "techstaunch-letter"]);
-      assert.deepEqual(staged.skipped, [{ id: "enrollment", reason: "enrollment.pdf is not in the documents folder" }]);
-      assert.deepEqual(staged.warnings, ["Document enrollment: enrollment.pdf is not found in the documents folder; left out of the upload."]);
+      assert.deepEqual(staged.skipped, [{ id: "enrollment", reason: "enrollment.pdf is not among your documents" }]);
+      assert.deepEqual(staged.warnings, ["Document enrollment: enrollment.pdf is not among your documents; left out of the upload."]);
       assert.ok(!staged.anlagen.order.includes("enrollment"));
 
       const cv = join(s.appDir, "cv.pdf");
@@ -412,7 +385,7 @@ describe("staging", () => {
       ] as const) {
         cpSync(join(DOCUMENTS, from), join(s.documents, file));
       }
-      const staged = await stageFiles({ rules: example(), documentsDir: s.documents, stagingDir: s.staging, dataDir: s.data }, { jobId: "job-1", app: APP, language: "en", roleType: "werkstudent", coverLetter: true });
+      const staged = await stageFiles({ rules: example(), document: inFolder(s.documents), stagingDir: s.staging, dataDir: s.data }, { jobId: "job-1", app: APP, language: "en", roleType: "werkstudent", coverLetter: true });
 
       assert.deepEqual(staged.anlagen.order, ["cover-letter", "cv", "transcript", "enrollment-certificate"]);
       assert.equal(staged.documents.length, 4);
@@ -432,7 +405,7 @@ describe("staging", () => {
       mkdirSync(s.documents);
       cpSync(join(DOCUMENTS, "transcript_en.pdf"), join(s.documents, "transcript.pdf"));
       cpSync(join(DOCUMENTS, "enrollment.pdf"), join(s.documents, "enrollment.pdf"));
-      const staged = await stageFiles({ rules: toRules(settings), documentsDir: s.documents, stagingDir: s.staging, dataDir: s.data }, { jobId: "job-1", app: APP, language: "en", roleType: "werkstudent", coverLetter: true });
+      const staged = await stageFiles({ rules: toRules(settings), document: inFolder(s.documents), stagingDir: s.staging, dataDir: s.data }, { jobId: "job-1", app: APP, language: "en", roleType: "werkstudent", coverLetter: true });
 
       assert.deepEqual(staged.documents.map((d) => d.name).sort(), ["CV.pdf", "Cover_Letter.pdf", "Transcript.pdf"]);
       assert.ok(staged.skipped.some((x) => /German/.test(x.reason)), JSON.stringify(staged.skipped));

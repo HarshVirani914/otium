@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { siteOfUrl } from "../boards/sites.ts";
 import type { SearchConfig } from "../discovery/search.ts";
 import { searchOf } from "./search-of.ts";
-import { rulesOf } from "./documents.ts";
+import { documentBytes, rulesOf } from "./documents.ts";
 import { readStaging, stageFiles } from "../documents/stage-files.ts";
 import { checkReasons } from "../gate/rules.ts";
 import { Settings } from "../settings/store.ts";
@@ -93,7 +93,7 @@ async function uploads(db: DatabaseSync, places: Places, runId: string, id: stri
   const { posting } = postingOfJob(db, runId, id);
   const fm = application.frontMatter;
   const staging = await stageFiles(
-    { rules: rulesOf(db), documentsDir: ready.context.paths.documentsDir, stagingDir: ready.stagingDir, dataDir: places.dataDir },
+    { rules: rulesOf(db), document: (file) => documentBytes(db, file), stagingDir: ready.stagingDir, dataDir: places.dataDir },
     { jobId: id, app: application.folder, language: fm["cv_lang"] === "de" ? "de" : "en", roleType: String(fm["role_type"] ?? "unknown"), coverLetter: fm["cover_letter"] !== false },
   );
   return { application, posting, staging };

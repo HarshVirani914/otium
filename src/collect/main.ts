@@ -30,6 +30,7 @@ import { gunzipSync } from "node:zlib";
 import { apisFromEnv, clockFromEnv } from "../discovery/adapters.ts";
 import { SOURCES, type Source } from "../discovery/posting.ts";
 import { collect, complete } from "./collect.ts";
+import { openSettings } from "../settings/open.ts";
 import { readProfile } from "../profile/store.ts";
 import { checkSet, GUARD_KEY_MIN_LENGTH, guardFromProfile, readGuard, writeGuard } from "./guard.ts";
 import { loadCollection, readCollectedSet, writeCollectedSet, type CollectedSet } from "./set.ts";
@@ -65,8 +66,8 @@ function parseSkip(value: string | undefined): Source[] {
 
 function config(skip: Source[] = []) {
   return {
-    searchPath: env["AUTOPILOT_SEARCH"] ?? "search.yml",
-    companiesPath: env["AUTOPILOT_COMPANIES"] ?? "companies.yml",
+    // The store of the user data directory; a first start takes in search.yml and companies.yml.
+    settings: openSettings(env),
     apis: apisFromEnv(env),
     now: clockFromEnv(env),
     skip,

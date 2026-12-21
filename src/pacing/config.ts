@@ -5,7 +5,7 @@
 import { existsSync } from "node:fs";
 
 import { z } from "zod";
-import { readDocument, type ConfigSource } from "../settings/source.ts";
+import { readDocument, type SettingsReader } from "../settings/source.ts";
 import { errorMessage } from "../util/error.ts";
 
 /** The job boards the logged-in browser works on, each under its own caps for any 24 hours. */
@@ -117,7 +117,7 @@ const schema = z.object({
 });
 
 /** Reads the pipeline settings, or the pipeline.yml at a path (a file that does not exist gives the defaults). */
-export function loadPipelineConfig(source: ConfigSource): PipelineConfig {
+export function loadPipelineConfig(source: SettingsReader): PipelineConfig {
   if (typeof source === "string" && !existsSync(source)) return DEFAULT_PIPELINE_CONFIG;
   let read: { doc: unknown; where: string };
   try {

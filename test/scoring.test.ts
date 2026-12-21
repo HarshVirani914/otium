@@ -14,6 +14,7 @@ import { loadSearch } from "../src/discovery/search.ts";
 import { Settings } from "../src/settings/store.ts";
 import { fixtureProfile, NOW, SEARCH } from "./fixture-boards.ts";
 import { SourceKit } from "./source-kit.ts";
+import { yamlSettings } from "./yaml-settings.ts";
 
 const kit = new SourceKit();
 before(() => kit.before());
@@ -27,7 +28,7 @@ async function read(...boards: string[]): Promise<void> {
 
 /** The score of a posting that was read, under `search`. */
 function score(sourceId: string, search: string = SEARCH): ScoreBreakdown {
-  return scorePosting(kit.job(sourceId), logisticsOf(fixtureProfile()), loadSearch(search, fixtureProfile()), skillsOf(fixtureProfile()), new Date(NOW));
+  return scorePosting(kit.job(sourceId), logisticsOf(fixtureProfile()), loadSearch(yamlSettings(search), fixtureProfile()), skillsOf(fixtureProfile()), new Date(NOW));
 }
 
 /** A copy of the test search.yml with `edit` applied, removed after the test. */
@@ -124,7 +125,7 @@ describe("search.yml filters", () => {
 
   test("weights that do not add up to 1 are refused when saved, and by the loader of a YAML file", (t) => {
     assert.throws(() => Settings.memory().set("search.scoring.weights.angle", 0.2, "test"), /search\.scoring\.weights\.angle: must sum to 1/);
-    assert.throws(() => loadSearch(searchWith(t, (yml) => yml.replace("angle: 0.1 }", "angle: 0.2 }"))), /search config .* is invalid: scoring\.weights: must sum to 1/);
+    assert.throws(() => loadSearch(yamlSettings(searchWith(t, (yml) => yml.replace("angle: 0.1 }", "angle: 0.2 }")))), /search config .* is invalid: scoring\.weights: must sum to 1/);
   });
 });
 

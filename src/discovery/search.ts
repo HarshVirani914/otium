@@ -10,7 +10,7 @@ import { namesOf, remoteRegionsOf } from "./countries.ts";
 import { DEFAULT_LIMITS, type HostLimits } from "./limiter.ts";
 import { SOURCES } from "./posting.ts";
 import type { Profile, SavedSearch } from "../profile/profile.ts";
-import { readDocument, type ConfigSource } from "../settings/source.ts";
+import { readDocument, type SettingsReader } from "../settings/source.ts";
 import { errorMessage } from "../util/error.ts";
 
 export const GERMAN_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2", "native"] as const;
@@ -158,7 +158,7 @@ export class SearchConfigError extends Error {}
  * Reads the search settings (or a search.yml at a path) and, with a profile, its saved searches;
  * throws SearchConfigError naming the problem when unreadable, invalid or the profile has no enabled search.
  */
-export function loadSearch(source: ConfigSource, profile?: Profile): SearchConfig {
+export function loadSearch(source: SettingsReader, profile?: Profile): SearchConfig {
   let read: { doc: unknown; where: string };
   try {
     read = readDocument(source, "search", "search config");

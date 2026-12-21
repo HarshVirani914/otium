@@ -14,6 +14,8 @@ import { mergeResult, readResult, resultFileName, writeResult } from "./result.t
 import { checkDashboard, readDashboard } from "./check-dashboard.ts";
 import { checkMorningAct } from "./check-morning.ts";
 import { checkNight } from "./check-night.ts";
+import { importFiles } from "../settings/files.ts";
+import { Settings } from "../settings/store.ts";
 import { checkScenario } from "./check-scenario.ts";
 
 const { values } = parseArgs({
@@ -25,7 +27,12 @@ const { values } = parseArgs({
 const site = values.site ?? process.env["MOCK_SITE_URL"] ?? "http://127.0.0.1:4319";
 const data = values.data ?? process.env["AUTOPILOT_DATA"] ?? "runs/acceptance/data";
 const pipelinePath = values.pipeline ?? "runs/acceptance/config/pipeline.yml";
-const config = existsSync(pipelinePath) ? loadPipelineConfig(pipelinePath) : DEFAULT_PIPELINE_CONFIG;
+let config = DEFAULT_PIPELINE_CONFIG;
+if (existsSync(pipelinePath)) {
+  const settings = Settings.memory();
+  importFiles(settings, { pipeline: pipelinePath }, "acceptance");
+  config = loadPipelineConfig(settings);
+}
 
 const stage = values.stage === "morning" ? "morning" : "night";
 const pipeline = readPipeline(data);

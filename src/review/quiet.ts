@@ -8,7 +8,7 @@ import { dirname } from "node:path";
 
 import { formatMinutes, loadPipelineConfig, PipelineConfigError, type PipelineConfig } from "../pacing/config.ts";
 import { SettingsError, type Settings } from "../settings/store.ts";
-import type { ConfigSource } from "../settings/source.ts";
+import type { SettingsReader } from "../settings/source.ts";
 import { errorMessage } from "../util/error.ts";
 import type { ChatNotifier, Notice } from "./notify.ts";
 
@@ -40,7 +40,7 @@ interface Held {
 
 export interface QuietOptions {
   /** pipeline.yml, read on every notice so a change takes effect at once. */
-  configPath: ConfigSource;
+  configPath: SettingsReader;
   /** Where held notices wait, one JSON line each. */
   heldPath: string;
   now: () => Date;

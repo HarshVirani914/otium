@@ -12,7 +12,8 @@ _Avoid_: Harsh (in generic code and copy), candidate, owner
 
 **User data directory**:
 The folder holding everything personal: profile, stories, library, selection config,
-applications and tracker. Never part of the repository.
+applications and tracker. Never part of the repository. At run time the pipeline reads and writes
+only its `otium.db`; files there are for a one-time import or an export the user starts.
 _Avoid_: Resumes repo, resumes dir, home
 
 **Profile**:

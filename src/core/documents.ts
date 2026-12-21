@@ -1,12 +1,12 @@
 // The user's documents in the core: the PDFs they upload, kept as versions, and the settings of
 // each: what the employer sees it as, who gets it and the order of the merged PDF. Changed only by
-// the user. Owns their tables and the copy of the newest versions that staging reads; no file in
-// the user data directory is read or written except by an explicit import or export.
+// the user. Owns their tables; no file in the user data directory is read or written except by an
+// explicit import or export.
 
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
 import { type DocumentsConfig } from "../documents/config.ts";
@@ -21,8 +21,6 @@ import type { Change } from "./runs.ts";
 /** An uploaded document may be this large; portals refuse far smaller ones. */
 const MOST_MB = 10;
 const MOST_BYTES = MOST_MB * 1024 * 1024;
-/** Where the newest versions are laid out for what reads files; inside the user data directory. */
-const VIEW = ".approved-documents";
 /** What an export writes beside the PDFs, and an import reads. */
 const SIDECAR = "documents.json";
 
@@ -304,36 +302,8 @@ export function exportDocuments(c: Change, dataDir: string, folder: string | und
   return { folder: into, written, backups };
 }
 
-/** Writes a file only when it differs, renamed into place so that a reader never sees half of it. */
-function put(path: string, content: Buffer): void {
-  if (existsSync(path) && readFileSync(path).equals(content)) return;
-  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  const next = `${path}.${process.pid}.next`;
-  writeFileSync(next, content, { mode: 0o600 });
-  renameSync(next, path);
-}
-
-/**
- * What staging reads: the rules the settings make and a copy of the newest documents on disk.
- * Read on its own connection, which may be asked inside a transaction. Null before a database exists.
- */
-export function keptDocuments(dataDir: string): { documentsDir: string; rules: DocumentsConfig } | null {
-  const database = join(dataDir, "otium.db");
-  if (!existsSync(database)) return null;
-  const db = new DatabaseSync(database, { readOnly: true });
-  try {
-    db.exec("PRAGMA busy_timeout = 10000;");
-    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'core_document_settings'").get()) return null;
-    const documentsDir = join(dataDir, VIEW, "documents");
-    mkdirSync(documentsDir, { recursive: true, mode: 0o700 });
-    const rows = listed(db);
-    for (const r of rows) put(join(documentsDir, r.file), contentOf(db, r.file, r.version));
-    const wanted = new Set(rows.map((r) => r.file));
-    for (const entry of readdirSync(documentsDir, { recursive: true, withFileTypes: true })) {
-      if (entry.isFile() && !wanted.has(relative(documentsDir, join(entry.parentPath, entry.name)))) rmSync(join(entry.parentPath, entry.name), { force: true });
-    }
-    return { documentsDir, rules: rulesOf(db) };
-  } finally {
-    db.close();
-  }
+/** The newest bytes of a document the settings list, or null when the user has none by that name. */
+export function documentBytes(db: DatabaseSync, file: string): Buffer | null {
+  const row = listed(db).find((r) => r.file === file);
+  return row ? contentOf(db, row.file, row.version) : null;
 }

@@ -1,8 +1,8 @@
 // Moving the old tracker into the ledger: the rows of its table, once, and a tracker.yml of a
 // much older version whenever one is there. Owns reading those two and nothing afterwards: the
-// table stays as a backup, and the file is renamed once its rows are kept.
+// table is dropped once its rows are kept, with a copy left as a file, and tracker.yml is renamed.
 
-import { existsSync, readFileSync, renameSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 
@@ -102,6 +102,18 @@ function take(c: Change, rows: TrackerRow[]): void {
   }
 }
 
+/** Drops the old table. A copy is written first, so that a row the ledger could not take is not lost. */
+function drop(db: DatabaseSync, dataDir: string, rows: Record<string, unknown>[]): void {
+  if (rows.length > 0) {
+    const folder = join(dataDir, "backup");
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
+    let file = join(folder, "applications-table.json");
+    for (let n = 2; existsSync(file); n++) file = join(folder, `applications-table-${n}.json`);
+    writeFileSync(file, `${JSON.stringify(rows, null, 2)}\n`, { mode: 0o600, flag: "wx" });
+  }
+  db.exec("DROP TABLE applications");
+}
+
 /**
  * Moves what the old tracker holds into the ledger, in the caller's transaction. Call what it
  * returns after the commit. A tracker.yml that cannot be read is left alone, for preflight to
@@ -110,10 +122,14 @@ function take(c: Change, rows: TrackerRow[]): void {
 export function moveTracker(db: DatabaseSync, dataDir: string): () => void {
   const c: Change = { db, who: "cli", reason: "moved from the tracker", at: new Date().toISOString() };
   const table = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'applications'").get();
-  if (table && !db.prepare("SELECT 1 FROM core_events WHERE kind = 'tracker_moved'").get()) {
-    const rows = (db.prepare("SELECT * FROM applications ORDER BY date_added, id").all() as Record<string, unknown>[]).map(rowOf);
-    take(c, rows);
-    appendEvent(db, { subject: { kind: "source", id: "tracker" }, kind: "tracker_moved", who: c.who, reason: c.reason, change: { from: "in use", to: `${rows.length} rows` }, at: c.at });
+  if (table) {
+    const held = db.prepare("SELECT * FROM applications ORDER BY date_added, id").all() as Record<string, unknown>[];
+    if (!db.prepare("SELECT 1 FROM core_events WHERE kind = 'tracker_moved'").get()) {
+      const rows = held.map(rowOf);
+      take(c, rows);
+      appendEvent(db, { subject: { kind: "source", id: "tracker" }, kind: "tracker_moved", who: c.who, reason: c.reason, change: { from: "in use", to: `${rows.length} rows` }, at: c.at });
+    }
+    drop(db, dataDir, held);
   }
   const file = ymlOf(dataDir);
   if (!existsSync(file)) return () => undefined;

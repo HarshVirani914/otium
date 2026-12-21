@@ -11,6 +11,7 @@ import { runQuiet } from "../src/cli/quiet.ts";
 import { loadPipelineConfig } from "../src/pacing/config.ts";
 import { isSilent } from "../src/review/quiet.ts";
 import { seeded } from "./settings-kit.ts";
+import { yamlSettings } from "./yaml-settings.ts";
 
 function yml(text: string): string {
   const path = join(mkdtempSync(join(tmpdir(), "autopilot-quiet-")), "pipeline.yml");
@@ -19,7 +20,7 @@ function yml(text: string): string {
 }
 
 test("quiet hours that wrap midnight are read in the configured time zone", () => {
-  const config = loadPipelineConfig(yml('timezone: Europe/Berlin\nnotifications:\n  quiet_hours:\n    enabled: true\n    start: "23:00"\n    end: "08:00"\n'));
+  const config = loadPipelineConfig(yamlSettings(yml('timezone: Europe/Berlin\nnotifications:\n  quiet_hours:\n    enabled: true\n    start: "23:00"\n    end: "08:00"\n')));
   const at = (utc: string): boolean => isSilent(config, new Date(utc));
   assert.equal(at("2026-11-16T21:59:00.000Z"), false, "22:59 in Berlin");
   assert.equal(at("2026-11-16T22:00:00.000Z"), true, "23:00 in Berlin");
@@ -29,17 +30,17 @@ test("quiet hours that wrap midnight are read in the configured time zone", () =
 });
 
 test("quiet hours inside one day, and the switch over everything", () => {
-  const day = loadPipelineConfig(yml('timezone: UTC\nnotifications:\n  quiet_hours:\n    enabled: true\n    start: "13:00"\n    end: "15:00"\n'));
+  const day = loadPipelineConfig(yamlSettings(yml('timezone: UTC\nnotifications:\n  quiet_hours:\n    enabled: true\n    start: "13:00"\n    end: "15:00"\n')));
   assert.equal(isSilent(day, new Date("2026-11-16T13:00:00.000Z")), true);
   assert.equal(isSilent(day, new Date("2026-11-16T15:00:00.000Z")), false);
-  const off = loadPipelineConfig(yml('notifications:\n  quiet_hours:\n    enabled: false\n    start: "00:00"\n    end: "23:59"\n'));
+  const off = loadPipelineConfig(yamlSettings(yml('notifications:\n  quiet_hours:\n    enabled: false\n    start: "00:00"\n    end: "23:59"\n')));
   assert.equal(isSilent(off, new Date("2026-11-16T12:00:00.000Z")), false, "hours that are off do nothing");
-  assert.equal(isSilent(loadPipelineConfig(yml("notifications:\n  silent: true\n")), new Date("2026-11-16T12:00:00.000Z")), true);
-  assert.equal(isSilent(loadPipelineConfig(yml("")), new Date("2026-11-16T12:00:00.000Z")), false, "notifications are on by default");
+  assert.equal(isSilent(loadPipelineConfig(yamlSettings(yml("notifications:\n  silent: true\n"))), new Date("2026-11-16T12:00:00.000Z")), true);
+  assert.equal(isSilent(loadPipelineConfig(yamlSettings(yml(""))), new Date("2026-11-16T12:00:00.000Z")), false, "notifications are on by default");
 });
 
 test("equal start and end hours are refused", () => {
-  assert.throws(() => loadPipelineConfig(yml('notifications:\n  quiet_hours:\n    enabled: true\n    start: "08:00"\n    end: "08:00"\n')), /start and end must differ/);
+  assert.throws(() => loadPipelineConfig(yamlSettings(yml('notifications:\n  quiet_hours:\n    enabled: true\n    start: "08:00"\n    end: "08:00"\n'))), /start and end must differ/);
 });
 
 test("otium quiet turns silence on and off and sets the hours", () => {

@@ -19,6 +19,7 @@ import { saveProfile } from "../src/profile/store.ts";
 import { loadSearch } from "../src/discovery/search.ts";
 import { COMPANIES, expectedId, NOW, SEARCH } from "./fixture-boards.ts";
 import { SourceKit } from "./source-kit.ts";
+import { yamlSettings } from "./yaml-settings.ts";
 
 const kit = new SourceKit();
 before(() => kit.before());
@@ -59,14 +60,18 @@ function searchWithLinks(dir: string): string {
 }
 
 async function cli(args: string[], env: Record<string, string> = {}): Promise<{ code: number; stdout: string; stderr: string }> {
+  // A store of its own for each command, so that it takes in the files this call names.
+  const data = mkdtempSync(join(tmpdir(), "otium-collect-data-"));
   try {
     const { stdout, stderr } = await run(process.execPath, [CLI, ...args], {
-      env: { PATH: process.env["PATH"] ?? "", AUTOPILOT_SEARCH: SEARCH, AUTOPILOT_COMPANIES: COMPANIES, ...kit.apiEnv, ...env },
+      env: { PATH: process.env["PATH"] ?? "", AUTOPILOT_DATA: data, AUTOPILOT_SEARCH: SEARCH, AUTOPILOT_COMPANIES: COMPANIES, ...kit.apiEnv, ...env },
     });
     return { code: 0, stdout, stderr };
   } catch (error) {
     const e = error as { code: number; stdout: string; stderr: string };
     return { code: e.code, stdout: e.stdout, stderr: e.stderr };
+  } finally {
+    rmSync(data, { recursive: true, force: true });
   }
 }
 
@@ -342,7 +347,7 @@ describe("a run's use of the set", () => {
   /** What a run starting at NOW would read, given the set at `path`. */
   const planned = (path: string) => {
     const { status, detail, set } = loadCollection(path, new Date(NOW));
-    return { status, detail, sources: runSources(loadSearch(SEARCH), [], set).map((s) => [s.board, s.origin]) };
+    return { status, detail, sources: runSources(loadSearch(yamlSettings(SEARCH)), [], set).map((s) => [s.board, s.origin]) };
   };
 
   test("a fresh set is read in place of its boards", async (t) => {
