@@ -19,7 +19,7 @@ import { z } from "zod";
 import { isDiversityQuestion, lookupAnswer, normalise } from "../../answers/bank.ts";
 import { CONTROLS, consentOf, isMotivationQuestion, isTicked, kindOf, type Control } from "../../answers/kinds.ts";
 import { problemsOfWrittenText } from "./tailor.ts";
-import { FORM_LANGS, PERSONAL_FIELDS, personalField, ROLE_TYPES, type FormLang, type RoleType } from "../../answers/personal.ts";
+import { FORM_LANGS, PERSONAL_FIELDS, personalField, ROLE_TYPES, type FormLang, type PersonalField, type RoleType } from "../../answers/personal.ts";
 import { answersOf } from "../answers.ts";
 import { resolveValue, VALUE_SOURCES, type WrittenValue } from "../../answers/resolve.ts";
 import type { Mail } from "../../accounts/mail.ts";
@@ -37,7 +37,7 @@ import type { Places } from "../command.ts";
 import { applicationDetailsOf } from "../../profile/facts.ts";
 import { readProfile } from "../../profile/store.ts";
 import { userPaths } from "../cards.ts";
-import { eventsOf } from "../events.ts";
+import { appendEvent, eventsOf } from "../events.ts";
 import { ledgerJob, rivalsOf } from "../ledger.ts";
 import { macSystem } from "../../cli/system.ts";
 import { callModel, ModelCallError } from "../model-call.ts";
@@ -61,6 +61,8 @@ interface Form {
   mail: Mailbox | null;
   /** The addresses employer mail is read from, looked up when asked. */
   addresses: () => string[];
+  /** Personal fields the user keeps for themself (pipeline.personal.withheld). */
+  withheld: string[];
   judge: (prompt: string) => Promise<string>;
 }
 
@@ -78,6 +80,7 @@ function formPlaces(places: Places): Form {
       boards: boardsOf(places),
       mail: places.mail ?? null,
       addresses: () => addressesOf(places, new Date()),
+      withheld: (settings.get("pipeline.personal.withheld") as string[]).map((f) => f.trim()),
       judge: places.mail?.judge ?? ((prompt) => readByModel(places, prompt)),
       accounts: places.accounts
         ? { vault: places.accounts.vault, browser: places.browser ?? null, mail: places.accounts.mail?.source ?? null, mailFrom: places.accounts.mail?.senders ?? {}, addresses: ((a) => () => a)(loadPipelineConfig(settings).accounts) }
@@ -191,6 +194,27 @@ function countStep(c: Change, task: Task, form: Form, url: string): { steps: num
   const steps = [...attempt.steps, url];
   keepAttempt(c.db, task.jobId, { ...attempt, steps });
   return { steps: steps.length, stepCap: runbook.stepCap, stop: steps.length > runbook.stepCap };
+}
+
+/** What handing out a personal field answers: its value, or why the job now waits for the user. */
+type Handed = { field: string; status: "answered" | "unknown" | "withheld"; value: string | null; ref: string; needsYou: string | null };
+
+/**
+ * Hands out one personal field a form requires and records that it was given, by name and reason only:
+ * the value never reaches an event. A field the profile lacks, or the user keeps for themself, parks the job.
+ */
+function handPersonalField(c: Change, task: Task, form: Form, input: { field: PersonalField; reason: string; lang?: FormLang | undefined; role_type?: RoleType | undefined }): Handed {
+  const details = refusing(() => applicationDetailsOf(readProfile(form.paths.dataDir)));
+  const found = refusing(() => personalField(details, { field: input.field, required: true, lang: input.lang, roleType: input.role_type }));
+  const stop = (why: string): Handed => {
+    park({ ...c, reason: why }, task.jobId, "needs_you", why);
+    return { field: input.field, status: found.status === "answered" ? "withheld" : found.status, value: null, ref: found.ref, needsYou: why };
+  };
+  if (form.withheld.includes(input.field)) return stop(`The form requires ${input.field}, which you keep for yourself (pipeline.personal.withheld); enter it on the page yourself, then hand the job back.`);
+  if (found.status !== "answered" || found.value === null) return stop(`Form requires ${input.field}; add it to your profile`);
+  if (input.reason.includes(found.value)) throw new Refusal("The reason names the value itself; say only why the form needs the field.");
+  appendEvent(c.db, { subject: { kind: "job", id: task.jobId }, kind: "personal_field_given", who: c.who, reason: input.reason, change: { from: null, to: input.field }, at: c.at });
+  return { field: input.field, status: "answered", value: found.value, ref: found.ref, needsYou: null };
 }
 
 /** What recording a value answers: the record, and why the job now waits for the user when it does. */
@@ -467,6 +491,18 @@ export const apply: AgentStage<Form> = {
         const write = answers.filter((a) => a.status === "unknown" && !isDiversityQuestion(a.question)).map((a) => a.question);
         return { answers, write, bank: write.length === 0 ? [] : bank.map(({ id, questions, answer }) => ({ id, questions, answer })) };
       },
+    ),
+    kit.quick(
+      {
+        name: "get_personal_field",
+        destructive: false,
+        idempotent: true,
+        title: "Get a personal field the form requires",
+        description: "Only when the page requires a personal field that the task's personal list withholds (for example date_of_birth): ask for it here with the reason, as the page words it, and enter the value. The field and reason are recorded, never the value. needsYou set means the profile lacks the field, or you keep it for yourself: the job now waits for the user, stop.",
+        input: { field: z.enum(PERSONAL_FIELDS), reason: z.string().trim().min(3).max(200), lang: z.enum(FORM_LANGS).optional(), role_type: z.enum(ROLE_TYPES).optional() },
+        output: z.strictObject({ field: z.string(), status: z.enum(["answered", "unknown", "withheld"]), value: z.string().nullable(), ref: z.string(), needsYou: z.string().nullable() }),
+      },
+      (change, task, input, form) => handPersonalField(change, task, form, input),
     ),
     kit.quick(
       {

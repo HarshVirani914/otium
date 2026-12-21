@@ -87,7 +87,9 @@ browser, signed in as the user. Read at human speed, one tab for the portal.
 
 The task gives the apply URL, the staged documents, the personal fields and the system's
 runbook. Follow the runbook: its upload order, step cap, Submit-button rules and CAPTCHA
-points.
+points. A personal field marked withheld in the list (the date of birth, for one) is not yours to
+enter; when the page requires one, `get_personal_field` with the reason hands it out, or says in
+`needsYou` that the job now waits for the user: then stop.
 
 1. A task `note` is what the user asks of you for this job: follow it, within the runbook.
    When the task shows Submit was already clicked, never click it again: look at the page,

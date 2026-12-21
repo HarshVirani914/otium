@@ -197,6 +197,7 @@ decides by it and by the checks of what was built:
 | Key | Default | What it does |
 | --- | --- | --- |
 | `pipeline.accounts.address` | (empty) | Address for portal accounts. In the mailbox the pipeline reads, for example you+jobs@gmail.com. Empty makes no accounts. |
+| `pipeline.personal.withheld` | none | Personal fields (for example `date_of_birth`) the agent never gets, even when a form requires them; the job waits for you. Empty gives every field the profile holds. |
 | `pipeline.accounts.reserve` | none | Reserve address. For a portal that blocks the first. Empty has none. |
 
 ### Agent
