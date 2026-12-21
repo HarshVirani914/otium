@@ -17,6 +17,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
 import { isDiversityQuestion, lookupAnswer, normalise } from "../../answers/bank.ts";
+import { CONTROLS, consentOf, isMotivationQuestion, isTicked, kindOf, type Control } from "../../answers/kinds.ts";
+import { problemsOfWrittenText } from "./tailor.ts";
 import { FORM_LANGS, PERSONAL_FIELDS, personalField, ROLE_TYPES, type FormLang, type RoleType } from "../../answers/personal.ts";
 import { answersOf } from "../answers.ts";
 import { resolveValue, VALUE_SOURCES, type WrittenValue } from "../../answers/resolve.ts";
@@ -191,13 +193,53 @@ function countStep(c: Change, task: Task, form: Form, url: string): { steps: num
   return { steps: steps.length, stepCap: runbook.stepCap, stop: steps.length > runbook.stepCap };
 }
 
-/** Records one value written into the form; refused when its source does not back it. */
-function recordValue(c: Change, task: Task, form: Form, value: WrittenValue): Answered {
+/** What recording a value answers: the record, and why the job now waits for the user when it does. */
+type Recorded = Answered & { needsYou: string | null };
+
+/** Sends the job to the user and says so to the agent, which stops: nothing is recorded for the value. */
+function handToUser(c: Change, task: Task, value: WrittenValue, why: string): Recorded {
+  park({ ...c, reason: why }, task.jobId, "needs_you", why);
+  return { field: value.field, value: value.value, required: value.required, source: value.source, ref: "", confidence: 0, resolved: null, matchesResolved: null, needsYou: why };
+}
+
+const keepValue = (c: Change, task: Task, answered: Answered): Recorded => {
+  const attempt = current(c.db, task);
+  keepAttempt(c.db, task.jobId, { ...attempt, answers: [...attempt.answers.filter((a) => a.field !== answered.field), answered] });
+  return { ...answered, needsYou: null };
+};
+
+/** A checkbox: processing of this application's data and the talent pool are ticked, marketing never, any other terms are the user's. */
+function recordConsent(c: Change, task: Task, value: WrittenValue): Recorded {
+  const kind = consentOf(value.field);
+  const ticked = isTicked(value.value);
+  if (kind === "other") return handToUser(c, task, value, `The form asks for a consent only you can give: “${value.field}”. Read its terms and tick it yourself, or leave the job.`);
+  if (kind === "marketing" && ticked) throw new Refusal(`“${value.field}” is marketing: never tick it. Leave it unticked and record it as "not ticked".`);
+  if (kind !== "marketing" && !ticked) throw new Refusal(`“${value.field}” is a consent this application needs (${kind === "processing" ? "data processing" : "the talent pool"}): tick it.`);
+  return keepValue(c, task, { field: value.field, value: ticked ? "ticked" : "not ticked", required: value.required, source: "rule", ref: `consent:${kind}`, confidence: 1, resolved: null, matchesResolved: null });
+}
+
+/** Records one value written into the form; refused when its source does not back it, and the job goes to the user when only the user can answer. */
+function recordValue(c: Change, task: Task, form: Form, value: WrittenValue, shown: { control: Control | undefined; options: string[] | undefined }): Recorded {
   if (isDiversityQuestion(value.field) && value.source !== "answers" && value.source !== "rule") {
     throw new Refusal(`"${value.field}" is a diversity question, which only the user's answer bank or the rule answers; when it is required and the bank has nothing, report the task needs_you.`);
   }
+  const kind = kindOf(value.field, value.value, shown.control, shown.options);
+  if (kind === "consent") return recordConsent(c, task, value);
+  if (value.source === "written") {
+    // The bank is tried first: a value it holds is recorded with its own source, as before.
+    if (lookupAnswer(answersOf(c.db), value.field, value.required).status === "answered") refusing(() => resolveValue({ answers: answersOf(c.db), details: applicationDetailsOf(readProfile(form.paths.dataDir)) }, value));
+    if (kind !== "free_text") return handToUser(c, task, value, `The form asks “${value.field}” (${kind.replace("_", "/")}), which only your profile or your answer bank may answer, and neither has it. Add it there, then hand the job back.`);
+    if (!isMotivationQuestion(value.field)) return handToUser(c, task, value, `The form asks “${value.field}” in free text, which is not a question about why you want the job. Answer it yourself, then hand the job back.`);
+    const problems = problemsOfWrittenText(c.db, value.value);
+    if (problems.length > 0) throw new Refusal(`The answer to “${value.field}” says what your profile and approved CVs do not back: ${problems.join("; ")}. Write it again without that, or report the task needs_you.`);
+  }
   const resolved = refusing(() => resolveValue({ answers: answersOf(c.db), details: applicationDetailsOf(readProfile(form.paths.dataDir)) }, value));
-  const answered: Answered = {
+  const matches = resolved.resolved === null ? null : normalise(resolved.resolved) === normalise(value.value);
+  if (kind === "choice" && shown.options && value.source !== "written") {
+    const listed = shown.options.some((o) => normalise(o) === normalise(value.value));
+    if (!listed) throw new Refusal(`“${value.value}” is not one of the page's options (${shown.options.join(", ")}); pick the option that equals your answer.`);
+  }
+  return keepValue(c, task, {
     field: value.field,
     value: value.value,
     required: value.required,
@@ -205,11 +247,8 @@ function recordValue(c: Change, task: Task, form: Form, value: WrittenValue): An
     ref: resolved.ref,
     confidence: resolved.confidence,
     resolved: resolved.resolved,
-    matchesResolved: resolved.resolved === null ? null : normalise(resolved.resolved) === normalise(value.value),
-  };
-  const attempt = current(c.db, task);
-  keepAttempt(c.db, task.jobId, { ...attempt, answers: [...attempt.answers.filter((a) => a.field !== value.field), answered] });
-  return answered;
+    matchesResolved: matches,
+  });
 }
 
 type Clearance = { submit: boolean; dryRun: boolean; clearedAt: string | null };
@@ -434,7 +473,7 @@ export const apply: AgentStage<Form> = {
         destructive: false,
         idempotent: true,
         title: "Record a form value",
-        description: "Record every value you write into the form, with its source: answers (field is the question), profile (give profile_field), rule (an optional diversity question), story or document (give ref and confidence), written (your own answer to a question the bank lacks; give ref and confidence). A diversity question is only ever answers or rule.",
+        description: "Record every value you write into the form, with its source: answers (field is the question), profile (give profile_field), rule (an optional diversity question), story or document (give ref and confidence), written (your own words; give ref and confidence). Give control (what the page shows: text, textarea, select, radio, checkbox) and, for a list, options. The tool decides what you may write: yes/no, number, date and choice answers come only from the bank or the profile; free text only for a motivation question, checked like the letter; a checkbox is a consent (data processing and talent pool ticked, marketing never, other terms the user's; record a checkbox with source rule and value ticked or not ticked). needsYou set means the job now waits for the user: stop. A diversity question is only ever answers or rule.",
         input: {
           field: z.string().trim().min(1),
           value: z.string().min(1),
@@ -445,10 +484,12 @@ export const apply: AgentStage<Form> = {
           role_type: z.enum(ROLE_TYPES).optional(),
           ref: z.string().min(1).optional(),
           confidence: z.number().min(0).max(1).optional(),
+          control: z.enum(CONTROLS).optional(),
+          options: z.array(z.string().min(1)).max(80).optional(),
         },
-        output: answerShape,
+        output: answerShape.extend({ needsYou: z.string().nullable() }),
       },
-      (change, task, { profile_field, role_type, ...input }, form) => recordValue(change, task, form, { ...input, profileField: profile_field, roleType: role_type }),
+      (change, task, { profile_field, role_type, control, options, ...input }, form) => recordValue(change, task, form, { ...input, profileField: profile_field, roleType: role_type }, { control, options }),
     ),
     kit.slow(
       {
