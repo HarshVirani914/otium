@@ -16,6 +16,16 @@ export interface PostingFacts {
   roleType?: string | undefined;
   hoursPerWeek?: number | null | undefined;
   durationMonths?: number | null | undefined;
+  /** Whether the posting asks about work authorisation; the permit is stated only then. */
+  permitAsked?: boolean | undefined;
+}
+
+/** The sentence of a letter about the work permit: the short statement, else the note when it is one short sentence; never a long note. */
+function permitSentence(a: Profile["availability"]): string {
+  const summary = a.permitSummary.trim();
+  if (summary) return summary;
+  const note = a.workPermit.trim();
+  return note.length <= 160 && !/\n/.test(note) && sentencesOf(note).length <= 1 ? note : "";
 }
 
 export interface LogisticsFacts {
@@ -92,7 +102,7 @@ export function logisticsFor(profile: Profile, post: PostingFacts, lang: Lang, d
     parts.push(enrolled ? (de ? `Als Student stehe ich bis ${monthIn(lang, until)} zur Verfügung.` : `I am available as a student until ${monthIn(lang, until)}.`) : de ? `Mein Studium endet im ${monthIn(lang, until)}.` : `My studies end in ${monthIn(lang, until)}.`);
   }
 
-  const home = profile.about.city.trim();
+  const home = profile.about.city.split(",")[0]!.trim();
   const places = [...a.places, ...a.occasionalPlaces, ...home.split(/[,/]/)].map((p) => p.trim().toLowerCase()).filter(Boolean);
   const city = (post.city ?? "").trim();
   const atWork = city !== "" && a.places.some((p) => p.toLowerCase() === city.toLowerCase());
@@ -104,7 +114,10 @@ export function logisticsFor(profile: Profile, post: PostingFacts, lang: Lang, d
     gaps.push(`The job is in ${city} and the candidate does not relocate.`);
   }
 
-  if (a.workPermit.trim()) parts.push(sentence(a.workPermit));
+  // Stated only when the posting asks, and then short: a long note holds limits that do not belong in a letter.
+  const permit = post.permitAsked ? permitSentence(a) : "";
+  if (permit) parts.push(sentence(permit));
+  else if (post.permitAsked) gaps.push("The posting asks about work authorisation, and the profile has no short permit statement for a letter, so none is written. Do not state one.");
 
   if (enrolled && post.roleType === "full-time") gaps.push(`The posting is for a full-time role; the candidate is a student and can work ${a.hoursPerWeek || semester || "part-time"} hours a week.`);
   else if (!fullTime && post.hoursPerWeek && given.length > 0 && post.hoursPerWeek > Math.max(...given)) gaps.push(`The posting asks for ${post.hoursPerWeek} hours a week; the candidate can work ${a.hoursPerWeek}.`);
@@ -116,7 +129,7 @@ export function logisticsFor(profile: Profile, post: PostingFacts, lang: Lang, d
     }
   }
 
-  return { paragraph: parts.join(" "), gaps, days, months, hours, fullTime, relocates: a.willRelocate, places, permit: a.workPermit };
+  return { paragraph: parts.join(" "), gaps, days, months, hours, fullTime, relocates: a.willRelocate, places, permit };
 }
 
 const NAMED = `(?:${ALL_MONTHS.join("|")})`;
@@ -162,6 +175,9 @@ const PERMIT = /\b(work (?:permit|visa|authori[sz]ation)|right to work|visa|spon
 const LIVES = /\b(?:i (?:live|reside)|i am (?:based|living)|ich (?:wohne|lebe))\s+(?:in|near|bei|nahe)\s+([\p{Lu}][\p{L}-]+)/iu;
 
 const sentencesOf = (text: string): string[] => text.split(/(?<=[.!?])(?<!\d\.)\s+/).map((s) => s.trim()).filter(Boolean);
+
+/** Whether a posting asks for a work permit, a visa or the right to work. */
+export const asksPermit = (posting: string): boolean => PERMIT.test(posting);
 
 /** What a text the writer wrote says about the user's logistics that the facts do not hold, one line each. */
 export function logisticsProblems(text: string, facts: LogisticsFacts, sources: string[]): string[] {

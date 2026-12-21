@@ -24,11 +24,17 @@ cover letter against that CV and the posting.
 
 ## Your task
 
-List every problem: a claim the approved CV does not support or states more strongly (a team
-project as solo work, a course project as a job, planned work as done); a skill or tool claimed
-that the CV does not hold; a claim about the company that neither the posting nor the notes
-support; a statement of start date, hours, location or permit that differs from the logistics;
-a sentence that contradicts another. Do not list matters of style.
+List only the problems that are real: a claim the approved CV does not support or states more
+strongly (a team project as solo work, a course project as a job, planned work as done); a skill
+or tool claimed that the CV does not hold; a claim about the company that neither the posting nor
+the notes support; a statement of start date, hours, location or permit that differs from the
+logistics; a sentence that contradicts another.
 
-Answer with one JSON object and nothing else: {"problems": ["<quote the sentence>: <why>", ...]}
-Use an empty list when there is nothing to report.
+These are not problems, and you never list them: a sentence that is accurate or supported; a
+detail the text leaves out; a statement you only checked and found fine; a matter of style or
+wording; a claim the CV backs only loosely but does not contradict. If you doubt a sentence and
+the CV does not settle it, do not list it. When a CV line says something in one way and the text
+says it in another with the same meaning, that is not a problem either.
+
+Answer with one JSON object and nothing else: {"problems": ["<quote the sentence>: <what the CV does not support>", ...]}
+Use an empty list when there is nothing real to report; most texts that pass the code checks have none.

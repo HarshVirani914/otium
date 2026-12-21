@@ -23,7 +23,7 @@ interface Profile {
   languages: { name: string; level: string }[]
   certifications: Credential[]
   awards: Credential[]
-  availability: { startDate: string; hoursPerWeek: string; enrolled: boolean; studentUntil: string; places: string[]; willRelocate: boolean; workPermit: string }
+  availability: { startDate: string; hoursPerWeek: string; enrolled: boolean; studentUntil: string; places: string[]; willRelocate: boolean; workPermit: string; permitSummary: string }
   forms: { street: string; postalCode: string; city: string; country: string; nationality: string; salutation: string; dateOfBirth: string; salary: string }
 }
 interface Search { id: string; name: string; enabled: boolean; keywords: string[]; excluded: string[]; places: string[]; country: string; remote: boolean; workplace: string[]; jobTypes: string[]; levels: string[]; postedWithinDays: number | null }
@@ -235,6 +235,7 @@ export function ProfilePage() {
             </div>
             <TagField name="Places you can work without moving" values={draft.availability.places} onChange={(places) => when({ places })} className={wide} />
             <AreaField name="Work permit" value={draft.availability.workPermit} onChange={(workPermit) => when({ workPermit })} className={wide} />
+            <TextField name="Work permit in one sentence" value={draft.availability.permitSummary} onChange={(permitSummary) => when({ permitSummary })} placeholder="I may work as a working student." className={wide} />
           </div>
         </Section>
 

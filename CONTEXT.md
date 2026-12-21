@@ -287,7 +287,7 @@ A job title, employer, degree, school or date on a CV: copied from the profile, 
 
 **Logistics paragraph**:
 The paragraph of a cover letter that code builds from the profile and the posting: start date,
-hours, location, work permit and availability. Nobody else writes these; the writer may only frame
+hours, location and availability, and the work permit when the posting asks. Nobody else writes these; the writer may only frame
 a **gap**, where the user falls short of the posting.
 
 **Harness definition**:

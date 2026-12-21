@@ -96,6 +96,8 @@ export const profileShape = z.strictObject({
       places: list,
       willRelocate: z.boolean().default(false),
       workPermit: long,
+      /** One sentence for a letter when a posting asks about work authorisation, in the language of the user's letters. */
+      permitSummary: line,
       /** Places reachable for occasional office days (hybrid work). */
       occasionalPlaces: list,
       remote: z.enum(["any", "remote", "hybrid", "onsite"]).default("any"),

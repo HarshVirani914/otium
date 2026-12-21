@@ -15,7 +15,7 @@ import { briefSection, type BriefPoint } from "./brief.ts";
 import { stockPhrasesIn, unbackedSkills, unknownNumbers, webAddressesIn } from "./checks.ts";
 import { cvView, jsonIn, letterView, type Answer } from "./documents.ts";
 import { keywordsOf, type Keywords } from "./keywords.ts";
-import { logisticsFor, logisticsProblems, unknownDates, type Lang, type LogisticsFacts, type PostingFacts } from "./logistics-text.ts";
+import { asksPermit, logisticsFor, logisticsProblems, unknownDates, type Lang, type LogisticsFacts, type PostingFacts } from "./logistics-text.ts";
 
 type Ask = (prompt: string) => Promise<string>;
 
@@ -250,7 +250,7 @@ export async function writeFromBase(appDir: string, given: BaseGiven, asks: Asks
   const { profile } = given;
   const listed = shortlist(given.bases, given.postingTitle, given.posting);
   const lang = given.letter ?? given.cvLang;
-  const facts = logisticsFor(profile, given.facts ?? {}, lang, given.date);
+  const facts = logisticsFor(profile, { ...given.facts, permitAsked: asksPermit(given.posting) }, lang, given.date);
   const known = [...profile.skills, ...given.bases.flatMap((b) => b.content.skills), ...[...profile.experience, ...profile.projects].flatMap((e) => e.skills)];
   const quiet = [profile.about.city, given.company, given.facts?.city ?? "", ...profile.availability.places, ...profile.availability.occasionalPlaces];
 

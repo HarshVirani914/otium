@@ -7,9 +7,12 @@ const LEGAL = new Set(["GMBH", "MBH", "AG", "SE", "KG", "UG", "LTD", "INC", "LLC
 
 const WORD = /[\p{L}\p{N}][\p{L}\p{N}+#.\-]*[\p{L}\p{N}+#]|[\p{L}\p{N}]/gu;
 
+/** A language level (B2, C1) or a unit of size or measure (20 MB, 5 km): shaped like a tool but not a skill. */
+const NOISE = /^(?:[ABC][12]|\d*(?:[KMGT]B|KG|KM|CM|MM|PCS|EUR|USD|PA|FTE))$/i;
+
 /** A word written as a tool is: all capitals, camel case, letters with digits, ending in ++ or #, or ending in .js. */
 function toolLike(word: string): boolean {
-  if (/^(?:gmbh|mbh)$/i.test(word) || (LEGAL.has(word) && !/[a-z]/.test(word))) return false;
+  if (NOISE.test(word) || /^(?:gmbh|mbh)$/i.test(word) || (LEGAL.has(word) && !/[a-z]/.test(word))) return false;
   if (/^[A-Z]{2,}\d*$/.test(word)) return true;
   if (/^[A-Z]?[a-z]+[A-Z][A-Za-z0-9]*$/.test(word)) return true;
   if (/[A-Za-z]/.test(word) && /\d/.test(word) && !/^\d/.test(word)) return true;

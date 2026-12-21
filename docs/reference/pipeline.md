@@ -334,7 +334,9 @@ the letter. Code takes every CV line from the base, never from the model, and re
 - a start date, hours, location or permit that differs from the profile.
 
 The logistics paragraph is written by code (`src/tailoring/logistics-text.ts`) from the profile
-and the posting, in the letter's language, and added after the writer's last paragraph; the
+and the posting, in the letter's language, and added after the writer's last paragraph;
+the work permit is stated only when the posting asks about one, and then by the profile's
+`permitSummary` (or a short `workPermit` note), never the whole note; the
 writer may only frame a real gap. The keywords the posting asks for, and those the base backs,
 are recorded on the job (`written.keywords`). When code finds nothing wrong, the judge role reads
 CV and letter against the base and the posting. One rewrite lists the problems; if they remain,
