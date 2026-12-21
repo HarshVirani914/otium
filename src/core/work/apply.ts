@@ -169,6 +169,7 @@ function handOut(c: Change, task: Task, form: Form): z.infer<typeof handed> {
   const roleType = typeof fm["role_type"] === "string" ? (fm["role_type"] as RoleType) : undefined;
   const details = refusing(() => applicationDetailsOf(readProfile(form.paths.dataDir)));
   const personal = PERSONAL_FIELDS.map((field) => {
+    if (form.withheld.includes(field)) return { field, status: "withheld", value: null };
     const v = personalField(details, { field, required: false, lang: language, roleType });
     return { field, status: v.status, value: v.value };
   });
