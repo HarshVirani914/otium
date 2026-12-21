@@ -92,3 +92,83 @@ test("an answers.yml an earlier version kept is carried into the database when t
   kit.reopen();
   assert.deepEqual((await listed(kit.give))["answers"], [], "what the user removed does not come back from the file");
 });
+
+/** A task in the apply stage; `on` runs a command for it, `parked` says why the job waits for the user, or null. */
+async function applying(t: Parameters<typeof applyingCore>[0]) {
+  const kit = await applyingCore(t);
+  const task = (await kit.give("next_task"))["task"];
+  const on = (command: string, input: Record<string, unknown> = {}) => kit.give(command, { task_id: task.id, ...input });
+  const parked = async (): Promise<string | null> => ((await kit.give("list_needs_you"))["jobs"].find((w: any) => w.job.id === kit.jobId)?.why ?? null);
+  return { ...kit, task, on, parked };
+}
+
+const written = { source: "written", ref: "letter", confidence: 0.8 };
+
+test("a yes/no answer comes from the bank or the profile, never from the agent: a written one parks the job", async (t) => {
+  const { on, parked } = await applying(t);
+  const out = await on("record_form_value", { field: "Do you hold a forklift licence?", value: "Yes", required: true, ...written });
+  assert.match(out["needsYou"], /yes\/no|neither your profile nor your answer bank/i);
+  assert.match((await parked()) ?? "", /forklift licence/);
+});
+
+test("a number or a date for the form comes from the profile only", async (t) => {
+  const years = applying(t);
+  const a = await years;
+  const num = await a.on("record_form_value", { field: "Years of professional experience", value: "7", required: true, ...written });
+  assert.ok(num["needsYou"], "a number the agent wrote");
+  const b = await applying(t);
+  const date = await b.on("record_form_value", { field: "Earliest start date", value: "01.02.2027", required: true, ...written });
+  assert.ok(date["needsYou"], "a date the agent wrote");
+});
+
+test("a choice from a list is an option that equals the bank's or the profile's value, and a written one parks", async (t) => {
+  const { on, give } = await applying(t);
+  await give("save_answer", { question: "How did you hear about us?", answer: "Job board" }, "dashboard");
+  const ok = await on("record_form_value", { field: "How did you hear about us?", value: "Job board", required: true, source: "answers", control: "select", options: ["LinkedIn", "Job board", "Friend"] });
+  assert.equal(ok["needsYou"], null);
+  await assert.rejects(on("record_form_value", { field: "How did you hear about us?", value: "Newspaper", required: true, source: "answers", control: "select", options: ["LinkedIn", "Job board", "Friend"] }), /option|bank/i);
+  const guess = await on("record_form_value", { field: "Preferred working model", value: "Hybrid", required: true, control: "select", options: ["Remote", "Hybrid", "On-site"], ...written });
+  assert.ok(guess["needsYou"], "a choice the agent made up");
+});
+
+test("free text may be written for a motivation question and is checked like the letter", async (t) => {
+  const { on } = await applying(t);
+  const fine = await on("record_form_value", { field: "Why do you want to work at ExampleCorp?", value: "I like building tools that dispatchers use every day.", required: true, control: "textarea", ...written });
+  assert.equal(fine["needsYou"], null);
+  await assert.rejects(on("record_form_value", { field: "Anything else you want to add?", value: "I have 14 years of Kubernetes and Terraform experience.", required: false, control: "textarea", ...written }), /14|Kubernetes|Terraform/);
+  const other = await on("record_form_value", { field: "Describe your experience with SAP S/4HANA", value: "I worked with it.", required: true, control: "textarea", ...written });
+  assert.ok(other["needsYou"], "free text that is not a motivation question is the user's");
+});
+
+test("consent: data processing and the talent pool are ticked, marketing never, any other terms go to the user", async (t) => {
+  const { on, parked } = await applying(t);
+  const processing = await on("record_form_value", { field: "I agree to the processing of my data for this application", value: "ticked", required: true, control: "checkbox", source: "rule" });
+  assert.equal(processing["needsYou"], null);
+  assert.equal(processing["ref"], "consent:processing");
+  const pool = await on("record_form_value", { field: "Keep my profile in your talent pool", value: "ticked", required: false, control: "checkbox", source: "rule" });
+  assert.equal(pool["ref"], "consent:talent_pool");
+  await assert.rejects(on("record_form_value", { field: "Send me our newsletter and job alerts", value: "ticked", required: false, control: "checkbox", source: "rule" }), /never|marketing/i);
+  const declined = await on("record_form_value", { field: "Send me our newsletter and job alerts", value: "not ticked", required: false, control: "checkbox", source: "rule" });
+  assert.equal(declined["ref"], "consent:marketing");
+  const terms = await on("record_form_value", { field: "I accept the general terms and conditions of the platform", value: "ticked", required: true, control: "checkbox", source: "rule" });
+  assert.match(terms["needsYou"], /terms/i);
+  assert.match((await parked()) ?? "", /general terms/);
+});
+
+test("every recorded value keeps its source and what it rests on, and a consent keeps its label", async (t) => {
+  const { on, give, jobId } = await applying(t);
+  await on("record_form_value", { field: "I agree to the processing of my data for this application", value: "ticked", required: true, control: "checkbox", source: "rule" });
+  await on("record_form_value", { field: "Why do you want to work at ExampleCorp?", value: "I like building tools that dispatchers use every day.", required: true, control: "textarea", ...written });
+  const answers = (await give("get_job", { job_id: jobId }))["application"].answers;
+  assert.deepEqual(answers.map((a: any) => [a.field, a.source, a.ref]), [
+    ["I agree to the processing of my data for this application", "rule", "consent:processing"],
+    ["Why do you want to work at ExampleCorp?", "written", "letter"],
+  ]);
+});
+
+test("the skill no longer holds the consent and answer rules as their only enforcement", () => {
+  const skill = readFileSync(new URL("../hermes/skills/otium-run/SKILL.md", import.meta.url), "utf8");
+  assert.doesNotMatch(skill, /Tick the consent the application needs/);
+  assert.match(skill, /record_form_value/);
+  assert.match(skill, /needsYou/);
+});
