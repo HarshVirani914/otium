@@ -183,6 +183,31 @@ test("--base writes the letter from an approved base CV, the way an application 
   assert.deepEqual(JSON.parse(readFileSync(join(dir, "eval", "results", "base", "examplecorp.json"), "utf8")).checks.unsupportedNumbers.map((n: { number: string }) => n.number), []);
 });
 
+test("--one-call judges every letter in one call to the judge", (t) => {
+  const dir = dataDir(t);
+  const cases = join(dir, "eval", "cases");
+  cpSync(join(cases, "examplecorp"), join(cases, "second"), { recursive: true });
+  writeFileSync(join(cases, "second", "case.yml"), readFileSync(join(cases, "second", "case.yml"), "utf8").replace("id: examplecorp", "id: second"));
+  assert.equal(evalCli(dir, "write", "--system", "fake", "--writer", FAKE).code, 0);
+
+  const calls = join(dir, "calls");
+  const scored = evalWith({ EVAL_CALLS: calls }, dir, "score", "--system", "fake", "--judge", FAKE, "--one-call");
+  assert.equal(scored.code, 0, scored.err);
+  assert.equal(readFileSync(calls, "utf8").trim().split("\n").length, 1);
+  for (const id of ["examplecorp", "second"]) assert.equal(JSON.parse(readFileSync(join(dir, "eval", "results", "fake", `${id}.json`), "utf8")).verdict.scores.overall, 2);
+});
+
+test("--no-step-judge writes a base letter without the pipeline's own judge call", (t) => {
+  const dir = dataDir(t);
+  approveExampleBase(dir);
+  const model = baseModel(dir);
+  // A judge that always finds a problem: were it asked, the writer would be asked to rewrite.
+  writeFileSync(model.command, readFileSync(model.command, "utf8").replace('{"problems":[]}', '{"problems":[{"quote":"x","why":"the judge was asked"}]}'));
+  const written = evalWith({ AUTOPILOT_CLAUDE_COMMAND: model.command }, dir, "write", "--system", "base", "--base", "--no-step-judge");
+  assert.equal(written.code, 0, written.err);
+  assert.doesNotMatch(readFileSync(join(dir, "eval", "cases", "examplecorp", "plans", "base.md"), "utf8"), /the judge was asked/);
+});
+
 test("--base, --real and --writer are three ways to write: one at a time", (t) => {
   const dir = dataDir(t);
   const both = evalCli(dir, "write", "--system", "x", "--base", "--real");
