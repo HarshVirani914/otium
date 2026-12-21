@@ -177,8 +177,8 @@ test("--base writes the letter from an approved base CV, the way an application 
   assert.match(readFileSync(join(c, "plans", "base.md"), "utf8"), /ai-engineer/);
   assert.match(model.prompt(), /Base "ai-engineer"/);
 
-  // The letter is scored like any other: the stand-in judge finds nothing, and the checks run.
-  const scored = evalWith(env, dir, "score", "--system", "base", "--judge", model.command);
+  // The letter is scored like any other: the eval's own stand-in judge answers, and the checks run.
+  const scored = evalWith(env, dir, "score", "--system", "base", "--judge", FAKE);
   assert.equal(scored.code, 0, scored.err);
   assert.deepEqual(JSON.parse(readFileSync(join(dir, "eval", "results", "base", "examplecorp.json"), "utf8")).checks.unsupportedNumbers.map((n: { number: string }) => n.number), []);
 });

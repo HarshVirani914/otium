@@ -471,6 +471,11 @@ never sends anything. Everything it reads and writes is in the user data directo
   With `--real` in place of `--writer`, the tailoring writer step writes them: its own prompt, the
   `models.writer` model and the evidence store, whatever `tailoring.mode` says. `score` judges
   against the story cards, so keep cards and stories saying the same while comparing.
+  With `--base`, the step writes them as an application's is written once a base CV is approved:
+  the approved bases and the profile, the `models.writer` model, the code checks, the logistics
+  paragraph and one rewrite, with the judge role reading the result. It needs an approved base CV
+  and writes the base, headline, keywords and any problems left to `plans/NAME.md`. `score` still
+  judges against the profile and story cards. Give one of `--writer`, `--real` or `--base`.
 - `score --system NAME [--judge "COMMAND"] [--no-judge]` runs the checks and the judge
   (prompt and rubric: `src/eval/judge-prompt.md`) on every letter of that system and keeps
   `eval/results/NAME/{id}.json`. The checks find numbers that are in neither the facts nor the

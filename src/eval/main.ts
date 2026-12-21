@@ -10,7 +10,7 @@ import { parseArgs } from "node:util";
 
 import { dataPaths } from "../config/data-dir.ts";
 import { openCoreDatabase } from "../core/db.ts";
-import { evidenceOf, writeForPosting, type Evidence as Kept } from "../core/work/tailor.ts";
+import { evidenceOf, writeForPosting, writeForPostingFromBase, type Evidence as Kept } from "../core/work/tailor.ts";
 import { evalDir, letterText, loadCases, loadEvidence, type Case, type Evidence } from "./cases.ts";
 import { check, type Checks } from "./checks.ts";
 import { DIMENSIONS, judgePrompt, parseVerdict, runJudge, type Verdict } from "./judge.ts";
@@ -27,7 +27,7 @@ type Result = {
 };
 
 const USAGE = `usage:
-  node src/eval/main.ts write  --system NAME (--writer "COMMAND" | --real) [--case ID] [--force]
+  node src/eval/main.ts write  --system NAME (--writer "COMMAND" | --real | --base) [--case ID] [--force]
   node src/eval/main.ts score  --system NAME [--judge "COMMAND"] [--no-judge] [--case ID] [--force]
   node src/eval/main.ts prompts --system NAME [--case ID]
   node src/eval/main.ts report [--system NAME ...]`;
@@ -38,6 +38,7 @@ const { positionals, values } = parseArgs({
     system: { type: "string", multiple: true },
     writer: { type: "string" },
     real: { type: "boolean", default: false },
+    base: { type: "boolean", default: false },
     judge: { type: "string", default: "claude -p" },
     "no-judge": { type: "boolean", default: false },
     case: { type: "string", multiple: true },
@@ -87,11 +88,24 @@ function realStep(): Writer {
   return (c) => writeForPosting({ dataDir, env: process.env }, evidence, c.posting);
 }
 
+/** The tailoring step as an application uses it once a base CV is approved: the approved bases, the profile, the writer and the judge role. */
+function baseStep(): Writer {
+  const db = openCoreDatabase(dataDir);
+  let evidence: Kept;
+  try {
+    evidence = evidenceOf(db);
+  } finally {
+    db.close();
+  }
+  if (evidence.bases.length === 0) throw new Error("no base CV is approved; draft and approve one on the Profile page first");
+  return (c) => writeForPostingFromBase({ dataDir, env: process.env }, evidence, c.posting);
+}
+
 /** Writes letters/{system}.md for every case that has none, with the writer's plan beside it. */
 async function write(): Promise<void> {
   const system = oneSystem();
-  if (!values.writer === !values.real) throw new Error("give --writer, a command that reads the prompt on stdin, or --real for the tailoring writer step");
-  const writer = values.real ? realStep() : prototype(values.writer!, system);
+  if ([values.writer, values.real, values.base].filter(Boolean).length !== 1) throw new Error("give one of --writer, --real or --base: --writer is a command that reads the prompt on stdin, --real the tailoring writer step, --base the step as it runs with an approved base CV");
+  const writer = values.base ? baseStep() : values.real ? realStep() : prototype(values.writer!, system);
   for (const c of loadCases(dataDir).filter(picked)) {
     const out = join(c.dir, "letters", `${system}.md`);
     if (existsSync(out) && !values.force) continue;

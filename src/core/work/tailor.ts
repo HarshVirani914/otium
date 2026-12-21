@@ -2,10 +2,11 @@
 // application folder, and when it is tailored. Owns the application table, and is the core's
 // only way into the tailoring modules, which do the CV and letter work.
 
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { YAMLParseError } from "yaml";
+import { parse, YAMLParseError } from "yaml";
 import { z } from "zod";
 
 import { macSystem } from "../../cli/system.ts";
@@ -265,6 +266,43 @@ export function evidenceOf(db: DatabaseSync): Evidence {
 export async function writeForPosting(places: WriterPlaces, evidence: Evidence, posting: string): Promise<Written> {
   if (evidence.stories.length === 0) throw new Error("no story is kept in the evidence store, so the writer has nothing to write from");
   return writeFromEvidence({ profile: evidence.profile, stories: evidence.stories, posting }, (prompt) => askModel(places, "writer", prompt));
+}
+
+/**
+ * A letter for a posting, written the way an application's is once a base CV is approved: the
+ * writer role's model, the approved bases and the profile. Throws when no base is approved.
+ */
+export async function writeForPostingFromBase(places: WriterPlaces, evidence: Evidence, posting: string): Promise<{ plan: string; letter: string }> {
+  if (evidence.bases.length === 0) throw new Error("no base CV is approved, so there is nothing to write from; draft and approve one on the Profile page");
+  const front = /^---\n([\s\S]*?)\n---/.exec(posting)?.[1];
+  const facts = front ? ((parse(front) as Record<string, unknown> | null) ?? {}) : {};
+  const lang = facts["posting_language"] === "de" ? "de" : "en";
+  const title = frontString(facts, "role") ?? posting.match(/^#\s+(.+)$/m)?.[1] ?? "";
+  const dir = mkdtempSync(join(tmpdir(), "otium-eval-"));
+  try {
+    const out = await writeFromBase(
+      dir,
+      {
+        profile: evidence.own,
+        bases: evidence.bases,
+        posting,
+        postingTitle: title,
+        company: String(facts["company"] ?? ""),
+        brief: [],
+        cvLang: facts["cv_lang"] === "de" ? "de" : "en",
+        letter: lang,
+        postingLang: lang,
+        facts: { city: frontString(facts, "city"), workMode: frontString(facts, "work_mode"), roleType: frontString(facts, "role_type"), hoursPerWeek: frontNumber(facts, "hours_per_week"), durationMonths: frontNumber(facts, "duration_months") },
+        dataDir: places.dataDir,
+        date: String(facts["send_date"] ?? new Date().toISOString().slice(0, 10)),
+      },
+      { writer: (prompt) => askModel(places, "writer", prompt), judge: (prompt) => askModel(places, "judge", prompt) },
+    );
+    if (!out.letter) throw new Error(`no letter was written: ${out.problems.join("; ") || "the writer gave none"}`);
+    return { plan: [`base: ${out.base} v${out.baseVersion}`, `headline: ${out.headline}`, `keywords asked: ${out.keywords.asked.join(", ")}`, `keywords found: ${out.keywords.found.join(", ")}`, ...(out.problems.length ? ["problems left:", ...out.problems.map((p) => `- ${p}`)] : [])].join("\n"), letter: out.letter };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /** A CV command's result and, when it made the documents anew, how; `written` is absent when they were not touched. */
