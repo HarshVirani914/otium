@@ -23,12 +23,8 @@
 #   scripts/otium.sh run live|dry
 #       Start a run through Hermes in the background (after `up`); its output goes to
 #       runs/services/hermes.log. Or start it from Hermes.app in the otium profile.
-#   scripts/otium.sh nightly live|dry
-#       `up` when the stack is not running, then `run`: what the daily schedule starts.
-#   scripts/otium.sh schedule HH:MM live|dry [daily|mon,wed,fri|weekdays|weekends] | off | status
-#       Start a run by itself at HH:MM, every day or on the weekdays you name (a launchd job, dev.otium.nightly,
-#       running `nightly`). The Mac must be awake then; a run missed while it slept starts
-#       when it wakes. off removes the job; status prints it.
+#   scripts/otium.sh ensure    `up` when the stack is not running; a scheduled start (set_schedule)
+#       does this first.
 #   scripts/otium.sh stop      Stop the run now, as the dashboard's Stop button does:
 #       no more tasks and no browser until the run is resumed.
 #   scripts/otium.sh vault     Print the vault's accounts (site, email, password),
@@ -638,116 +634,11 @@ Running (logs in runs/services).
 EOF
 }
 
-# The daily night (the schedule's job): the stack first when it is down, then the run.
-cmd_nightly() {
-  local mode="${1:-}"
-  case "$mode" in live|dry) ;; *) usage ;; esac
+# The stack when it is down, for a scheduled start.
+cmd_ensure() {
+  [ $# -eq 0 ] || usage
   set_stack
-  if ! svc_pid pipeline >/dev/null; then cmd_up; fi
-  cmd_run "$mode"
-}
-
-schedule_label="dev.otium.nightly"
-
-# The weekday numbers launchd wants (1 Monday ... 7 Sunday) for a days word, one per line; nothing
-# for every day. Dies on a word it does not know.
-schedule_days() {
-  local word="$1" day
-  case "$word" in
-    ""|daily|every) return 0 ;;
-    weekdays) word="mon,tue,wed,thu,fri" ;;
-    weekends) word="sat,sun" ;;
-  esac
-  for day in ${word//,/ }; do
-    case "$day" in
-      mon) echo 1 ;; tue) echo 2 ;; wed) echo 3 ;; thu) echo 4 ;; fri) echo 5 ;; sat) echo 6 ;; sun) echo 7 ;;
-      *) die "schedule days are daily, weekdays, weekends or a list such as mon,wed,fri; got $word" ;;
-    esac
-  done
-}
-
-# The short name of a launchd weekday number (1 Monday ... 7 Sunday).
-day_name() {
-  case "$1" in
-    1) echo mon ;;
-    2) echo tue ;;
-    3) echo wed ;;
-    4) echo thu ;;
-    5) echo fri ;;
-    6) echo sat ;;
-    *) echo sun ;;
-  esac
-}
-
-schedule_plist() {
-  local hour="$1" minute="$2" mode="$3" days="$4" interval day
-  if [ -z "$days" ]; then
-    interval="<dict><key>Hour</key><integer>$hour</integer><key>Minute</key><integer>$minute</integer></dict>"
-  else
-    interval="<array>"
-    for day in $days; do
-      interval+="<dict><key>Weekday</key><integer>$day</integer><key>Hour</key><integer>$hour</integer><key>Minute</key><integer>$minute</integer></dict>"
-    done
-    interval+="</array>"
-  fi
-  cat <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key><string>$schedule_label</string>
-  <key>ProgramArguments</key>
-  <array><string>/bin/bash</string><string>$root/scripts/otium.sh</string><string>nightly</string><string>$mode</string></array>
-  <key>EnvironmentVariables</key>
-  <dict><key>PATH</key><string>$(on_demand_path)</string><key>HOME</key><string>$HOME</string></dict>
-  <key>StartCalendarInterval</key>
-  $interval
-  <key>AbandonProcessGroup</key><true/>
-  <key>StandardOutPath</key><string>$services/nightly.log</string>
-  <key>StandardErrorPath</key><string>$services/nightly.log</string>
-</dict>
-</plist>
-PLIST
-}
-
-cmd_schedule() {
-  local plist="$launch_agents/$schedule_label.plist" time="${1:-}" mode="${2:-}" days_word="${3:-}"
-  case "$time" in
-    off)
-      "$launchctl_cmd" bootout "gui/$(id -u)/$schedule_label" >/dev/null 2>&1 || true
-      rm -f "$plist"
-      echo "No scheduled run."
-      ;;
-    status|"")
-      if [ -f "$plist" ]; then
-        local h m md wd=""
-        h="$(sed -n 's:.*<key>Hour</key><integer>\([0-9]*\)</integer>.*:\1:p' "$plist" | head -1)"
-        m="$(sed -n 's:.*<key>Minute</key><integer>\([0-9]*\)</integer>.*:\1:p' "$plist" | head -1)"
-        md="$(sed -n 's:.*<string>nightly</string><string>\([a-z]*\)</string>.*:\1:p' "$plist")"
-        wd="$({ grep -o '<key>Weekday</key><integer>[0-9]*' "$plist" || true; } | sed 's:.*>::' | while read -r n; do day_name "$n"; done | paste -sd, -)"
-        if [ -z "$wd" ]; then
-          printf 'A %s run every day at %02d:%02d.\n' "$md" "$h" "$m"
-        else
-          printf 'A %s run on %s at %02d:%02d.\n' "$md" "${wd//,/, }" "$h" "$m"
-        fi
-      else
-        echo "No scheduled run."
-      fi
-      ;;
-    *)
-      [[ "$time" =~ ^([01][0-9]|2[0-3]):([0-5][0-9])$ ]] || die "schedule wants HH:MM, got $time"
-      case "$mode" in live|dry) ;; *) die "schedule wants live or dry after the time" ;; esac
-      local hour=$((10#${BASH_REMATCH[1]})) minute=$((10#${BASH_REMATCH[2]})) days
-      days="$(schedule_days "$days_word")" || exit 1
-      days="$(echo $days)"
-      mkdir -p "$services" "$launch_agents"
-      "$launchctl_cmd" bootout "gui/$(id -u)/$schedule_label" >/dev/null 2>&1 || true
-      schedule_plist "$hour" "$minute" "$mode" "$days" >"$plist"
-      "$launchctl_cmd" bootstrap "gui/$(id -u)" "$plist" || die "launchctl could not load $schedule_label"
-      if [ -z "$days" ]; then echo "A $mode run every day at $time."; else echo "A $mode run on ${days_word//,/, } at $time."; fi
-      echo "The Mac must be awake then; a run missed while it slept starts when it wakes."
-      ;;
-  esac
+  svc_pid pipeline >/dev/null || cmd_up
 }
 
 cmd_run() {
@@ -1154,7 +1045,7 @@ cmd_migrate() {
   fi
   migrate_hermes_chats || status=1
   if [ "$moved" = 1 ]; then
-    echo "Done. Run 'otium start' (and the on-demand install or schedule again, if you used them) to start under the new names."
+    echo "Done. Run 'otium start' (and the on-demand install again, and set the schedule again (otium set_schedule), if you used them) to start under the new names."
   else
     echo "Nothing to migrate."
   fi
@@ -1165,8 +1056,7 @@ case "${1:-}" in
   migrate) cmd_migrate ;;
   up) shift; cmd_up "$@" ;;
   run) shift; cmd_run "$@" ;;
-  nightly) shift; cmd_nightly "$@" ;;
-  schedule) shift; cmd_schedule "$@" ;;
+  ensure) shift; cmd_ensure "$@" ;;
   stop) cmd_stop ;;
   vault) shift; cmd_vault "$@" ;;
   down) cmd_down ;;

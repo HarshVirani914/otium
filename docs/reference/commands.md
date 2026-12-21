@@ -562,15 +562,18 @@ and the browser's from `PLAYWRIGHT_MCP_URL` (default `http://127.0.0.1:8932/mcp`
 
 ### Schedule
 
-`set_schedule`, or the Agents page, has launchd start Claude Code or Codex headless on the chosen
-days at a time (this Mac's time) to work a run: a dry run unless `dry_run` is false. It is the
-launchd job `dev.otium.core-run`; a Hermes schedule set with `otium schedule`
-(`dev.otium.nightly`) is separate and not read or changed. Install the plugin into the harness first. No model is chosen: the harness uses its own.
+`set_schedule`, or the Agents page, has launchd start Hermes, Claude Code or Codex headless on the
+chosen days at a time (this Mac's time) to work a run: a dry run unless `dry_run` is false. It is
+the one scheduler, launchd job `dev.otium.core-run`; setting or removing a schedule also removes
+the `dev.otium.nightly` job of earlier versions. When `agent.start` names no agent, the scheduled
+one is picked, because the agent ends its session when no task waits and the service starts it
+again. Install the plugin into Claude Code or Codex first. No model is chosen: the harness uses its
+own.
 
-launchd runs a small script in `.schedule` in the user data directory, which reads the pipeline
-token from the Keychain, starts the harness and records how it ended. The output goes to
-`.schedule/run.log`; a start that failed is shown with the end of that log. The Mac must be awake
-at the time, and the service must answer when the harness connects (the on-demand start does that).
+launchd runs a small script in `.schedule` in the user data directory, which starts the services
+when they are down (`otium ensure`), reads the pipeline token from the Keychain, starts the agent
+and records how it ended. The output goes to `.schedule/run.log`; a start that failed is shown with
+the end of that log. The Mac must be awake at the time.
 
 ### Job stages
 

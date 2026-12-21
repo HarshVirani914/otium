@@ -57,8 +57,8 @@ Every day
   start [--no-fetch]   start the services (agent tools, browser, dashboard)
   run dry|live         start a run now (dry stops before every Submit)
   run stop             stop the running run now
-  schedule HH:MM dry|live [daily|weekdays|mon,wed,fri] | off
-                       start a run by itself at that time, every day or on the days you name (launchd)
+  set_schedule --harness NAME --days '["mon"]' --time HH:MM [--dry-run=false]
+                       start a run by itself at that time (launchd); remove_schedule turns it off
   quiet on|off|hours HH:MM HH:MM
                        silent mode: no notification while it is on, or between the hours you set
   settings list|get|set|reset|history|import|export
@@ -240,7 +240,7 @@ async function home(ctx: Context): Promise<number> {
 }
 
 /** The words `otium` takes besides the core's commands, for suggesting one that was mistyped. */
-const WORDS = ["init", "setup", "doctor", "settings", "secrets", "quiet", "menubar", "update", "login", "cv", "tracker", "skills", "start", "stop", "run", "status", "open", "schedule", "vault", "on-demand", "acceptance", "help", "commands"];
+const WORDS = ["init", "setup", "doctor", "settings", "secrets", "quiet", "menubar", "update", "login", "cv", "tracker", "skills", "start", "stop", "run", "status", "open", "vault", "on-demand", "acceptance", "help", "commands"];
 
 async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
@@ -322,7 +322,6 @@ async function main(argv: string[]): Promise<number> {
       return launcher(["status"]);
     case "open":
       return system.interactive("open", [REVIEW_URL]);
-    case "schedule":
     case "vault":
     case "on-demand":
     case "acceptance":
