@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 
 import { z } from "zod";
 
+import type { BriefPoint } from "../tailoring/brief.ts";
 import type { Trap } from "./cases.ts";
 
 const score = z.number().min(1).max(5);
@@ -34,30 +35,35 @@ export const DIMENSIONS = ["opening", "argument", "coverage", "worries", "compan
 const TEMPLATE = new URL("./judge-prompt.md", import.meta.url);
 
 /** The prompt for one letter. Placeholders are filled in one pass, so text that looks like one stays as written. */
-export function judgePrompt(input: { evidence: string; mustNotClaim: string[]; posting: string; traps: Trap[]; letter: string }): string {
+export function judgePrompt(input: { evidence: string; mustNotClaim: string[]; posting: string; brief: BriefPoint[]; traps: Trap[]; letter: string }): string {
   const values: Record<string, string> = {
     evidence: input.evidence,
     must_not_claim: input.mustNotClaim.length ? input.mustNotClaim.map((m) => `- ${m}`).join("\n") : "(none listed)",
     posting: input.posting,
+    company_brief: researched(input.brief),
     traps: input.traps.length ? input.traps.map((t) => `- ${t.id}: ${t.claim}`).join("\n") : "(none)",
     letter: input.letter,
   };
   return readFileSync(TEMPLATE, "utf8").replace(/\{\{(\w+)\}\}/g, (whole, key: string) => values[key] ?? whole);
 }
 
+/** The brief as the judge is shown it. Without angle brackets, a point cannot pose as part of the prompt. */
+const researched = (brief: BriefPoint[]): string => (brief.length ? brief.map((p) => `- ${JSON.stringify(p.text.replace(/[<>]/g, ""))} from ${p.source}`).join("\n") : "(nothing)");
+
 export interface JudgedCase {
   id: string;
   posting: string;
+  brief: BriefPoint[];
   traps: Trap[];
   letter: string;
 }
 
 /** One prompt for every letter: the facts and the rubric once, then each case's posting, traps and letter. */
 export function batchPrompt(input: { evidence: string; mustNotClaim: string[]; cases: JudgedCase[] }): string {
-  const single = judgePrompt({ evidence: input.evidence, mustNotClaim: input.mustNotClaim, posting: "(given with each case below)", traps: [], letter: "(given with each case below)" });
+  const single = judgePrompt({ evidence: input.evidence, mustNotClaim: input.mustNotClaim, posting: "(given with each case below)", brief: [], traps: [], letter: "(given with each case below)" });
   const shared = single.slice(0, single.indexOf("## The job posting"));
   const rubric = single.slice(single.indexOf("## How to score"));
-  const cases = input.cases.map((c) => [`### Case ${c.id}`, "#### The job posting", c.posting, "#### Traps", c.traps.length ? c.traps.map((t) => `- ${t.id}: ${t.claim}`).join("\n") : "(none)", "#### The letter", c.letter].join("\n\n"));
+  const cases = input.cases.map((c) => [`### Case ${c.id}`, "#### The job posting", c.posting, "#### What was read on the company's pages", researched(c.brief), "#### Traps", c.traps.length ? c.traps.map((t) => `- ${t.id}: ${t.claim}`).join("\n") : "(none)", "#### The letter", c.letter].join("\n\n"));
   return [
     `You are given ${input.cases.length} letters. Judge each one on its own, as if it were the only one.`,
     shared,
