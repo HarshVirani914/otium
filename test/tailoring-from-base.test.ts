@@ -309,3 +309,22 @@ test("the judge is told to list only real problems, and an empty list when there
   assert.match(s.calls.judge[0]!, /empty list/i);
   assert.match(s.calls.judge[0]!, /never list[^.]*(?:accurate|fine|supported|not a problem)/i);
 });
+
+test("a judge that explains why a sentence is fine has listed no problem", async (t) => {
+  const talk = [
+    '"I can start on 12 January 2027.": the logistics block gives this, so it is supported and not listed.',
+    '"I have not worked in security.": this is an accurate disclaimer; not a problem.',
+    '"Built a tool": the CV says so; supported.',
+  ];
+  const s = setup(t, [GOOD], [{ problems: talk }]);
+  const out = await s.run();
+  assert.deepEqual(out.problems, []);
+  assert.equal(s.calls.writer.length, 1, "no rewrite for a non-problem");
+});
+
+test("a problem given as a quote and a reason is kept, and a note beside it is not a problem", async (t) => {
+  const s = setup(t, [GOOD, GOOD], [{ notes: "I read the letter twice.", problems: [{ quote: "Engineer who builds Python tools", why: "the base never says Python tools were built for dispatchers" }] }, { problems: [] }]);
+  const out = await s.run();
+  assert.match(s.calls.writer[1]!, /never says Python tools were built for dispatchers/);
+  assert.deepEqual(out.problems, []);
+});
