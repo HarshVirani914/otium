@@ -372,6 +372,11 @@ of a story changes nothing about what was sent.
 
 ##### Company brief
 
+The brief is also written to `company_brief.json` in the application folder. Opening pages for it is held
+to `pipeline.research.pages` and `pipeline.research.minutes`. A letter written from a base CV may say about
+the company only what a brief point or the posting says: code lists the statements that share a claim's
+words, a claim with none is refused, and the judge decides among those listed.
+
 Before building, the agent reads the company's own pages and records up to 6 points with
 `record_company_brief`: what the company is (`about: company`), what that means for the role
 (`role`), what the company needs this hire to get done (`need`) and at most two specifics the
