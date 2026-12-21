@@ -7,6 +7,7 @@ import { text } from "node:stream/consumers";
 
 const prompt = await text(process.stdin);
 if (process.env["EVAL_CALLS"]) appendFileSync(process.env["EVAL_CALLS"], `${prompt.length}\n`);
+if (process.env["EVAL_PROMPT"]) appendFileSync(process.env["EVAL_PROMPT"], prompt);
 
 const VERDICT = {
   unsupported_claims: [{ quote: "cut errors by 99 percent", why: "no such number in the facts", kind: "invented" }],

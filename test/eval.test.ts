@@ -183,6 +183,34 @@ test("--base writes the letter from an approved base CV, the way an application 
   assert.deepEqual(JSON.parse(readFileSync(join(dir, "eval", "results", "base", "examplecorp.json"), "utf8")).checks.unsupportedNumbers.map((n: { number: string }) => n.number), []);
 });
 
+const POINT = "ExampleCorp runs its own warehouse support desk in two languages.";
+
+test("a case's company brief reaches the writer and the judge, alone and in one call", (t) => {
+  const dir = dataDir(t);
+  approveExampleBase(dir);
+  const c = join(dir, "eval", "cases", "examplecorp");
+  writeFileSync(join(c, "company_brief.json"), JSON.stringify([{ about: "company", text: POINT, source: "https://examplecorp.example/about" }]));
+  const model = baseModel(dir);
+  const written = evalWith({ AUTOPILOT_CLAUDE_COMMAND: model.command }, dir, "write", "--system", "base", "--base");
+  assert.equal(written.code, 0, written.err);
+  assert.ok(model.prompt().includes(POINT), "the writer is shown the brief");
+
+  for (const oneCall of [[], ["--one-call"]]) {
+    const seen = join(dir, `judged${oneCall.length}`);
+    const scored = evalWith({ EVAL_PROMPT: seen }, dir, "score", "--system", "base", "--judge", FAKE, "--force", ...oneCall);
+    assert.equal(scored.code, 0, scored.err);
+    assert.ok(readFileSync(seen, "utf8").includes(POINT), `the judge is shown the brief ${oneCall.join()}`);
+  }
+});
+
+test("a company brief that names no page stops the eval", (t) => {
+  const dir = dataDir(t);
+  writeFileSync(join(dir, "eval", "cases", "examplecorp", "company_brief.json"), JSON.stringify([{ about: "company", text: POINT }]));
+  const run = evalCli(dir, "score", "--system", "x", "--no-judge");
+  assert.equal(run.code, 2);
+  assert.match(run.err, /names no page/);
+});
+
 test("--one-call judges every letter in one call to the judge", (t) => {
   const dir = dataDir(t);
   const cases = join(dir, "eval", "cases");
