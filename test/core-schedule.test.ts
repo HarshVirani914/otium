@@ -1,7 +1,6 @@
 // The schedule of the core: a launchd job that starts a harness headless to work a run.
-// launchctl, the launch agents folder and the harnesses are stand-ins, so nothing of the
-// user's real launch agents or harnesses is touched, and Hermes's own schedule
-// is checked to be left as it was.
+// launchctl, the launcher, the launch agents folder and the harnesses are stand-ins, so nothing
+// of the user's real launch agents, services or harnesses is touched.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -10,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
+import { Settings } from "../src/settings/store.ts";
 import { startCore, type Surface } from "./core-kit.ts";
 
 const OLD = '<?xml version="1.0"?><plist><dict><key>Label</key><string>dev.otium.nightly</string></dict></plist>\n';
@@ -35,6 +35,7 @@ function machine(t: TestContext) {
     return file;
   };
   const env = {
+    AUTOPILOT_LAUNCHER: script("launcher", `echo "launcher $*" >> "${harnessLog}"`),
     HOME: home,
     AUTOPILOT_LAUNCH_AGENTS: agents,
     AUTOPILOT_LAUNCHCTL: script("launchctl", `echo "$*" >> "${calls}"`),
@@ -50,7 +51,7 @@ async function done(surface: Surface, command: string, input: Record<string, unk
   return answer.data;
 }
 
-test("the schedule is set, shown and removed, and Hermes's schedule is left alone", async (t) => {
+test("the schedule is set, shown and removed, and the old nightly job is taken away", async (t) => {
   const m = machine(t);
   const { http, cli } = await startCore(t, { env: m.env });
   assert.equal((await done(http, "get_schedule"))["schedule"], null);
@@ -71,8 +72,8 @@ test("the schedule is set, shown and removed, and Hermes's schedule is left alon
   await done(cli, "remove_schedule");
   assert.equal((await done(http, "get_schedule"))["schedule"], null);
   assert.ok(!existsSync(join(m.agents, "dev.otium.core-run.plist")));
-  assert.equal(readFileSync(join(m.agents, "dev.otium.nightly.plist"), "utf8"), OLD);
-  assert.ok(m.calls().every((c) => !c.includes("nightly")), m.calls().join("\n"));
+  assert.ok(!existsSync(join(m.agents, "dev.otium.nightly.plist")), "two schedules would start runs twice");
+  assert.ok(m.calls().some((c) => c.startsWith("bootout gui/") && c.endsWith("/dev.otium.nightly")), m.calls().join("\n"));
 });
 
 test("what launchd starts calls the harness headless with no model chosen, and a failed start is shown with its log", async (t) => {
@@ -147,4 +148,66 @@ test("an agent started by hand or by the service has its own worker id and never
   const after = (await done(http, "get_schedule"))["schedule"];
   assert.equal(after.dryRun, true, "a live start by hand leaves the dry schedule dry");
   assert.equal(readFileSync(after.wrapper, "utf8"), text, "the schedule's script is not rewritten");
+});
+
+test("removing the schedule also takes away an old nightly job on its own", async (t) => {
+  const m = machine(t);
+  const { http } = await startCore(t, { env: m.env });
+  await done(http, "remove_schedule");
+  assert.ok(!existsSync(join(m.agents, "dev.otium.nightly.plist")));
+  assert.match((await http.give("remove_schedule")).refused ?? "", /no schedule/);
+});
+
+test("every day is one calendar entry with no weekday, and named days are one entry each in week order", async (t) => {
+  const m = machine(t);
+  const { http } = await startCore(t, { env: m.env });
+  const plist = () => readFileSync(join(m.agents, "dev.otium.core-run.plist"), "utf8");
+  await done(http, "set_schedule", { harness: "claude", days: ["sun", "sat", "fri", "thu", "wed", "tue", "mon"], time: "07:05" });
+  assert.ok(!plist().includes("Weekday"), plist());
+  await done(http, "set_schedule", { harness: "claude", days: ["fri", "mon"], time: "07:05" });
+  assert.deepEqual([...plist().matchAll(/<key>Weekday<\/key><integer>(\d)<\/integer>/g)].map((x) => x[1]), ["1", "5"]);
+});
+
+test("the scheduled start brings the services up first, for a harness and for Hermes", async (t) => {
+  const m = machine(t);
+  const { http } = await startCore(t, { env: m.env });
+  const run = (wrapper: string) => execFileSync("/bin/bash", [wrapper], { env: { PATH: "/usr/bin:/bin", HOME: join(m.dir, "home"), AUTOPILOT_PIPELINE_TOKEN: "t".repeat(64) }, stdio: "ignore" });
+  const lines = () => m.harness().trim().split("\n");
+
+  run((await done(http, "set_schedule", { harness: "claude", days: ["mon"], time: "22:30" }))["schedule"].wrapper);
+  assert.equal(lines()[0], "launcher ensure");
+  assert.match(lines()[1] as string, /^-p .*otium-run/);
+
+  const hermes = (await done(http, "set_schedule", { harness: "hermes", days: ["mon"], time: "22:30", dry_run: false }))["schedule"];
+  assert.equal(hermes.harness, "hermes");
+  assert.equal(hermes.dryRun, false);
+  const before = lines().length;
+  run(hermes.wrapper);
+  assert.deepEqual(lines().slice(before), ["launcher ensure", "launcher run live"]);
+  assert.equal((await done(http, "get_schedule"))["schedule"].lastStart.ok, true);
+});
+
+test("a schedule makes its harness the one the service starts again, unless one is already picked", async (t) => {
+  const m = machine(t);
+  const { http, data } = await startCore(t, { env: m.env });
+  const picked = () => {
+    const settings = Settings.open(data);
+    try {
+      return settings.get("agent.start");
+    } finally {
+      settings.close();
+    }
+  };
+  assert.equal(picked(), "none");
+  await done(http, "set_schedule", { harness: "claude", days: ["mon"], time: "22:30" });
+  assert.equal(picked(), "claude");
+  await done(http, "set_schedule", { harness: "codex", days: ["mon"], time: "22:30" });
+  assert.equal(picked(), "claude");
+});
+
+test("the run skill ends the session when no task waits instead of polling", () => {
+  const skill = readFileSync(new URL("../hermes/skills/otium-run/SKILL.md", import.meta.url), "utf8");
+  const none = /- \*\*No task\*\*:[\s\S]*?\n\n/.exec(skill)?.[0] ?? "";
+  assert.match(none, /end your session/);
+  assert.doesNotMatch(none, /`wait`|go on waiting|call `next_task` again/);
 });

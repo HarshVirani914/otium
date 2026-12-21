@@ -257,56 +257,18 @@ test("run starts tonight's run through Hermes in the otium profile, live or dry"
   }
 });
 
-test("schedule installs a daily launchd job that starts a night with nightly; nightly starts the stack first when it is down", () => {
+test("ensure starts the stack only when it is down; the launcher schedules nothing itself", () => {
   const s = setup();
-  const agents = join(s.tmp, "LaunchAgents");
-  const launchctlLog = join(s.tmp, "launchctl.log");
-  writeFileSync(join(s.stubs, "launchctl"), `#!/bin/bash\necho "$*" >> '${launchctlLog}'\n`);
-  chmodSync(join(s.stubs, "launchctl"), 0o755);
-  const env = { AUTOPILOT_LAUNCH_AGENTS: agents, AUTOPILOT_CLOCK: "22:30:00" };
-  const plistPath = join(agents, "dev.otium.nightly.plist");
   try {
-    assert.match(launch(s, ["schedule", "status"], env).output, /No scheduled run/);
-    assert.equal(launch(s, ["schedule", "25:00", "live"], env).status, 1);
-    assert.equal(launch(s, ["schedule", "22:30", "live", "someday"], env).status, 1);
-    assert.equal(launch(s, ["schedule", "22:30", "tonight"], env).status, 1);
-    assert.ok(!existsSync(plistPath), "nothing installed on a refused time or mode");
-
-    const set = launch(s, ["schedule", "07:05", "dry"], env);
-    assert.equal(set.status, 0, set.output);
-    const plist = readFileSync(plistPath, "utf8");
-    assert.match(plist, /<key>Hour<\/key><integer>7<\/integer><key>Minute<\/key><integer>5<\/integer>/);
-    assert.ok(plist.includes(`<string>${join(s.repo, "scripts/otium.sh")}</string><string>nightly</string><string>dry</string>`));
-    assert.match(launch(s, ["schedule", "status"], env).output, /A dry run every day at 07:05\./);
-    assert.match(readFileSync(launchctlLog, "utf8"), /^bootstrap gui\/\d+ .*dev\.otium\.nightly\.plist$/m);
-
-    // Named days: one calendar entry per weekday (launchd: 1 is Monday), read back in the same words.
-    const days = launch(s, ["schedule", "15:20", "live", "mon,wed,fri"], env);
-    assert.equal(days.status, 0, days.output);
-    const weekly = readFileSync(plistPath, "utf8");
-    assert.deepEqual([...weekly.matchAll(/<key>Weekday<\/key><integer>(\d)<\/integer><key>Hour<\/key><integer>15<\/integer><key>Minute<\/key><integer>20<\/integer>/g)].map((m) => m[1]), ["1", "3", "5"]);
-    assert.match(launch(s, ["schedule", "status"], env).output, /A live run on mon, wed, fri at 15:20\./);
-    assert.equal(launch(s, ["schedule", "weekends", "live"], env).status, 1, "days come after the mode");
-    const weekdays = launch(s, ["schedule", "09:00", "dry", "weekdays"], env);
-    assert.equal(weekdays.status, 0, weekdays.output);
-    assert.equal([...readFileSync(plistPath, "utf8").matchAll(/<key>Weekday<\/key>/g)].length, 5);
-    launch(s, ["schedule", "07:05", "dry"], env);
-    assert.ok(!readFileSync(plistPath, "utf8").includes("Weekday"), "every day is one calendar entry without a weekday");
-
-    // The schedule's job: the stack is down, so nightly starts it, then the run.
     fakeCollection(s);
-    const night = launch(s, ["nightly", "live"], { ...env, AUTOPILOT_CLOCK: "07:05:00", COLLECT_LOG: join(s.tmp, "collect.log"), SET_FRESH: "1" });
-    assert.equal(night.status, 0, night.output);
-    started(night.node, "src/service/main.ts");
-    const logged = (): boolean => existsSync(join(s.tmp, "hermes.log")) && readFileSync(join(s.tmp, "hermes.log"), "utf8").endsWith("\n");
-    for (let i = 0; i < 80 && !logged(); i++) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
-    const hermes = readFileSync(join(s.tmp, "hermes.log"), "utf8").trim().split("\n").map((l) => JSON.parse(l).argv as string[]);
-    assert.equal(hermes.at(-1)?.at(-1), "Start a live run now.");
-
-    const off = launch(s, ["schedule", "off"], env);
-    assert.equal(off.status, 0, off.output);
-    assert.ok(!existsSync(plistPath));
-    assert.match(readFileSync(launchctlLog, "utf8"), /^bootout gui\/\d+\/dev\.otium\.nightly$/m);
+    const env = { COLLECT_LOG: join(s.tmp, "collect.log"), SET_FRESH: "1" };
+    const first = launch(s, ["ensure"], env);
+    assert.equal(first.status, 0, first.output);
+    started(first.node, "src/service/main.ts");
+    const second = launch(s, ["ensure"], env);
+    assert.equal(second.status, 0, second.output);
+    assert.equal(second.node.length, 0, "a running stack is left alone");
+    for (const gone of [["schedule", "22:30", "dry"], ["nightly", "dry"]]) assert.notEqual(launch(s, gone, env).status, 0, gone.join(" "));
   } finally {
     cleanup(s);
   }

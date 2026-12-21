@@ -100,13 +100,13 @@ function fakeMac(home: string, o: FakeOptions = {}) {
     },
     interactive: async (c, args) => {
       ran.push([c, ...args].join(" "));
-      // The launcher's schedule writes its launchd job; init reads it back on the next run.
-      const sched = /^scripts\/otium\.sh schedule (\d\d):(\d\d) (dry|live)$/.exec(args.join(" "));
+      // The core's schedule command writes its launchd job; init reads it back on the next run.
+      const sched = /^src\/cli\/main\.ts set_schedule --harness (\S+) .* --time (\d\d):(\d\d) --dry-run=(true|false)$/.exec(args.join(" "));
       if (sched) {
         mkdirSync(join(home, "Library/LaunchAgents"), { recursive: true });
         writeFileSync(
-          join(home, "Library/LaunchAgents/dev.otium.nightly.plist"),
-          `<key>Hour</key><integer>${Number(sched[1])}</integer><key>Minute</key><integer>${Number(sched[2])}</integer><string>nightly</string><string>${sched[3]}</string>`,
+          join(home, "Library/LaunchAgents/dev.otium.core-run.plist"),
+          `<string>/x/run-${sched[1]}.sh</string><key>Hour</key><integer>${Number(sched[2])}</integer><key>Minute</key><integer>${Number(sched[3])}</integer>`,
         );
       }
       if (args.join(" ") === "scripts/keychain-setup.sh vault") keychain.set("otium.vault", "AGE-SECRET-KEY-1FAKE");
@@ -253,7 +253,7 @@ test("a first run sets up everything: data folder, profile, search, mailbox, mod
   assert.deepEqual(mac.ran.filter((c) => !c.startsWith("terminal-notifier")), [
     "bash scripts/keychain-setup.sh vault",
     "bash scripts/otium.sh vault set-default --email mira.b+jobs@gmail.com",
-    "bash scripts/otium.sh schedule 22:30 dry",
+    `node src/cli/main.ts set_schedule --harness hermes --days ["mon","tue","wed","thu","fri","sat","sun"] --time 22:30 --dry-run=true`,
     // The free check at the end of init reads the agent's own listings, and asks it nothing.
     "hermes -p otium mcp list",
     "hermes -p otium skills list",
