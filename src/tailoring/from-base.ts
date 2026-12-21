@@ -71,7 +71,16 @@ const answerShape = z.object({
 });
 type Selection = z.output<typeof answerShape>;
 
-const judgeShape = z.object({ problems: z.array(z.string()).default([]) });
+const judgeShape = z.object({
+  /** Anything the judge wants to say that is not a problem; kept out of the problems. */
+  notes: z.string().optional(),
+  problems: z.array(z.union([z.string(), z.object({ quote: z.string(), why: z.string() })])).default([]),
+});
+
+/** A judge that lists a sentence only to say it is fine has found no problem; a model does this though told not to. */
+const EXPLAINED_AWAY = /\b(?:not (?:a )?(?:listed|problems?|issues?)|so (?:it|they) (?:is|are) (?:supported|fine|accurate)|(?:is|are) (?:supported|accurate|consistent|fine)(?:[.,;]|$)|no problem)\b|:\s*(?:the cv says so|supported|accurate|consistent)\b[^.]{0,40}[.;]?$/i;
+
+const problemText = (p: string | { quote: string; why: string }): string => (typeof p === "string" ? p : `“${p.quote}”: ${p.why}`);
 
 const words = (s: string): string[] => s.toLowerCase().match(/\p{L}{3,}/gu) ?? [];
 const plain = (s: string): string => s.toLowerCase().replace(/\([^)]*\)/g, " ").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -235,7 +244,7 @@ async function judged(given: BaseGiven, base: Base, answer: Answer, facts: Logis
   const shown = [`Headline: ${answer.headline}`, `Summary: ${answer.summary}`, ...answer.entries.flatMap((e) => [`[${e.id}]`, ...e.bullets.map((b) => `- ${b}`)]), `Skills: ${answer.skills.flatMap((g) => g.items).join(", ")}`, answer.letter ? ["Letter:", answer.letter.salutation, ...answer.letter.paragraphs, answer.letter.closing].join("\n\n") : "(no letter)"].join("\n");
   try {
     const prompt = filled(template("judge"), { base: baseText(base), posting: given.posting.trim(), company_brief: briefSection(given.brief), logistics: facts.paragraph || "(none stated)", text: shown });
-    return jsonIn(await ask(prompt), judgeShape, "judge").problems;
+    return jsonIn(await ask(prompt), judgeShape, "judge").problems.map(problemText).filter((p) => !EXPLAINED_AWAY.test(p));
   } catch (error) {
     return [`nobody read it against your base CV: ${(error as Error).message}`];
   }

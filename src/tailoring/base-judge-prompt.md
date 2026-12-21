@@ -36,5 +36,7 @@ wording; a claim the CV backs only loosely but does not contradict. If you doubt
 the CV does not settle it, do not list it. When a CV line says something in one way and the text
 says it in another with the same meaning, that is not a problem either.
 
-Answer with one JSON object and nothing else: {"problems": ["<quote the sentence>: <what the CV does not support>", ...]}
-Use an empty list when there is nothing real to report; most texts that pass the code checks have none.
+Answer with one JSON object and nothing else:
+{"notes": "<anything else you want to say, or an empty string>", "problems": [{"quote": "<the sentence>", "why": "<what the CV does not support>"}]}
+Anything that is not a problem goes in "notes", never in "problems". Use an empty list when there is
+nothing real to report; most texts that pass the code checks have none.
