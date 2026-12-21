@@ -2,10 +2,11 @@
 // application folder, and when it is tailored. Owns the application table, and is the core's
 // only way into the tailoring modules, which do the CV and letter work.
 
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { YAMLParseError } from "yaml";
+import { parse, YAMLParseError } from "yaml";
 import { z } from "zod";
 
 import { macSystem } from "../../cli/system.ts";
@@ -34,7 +35,9 @@ import { writeFromEvidence, type Given, type Written } from "../../tailoring/wri
 import { errorMessage } from "../../util/error.ts";
 import type { Places } from "../command.ts";
 import { folderOfPosting } from "../application-folders.ts";
+import { approvedBases, type Base } from "../../basecv/store.ts";
 import { writeDocuments } from "../../tailoring/documents.ts";
+import { writeFromBase } from "../../tailoring/from-base.ts";
 import { profileText, type Profile } from "../../profile/profile.ts";
 import { listStories, storyOf } from "../evidence.ts";
 import { keptProfile, readProfile } from "../../profile/store.ts";
@@ -163,7 +166,7 @@ export type Verified = { model: ModelChoice } & ({ verdicts: ClaimVerdict[] } | 
  * documents. An application without a cover letter has no plan, letter, brief or letter checks.
  */
 export type Letter =
-  | ({ by: "writer"; model: ModelChoice; profileVersion: number; checks: LetterCheck[]; cv: WrittenCv & { checks: CvCheck[] }; reviewed?: Review; verified?: Verified } & Pick<Written, "stories"> & Partial<Pick<Written, "plan" | "letter" | "claims">> & { brief?: BriefPoint[] })
+  | ({ by: "writer"; model: ModelChoice; profileVersion: number; base?: { id: string; version: number }; keywords?: { asked: string[]; found: string[] }; checks: LetterCheck[]; cv: WrittenCv & { checks: CvCheck[] }; reviewed?: Review; verified?: Verified } & Pick<Written, "stories"> & Partial<Pick<Written, "plan" | "letter" | "claims">> & { brief?: BriefPoint[] })
   | { by: "rules"; reason: string };
 
 /** What tailoring recorded for a job; one record per job, whichever runs worked on it. Null before the first claim. */
@@ -244,6 +247,8 @@ export interface Evidence {
   profileVersion: number;
   profile: string;
   stories: Given["stories"];
+  /** The approved base CVs; when there are any, a task's documents are written from them. */
+  bases: Base[];
 }
 
 export function evidenceOf(db: DatabaseSync): Evidence {
@@ -254,13 +259,50 @@ export function evidenceOf(db: DatabaseSync): Evidence {
     const { story, version } = storyOf(db, id);
     return { story, version };
   });
-  return { own: kept.profile, profileVersion: kept.version, profile: profileText(kept.profile), stories };
+  return { own: kept.profile, profileVersion: kept.version, profile: profileText(kept.profile), stories, bases: approvedBases(db) };
 }
 
 /** The writer step on a posting outside any task, as the eval runs it: the writer setting's model, whatever the tailoring mode. Throws with why not. */
 export async function writeForPosting(places: WriterPlaces, evidence: Evidence, posting: string): Promise<Written> {
   if (evidence.stories.length === 0) throw new Error("no story is kept in the evidence store, so the writer has nothing to write from");
   return writeFromEvidence({ profile: evidence.profile, stories: evidence.stories, posting }, (prompt) => askModel(places, "writer", prompt));
+}
+
+/**
+ * A letter for a posting, written the way an application's is once a base CV is approved: the
+ * writer role's model, the approved bases and the profile. Throws when no base is approved.
+ */
+export async function writeForPostingFromBase(places: WriterPlaces, evidence: Evidence, posting: string): Promise<{ plan: string; letter: string }> {
+  if (evidence.bases.length === 0) throw new Error("no base CV is approved, so there is nothing to write from; draft and approve one on the Profile page");
+  const front = /^---\n([\s\S]*?)\n---/.exec(posting)?.[1];
+  const facts = front ? ((parse(front) as Record<string, unknown> | null) ?? {}) : {};
+  const lang = facts["posting_language"] === "de" ? "de" : "en";
+  const title = frontString(facts, "role") ?? posting.match(/^#\s+(.+)$/m)?.[1] ?? "";
+  const dir = mkdtempSync(join(tmpdir(), "otium-eval-"));
+  try {
+    const out = await writeFromBase(
+      dir,
+      {
+        profile: evidence.own,
+        bases: evidence.bases,
+        posting,
+        postingTitle: title,
+        company: String(facts["company"] ?? ""),
+        brief: [],
+        cvLang: facts["cv_lang"] === "de" ? "de" : "en",
+        letter: lang,
+        postingLang: lang,
+        facts: { city: frontString(facts, "city"), workMode: frontString(facts, "work_mode"), roleType: frontString(facts, "role_type"), hoursPerWeek: frontNumber(facts, "hours_per_week"), durationMonths: frontNumber(facts, "duration_months") },
+        dataDir: places.dataDir,
+        date: String(facts["send_date"] ?? new Date().toISOString().slice(0, 10)),
+      },
+      { writer: (prompt) => askModel(places, "writer", prompt), judge: (prompt) => askModel(places, "judge", prompt) },
+    );
+    if (!out.letter) throw new Error(`no letter was written: ${out.problems.join("; ") || "the writer gave none"}`);
+    return { plan: [`base: ${out.base} v${out.baseVersion}`, `headline: ${out.headline}`, `keywords asked: ${out.keywords.asked.join(", ")}`, `keywords found: ${out.keywords.found.join(", ")}`, ...(out.problems.length ? ["problems left:", ...out.problems.map((p) => `- ${p}`)] : [])].join("\n"), letter: out.letter };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /** A CV command's result and, when it made the documents anew, how; `written` is absent when they were not touched. */
@@ -343,9 +385,69 @@ async function writeFromProfile(applying: Applying, { folder, frontMatter, brief
   }
 }
 
+const frontString = (front: Record<string, unknown> | null | undefined, key: string): string | undefined => (typeof front?.[key] === "string" ? (front[key] as string) : undefined);
+const frontNumber = (front: Record<string, unknown> | null | undefined, key: string): number | null => (typeof front?.[key] === "number" ? (front[key] as number) : null);
+
+/** Select, once a base CV is approved: the CV holds its lines, the letter its facts, and a judge reads both. */
+async function writeFromApprovedBase(applying: Applying, { folder, frontMatter, brief }: Application, writer: Model, judge: Model, profile: Profile, profileVersion: number, bases: Base[]): Promise<Step> {
+  const { dataDir } = applying.paths;
+  const appDir = join(dataDir, "applications", folder);
+  const answered = (ok: boolean, stdout: string, stderr: string): CvResult => ({
+    command: "select",
+    exitCode: ok ? 0 : 1,
+    ok,
+    stdout,
+    stderr,
+    files: ["cv.json", "cover-letter.json"].filter((n) => existsSync(join(appDir, n))).map((n) => ({ path: join("applications", folder, n), bytes: statSync(join(appDir, n)).size, written: ok })),
+    truth: null,
+  });
+  try {
+    const lang = frontMatter?.["posting_language"] === "de" ? "de" : "en";
+    const posting = readFileSync(join(appDir, "job_posting.md"), "utf8");
+    const out = await writeFromBase(
+      appDir,
+      {
+        profile,
+        bases,
+        posting,
+        postingTitle: frontString(frontMatter, "role") ?? posting.match(/^#\s+(.+)$/m)?.[1] ?? "",
+        company: String(frontMatter?.["company"] ?? ""),
+        brief,
+        cvLang: frontMatter?.["cv_lang"] === "de" ? "de" : "en",
+        letter: frontMatter?.["cover_letter"] === false ? null : lang,
+        postingLang: lang,
+        facts: { city: frontString(frontMatter, "city"), workMode: frontString(frontMatter, "work_mode"), roleType: frontString(frontMatter, "role_type"), hoursPerWeek: frontNumber(frontMatter, "hours_per_week"), durationMonths: frontNumber(frontMatter, "duration_months") },
+        dataDir,
+        date: String(frontMatter?.["send_date"] ?? new Date().toISOString().slice(0, 10)),
+      },
+      { writer: (prompt) => writing("documents", writer.ask(prompt)), judge: (prompt) => writing("judge", judge.ask(prompt)) },
+    );
+    const checks: LetterCheck[] = [{ check: "claims", failures: out.problems }];
+    const what = out.letter ? "CV and cover letter" : "CV";
+    return {
+      result: answered(true, `✓ ${what} written from the base CV “${out.base}”\n${saidOf(out.problems, undefined, out.letter !== null)}\n`, ""),
+      written: {
+        by: "writer",
+        model: writer.model,
+        profileVersion,
+        base: { id: out.base, version: out.baseVersion },
+        keywords: out.keywords,
+        ...(out.letter ? { letter: out.letter, brief } : {}),
+        stories: [],
+        checks,
+        cv: { summary: { text: out.summary, facts: [] }, sections: out.sections.map((s) => ({ story: s.id, bullets: s.bullets.map((t) => ({ text: t, facts: [] })) })), checks: [] },
+      },
+    };
+  } catch (error) {
+    for (const name of ["cv.json", "cover-letter.json"]) rmSync(join(appDir, name), { force: true });
+    return { result: answered(false, "", `✗ ${errorMessage(error)}`), written: null };
+  }
+}
+
 /** Runs one CV command; in writer mode select writes the documents, and its writer's failure fails the select. */
 async function runStep(applying: Applying, application: Application, command: CvCommand, evidence: Evidence | null): Promise<Step> {
   const { folder } = application;
+  if (command === "select" && applying.writer && applying.verifier && evidence?.own && evidence.bases.length > 0) return writeFromApprovedBase(applying, application, applying.writer, applying.verifier, evidence.own, evidence.profileVersion, evidence.bases);
   if (command === "select" && applying.writer && evidence?.own) return writeFromProfile(applying, application, applying.writer, evidence.own, evidence.profileVersion);
   const result = await runIn(applying, folder, command);
   return command === "select" && result.ok ? { result, written: null } : { result };

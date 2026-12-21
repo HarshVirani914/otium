@@ -3,11 +3,12 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
+import { approve, saveDraft } from "../src/basecv/store.ts";
 import { keepStoryCards } from "../src/core/cards.ts";
 import { openCoreDatabase, transaction } from "../src/core/db.ts";
 import { importStories } from "../src/core/evidence.ts";
@@ -118,4 +119,73 @@ test("--real writes with the tailoring step itself: the writer setting's model, 
   assert.match(readFileSync(join(c, "letters", "real.md"), "utf8"), /^Dear Hiring Team,[\s\S]*Kind regards\n$/);
   assert.equal(readFileSync(join(c, "plans", "real.md"), "utf8"), `${PLAN}\n`);
   assert.match(writer.prompt() ?? "", /delivery-note-tool[\s\S]*ExampleCorp/);
+});
+
+const BULLET = "Built a tool that reads delivery notes and fills the shipment form.";
+
+/** A stand-in for the writer and judge of a base CV letter: the writer picks the one base and its one bullet; the judge finds nothing. */
+function baseModel(dir: string): { command: string; prompt: () => string } {
+  const command = join(dir, "base-model.sh");
+  const seen = `${command}.writer`;
+  const writer = { base: "ai-engineer", headline: "AI Engineer", summary: "Builds LLM tools that dispatchers use every day.", sections: [{ ref: "experience:northwind_dev", bullets: ["b1"] }], skills: ["Python"], letter: { salutation: "Dear Ms Beispiel,", paragraphs: ["I built a tool that reads delivery notes and fills the shipment form."], closing: "Kind regards" } };
+  writeFileSync(
+    command,
+    `#!/bin/bash\nin=$(cat)\ncase "$in" in\n"You check a job application"*)\necho '{"problems":[]}'\n;;\n*)\nprintf '%s' "$in" > "${seen}"\ncat <<'ANSWER'\n${JSON.stringify(writer)}\nANSWER\n;;\nesac\n`,
+  );
+  chmodSync(command, 0o755);
+  return { command, prompt: () => readFileSync(seen, "utf8") };
+}
+
+/** Keeps one approved base CV for the example profile. Seeded through the store because the draft command needs a running service and a model. */
+function approveExampleBase(dir: string): void {
+  const db = openCoreDatabase(dir);
+  try {
+    const change = { db, who: "cli" as const, reason: "the example user", at: new Date().toISOString() };
+    transaction(db, () => {
+      saveDraft(change, "ai-engineer", "AI engineer", ["AI Engineer"], {
+        headline: "AI engineer",
+        summary: "Builds LLM tools that dispatchers use every day.",
+        experience: [{ ref: "experience:northwind_dev", employer: "Northwind Logistics GmbH", title: "Working Student Software Development", location: "", start: "2025-11", end: "", bullets: [{ id: "b1", text: BULLET, from: "experience:northwind_dev" }] }],
+        projects: [],
+        education: [],
+        skills: ["Python"],
+        languages: [],
+        certificates: [],
+      });
+      approve(change, "ai-engineer", 1);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+test("--base writes the letter from an approved base CV, the way an application is made, and --base needs one", (t) => {
+  const dir = dataDir(t);
+  const model = baseModel(dir);
+  const env = { AUTOPILOT_CLAUDE_COMMAND: model.command };
+  const none = evalWith(env, dir, "write", "--system", "base", "--base");
+  assert.equal(none.code, 2);
+  assert.match(none.err, /no base CV is approved/);
+
+  approveExampleBase(dir);
+  const written = evalWith(env, dir, "write", "--system", "base", "--base");
+  assert.equal(written.code, 0, written.err);
+  const c = join(dir, "eval", "cases", "examplecorp");
+  const letter = readFileSync(join(c, "letters", "base.md"), "utf8");
+  assert.match(letter, /^Dear Ms Beispiel,[\s\S]*reads delivery notes[\s\S]*Kind regards\n$/);
+  assert.match(letter, /20 hours/, "the paragraph code wrote from the posting and the profile");
+  assert.match(readFileSync(join(c, "plans", "base.md"), "utf8"), /ai-engineer/);
+  assert.match(model.prompt(), /Base "ai-engineer"/);
+
+  // The letter is scored like any other: the eval's own stand-in judge answers, and the checks run.
+  const scored = evalWith(env, dir, "score", "--system", "base", "--judge", FAKE);
+  assert.equal(scored.code, 0, scored.err);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, "eval", "results", "base", "examplecorp.json"), "utf8")).checks.unsupportedNumbers.map((n: { number: string }) => n.number), []);
+});
+
+test("--base, --real and --writer are three ways to write: one at a time", (t) => {
+  const dir = dataDir(t);
+  const both = evalCli(dir, "write", "--system", "x", "--base", "--real");
+  assert.equal(both.code, 2);
+  assert.match(both.err, /give one of --writer, --real or --base/);
 });

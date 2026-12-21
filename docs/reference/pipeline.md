@@ -319,6 +319,30 @@ from what the profile and the posting give now, and a written letter that states
 hours, location, permit or availability anywhere else. That last check matches English and German
 phrasings; it cannot catch every way of saying one.
 
+#### Tailoring from a base CV
+
+In writer mode, once at least one [base CV](../../CONTEXT.md) is approved, `select` writes the
+documents from the base alone (`src/tailoring/from-base.ts`); with none approved the profile
+writer below still runs. Code shortlists the bases by the posting's title and words (three at
+most). The writer chooses one by id, arranges its bullets by id, writes a headline, a summary and
+the letter. Code takes every CV line from the base, never from the model, and refuses:
+
+- a bullet id the base lacks, or one placed under another entry;
+- a headline that is neither the posting's title nor one of the base's titles;
+- a summary or letter with a number, employer, date, skill or tool the base does not hold, a web
+  address, or a stock phrase;
+- a start date, hours, location or permit that differs from the profile.
+
+The logistics paragraph is written by code (`src/tailoring/logistics-text.ts`) from the profile
+and the posting, in the letter's language, and added after the writer's last paragraph;
+the work permit is stated only when the posting asks about one, and then by the profile's
+`permitSummary` (or a short `workPermit` note), never the whole note; the
+writer may only frame a real gap. The keywords the posting asks for, and those the base backs,
+are recorded on the job (`written.keywords`). When code finds nothing wrong, the judge role reads
+CV and letter against the base and the posting. One rewrite lists the problems; if they remain,
+the job goes to needs you with them. Claude calls per job: the writer once, plus the rewrite; the
+judge only when `models.judge` is set to Claude (the default is LISA).
+
 #### Writer mode
 
 With `tailoring.mode` set to `writer` (or `AUTOPILOT_TAILORING_MODE=writer`), every passing
@@ -449,6 +473,11 @@ never sends anything. Everything it reads and writes is in the user data directo
   With `--real` in place of `--writer`, the tailoring writer step writes them: its own prompt, the
   `models.writer` model and the evidence store, whatever `tailoring.mode` says. `score` judges
   against the story cards, so keep cards and stories saying the same while comparing.
+  With `--base`, the step writes them as an application's is written once a base CV is approved:
+  the approved bases and the profile, the `models.writer` model, the code checks, the logistics
+  paragraph and one rewrite, with the judge role reading the result. It needs an approved base CV
+  and writes the base, headline, keywords and any problems left to `plans/NAME.md`. `score` still
+  judges against the profile and story cards. Give one of `--writer`, `--real` or `--base`.
 - `score --system NAME [--judge "COMMAND"] [--no-judge]` runs the checks and the judge
   (prompt and rubric: `src/eval/judge-prompt.md`) on every letter of that system and keeps
   `eval/results/NAME/{id}.json`. The checks find numbers that are in neither the facts nor the

@@ -36,6 +36,11 @@ approves it. Only an approved version is tailored from; editing one makes a new 
 approved version stays in use until the draft is approved.
 _Avoid_: master CV, template, story
 
+**Keyword coverage**:
+For one job, the skill and tool words the posting asks for and which of them the approved base
+backs. Recorded on the job; words the base does not back are left out of the CV and letter.
+_Avoid_: ATS score
+
 **Role family**:
 A kind of role the user applies for, such as "AI engineer", with the titles its base CV may use as
 a headline. One base CV per role family.
@@ -282,7 +287,7 @@ A job title, employer, degree, school or date on a CV: copied from the profile, 
 
 **Logistics paragraph**:
 The paragraph of a cover letter that code builds from the profile and the posting: start date,
-hours, location, work permit and availability. Nobody else writes these; the writer may only frame
+hours, location and availability, and the work permit when the posting asks. Nobody else writes these; the writer may only frame
 a **gap**, where the user falls short of the posting.
 
 **Harness definition**:

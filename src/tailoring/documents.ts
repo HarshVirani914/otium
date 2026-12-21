@@ -38,7 +38,7 @@ const answerShape = z.object({
   skills: z.array(z.object({ group: text, items: z.array(text) })).default([]),
   letter: letterShape.nullish(),
 });
-type Answer = z.output<typeof answerShape>;
+export type Answer = z.output<typeof answerShape>;
 
 const checkShape = z.object({ fixes: z.array(z.object({ old: z.string().min(1), new: z.string() })).default([]), problems: z.array(z.string()).default([]) });
 
@@ -80,7 +80,7 @@ export function documentsPrompt({ profile, posting, brief, cvLang, letter }: Doc
 }
 
 /** A model may fence its JSON or say a word around it; throws when what is left is not the asked form. */
-function jsonIn<T extends z.ZodType>(answer: string, shape: T, who: string): z.output<T> {
+export function jsonIn<T extends z.ZodType>(answer: string, shape: T, who: string): z.output<T> {
   try {
     return shape.parse(JSON.parse(answer.slice(answer.indexOf("{"), answer.lastIndexOf("}") + 1)));
   } catch {
@@ -133,7 +133,7 @@ const period = (lang: Lang, start: string, end: string): string =>
   [start, end].filter((d, i, all) => d && all.indexOf(d) === i).map((d) => monthIn(lang, d)).join(" – ");
 
 /** The CV page: what the model chose and wrote, around the facts code copies from the profile. */
-function cvView(p: Profile, a: Answer, company: string, lang: Lang, dataDir: string) {
+export function cvView(p: Profile, a: Answer, company: string, lang: Lang, dataDir: string) {
   const bulletsOf = new Map(a.entries.map((e) => [e.id, e.bullets]));
   const rank = new Map(a.entries.map((e, i) => [e.id, i]));
   const chosen = <T>(prefix: string, list: T[]): (T & { bullets: string[] })[] =>
@@ -172,7 +172,7 @@ function cvView(p: Profile, a: Answer, company: string, lang: Lang, dataDir: str
   };
 }
 
-function letterView(p: Profile, letter: NonNullable<Answer["letter"]>, company: string, lang: Lang, date: string, dataDir: string) {
+export function letterView(p: Profile, letter: NonNullable<Answer["letter"]>, company: string, lang: Lang, date: string, dataDir: string) {
   return {
     meta: { lang, company },
     contact: contactOf(p, dataDir),
