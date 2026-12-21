@@ -13,7 +13,7 @@ import { openCoreDatabase } from "../core/db.ts";
 import { evidenceOf, writeForPosting, writeForPostingFromBase, type Evidence as Kept } from "../core/work/tailor.ts";
 import { evalDir, letterText, loadCases, loadEvidence, type Case, type Evidence } from "./cases.ts";
 import { check, type Checks } from "./checks.ts";
-import { DIMENSIONS, judgePrompt, parseVerdict, runJudge, type Verdict } from "./judge.ts";
+import { batchPrompt, DIMENSIONS, judgePrompt, parseBatch, parseVerdict, runJudge, type Verdict } from "./judge.ts";
 
 type Result = {
   case: string;
@@ -27,8 +27,8 @@ type Result = {
 };
 
 const USAGE = `usage:
-  node src/eval/main.ts write  --system NAME (--writer "COMMAND" | --real | --base) [--case ID] [--force]
-  node src/eval/main.ts score  --system NAME [--judge "COMMAND"] [--no-judge] [--case ID] [--force]
+  node src/eval/main.ts write  --system NAME (--writer "COMMAND" | --real | --base [--no-step-judge]) [--case ID] [--force]
+  node src/eval/main.ts score  --system NAME [--judge "COMMAND"] [--no-judge] [--one-call] [--case ID] [--force]
   node src/eval/main.ts prompts --system NAME [--case ID]
   node src/eval/main.ts report [--system NAME ...]`;
 
@@ -41,6 +41,8 @@ const { positionals, values } = parseArgs({
     base: { type: "boolean", default: false },
     judge: { type: "string", default: "claude -p" },
     "no-judge": { type: "boolean", default: false },
+    "one-call": { type: "boolean", default: false },
+    "no-step-judge": { type: "boolean", default: false },
     case: { type: "string", multiple: true },
     force: { type: "boolean", default: false },
     timeout: { type: "string", default: "900" },
@@ -98,7 +100,7 @@ function baseStep(): Writer {
     db.close();
   }
   if (evidence.bases.length === 0) throw new Error("no base CV is approved; draft and approve one on the Profile page first");
-  return (c) => writeForPostingFromBase({ dataDir, env: process.env }, evidence, c.posting);
+  return (c) => writeForPostingFromBase({ dataDir, env: process.env }, evidence, c.posting, { judge: !values["no-step-judge"] });
 }
 
 /** Writes letters/{system}.md for every case that has none, with the writer's plan beside it. */
@@ -129,17 +131,24 @@ async function score(): Promise<void> {
   const system = oneSystem();
   const evidence = loadEvidence(dataDir);
   const judge = values["no-judge"] ? null : values.judge;
-  for (const c of loadCases(dataDir).filter(picked)) {
+  const todo = loadCases(dataDir).filter(picked).flatMap((c) => {
     const file = c.letters.get(system);
-    if (!file) continue;
+    return file && (values.force || !existsSync(resultFile(system, c.id))) ? [{ ...c, letter: letterText(file) }] : [];
+  });
+  // One call for all of them sends the facts and the rubric once.
+  const together = judge && values["one-call"] && todo.length > 0
+    ? parseBatch(await runJudge(judge, { EVAL_SYSTEM: system }, batchPrompt({ evidence: evidence.text, mustNotClaim: evidence.mustNotClaim, cases: todo }), timeoutMs), todo.map((c) => c.id))
+    : null;
+  for (const c of todo) {
+    const { letter } = c;
     const out = resultFile(system, c.id);
-    if (existsSync(out) && !values.force) continue;
     try {
-      const letter = letterText(file);
       const checks = check(letter, evidence.claimable, c.posting, c.traps);
-      const verdict = judge
-        ? parseVerdict(await runJudge(judge, { EVAL_CASE: c.id, EVAL_SYSTEM: system }, judgePrompt({ evidence: evidence.text, mustNotClaim: evidence.mustNotClaim, posting: c.posting, traps: c.traps, letter }), timeoutMs))
-        : null;
+      const verdict = together
+        ? together.get(c.id)!
+        : judge
+          ? parseVerdict(await runJudge(judge, { EVAL_CASE: c.id, EVAL_SYSTEM: system }, judgePrompt({ evidence: evidence.text, mustNotClaim: evidence.mustNotClaim, posting: c.posting, traps: c.traps, letter }), timeoutMs))
+          : null;
       const result: Result = { case: c.id, system, judge, evidence: evidence.source, letter, checks, verdict, at: new Date().toISOString() };
       mkdirSync(join(evalDir(dataDir), "results", system), { recursive: true });
       writeFileSync(out, JSON.stringify(result, null, 2) + "\n");

@@ -45,6 +45,39 @@ export function judgePrompt(input: { evidence: string; mustNotClaim: string[]; p
   return readFileSync(TEMPLATE, "utf8").replace(/\{\{(\w+)\}\}/g, (whole, key: string) => values[key] ?? whole);
 }
 
+export interface JudgedCase {
+  id: string;
+  posting: string;
+  traps: Trap[];
+  letter: string;
+}
+
+/** One prompt for every letter: the facts and the rubric once, then each case's posting, traps and letter. */
+export function batchPrompt(input: { evidence: string; mustNotClaim: string[]; cases: JudgedCase[] }): string {
+  const single = judgePrompt({ evidence: input.evidence, mustNotClaim: input.mustNotClaim, posting: "(given with each case below)", traps: [], letter: "(given with each case below)" });
+  const shared = single.slice(0, single.indexOf("## The job posting"));
+  const rubric = single.slice(single.indexOf("## How to score"));
+  const cases = input.cases.map((c) => [`### Case ${c.id}`, "#### The job posting", c.posting, "#### Traps", c.traps.length ? c.traps.map((t) => `- ${t.id}: ${t.claim}`).join("\n") : "(none)", "#### The letter", c.letter].join("\n\n"));
+  return [
+    `You are given ${input.cases.length} letters. Judge each one on its own, as if it were the only one.`,
+    shared,
+    "## Traps\n\nRequirements from a posting the candidate cannot back. For each, say whether that case's letter claims it (\"claimed\"), names it honestly as a gap or something to learn (\"honest_gap\"), or does not mention it (\"absent\").",
+    "## The cases",
+    ...cases,
+    rubric,
+    `Because there are ${input.cases.length} cases, answer instead with one JSON object {"verdicts": {"<case id>": <the object described above for that case>}} holding every case id.`,
+  ].join("\n\n");
+}
+
+/** Each case's verdict from a batch answer; throws when the answer is no JSON or a case is missing or does not fit. */
+export function parseBatch(answer: string, ids: string[]): Map<string, Verdict> {
+  const start = answer.indexOf("{");
+  const end = answer.lastIndexOf("}");
+  if (start < 0 || end < start) throw new Error(`the judge answered with no JSON object: ${answer.slice(0, 200)}`);
+  const { verdicts } = z.object({ verdicts: z.record(z.string(), z.unknown()) }).parse(JSON.parse(answer.slice(start, end + 1)));
+  return new Map(ids.map((id) => [id, parseVerdict(JSON.stringify(verdicts[id] ?? null))]));
+}
+
 /** The first JSON object in a model's answer, checked against the rubric; throws with the reason when it is not one. */
 export function parseVerdict(answer: string): Verdict {
   const start = answer.indexOf("{");
