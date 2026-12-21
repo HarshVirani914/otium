@@ -225,9 +225,10 @@ function recordValue(c: Change, task: Task, form: Form, value: WrittenValue, sho
   }
   const kind = kindOf(value.field, value.value, shown.control, shown.options);
   if (kind === "consent") return recordConsent(c, task, value);
-  if (value.source === "written") {
+  // Only the bank, the profile and the diversity rule may answer for the user; whatever else the value rests on, the kind rules apply.
+  if (value.source === "written" || value.source === "story" || value.source === "document") {
     // The bank is tried first: a value it holds is recorded with its own source, as before.
-    if (lookupAnswer(answersOf(c.db), value.field, value.required).status === "answered") refusing(() => resolveValue({ answers: answersOf(c.db), details: applicationDetailsOf(readProfile(form.paths.dataDir)) }, value));
+    if (value.source === "written" && lookupAnswer(answersOf(c.db), value.field, value.required).status === "answered") refusing(() => resolveValue({ answers: answersOf(c.db), details: applicationDetailsOf(readProfile(form.paths.dataDir)) }, value));
     if (kind !== "free_text") return handToUser(c, task, value, `The form asks “${value.field}” (${kind.replace("_", "/")}), which only your profile or your answer bank may answer, and neither has it. Add it there, then hand the job back.`);
     if (!isMotivationQuestion(value.field)) return handToUser(c, task, value, `The form asks “${value.field}” in free text, which is not a question about why you want the job. Answer it yourself, then hand the job back.`);
     const problems = problemsOfWrittenText(c.db, value.value);
