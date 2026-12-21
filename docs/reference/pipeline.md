@@ -474,7 +474,10 @@ never sends anything. Everything it reads and writes is in the user data directo
   the user cannot back (`id`, `claim` in words, and a case-insensitive regular expression
   `pattern` that finds a mention). Beside it `posting.md` and `letters/{system}.md|.txt|.html|.pdf`,
   one letter per system that wrote one. A `.html` letter is read as the CV build writes it,
-  from the salutation to the signature.
+  from the salutation to the signature. An optional `company_brief.json` holds what was read on
+  the company's pages, in the form an application keeps it (`about`, `text`, `source`): `--base`
+  gives it to the writer, the judge reads it beside the posting, and a number in it counts as
+  backed.
 - `write --system NAME --writer "COMMAND"` asks the writer for a plan and a letter per case
   (prompt: `src/eval/writer-prompt.md`) and keeps them as `letters/NAME.md` and `plans/NAME.md`.
   With `--real` in place of `--writer`, the tailoring writer step writes them: its own prompt, the
@@ -493,6 +496,9 @@ never sends anything. Everything it reads and writes is in the user data directo
   dropped qualifier counts), says for each trap whether the letter claims it, names it as a gap
   or leaves it out, and scores opening, argument, coverage, worries, company, voice and overall
   from 1 to 5.
+  With `--one-call` the judge reads every letter in one call, so the facts and the rubric are
+  sent once. `write --base --no-step-judge` leaves the pipeline's own judge out, for a run that
+  `score` judges anyway.
 - `prompts --system NAME` writes the judge's prompt for each letter to `eval/prompts/NAME/{id}.md`,
   for a judge the eval cannot call (a chat in another provider's app). Save each answer as
   `eval/answers/{judge}/NAME/{id}.json` and score with `--judge "node src/eval/saved.ts {judge}"`;

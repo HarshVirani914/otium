@@ -283,7 +283,7 @@ export async function writeForPosting(places: WriterPlaces, evidence: Evidence, 
  * A letter for a posting, written the way an application's is once a base CV is approved: the
  * writer role's model, the approved bases and the profile. Throws when no base is approved.
  */
-export async function writeForPostingFromBase(places: WriterPlaces, evidence: Evidence, posting: string, options: { /** False leaves the judge out, for an eval whose judge reads every letter itself. */ judge?: boolean } = {}): Promise<{ plan: string; letter: string }> {
+export async function writeForPostingFromBase(places: WriterPlaces, evidence: Evidence, posting: string, options: { /** False leaves the judge out, for an eval whose judge reads every letter itself. */ judge?: boolean; brief?: BriefPoint[] } = {}): Promise<{ plan: string; letter: string }> {
   if (evidence.bases.length === 0) throw new Error("no base CV is approved, so there is nothing to write from; draft and approve one on the Profile page");
   const front = /^---\n([\s\S]*?)\n---/.exec(posting)?.[1];
   const facts = front ? ((parse(front) as Record<string, unknown> | null) ?? {}) : {};
@@ -299,7 +299,7 @@ export async function writeForPostingFromBase(places: WriterPlaces, evidence: Ev
         posting,
         postingTitle: title,
         company: String(facts["company"] ?? ""),
-        brief: [],
+        brief: options.brief ?? [],
         cvLang: facts["cv_lang"] === "de" ? "de" : "en",
         letter: lang,
         postingLang: lang,

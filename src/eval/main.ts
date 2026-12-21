@@ -100,7 +100,7 @@ function baseStep(): Writer {
     db.close();
   }
   if (evidence.bases.length === 0) throw new Error("no base CV is approved; draft and approve one on the Profile page first");
-  return (c) => writeForPostingFromBase({ dataDir, env: process.env }, evidence, c.posting, { judge: !values["no-step-judge"] });
+  return (c) => writeForPostingFromBase({ dataDir, env: process.env }, evidence, c.posting, { judge: !values["no-step-judge"], brief: c.brief });
 }
 
 /** Writes letters/{system}.md for every case that has none, with the writer's plan beside it. */
@@ -143,11 +143,11 @@ async function score(): Promise<void> {
     const { letter } = c;
     const out = resultFile(system, c.id);
     try {
-      const checks = check(letter, evidence.claimable, c.posting, c.traps);
+      const checks = check(letter, evidence.claimable, [c.posting, ...c.brief.map((b) => b.text)].join("\n"), c.traps);
       const verdict = together
         ? together.get(c.id)!
         : judge
-          ? parseVerdict(await runJudge(judge, { EVAL_CASE: c.id, EVAL_SYSTEM: system }, judgePrompt({ evidence: evidence.text, mustNotClaim: evidence.mustNotClaim, posting: c.posting, traps: c.traps, letter }), timeoutMs))
+          ? parseVerdict(await runJudge(judge, { EVAL_CASE: c.id, EVAL_SYSTEM: system }, judgePrompt({ evidence: evidence.text, mustNotClaim: evidence.mustNotClaim, posting: c.posting, brief: c.brief, traps: c.traps, letter }), timeoutMs))
           : null;
       const result: Result = { case: c.id, system, judge, evidence: evidence.source, letter, checks, verdict, at: new Date().toISOString() };
       mkdirSync(join(evalDir(dataDir), "results", system), { recursive: true });
@@ -173,7 +173,7 @@ function prompts(): void {
   for (const c of loadCases(dataDir).filter(picked)) {
     const file = c.letters.get(system);
     if (!file) continue;
-    writeFileSync(join(dir, `${c.id}.md`), judgePrompt({ evidence: evidence.text, mustNotClaim: evidence.mustNotClaim, posting: c.posting, traps: c.traps, letter: letterText(file) }));
+    writeFileSync(join(dir, `${c.id}.md`), judgePrompt({ evidence: evidence.text, mustNotClaim: evidence.mustNotClaim, posting: c.posting, brief: c.brief, traps: c.traps, letter: letterText(file) }));
     console.log(join(dir, `${c.id}.md`));
   }
 }

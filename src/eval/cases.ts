@@ -1,6 +1,6 @@
 // The eval's cases and the evidence they are judged against. A case is a folder under
-// {data}/eval/cases/{id}: case.yml, the posting it was written for and one letter per system
-// that wrote one. Owns reading those and turning a letter file into its text; it scores nothing.
+// {data}/eval/cases/{id}: case.yml, the posting it was written for, an optional company brief
+// and one letter per system that wrote one. Owns reading those and turning a letter file into its text; it scores nothing.
 // Cases hold personal data, so they live in the user data directory, never in this repository.
 
 import { spawnSync } from "node:child_process";
@@ -11,6 +11,7 @@ import { parse, stringify } from "yaml";
 import { z } from "zod";
 
 import { userPaths } from "../core/cards.ts";
+import { companyBrief, type BriefPoint } from "../tailoring/brief.ts";
 import { profileText } from "../profile/profile.ts";
 import { readProfile } from "../profile/store.ts";
 
@@ -32,6 +33,8 @@ export type Trap = z.infer<typeof trapShape>;
 export type Case = z.infer<typeof caseShape> & {
   dir: string;
   posting: string;
+  /** What was read on the company's pages, from company_brief.json; empty without the file. */
+  brief: BriefPoint[];
   /** System name to letter file, from the files in letters/. */
   letters: Map<string, string>;
 };
@@ -50,7 +53,7 @@ export type Evidence = {
 /** The eval folder of a user data directory. */
 export const evalDir = (dataDir: string): string => join(dataDir, "eval");
 
-/** Every case under {data}/eval/cases, sorted by id; throws on a case.yml that does not parse. */
+/** Every case under {data}/eval/cases, sorted by id; throws on a case.yml or a company brief that cannot be taken. */
 export function loadCases(dataDir: string): Case[] {
   const root = join(evalDir(dataDir), "cases");
   if (!existsSync(root)) return [];
@@ -69,7 +72,10 @@ export function loadCases(dataDir: string): Case[] {
     for (const name of existsSync(lettersDir) ? readdirSync(lettersDir).sort() : []) {
       if ([".md", ".txt", ".html", ".pdf"].includes(extname(name))) letters.set(name.slice(0, -extname(name).length), join(lettersDir, name));
     }
-    out.push({ ...parsed.data, dir, posting: readFileSync(postingFile, "utf8"), letters });
+    const briefFile = join(dir, "company_brief.json");
+    // The same file, under the same limits, as the one an application keeps beside its letter.
+    const brief = existsSync(briefFile) ? companyBrief(JSON.parse(readFileSync(briefFile, "utf8"))) : [];
+    out.push({ ...parsed.data, dir, posting: readFileSync(postingFile, "utf8"), brief, letters });
   }
   return out.sort((a, b) => a.id.localeCompare(b.id));
 }
