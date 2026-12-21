@@ -328,3 +328,25 @@ test("a problem given as a quote and a reason is kept, and a note beside it is n
   assert.match(s.calls.writer[1]!, /never says Python tools were built for dispatchers/);
   assert.deepEqual(out.problems, []);
 });
+
+test("a person who would relocate is never told, by a gap, that they do not", async (t) => {
+  const ready = withAvailability({ willRelocate: true, places: [] });
+  for (const workMode of ["hybrid", "onsite"]) {
+    const s = setup(t, [GOOD]);
+    await s.run({ profile: ready, facts: { city: "Berlin", workMode } });
+    assert.doesNotMatch(s.calls.writer[0]!, /does not relocate/i, workMode);
+    assert.match(paragraphOf(s), /relocate to Berlin/, `${workMode}: the paragraph says so`);
+  }
+  const stays = setup(t, [GOOD]);
+  await stays.run({ profile: withAvailability({ willRelocate: false, places: [] }), facts: { city: "Berlin", workMode: "hybrid" } });
+  assert.match(stays.calls.writer[0]!, /does not relocate/i);
+});
+
+test("the writer is told to keep tenses and qualifiers and to use no word of the prompt", async (t) => {
+  const s = setup(t, [GOOD]);
+  await s.run();
+  assert.match(s.calls.writer[0]!, /past tense/i, "an ended role is past");
+  assert.match(s.calls.writer[0]!, /about|in testing|estimate/i, "qualifiers stay");
+  assert.match(s.calls.writer[0]!, /daily|always|often/i, "no frequency the base does not give");
+  assert.match(s.calls.writer[0]!, /never[^.]*(?:base|approved)/i, "no word of this prompt in the letter");
+});
