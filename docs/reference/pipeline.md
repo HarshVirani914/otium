@@ -536,9 +536,9 @@ those of one language or of some role types. The upload names of the CV, the let
 may differ per language and follow the job's CV language, which follows the posting.
 
 The documents are copied under their upload names into `{AUTOPILOT_STAGING}/{job id}/`
-(default `runs/staging`), with `staging.json` recording what was staged. A path that leaves
-the documents folder or the application folder, through `..`, an absolute path or a link,
-is refused, as is a CV or cover letter that is missing or not a readable PDF (built for
+(default `runs/staging`), with `staging.json` recording what was staged. The documents come
+straight from `otium.db`. A built path that leaves the application folder, through `..`, an
+absolute path or a link, is refused, as is a CV or cover letter that is missing or not a readable PDF (built for
 the job, so the job fails at staging). An owner-encrypted PDF (it opens without a
 password but restricts editing, as an enrollment certificate may) is decrypted for the
 merge and copied as it is (#83); one that needs a password, or keeps its objects in

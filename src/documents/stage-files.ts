@@ -3,11 +3,12 @@
 // portals with a single upload slot, and read the approved letter text for portals with a text
 // field. The staging folder is the only place the browser gets files from, so only two kinds of
 // file are ever staged: the CV and letter the CV build wrote into the job's application folder,
-// and curated copies from the documents folder. A path that leaves either folder, through ".." or
-// a link, is refused, and nothing is staged until every document has been checked. It knows
+// and the user's own documents, handed over by the caller. A built path that leaves the application
+// folder, through ".." or a link, is refused, and nothing is staged until every document has been
+// checked. It knows
 // nothing of runs or job states; the callers decide which job may be staged.
 
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { PDFDocument } from "pdf-lib";
@@ -20,8 +21,8 @@ import { letterText, type LetterText } from "./letter.ts";
 export interface StagingConfig {
   /** What goes with an application: the user's document settings as rules. */
   rules: DocumentsConfig;
-  /** The curated documents folder (mounted read-only in the pipeline container). */
-  documentsDir: string;
+  /** The bytes of one of the user's documents, or null when none is kept as that file. */
+  document: (file: string) => Buffer | null;
   /** Where each job's uploads are staged, one folder per job id; shared with the browser container. */
   stagingDir: string;
 }
@@ -86,7 +87,7 @@ export async function stageFiles(config: StagingConfig & { dataDir: string }, jo
   const appDir = join(config.dataDir, appFolder);
 
   // Check every document before anything is written.
-  const picked: (Omit<StagedDocument, "path"> & { file: string; pdf: PDFDocument })[] = [];
+  const picked: (Omit<StagedDocument, "path"> & { content: Buffer; pdf: PDFDocument })[] = [];
   const skipped: Staging["skipped"] = [];
   const warnings: string[] = [];
   for (const rule of rules.documents) {
@@ -107,18 +108,15 @@ export async function stageFiles(config: StagingConfig & { dataDir: string }, jo
     }
     const file = pick(rule.file, language);
     const name = pick(rule.name, language).value;
-    const where =
-      rule.from === "application"
-        ? { root: appDir, label: `the application folder ${appFolder}`, hint: "; run build for the job" }
-        : { root: config.documentsDir, label: "the documents folder", hint: "" };
-    const path = inside(rule.id, file.value, where.root, where.label, where.hint, rule.from === "documents");
-    if (path === null) {
-      const warning = `Document ${rule.id}: ${file.value} is not found in ${where.label}; left out of the upload.`;
-      skipped.push({ id: rule.id, reason: `${file.value} is not in the documents folder` });
-      warnings.push(warning);
+    let bytes: Buffer | null;
+    if (rule.from === "application") {
+      bytes = readFileSync(inside(rule.id, file.value, appDir, `the application folder ${appFolder}`, "; run build for the job"));
+    } else bytes = config.document(file.value);
+    if (bytes === null) {
+      skipped.push({ id: rule.id, reason: `${file.value} is not among your documents` });
+      warnings.push(`Document ${rule.id}: ${file.value} is not among your documents; left out of the upload.`);
       continue;
     }
-    const bytes = readFileSync(path);
     let pdf: PDFDocument;
     try {
       pdf = await readablePdf(rule.id, file.value, bytes);
@@ -137,7 +135,7 @@ export async function stageFiles(config: StagingConfig & { dataDir: string }, jo
       language: file.language,
       pages: pdf.getPageCount(),
       bytes: bytes.length,
-      file: path,
+      content: bytes,
       pdf,
     });
   }
@@ -163,8 +161,8 @@ export async function stageFiles(config: StagingConfig & { dataDir: string }, jo
   mkdirSync(stagingDir, { recursive: true });
   const temp = mkdtempSync(join(stagingDir, `.${jobId}-`));
   try {
-    const documents: StagedDocument[] = picked.map(({ file, pdf: _pdf, ...d }) => {
-      copyFileSync(file, join(temp, d.name));
+    const documents: StagedDocument[] = picked.map(({ content, pdf: _pdf, ...d }) => {
+      writeFileSync(join(temp, d.name), content);
       return { ...d, path: join(folder, d.name) };
     });
     writeFileSync(join(temp, anlagenName), anlagenBytes);
@@ -203,16 +201,13 @@ export function readStaging(config: Pick<StagingConfig, "stagingDir">, jobId: st
  * through "..", or is a link (or lies under one) that resolves outside it. A file that
  * does not exist is null when `missingOk`, else an error.
  */
-function inside(id: string, file: string, root: string, label: string, hint: string, missingOk = false): string | null {
+function inside(id: string, file: string, root: string, label: string, hint: string): string {
   const base = resolve(root);
   const path = resolve(base, file);
   const outside = (): DocumentsError =>
-    new DocumentsError(`Document ${id}: ${file} is outside ${label}; only the job's built documents and curated copies in the documents folder are staged.`);
+    new DocumentsError(`Document ${id}: ${file} is outside ${label}; only the job's built documents and your own documents are staged.`);
   if (isAbsolute(file) || !within(base, path)) throw outside();
-  if (!existsSync(path)) {
-    if (missingOk) return null;
-    throw new DocumentsError(`Document ${id}: ${file} is not found in ${label}${hint}.`);
-  }
+  if (!existsSync(path)) throw new DocumentsError(`Document ${id}: ${file} is not found in ${label}${hint}.`);
   if (!within(realpathSync(base), realpathSync(path))) throw outside();
   if (!statSync(path).isFile()) throw new DocumentsError(`Document ${id}: ${file} in ${label} is not a file.`);
   return path;

@@ -564,14 +564,14 @@ refresh_collection() {
   "$root/scripts/fetch-collection.sh" || echo "Could not fetch the collected set." >&2
   if (cd "$root" && node src/collect/main.ts fresh "$set"); then
     echo "Reading the sources the collection skipped or could not read on this Mac…"
-    (cd "$root" && node src/collect/main.ts complete "$set" --previous "$prev") \
+    (cd "$root" && AUTOPILOT_DATA="$data" node src/collect/main.ts complete "$set" --previous "$prev") \
       || echo "Completing the set failed; tonight's discovery lacks the sources it could not read." >&2
     return 0
   fi
   echo "Reading the public boards on this Mac…"
   local from="$set"
   [ -f "$prev" ] && from="$prev"
-  if (cd "$root" && node src/collect/main.ts collect --out "$set.new" --previous "$from"); then
+  if (cd "$root" && AUTOPILOT_DATA="$data" node src/collect/main.ts collect --out "$set.new" --previous "$from"); then
     mv "$set.new" "$set"
   else
     rm -f "$set.new"

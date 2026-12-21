@@ -9,13 +9,12 @@ import { HostLimiter } from "../discovery/limiter.ts";
 import type { AdapterContext, BoardResult, Posting, Source, SourceApis } from "../discovery/posting.ts";
 import { boardFromUrl, boardKey, isBoardNotFound, isBoardSystem, loadManual, type BoardRef } from "../discovery/registry.ts";
 import { loadSearch, type SearchConfig } from "../discovery/search.ts";
+import type { SettingsReader } from "../settings/source.ts";
 import { COLLECTED_VERSION, type CollectedBoard, type CollectedPosting, type CollectedSet } from "./set.ts";
 
 export interface CollectConfig {
-  /** search.yml: the boards, Bundesagentur searches, titles and rate limits. */
-  searchPath: string;
-  /** companies.yml: the companies the user adds to the registry by hand. */
-  companiesPath: string;
+  /** The search and the company list to read. */
+  settings: SettingsReader;
   apis: SourceApis;
   now: () => Date;
   /**
@@ -44,7 +43,7 @@ export function skippedError(system: Source): string {
  * SmartRecruiters and Workday details younger than details_max_age_days are reused.
  */
 export async function collect(config: CollectConfig, previous: CollectedSet | null): Promise<CollectedSet> {
-  const search = loadSearch(config.searchPath);
+  const search = loadSearch(config.settings);
   const collectedAt = config.now().toISOString();
 
   const seen = new Set<string>();
@@ -56,7 +55,7 @@ export async function collect(config: CollectConfig, previous: CollectedSet | nu
     sources.push(s);
   };
   for (const s of search.sources) add({ system: s.system, board: s.board, company: s.company ?? null });
-  for (const e of loadManual(config.companiesPath).entries) add(e);
+  for (const e of loadManual(config.settings).entries) add(e);
   // Boards listed by hand are never recorded as discovered.
   const configured = new Set(seen);
   for (const e of previous?.discovered ?? []) add(e);
@@ -95,7 +94,7 @@ export async function collect(config: CollectConfig, previous: CollectedSet | nu
  * details are taken from it when `set` lacks the posting, as for skipped Workday boards.
  */
 export async function complete(config: CollectConfig, set: CollectedSet, previous: CollectedSet | null): Promise<CollectedSet> {
-  const search = loadSearch(config.searchPath);
+  const search = loadSearch(config.settings);
   const incomplete = set.boards.filter((b) => b.error !== null).map(({ system, board, company }) => ({ system, board, company }));
   const before = postingsOf(previous);
   for (const [id, p] of postingsOf(set)) before.set(id, p);

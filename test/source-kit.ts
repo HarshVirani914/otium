@@ -15,6 +15,7 @@ import type { Posting } from "../src/discovery/posting.ts";
 import { loadSearch, type SearchConfig } from "../src/discovery/search.ts";
 import { API_ENV, fixtureProfile, idIn, NOW, SEARCH, SYSTEMS, type System } from "./fixture-boards.ts";
 import { FixtureServer } from "./fixture-server.ts";
+import { yamlSettings } from "./yaml-settings.ts";
 
 export interface BoardView {
   system: System;
@@ -70,7 +71,7 @@ export class SourceKit {
 
   /** Begins a run: every host is open again. `search` is a search.yml other than the test one. */
   startRun(options: { search?: string; now?: string } = {}): void {
-    this.#search = loadSearch(options.search ?? SEARCH, fixtureProfile());
+    this.#search = loadSearch(yamlSettings(options.search ?? SEARCH), fixtureProfile());
     this.#limiter = new HostLimiter(this.#search.limits);
     this.#now = new Date(options.now ?? NOW);
   }

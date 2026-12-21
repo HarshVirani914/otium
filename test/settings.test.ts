@@ -14,6 +14,7 @@ import { loadManual } from "../src/discovery/registry.ts";
 import { DEFAULT_PIPELINE_CONFIG, loadPipelineConfig } from "../src/pacing/config.ts";
 import { firstStart, importFiles, writeExport } from "../src/settings/files.ts";
 import { Settings, SettingsError, settingsDb } from "../src/settings/store.ts";
+import { yamlSettings } from "./yaml-settings.ts";
 
 test("a store with nothing set loads as the defaults", () => {
   const settings = Settings.memory();
@@ -151,10 +152,10 @@ test("export writes files the loaders read back as the same settings, and no sec
     const written = writeExport(settings, dir);
     assert.deepEqual(written.map((p) => p.slice(dir.length + 1)).sort(), ["autopilot.env", "companies.yml", "pipeline.yml", "search.yml"]);
     assert.equal(readFileSync(join(dir, "autopilot.env"), "utf8").split("\n").filter((l) => !l.startsWith("#") && l).join(","), "AUTOPILOT_AGENT=claude,AUTOPILOT_MODEL_MODELS=a,b");
-    assert.deepEqual(loadSearch(join(dir, "search.yml")), loadSearch(settings));
-    assert.deepEqual(loadBoards(join(dir, "search.yml")), loadBoards(settings));
-    assert.deepEqual(loadPipelineConfig(join(dir, "pipeline.yml")), loadPipelineConfig(settings));
-    assert.deepEqual(loadManual(join(dir, "companies.yml")).entries, loadManual(settings).entries);
+    assert.deepEqual(loadSearch(yamlSettings(join(dir, "search.yml"))), loadSearch(settings));
+    assert.deepEqual(loadBoards(yamlSettings(join(dir, "search.yml"))), loadBoards(settings));
+    assert.deepEqual(loadPipelineConfig(yamlSettings(join(dir, "pipeline.yml"))), loadPipelineConfig(settings));
+    assert.deepEqual(loadManual(yamlSettings(join(dir, "companies.yml"))).entries, loadManual(settings).entries);
     const again = Settings.memory();
     importFiles(again, { search: join(dir, "search.yml"), pipeline: join(dir, "pipeline.yml"), companies: join(dir, "companies.yml"), env: join(dir, "autopilot.env") }, "import");
     assert.deepEqual(again.document("search"), settings.document("search"));

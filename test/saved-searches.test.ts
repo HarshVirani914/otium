@@ -12,6 +12,7 @@ import type { Posting } from "../src/discovery/posting.ts";
 import { logisticsOf, skillsOf } from "../src/profile/facts.ts";
 import { profileShape, type Profile } from "../src/profile/profile.ts";
 import { fixtureProfile, NOW, SEARCH } from "./fixture-boards.ts";
+import { yamlSettings } from "./yaml-settings.ts";
 
 const now = new Date(NOW);
 
@@ -32,7 +33,7 @@ function posting(title: string, over: Partial<Posting> = {}): Posting {
   } as Posting;
 }
 
-const searchOf = (profile: Profile) => loadSearch(SEARCH, profile);
+const searchOf = (profile: Profile) => loadSearch(yamlSettings(SEARCH), profile);
 
 test("the example user has two searches, and a posting passes for the kind of search it fits", () => {
   const profile = fixtureProfile();

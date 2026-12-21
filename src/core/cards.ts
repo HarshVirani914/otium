@@ -9,7 +9,6 @@ import { z } from "zod";
 
 import { dataPaths, type DataPaths } from "../config/data-dir.ts";
 import { cvDirFor } from "../profile/cv-handoff.ts";
-import { keptDocuments } from "./documents.ts";
 import { Refusal } from "./refusal.ts";
 
 const CARD = /^stories\/([A-Za-z0-9][A-Za-z0-9._-]*)\.yml$/;
@@ -45,12 +44,10 @@ export function cardOf(db: DatabaseSync, path: string): z.infer<typeof cardDetai
   return { path, version, at, who, note, content };
 }
 
-/** The user data paths the core reads: the documents kept in otium.db, and for the CV builder a directory made from the kept profile. */
+/** The user data paths the core reads, and for the CV builder a directory made from the kept profile. */
 export function userPaths(dataDir: string, env: Record<string, string | undefined>): DataPaths & { cvDir: string } {
   const own = dataPaths({ ...env, AUTOPILOT_DATA: resolve(dataDir), AUTOPILOT_RESUMES: "" });
-  const kept = keptDocuments(own.dataDir);
-  const files = kept ? { ...own, documentsDir: kept.documentsDir } : own;
-  return { ...files, cvDir: cvDirFor(files.dataDir) };
+  return { ...own, cvDir: cvDirFor(own.dataDir) };
 }
 
 /** Keeps the story cards of a data folder's stories/ as version 1, once: nothing is done when a card is kept or the folder has none. Returns the paths kept. */

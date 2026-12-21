@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { SearchConfigError } from "../discovery/search.ts";
 import { SITES, type BoardSearch, type Site } from "./sites.ts";
-import { readDocument, type ConfigSource } from "../settings/source.ts";
+import { readDocument, type SettingsReader } from "../settings/source.ts";
 import { errorMessage } from "../util/error.ts";
 
 /** The boards to read and the searches to run on each. */
@@ -27,7 +27,7 @@ const schema = z.object({
 });
 
 /** Reads job_boards from the search settings (or a search.yml); an absent section reads no board. Throws SearchConfigError on a bad file. */
-export function loadBoards(source: ConfigSource): BoardsConfig {
+export function loadBoards(source: SettingsReader): BoardsConfig {
   let read: { doc: unknown; where: string };
   try {
     read = readDocument(source, "search", "search config");

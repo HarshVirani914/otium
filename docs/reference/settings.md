@@ -3,7 +3,8 @@
 ## Settings
 
 Every setting Otium has lives in one place, its settings store: the `otium.db` of your user data
-directory (the file the tracker uses; why it is there and not in the run's state database is in
+directory. It is the only store a run reads and writes: a file in that directory is for a one-time import or an export
+you start (the database is the one the tracker uses; why it is there and not in the run's state database is in
 [ADR 0002](../adr/0002-settings-in-the-user-database.md)). Nothing is edited in a file. You change a setting in
 the dashboard (Settings, a section per topic) or with `otium settings`; the pipeline server, discovery, the
 review UI and the launcher read them from the store, and a change to anything but a restart-only setting

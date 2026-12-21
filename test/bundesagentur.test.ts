@@ -12,6 +12,7 @@ import { runSources } from "../src/core/sources/list.ts";
 import { loadSearch } from "../src/discovery/search.ts";
 import { SEARCH } from "./fixture-boards.ts";
 import { SourceKit, type BoardView } from "./source-kit.ts";
+import { yamlSettings } from "./yaml-settings.ts";
 
 const kit = new SourceKit();
 before(() => kit.before());
@@ -145,7 +146,7 @@ describe("Bundesagentur searches in search.yml", () => {
       t,
       "bundesagentur:\n  keywords: [Werkstudent KI]\n  places: [Nürnberg, Hof]\n  radius_km: 100\n  germany_wide: true\n  max_pages: 1\n",
     );
-    const sources = runSources(loadSearch(path), [], null);
+    const sources = runSources(loadSearch(yamlSettings(path)), [], null);
     assert.deepEqual(
       sources.map((s) => [s.system, s.board]),
       [

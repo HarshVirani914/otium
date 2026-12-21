@@ -3,7 +3,7 @@
 // commands.
 
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -234,6 +234,12 @@ test("every tracker row is moved into the ledger once, with what only the tracke
   );
   const events = await history(core, "job-1");
   core.close();
+  // The old table goes once its rows are in the ledger; a copy of them is kept as a file.
+  const after = new DatabaseSync(join(at.data, "otium.db"));
+  assert.equal(after.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'applications'").get(), undefined);
+  after.close();
+  const kept = JSON.parse(readFileSync(join(at.data, "backup", "applications-table.json"), "utf8"));
+  assert.deepEqual(kept.map((r: any) => r.company).sort(), ["Acme", "Beta", "Nameless"]);
   const again = open(t, at);
   assert.deepEqual((await give(again, "list_ledger"))["jobs"], jobs);
   assert.deepEqual(await history(again, "job-1"), events);

@@ -17,7 +17,7 @@ import { parse } from "yaml";
 import { z } from "zod";
 
 import type { Source } from "./posting.ts";
-import { readDocument, type ConfigSource } from "../settings/source.ts";
+import { readDocument, type SettingsReader } from "../settings/source.ts";
 import { errorMessage } from "../util/error.ts";
 
 export const REGISTRY_SOURCES = ["work-in-germany", "ats-scrapers", "manual", "discovered"] as const;
@@ -307,7 +307,7 @@ const manualSchema = z.object({
  * Reads the companies the user adds by hand: the company settings, or a companies.yml at a path (a
  * missing file is an empty list). An entry naming no board its adapter can read stops the tool with an error.
  */
-export function loadManual(source: ConfigSource): SeedList {
+export function loadManual(source: SettingsReader): SeedList {
   if (typeof source === "string" && !existsSync(source)) return { source: "manual", entries: [], rejected: [] };
   let read: { doc: unknown; where: string };
   try {
