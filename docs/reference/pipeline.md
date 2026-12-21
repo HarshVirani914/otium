@@ -375,7 +375,9 @@ of a story changes nothing about what was sent.
 The brief is also written to `company_brief.json` in the application folder. Opening pages for it is held
 to `pipeline.research.pages` and `pipeline.research.minutes`. A letter written from a base CV may say about
 the company only what a brief point or the posting says: code lists the statements that share a claim's
-words, a claim with none is refused, and the judge decides among those listed.
+words as likely sources, and the judge decides, also for a claim that shares words with none. A letter
+may also name what the profile holds beyond the chosen base (skills, projects, research, education,
+languages, certificates); the CV takes its lines from the base alone.
 
 Before building, the agent reads the company's own pages and records up to 6 points with
 `record_company_brief`: what the company is (`about: company`), what that means for the role

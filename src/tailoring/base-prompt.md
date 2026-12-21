@@ -9,6 +9,8 @@ write CV lines of your own.
 
 {{bases}}
 
+{{profile}}
+
 ## The job posting
 
 {{posting}}
@@ -39,9 +41,11 @@ Answer with one JSON object and nothing else:
   tools. Do not name a tool or skill the base lacks, even if the posting asks for it. No web
   addresses.
 - `skills`: only items of the base's skills line. Put the ones the posting asks for first.
-- Letter: claim only what the chosen base says, with its numbers unchanged. Never borrow the
-  posting's tools as the candidate's own. A requirement the base cannot back is named honestly
-  as something to learn, or left out. Say about the company only what the posting or a note on
+- Letter: claim only what the chosen base and "Also true of the candidate" say, with numbers
+  unchanged. Anything listed there is the candidate's: name it where it answers the posting, and
+  never call it new, missing or still to be learned. Never borrow the posting's tools as the
+  candidate's own. A requirement that neither backs is named honestly as something to learn, or
+  left out. Say about the company only what the posting or a note on
   the company says. No web addresses. No filler such as "passionate", "dynamic" or "team player".
 - A role with an end date is over: write it in the past tense. Keep every qualifier the base has
   ("about", "in testing", "estimated", "still in progress"). Add no frequency the base does not give

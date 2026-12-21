@@ -16,11 +16,11 @@ const BRIEF = companyBrief([{ about: "specific", text: "Acme moved invoice check
 const INVENTED = "Your warehouses ship furniture across forty countries.";
 const TRACED = "Your invoice checks moved to a model, with a person reviewing low scores.";
 
-test("a claim about the company that no brief point or posting sentence says is refused without asking the judge", async (t) => {
-  const s = setupFromBase(t, [withLetter([...GOOD.letter.paragraphs, INVENTED])]);
+test("a claim that shares no words with any source is left to the judge, told that none was found", async (t) => {
+  const s = setupFromBase(t, [withLetter([...GOOD.letter.paragraphs, INVENTED])], [{ problems: [{ quote: INVENTED, why: "the company notes do not say it" }] }]);
   const out = await s.run({ brief: BRIEF });
-  assert.ok(out.problems.some((p) => /company/.test(p) && p.includes("furniture")), out.problems.join("\n"));
-  assert.equal(s.calls.judge.length, 0);
+  assert.match(s.calls.judge[0]!, /furniture[\s\S]*no statement shares its words/);
+  assert.ok(out.problems.some((p) => p.includes("furniture")), out.problems.join("\n"));
 });
 
 test("a claim the brief says goes to the judge with that point, and passes when the judge finds nothing", async (t) => {

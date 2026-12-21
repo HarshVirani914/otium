@@ -283,7 +283,7 @@ export async function writeForPosting(places: WriterPlaces, evidence: Evidence, 
  * A letter for a posting, written the way an application's is once a base CV is approved: the
  * writer role's model, the approved bases and the profile. Throws when no base is approved.
  */
-export async function writeForPostingFromBase(places: WriterPlaces, evidence: Evidence, posting: string): Promise<{ plan: string; letter: string }> {
+export async function writeForPostingFromBase(places: WriterPlaces, evidence: Evidence, posting: string, options: { /** False leaves the judge out, for an eval whose judge reads every letter itself. */ judge?: boolean } = {}): Promise<{ plan: string; letter: string }> {
   if (evidence.bases.length === 0) throw new Error("no base CV is approved, so there is nothing to write from; draft and approve one on the Profile page");
   const front = /^---\n([\s\S]*?)\n---/.exec(posting)?.[1];
   const facts = front ? ((parse(front) as Record<string, unknown> | null) ?? {}) : {};
@@ -307,7 +307,7 @@ export async function writeForPostingFromBase(places: WriterPlaces, evidence: Ev
         dataDir: places.dataDir,
         date: String(facts["send_date"] ?? new Date().toISOString().slice(0, 10)),
       },
-      { writer: (prompt) => askModel(places, "writer", prompt), judge: (prompt) => askModel(places, "judge", prompt) },
+      { writer: (prompt) => askModel(places, "writer", prompt), judge: options.judge === false ? async () => `{"problems": []}` : (prompt) => askModel(places, "judge", prompt) },
     );
     if (!out.letter) throw new Error(`no letter was written: ${out.problems.join("; ") || "the writer gave none"}`);
     return { plan: [`base: ${out.base} v${out.baseVersion}`, `headline: ${out.headline}`, `keywords asked: ${out.keywords.asked.join(", ")}`, `keywords found: ${out.keywords.found.join(", ")}`, ...(out.problems.length ? ["problems left:", ...out.problems.map((p) => `- ${p}`)] : [])].join("\n"), letter: out.letter };

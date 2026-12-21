@@ -271,3 +271,45 @@ test("the writer is told to keep tenses and qualifiers and to use no word of the
   assert.match(s.calls.writer[0]!, /daily|always|often/i, "no frequency the base does not give");
   assert.match(s.calls.writer[0]!, /never[^.]*(?:base|approved)/i, "no word of this prompt in the letter");
 });
+
+const RICH: Base = {
+  ...base,
+  content: contentShape.parse({
+    ...base.content,
+    education: [{ ref: "education:#0", degree: "B.Sc. Computer Science", school: "Example University", start: "2018-10", end: "2022-03", grade: "1.7" }],
+    languages: [{ name: "German", level: "B2" }],
+    certificates: [{ name: "Cloud Basics", issuer: "Example Academy", date: "2023-05" }],
+  }),
+};
+const FULL: Profile = profileShape.parse({
+  ...profile,
+  about: { ...profile.about, email: "alex@example.com", phone: "+49 111 222" },
+  certifications: [{ name: "Robotics Short Course", issuer: "Example Academy", date: "2024-02" }],
+  projects: [...profile.projects, { id: "arm", title: "Sorting robot arm" }],
+});
+
+test("the writer is shown when each role ran, and the base's education, languages and certificates", async (t) => {
+  const s = setup(t, [GOOD]);
+  await s.run({ bases: [RICH] });
+  const seen = s.calls.writer[0]!;
+  assert.match(seen, /Software Developer, Northwind Logistics GmbH \(2024-01 to now\)/);
+  assert.match(seen, /B\.Sc\. Computer Science[\s\S]*1\.7/);
+  assert.match(seen, /German B2/);
+  assert.match(seen, /Cloud Basics/);
+});
+
+test("writer and judge are told what else the profile holds, and nothing of how to reach the candidate", async (t) => {
+  const s = setup(t, [GOOD]);
+  await s.run({ profile: FULL });
+  for (const seen of [s.calls.writer[0]!, s.calls.judge[0]!]) {
+    assert.match(seen, /## Also true of the candidate[\s\S]*Terraform[\s\S]*/);
+    assert.match(seen, /Robotics Short Course/);
+    assert.match(seen, /Sorting robot arm/);
+    assert.doesNotMatch(seen, /alex@example\.com|111 222|no permit needed/);
+  }
+});
+
+test("a letter may name a skill the profile holds and the base leaves out", async (t) => {
+  const s = setup(t, [withLetter([...GOOD.letter.paragraphs, "I have also worked with Terraform."])]);
+  assert.deepEqual((await s.run()).problems, []);
+});

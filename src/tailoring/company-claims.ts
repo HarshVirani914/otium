@@ -1,14 +1,14 @@
 // Which statements a letter's claims about the company could rest on: the points of the company
 // brief and the sentences of the posting. It owns the shortlist by shared words. Whether a
-// shortlisted statement really says the claim is the judge's to decide; a claim with none fails
-// without asking.
+// source says the claim is the judge's to decide, also for a claim no statement shares words
+// with: a true claim can be worded or written in a language far from its source.
 
 import type { BriefPoint } from "./brief.ts";
 import { companyClaims } from "./checks.ts";
 
 export interface CompanyClaim {
   claim: string;
-  /** The statements that share its words, best first; empty when nothing given says it. */
+  /** The statements that share its words, best first; empty when none does. */
   statements: { id: string; text: string }[];
 }
 
