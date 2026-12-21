@@ -256,3 +256,56 @@ test("an application with no letter writes only the CV", async (t) => {
   assert.deepEqual(out.problems, []);
   assert.equal(out.letter, null);
 });
+
+const PERMIT_NOTE = "Study at Example University (Master's) permitted. Employment of up to 140 days a year permitted. Self-employment not permitted. The residence permit ends 14 days after the studies end.";
+const ASKS_PERMIT = `${POSTING}\nPlease state your work permit status.`;
+const withAvailability = (extra: Record<string, unknown>): Profile => profileShape.parse({ ...profile, availability: { ...profile.availability, ...extra } });
+const paragraphOf = (s: ReturnType<typeof setup>): string => s.letter().body.blocks.map((b: any) => b.text).join("\n");
+
+test("the work permit is stated only when the posting asks, and then by the short statement, never the whole note", async (t) => {
+  const quiet = setup(t, [GOOD]);
+  await quiet.run({ profile: withAvailability({ workPermit: PERMIT_NOTE, permitSummary: "I may work as a working student." }) });
+  assert.doesNotMatch(paragraphOf(quiet), /permit|working student/i, "the posting does not ask");
+
+  const asked = setup(t, [GOOD]);
+  await asked.run({ posting: ASKS_PERMIT, profile: withAvailability({ workPermit: PERMIT_NOTE, permitSummary: "I may work as a working student." }) });
+  assert.match(paragraphOf(asked), /I may work as a working student\./);
+  assert.doesNotMatch(paragraphOf(asked), /Self-employment|residence permit ends/);
+});
+
+test("a long permit note is never pasted: with no short statement the letter says nothing of it and the gap is named", async (t) => {
+  const s = setup(t, [GOOD]);
+  const out = await s.run({ posting: ASKS_PERMIT, profile: withAvailability({ workPermit: PERMIT_NOTE, permitSummary: "" }) });
+  assert.doesNotMatch(paragraphOf(s), /Self-employment|residence permit ends|Example University/);
+  assert.match(s.calls.writer[0]!, /no short permit statement/i, "the writer is told what is missing");
+  assert.ok(out.problems.length === 0 || !out.problems.some((p) => /Self-employment/.test(p)));
+});
+
+test("a short permit note is used as the statement when the posting asks", async (t) => {
+  const s = setup(t, [GOOD]);
+  await s.run({ posting: ASKS_PERMIT });
+  assert.match(paragraphOf(s), /EU citizen, no permit needed\./);
+});
+
+test("the place a person lives is the city, without the country that follows it", async (t) => {
+  const s = setup(t, [GOOD]);
+  await s.run({ profile: profileShape.parse({ ...profile, about: { ...profile.about, city: "Hof, Germany" }, availability: { ...profile.availability, places: [] } }), facts: { city: "Berlin", workMode: "onsite" } });
+  const text = paragraphOf(s);
+  assert.match(text, /I live in Hof\./);
+  assert.doesNotMatch(text, /Germany/);
+});
+
+test("language levels and units are not keywords the posting asks for", async (t) => {
+  const posting = `${POSTING}\nGerman B2, English C1, uploads up to 20 MB, OWASP basics.`;
+  const out = await setup(t, [GOOD]).run({ posting });
+  for (const noise of ["B2", "C1", "MB"]) assert.ok(!out.keywords.asked.includes(noise), `${noise} is not a skill`);
+  assert.ok(out.keywords.asked.includes("Python") && out.keywords.asked.includes("PyTorch"));
+});
+
+test("the judge is told to list only real problems, and an empty list when there are none", async (t) => {
+  const s = setup(t, [GOOD]);
+  await s.run();
+  assert.match(s.calls.judge[0]!, /only (?:the )?(?:real )?problems/i);
+  assert.match(s.calls.judge[0]!, /empty list/i);
+  assert.match(s.calls.judge[0]!, /never list[^.]*(?:accurate|fine|supported|not a problem)/i);
+});
