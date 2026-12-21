@@ -93,6 +93,8 @@ export const profileShape = z.strictObject({
       /** Whether the user studies; only then does "studentUntil" mean anything. */
       enrolled: z.boolean().default(false),
       studentUntil: month,
+      /** An enrolled user who can already take a full-time job, such as with only the thesis left. */
+      fullTimeNow: z.boolean().default(false),
       places: list,
       willRelocate: z.boolean().default(false),
       workPermit: long,
@@ -161,6 +163,7 @@ export function profileText(p: Profile): string {
       [
         a.startDate && `Can start: ${a.startDate}`,
         a.hoursPerWeek && `Hours a week: ${a.hoursPerWeek}`,
+        a.fullTimeNow && "Can take a full-time job now.",
         a.studentUntil && `Student until: ${a.studentUntil}`,
         a.places.length > 0 && `Works in: ${a.places.join(", ")}`,
         `Willing to relocate: ${a.willRelocate ? "yes" : "no"}`,
