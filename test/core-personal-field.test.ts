@@ -73,3 +73,13 @@ test("the withheld list takes only personal field names, and spelling variants o
   assert.equal(out["value"], null, "a variant spelling still withholds");
   assert.match(out["needsYou"], /date_of_birth/);
 });
+
+test("a withheld field is not in the task's personal list either, so the handout cannot leak what the tool refuses", async (t) => {
+  const kit = await applyingCore(t);
+  setSetting(kit.data, "pipeline.personal.withheld", ["phone", "date of birth"]);
+  const task = (await kit.give("next_task"))["task"];
+  const listed = Object.fromEntries(task.personal.map((p: any) => [p.field, p]));
+  assert.deepEqual([listed["phone"].status, listed["phone"].value], ["withheld", null]);
+  assert.equal(listed["date_of_birth"].value, null);
+  assert.equal(listed["email"].status, "answered", "a field not listed is handed out as before");
+});
