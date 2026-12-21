@@ -50,7 +50,7 @@ and why. `otium doctor` checks the setup and gives a fix for each problem.
 
 ```bash
 otium run live
-otium schedule 08:30 live weekdays   # start by itself on those days
+otium set_schedule --harness hermes --days '["mon","tue","wed","thu","fri"]' --time 08:30 --dry-run=false   # start by itself on those days
 otium quiet on                       # no notifications until `otium quiet off`
 ```
 

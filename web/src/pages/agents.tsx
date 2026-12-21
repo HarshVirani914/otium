@@ -73,7 +73,8 @@ const WEEK = [["mon", "Mon"], ["tue", "Tue"], ["wed", "Wed"], ["thu", "Thu"], ["
 /** Which harness starts a run by itself, on which days and when; launchd does the starting. */
 function SchedulePanel({ harnesses, act }: { harnesses: HarnessRow[]; act: (harness: string, work: () => Promise<string | void>) => Promise<void> }) {
   const schedule = usePoll(core.schedule, 15000)
-  const ready = harnesses.filter((h) => h.capabilities.includes("run") && h.found && h.installed)
+  // Hermes is started through the launcher, so it is not one of the listed harnesses.
+  const ready = [...harnesses.filter((h) => h.capabilities.includes("run") && h.found && h.installed), { harness: "hermes", label: "Hermes Agent" }]
   const now = schedule.data?.schedule ?? null
   const [harness, setHarness] = useState("")
   const [days, setDays] = useState<string[]>(["mon", "tue", "wed", "thu", "fri"])
@@ -85,7 +86,7 @@ function SchedulePanel({ harnesses, act }: { harnesses: HarnessRow[]; act: (harn
     <Card>
       <CardHeader>
         <CardTitle>Start a run by itself</CardTitle>
-        <CardDescription>macOS starts the agent you pick on the days and at the time you choose, and the agent works a run. Your Mac must be awake then. A Hermes schedule set with `otium schedule` is separate and not touched.</CardDescription>
+        <CardDescription>macOS starts the agent you pick on the days and at the time you choose, and the agent works a run. Your Mac must be awake then. A scheduled start brings the services up first.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 text-sm">
         {now ? <Current now={now} harnesses={harnesses} /> : <p className="text-muted-foreground">No run starts by itself.</p>}
@@ -126,7 +127,7 @@ function Current({ now, harnesses }: { now: ScheduleRow; harnesses: HarnessRow[]
   return (
     <div className="flex flex-col gap-2">
       <p>
-        <span className="font-medium">{harnesses.find((h) => h.harness === now.harness)?.label ?? now.harness}</span> starts a {now.dryRun ? "dry " : ""}run on {now.days.join(", ")} at {now.time}.
+        <span className="font-medium">{harnesses.find((h) => h.harness === now.harness)?.label ?? (now.harness === "hermes" ? "Hermes Agent" : now.harness)}</span> starts a {now.dryRun ? "dry " : ""}run on {now.days.join(", ")} at {now.time}.
       </p>
       {last ? (
         last.ok ? (

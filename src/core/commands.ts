@@ -33,7 +33,7 @@ import { addDocument, documentListShape, documentOf, exportDocuments, hasDocumen
 import { cardDetailShape, cardOf, cardShape, listCards } from "./cards.ts";
 import { addByHand, applicationShape, applications, APPLICATION_STATUSES, updateApplication, importOldStores, importShape, imports, jobShape, ledgerJob, ledgerJobs, reportShape } from "./ledger.ts";
 import { letterOf, paragraphShape } from "./letter.ts";
-import { DAYS, readSchedule, removeSchedule, setSchedule, type Schedule } from "./schedule.ts";
+import { DAYS, readSchedule, removeSchedule, hermesTarget, setSchedule, type Schedule } from "./schedule.ts";
 import { harnessConnects, listHarnesses, skillsStillUsed } from "./harnesses.ts";
 import { HARNESSES } from "../harnesses/index.ts";
 import type { HarnessDefinition, Target } from "../harnesses/types.ts";
@@ -830,21 +830,34 @@ export const COMMANDS: readonly Command[] = [
     destructive: false,
     idempotent: true,
     title: "Set the schedule",
-    description: "Have launchd start a harness headless on the chosen days at a time to work a run, replacing an earlier schedule of this kind. Hermes's schedule (otium schedule) is separate and left alone. A dry run submits nothing and is the default.",
+    description: "Have launchd start a harness headless on the chosen days at a time to work a run, replacing an earlier schedule and removing the old nightly job. A scheduled start brings the services up first. When no agent is picked for the service to start again (agent.start), this one is picked. A dry run submits nothing and is the default.",
     givenBy: "user",
     input: z.strictObject({
-      harness: harnessId("run"),
+      harness: harnessId("run", ["hermes"]),
       days: z.array(z.enum(DAYS)).min(1),
       time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "time is HH:MM, this Mac's time."),
       dry_run: z.boolean().default(true),
     }),
     output: z.strictObject({ schedule: scheduleShape }),
-    start: (_change, input, places) => {
+    start: (change, input, places) => {
       const { dataDir, env } = userPlaces(places);
-      const harness = harnessFor(input.harness, "run", registry(places));
-      return { harness, target: targetOf(harness, dataDir, env), days: input.days, time: input.time, dryRun: input.dry_run, was: readSchedule(dataDir, env) };
+      const harness = input.harness === "hermes" ? null : harnessFor(input.harness, "run", registry(places), ["hermes"]);
+      const target = harness ? targetOf(harness, dataDir, env) : hermesTarget(dataDir, env);
+      return { id: input.harness, harness, target, days: input.days, time: input.time, dryRun: input.dry_run, who: change.who, was: readSchedule(dataDir, env) };
     },
-    work: ({ harness, target, days, time, dryRun }) => setSchedule(harness, target, days, time, dryRun),
+    work: async ({ id, harness, target, days, time, dryRun, who }) => {
+      const set = await setSchedule(harness, target, days, time, dryRun);
+      // The agent ends its session when nothing waits, so the service needs one to start again.
+      const settings = Settings.open(target.dataDir);
+      try {
+        // Only a harness the setting can name: a built-in one, or Hermes.
+        const canStart = id === "hermes" || HARNESSES.some((h) => h.id === id && h.run);
+        if (canStart && settings.get("agent.start") === "none") settings.set("agent.start", id, who);
+      } finally {
+        settings.close();
+      }
+      return set;
+    },
     finish: (change, _input, started, schedule: Schedule) => {
       appendEvent(change.db, { subject: { kind: "schedule", id: "core" }, kind: "schedule_set", who: change.who, reason: change.reason, change: { from: started.was ? describeSchedule(started.was) : null, to: describeSchedule(schedule) }, at: change.at });
       return { schedule };
@@ -855,14 +868,14 @@ export const COMMANDS: readonly Command[] = [
     destructive: true,
     idempotent: true,
     title: "Remove the schedule",
-    description: "Unload and delete the schedule that starts a harness headless. Hermes's schedule (otium schedule) is separate and left alone.",
+    description: "Unload and delete the schedule that starts a harness, and the old nightly job if there is one.",
     givenBy: "user",
     input: z.strictObject({}),
-    output: z.strictObject({ removed: scheduleShape }),
+    output: z.strictObject({ removed: scheduleShape.nullable() }),
     start: (_change, _input, places) => userPlaces(places),
     work: ({ dataDir, env }) => removeSchedule(dataDir, env),
-    finish: (change, _input, _started, was: Schedule) => {
-      appendEvent(change.db, { subject: { kind: "schedule", id: "core" }, kind: "schedule_removed", who: change.who, reason: change.reason, change: { from: describeSchedule(was), to: "none" }, at: change.at });
+    finish: (change, _input, _started, was: Schedule | null) => {
+      appendEvent(change.db, { subject: { kind: "schedule", id: "core" }, kind: "schedule_removed", who: change.who, reason: change.reason, change: { from: was ? describeSchedule(was) : "the old nightly job", to: "none" }, at: change.at });
       return { removed: was };
     },
   }),

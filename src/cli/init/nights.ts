@@ -1,28 +1,13 @@
-// Init step "nights": a test notification and Hermes's scheduled run. Reads the launchd job the
-// launcher writes and changes it only through the launcher. It starts no service.
+// Init step "nights": a test notification and the scheduled run. Reads the schedule the core
+// wrote and changes it only through the core's commands. It starts no service.
 
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 
-import { DAYS, type Day } from "../../core/schedule.ts";
+import { DAYS, readSchedule, type Day } from "../../core/schedule.ts";
 import { type Wizard, install } from "./shared.ts";
 
 const DASHBOARD = "http://127.0.0.1:6090/";
 
-/** The job `scripts/otium.sh schedule` wrote, or null when there is none or it cannot be read. */
-function readSchedule(launchAgents: string): { time: string; mode: "dry" | "live"; days: Day[] } | null {
-  const file = join(launchAgents, "dev.otium.nightly.plist");
-  if (!existsSync(file)) return null;
-  const text = readFileSync(file, "utf8");
-  const hour = /<key>Hour<\/key><integer>(\d+)<\/integer>/.exec(text)?.[1];
-  const minute = /<key>Minute<\/key><integer>(\d+)<\/integer>/.exec(text)?.[1];
-  const mode = /<string>nightly<\/string><string>(dry|live)<\/string>/.exec(text)?.[1] as "dry" | "live" | undefined;
-  if (hour === undefined || minute === undefined || !mode) return null;
-  // launchd's Weekday: 1 is Monday ... 6 Saturday, 0 and 7 Sunday; no Weekday key means every day.
-  const weekdays = [...text.matchAll(/<key>Weekday<\/key><integer>(\d+)<\/integer>/g)].map((m) => Number(m[1]) % 7);
-  const days = weekdays.length === 0 ? [...DAYS] : DAYS.filter((_, i) => weekdays.includes((i + 1) % 7));
-  return { time: `${hour.padStart(2, "0")}:${minute.padStart(2, "0")}`, mode, days };
-}
+const mode = (schedule: { dryRun: boolean }): "dry" | "live" => (schedule.dryRun ? "dry" : "live");
 
 /** The days of a schedule in words: every day, weekdays, weekends or the days. */
 function daysWords(days: readonly Day[]): string {
@@ -34,7 +19,8 @@ function daysWords(days: readonly Day[]): string {
 
 /** Offers a test notification and the scheduled run. */
 export async function stepNights(w: Wizard): Promise<void> {
-  const { ctx, p } = w;
+  const { p } = w;
+  const ctx = w.ctx;
   p.section("Notifications");
   if (ctx.system.which("terminal-notifier")) {
     if (await p.confirm({ message: "Send a test notification? A job that needs you is announced this way.", initial: true })) {
@@ -59,11 +45,10 @@ export async function stepNights(w: Wizard): Promise<void> {
   }
 
   p.section("Scheduled runs");
-  const agents = join(ctx.system.home, "Library", "LaunchAgents");
-  const current = readSchedule(agents);
+  const current = readSchedule(ctx.paths.dataDir, { HOME: ctx.system.home });
   if (current) {
     const keep = await p.select({
-      message: `A ${current.mode} run starts ${daysWords(current.days)} at ${current.time}.`,
+      message: `A ${mode(current)} run starts ${daysWords(current.days)} at ${current.time}.`,
       options: [
         { value: "keep", label: "Keep it" },
         { value: "change", label: "Change the time or mode" },
@@ -72,7 +57,7 @@ export async function stepNights(w: Wizard): Promise<void> {
     });
     if (keep === "keep") return;
     if (keep === "off") {
-      await install(w, "bash", ["scripts/otium.sh", "schedule", "off"]);
+      await install(w, "node", ["src/cli/main.ts", "remove_schedule"]);
       return;
     }
   } else {
@@ -99,14 +84,18 @@ export async function stepNights(w: Wizard): Promise<void> {
     ],
     initial: "daily",
   });
-  const mode = await p.select<"dry" | "live">({
+  const kind = await p.select<"dry" | "live">({
     message: "Which kind of run?",
     options: [
       { value: "dry", label: "Dry", hint: "stops before every Submit; start here" },
       { value: "live", label: "Live", hint: "submits applications" },
     ],
-    initial: current?.mode ?? "dry",
+    initial: current ? mode(current) : "dry",
   });
-  await install(w, "bash", ["scripts/otium.sh", "schedule", time.trim(), mode, ...(days === "daily" ? [] : [days])]);
-  p.log("info", "Your Mac must be awake then (plugged in, with sleep off); a run missed while it slept starts when it wakes. Change it any time with `otium schedule`.");
+  // The agent picked in the agents step; with none named there, the runs are Hermes's.
+  const picked = ctx.env["AUTOPILOT_AGENT"];
+  const harness = picked === "claude" || picked === "codex" ? picked : "hermes";
+  const named = days === "daily" ? DAYS : DAYS.filter((d) => (d === "sat" || d === "sun") === (days === "weekends"));
+  await install(w, "node", ["src/cli/main.ts", "set_schedule", "--harness", harness, "--days", JSON.stringify(named), "--time", time.trim(), `--dry-run=${kind === "dry"}`]);
+  p.log("info", "Your Mac must be awake then (plugged in, with sleep off); a run missed while it slept starts when it wakes. Change it any time with `otium set_schedule` or on the Agents page.");
 }

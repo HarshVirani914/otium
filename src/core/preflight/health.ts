@@ -205,21 +205,17 @@ const agentModel: HealthCheck = {
   },
 };
 
-/** The launchd jobs that start runs; two of them would start runs twice. */
-const SCHEDULERS = [
-  ["dev.otium.core-run.plist", "the core schedule"],
-  ["dev.otium.nightly.plist", "the nightly start"],
-] as const;
-
 const scheduler: HealthCheck = {
   name: "scheduler",
   required: false,
-  fix: "Keep one schedule: remove the core schedule with `otium remove_schedule`, or turn the nightly start off with `otium init`.",
+  fix: "Set the schedule again with `otium set_schedule`, or take every schedule away with `otium remove_schedule`; both remove the old nightly job.",
   run({ env }) {
     const folder = env["AUTOPILOT_LAUNCH_AGENTS"] || join(env["HOME"] || homedir(), "Library", "LaunchAgents");
-    const installed = SCHEDULERS.filter(([file]) => existsSync(join(folder, file))).map(([, name]) => name);
-    if (installed.length > 1) return warn(`More than one schedule is installed: ${installed.join(" and ")}.`);
-    return ok(installed.length === 1 ? `One schedule is installed: ${installed[0]}.` : "No schedule is installed; runs start by hand.");
+    const current = existsSync(join(folder, "dev.otium.core-run.plist"));
+    if (existsSync(join(folder, "dev.otium.nightly.plist"))) {
+      return warn(current ? "Two schedules are installed: the core schedule and the old nightly job." : "Only the old nightly job is installed; it no longer starts a run.");
+    }
+    return ok(current ? "One schedule is installed: the core schedule." : "No schedule is installed; runs start by hand.");
   },
 };
 

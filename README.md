@@ -57,7 +57,7 @@ The dashboard shows the jobs it picked, the CV and letter for each, and what nee
 
 ```bash
 otium run live
-otium schedule 08:30 live weekdays   # optional: start by itself
+otium set_schedule --harness hermes --days '["mon","tue","wed","thu","fri"]' --time 08:30 --dry-run=false   # optional: start by itself
 ```
 
 New here? Follow [your first dry run](docs/first-run.md).

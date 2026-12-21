@@ -11,6 +11,7 @@ scripts/otium.sh run live  # start tonight's run through Hermes (or `run dry`)
 scripts/otium.sh status    # which processes run
 scripts/otium.sh stop      # stop the run now (as the review UI's Stop button)
 scripts/otium.sh down      # stop every process; state in runs/ is kept
+scripts/otium.sh ensure    # `up` only when the stack is down
 scripts/otium.sh on-demand install   # or: let the first Hermes chat start everything (below)
 ```
 
@@ -31,6 +32,10 @@ get. `AUTOPILOT_DATA` names the user data directory (default `user/` in this rep
 the repository root (gitignored; [`examples/autopilot.env`](../../examples/autopilot.env) shows
 the format), which the launcher reads for whatever the environment leaves unset, so an
 on-demand start by launchd gets them too.
+
+**The schedule.** `otium set_schedule` (or the Agents page) is the only scheduler. Its launchd job,
+`dev.otium.core-run`, runs `otium ensure` and then starts the picked agent. Health reports it, and
+warns while the `dev.otium.nightly` job of earlier versions is still installed.
 
 The Mac is kept awake, at any hour, for as long as a run of either pipeline runs (`up --until HH:MM` holds it longer): the pipeline holds `caffeinate` (`AUTOPILOT_KEEP_AWAKE`, `src/pipeline/awake.ts`)
 from the run's start or resume until it finishes or is stopped, or the stack goes down.

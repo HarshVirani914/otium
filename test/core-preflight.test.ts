@@ -249,7 +249,8 @@ test("health: two schedules installed warn, one does not", async (t) => {
   writeFileSync(join(agents, "dev.otium.nightly.plist"), "");
   const both = await check("scheduler");
   assert.equal(both.level, "warn");
-  assert.match(both.detail, /the core schedule and the nightly start/);
+  assert.match(both.detail, /the core schedule and the old nightly job/);
+  assert.match(both.fix, /set_schedule|remove_schedule/);
 });
 
 test("health: a run stopped past the threshold with jobs left half done is listed", async (t) => {

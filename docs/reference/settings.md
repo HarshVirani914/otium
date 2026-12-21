@@ -320,8 +320,7 @@ Settings that the sections above do not cover. Defaults are in the code that rea
 - Apply now (auto-apply check interval in ms): `AUTOPILOT_AUTO_APPLY_MS`: default 15000. How often that is checked.
 - Settings: `AUTOPILOT_ENV_FILE`: default `autopilot.env` in the repository. Imported into the settings at the first start, then not read for settings; it still holds `AUTOPILOT_DATA` and the other folders.
 - `AUTOPILOT_PIPELINE_TOKEN_KEYCHAIN=1`: set by the launcher on the real stack: the review UI reads the pipeline token from the Keychain when it starts an agent. The acceptance stack gives a file of its constant token (`AUTOPILOT_PIPELINE_TOKEN_FILE`) instead.
-- Review UI schedule: `AUTOPILOT_LAUNCHER`: default `scripts/otium.sh`. Writes the daily schedule.
-- Review UI schedule: `AUTOPILOT_LAUNCH_AGENTS`: default `~/Library/LaunchAgents`. Where the schedule's launchd job is written.
+- `AUTOPILOT_LAUNCHER`: default `scripts/otium.sh`. The launcher a scheduled start calls to bring the services up, and to start Hermes.
 - `AUTOPILOT_NOTIFY=mac`: the launcher's default. Posts a macOS notification instead, which opens the job in the review UI when clicked.
 - `AUTOPILOT_TERMINAL_NOTIFIER`: with `AUTOPILOT_NOTIFY=mac`, names the terminal-notifier command (a name on PATH, or a path).
 - `MOCK_SITE_LIST_UNLISTED=1`: list every job-board posting in the search results. The acceptance run sets it (`docs/acceptance.md`).

@@ -993,7 +993,7 @@ These are the `pipeline.*` settings (Settings, A run and Caps and pacing), read 
 **A run starts at any hour.** Nothing in the pipeline depends on the time of day: no tool is refused
 for the hour, and a run is never stopped by the clock. The boards' caps below protect them
 instead, over any 24 hours. A `run_window` key in an older `pipeline.yml` is not imported. To start
-runs by themselves at a time and on the days you choose, use the schedule (Tonight, or `otium schedule HH:MM dry|live [daily|weekdays|weekends|mon,wed,fri]`): a launchd job starts the stack when it is down and then the run, so it needs only the Mac awake; a run missed while it slept starts when it wakes.
+runs by themselves at a time and on the days you choose, use the schedule (`otium set_schedule`, or the Agents page): a launchd job starts the services when they are down and then the agent, so it needs only the Mac awake; a run missed while it slept starts when it wakes.
 
 **Caps over 24 hours.** Job-board work in the logged-in browser goes through `use_site`, called
 before each job-page view (`view`) or application (`apply`) on a board. It counts the

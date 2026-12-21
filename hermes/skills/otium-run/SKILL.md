@@ -43,13 +43,11 @@ Each command renews its lease; `renew_task` renews it when work takes long betwe
   building. Any other skip still builds the application; the gate then ends the job.
   The `apply` skill holds the judgement rules. Then `report_task` with outcome done.
 - **An apply task**: section 3.
-- **No task**: `wait` 30 to 60 seconds and call `next_task` again. While the answer says it is
-  still sourcing or the run is paused, go on waiting however long it takes. Otherwise, when
-  `get_board` shows nothing new for 10 minutes, end your session with the report of section 4
-  but leave the run open: the service starts an agent again when a task waits, for instance
-  after the user hands a job back. Close the run only when the user tells you to, or when no
-  job can still become a task (sourcing is over and nothing is on its way to a task or waits
-  for the user).
+- **No task**: end your session with the report of section 4, even while the answer says it is
+  still sourcing: the service starts an agent again when a task waits, for instance after
+  sourcing finds a job or the user hands one back. Leave the run open. Close it only when the
+  user tells you to, or when no job can still become a task (sourcing is over and nothing is on
+  its way to a task or waits for the user).
 
 If your prompt gives a worker id, pass it as `worker` on every task command (`next_task`,
 `renew_task`, `report_task` and the commands of a task), so that no other session of your
