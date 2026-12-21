@@ -37,7 +37,9 @@ import type { Places } from "../command.ts";
 import { folderOfPosting } from "../application-folders.ts";
 import { approvedBases, type Base } from "../../basecv/store.ts";
 import { writeDocuments } from "../../tailoring/documents.ts";
-import { writeFromBase } from "../../tailoring/from-base.ts";
+import { baseText, writeFromBase } from "../../tailoring/from-base.ts";
+import { stockPhrasesIn, unknownNumbers, webAddressesIn } from "../../tailoring/checks.ts";
+import { keywordsOf } from "../../tailoring/keywords.ts";
 import { profileText, type Profile } from "../../profile/profile.ts";
 import { listStories, storyOf } from "../evidence.ts";
 import { keptProfile, readProfile } from "../../profile/store.ts";
@@ -303,6 +305,23 @@ export async function writeForPostingFromBase(places: WriterPlaces, evidence: Ev
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/**
+ * What is wrong with a free-text answer the agent wrote for a form: a number, skill or tool the
+ * profile and the approved base CVs do not back, a web address, a stock phrase. Empty when it may stand.
+ */
+export function problemsOfWrittenText(db: DatabaseSync, text: string): string[] {
+  const evidence = evidenceOf(db);
+  const sources = [evidence.profile, ...evidence.bases.map(baseText)];
+  const own = [...evidence.own.skills, ...[...evidence.own.experience, ...evidence.own.projects].flatMap((e) => e.skills), ...evidence.bases.flatMap((b) => b.content.skills)];
+  const unbacked = keywordsOf(text, own, sources.join("\n"), [], "en").claimable.filter((w) => !sources.some((s) => new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "iu").test(s)));
+  return [
+    ...unknownNumbers(text, sources).map((n) => `the number ${n.number} is not in your profile or approved CVs: “${n.context}”`),
+    ...unbacked.map((w) => `“${w}” is not in your profile or approved CVs`),
+    ...webAddressesIn(text).map((u) => `the web address “${u}”: leave it out`),
+    ...stockPhrasesIn(text).map((p) => `the stock phrase “${p}”`),
+  ];
 }
 
 /** A CV command's result and, when it made the documents anew, how; `written` is absent when they were not touched. */

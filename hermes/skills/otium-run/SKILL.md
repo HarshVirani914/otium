@@ -101,14 +101,14 @@ points.
    for every page, the first included; when it says stop, report needs_you.
 3. `resolve_questions` with every screening question, worded exactly as the page shows it,
    before filling any. Use the bank's answer where there is one. For those it leaves to you,
-   answer from the bank's other answers, the personal fields and the staged letter only.
-   A required question nothing backs, a legal declaration or an assessment is needs_you; an
-   optional one stays empty. Tick the consent the application needs (data processing, privacy) and
-   the employer's talent pool, which the user has decided; decline an optional extra that only
-   asks a preference (newsletter, job alerts, marketing, WhatsApp). Terms beyond processing
-   this application's data are needs_you. Never make up a number, date, name, skill or experience.
-   `record_form_value` for every value you write into the form, with its source; an answer of
-   your own is source written. A diversity question is never written by you.
+   answer from the bank's other answers, the personal fields and the staged letter only; an
+   optional question nothing backs stays empty. `record_form_value` for every value you write
+   into the form, before you write it, with its source, the control the page shows (`control`) and,
+   for a list, its `options`. The tool decides what is allowed: yes/no, numbers, dates and choices
+   come only from the bank or the profile, free text you write only for a motivation question,
+   and every checkbox is a consent it classifies (data processing and the talent pool are ticked,
+   marketing never, other terms are the user's). When it answers `needsYou`, the job already waits
+   for the user: stop on that page and do nothing more. A diversity question is never written by you.
 4. On every page with an upload slot, upload first: before you type or select anything on that
    page, put the staged files in with `browser_file_upload`, in the runbook's order. When the page has
    its own Upload button, choosing a file sends nothing: press that button. Take a

@@ -135,7 +135,7 @@ comes to need you and a submitted application are said above the prompt.
 | `propose_provisional` | `task_id`, `item`, `critical`, `worker` | Agents only: adds a sentence for this application to the library |
 | `count_step` | `task_id`, `url`, `worker` | Agents only: counts a page of the application against the runbook's step cap |
 | `resolve_questions` | `task_id`, `questions`, `worker` | Agents only: answers screening questions from the answer bank |
-| `record_form_value` | `task_id`, `field`, `value`, `required`, `source`, `profile_field`, `lang`, `role_type`, `ref`, `confidence`, `worker` | Agents only: records a value written into the form, with where it came from |
+| `record_form_value` | `task_id`, `field`, `value`, `required`, `source`, `profile_field`, `lang`, `role_type`, `ref`, `confidence`, `control`, `options`, `worker` | Agents only: records a value written into the form, with where it came from. Code decides what the agent may write: yes/no, number, date and choice answers only from the bank or the profile; free text only for a motivation question, checked like the letter; a checkbox is a consent (processing and talent pool ticked, marketing never, other terms the user's). Where only the user can answer, the job goes to needs you and `needsYou` says why |
 | `ready_to_submit` | `task_id`, `worker`, `submit_ref` | Agents only: the one clearance to click Submit, on the control `submit_ref` names |
 | `record_submission` | `task_id`, `worker` | Agents only: takes the proof from the confirmation page |
 | `report_task` | `task_id`, `outcome`, `reason`, `worker` | Agents only: closes the task: `done`, `failed` (retrying, see Failures), `needs_you` or `closed` (the posting is gone) |
@@ -187,6 +187,15 @@ Every value an agent writes into a form is recorded with its source (`record_for
 bank, profile and rule values are looked up again, and one written by the agent names what it
 rests on. A diversity question is answered only by your answer bank or the "Prefer not to say"
 rule; a required one the bank lacks waits for you. `get_job` shows the answers and the proof.
+
+What the agent may write is decided in code (`src/answers/kinds.ts`), by the kind of question:
+yes/no, number, date and choice-list answers come only from the answer bank or your profile
+(a choice must equal one of the page's options); free text may be written only for a
+motivation-style question and is checked like a letter (a number, skill, tool or web address your
+profile and approved CVs do not back is refused); every other question goes to you. A checkbox
+is recorded as a consent with its label: data processing for this application and the talent
+pool are ticked, marketing and newsletters never, any other terms go to you. When a question
+goes to you, the job is parked as needs you with the question in the reason.
 
 Where no confirmation page comes, a confirmation mail since the Submit click is the proof (strong):
 only a mail received after the click, from the employer or its application system (the company's
