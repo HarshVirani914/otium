@@ -108,7 +108,7 @@ export function logisticsFor(profile: Profile, post: PostingFacts, lang: Lang, d
   const atWork = city !== "" && a.places.some((p) => p.toLowerCase() === city.toLowerCase());
   if (post.workMode === "remote" && home) parts.push(de ? `Ich würde von ${home} aus remote arbeiten.` : `I would work remotely from ${home}.`);
   else if (city && atWork) parts.push(de ? `Ich wohne in Pendelnähe zu ${city}.` : `I live within commuting distance of ${city}.`);
-  else if (city && post.workMode !== "hybrid" && a.willRelocate) parts.push(de ? `Für die Stelle ziehe ich gern nach ${city}.` : `I am happy to relocate to ${city}.`);
+  else if (city && post.workMode !== "remote" && !atWork && a.willRelocate) parts.push(de ? `Für die Stelle ziehe ich gern nach ${city}.` : `I am happy to relocate to ${city}.`);
   else if (city && post.workMode !== "remote" && !atWork) {
     if (home) parts.push(de ? `Ich wohne in ${home}.` : `I live in ${home}.`);
     gaps.push(`The job is in ${city} and the candidate does not relocate.`);

@@ -43,6 +43,10 @@ Answer with one JSON object and nothing else:
   posting's tools as the candidate's own. A requirement the base cannot back is named honestly
   as something to learn, or left out. Say about the company only what the posting or a note on
   the company says. No web addresses. No filler such as "passionate", "dynamic" or "team player".
+- A role with an end date is over: write it in the past tense. Keep every qualifier the base has
+  ("about", "in testing", "estimated", "still in progress"). Add no frequency the base does not give
+  ("daily", "always", "often"). Never use a word of this prompt in the letter, such as "base",
+  "approved" or "profile".
 - {{logistics_rule}}
 
 {{logistics_ending}}
