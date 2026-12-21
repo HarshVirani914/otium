@@ -219,6 +219,9 @@ function aboutCompany(sentence: string, company: string): boolean {
 const needsSource = (sentence: string, company: string): boolean =>
   numbersIn(sentence).length > 0 || (FIRST_PERSON.test(sentence) && !GAP.test(sentence) && !COURTESY.test(sentence)) || aboutCompany(sentence, company);
 
+/** The sentences of a text that say something about the company. */
+export const companyClaims = (text: string, company: string): string[] => sentences(text).filter((s) => aboutCompany(s, company));
+
 /** What a claim about the company may rest on: its facts and profile say nothing about it. */
 const ofCompany = (id: string): boolean => id === "posting" || id.startsWith("brief/");
 

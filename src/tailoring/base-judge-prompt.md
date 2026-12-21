@@ -14,6 +14,8 @@ cover letter against that CV and the posting.
 
 {{company_brief}}
 
+{{claims}}
+
 ## The logistics the candidate may state (code wrote the paragraph)
 
 {{logistics}}

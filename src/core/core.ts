@@ -5,6 +5,8 @@
 import type { EasyApplyHold } from "../boards/guard.ts";
 import { easyApplyHold } from "./easy-apply.ts";
 import { submitClick, type SubmitPage } from "./submit-click.ts";
+import { researchBudget, researchPage } from "./research.ts";
+import { Settings } from "../settings/store.ts";
 import type { Mailbox } from "./replies.ts";
 import { z } from "zod";
 
@@ -155,7 +157,17 @@ export function openCore(dataDir: string, now: () => Date = () => new Date(), op
     latestRun: () => latestRun(db),
     leftTabs: () => heldTabs(db),
     easyApplyHold: () => easyApplyHold(db, places.env["AUTOPILOT_STAGING"] || "runs/staging"),
-    submitClick: (name, args, page) => transaction(db, () => submitClick(db, name, args, page, now().toISOString())),
+    submitClick: (name, args, page) => {
+      const settings = Settings.open(dataDir);
+      let budget;
+      try {
+        budget = researchBudget(settings);
+      } finally {
+        settings.close();
+      }
+      const at = now().toISOString();
+      return transaction(db, () => researchPage(db, name, args, budget, at) ?? submitClick(db, name, args, page, at));
+    },
     orchestrate: (everyMs) => orchestrate(db, places, now, everyMs, options.model, options.mail, options.notify),
     recordService: (kind, reason) => recordService(db, kind, reason, now()),
     close: () => db.close(),

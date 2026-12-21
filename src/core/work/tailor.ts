@@ -2,7 +2,7 @@
 // application folder, and when it is tailored. Owns the application table, and is the core's
 // only way into the tailoring modules, which do the CV and letter work.
 
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
@@ -13,6 +13,7 @@ import { macSystem } from "../../cli/system.ts";
 import type { DataPaths } from "../../config/data-dir.ts";
 import { activeDealbreakers, DEALBREAKER_WORDS, DEALBREAKERS, type Dealbreaker } from "../../discovery/filters.ts";
 import { type Logistics } from "../../discovery/logistics.ts";
+import { researchBudget, type ResearchBudget } from "../research.ts";
 import { ProfileSkillsError } from "../../discovery/scoring.ts";
 import { logisticsOf, skillsOf } from "../../profile/facts.ts";
 import { loadSearch, type SearchConfig } from "../../discovery/search.ts";
@@ -70,6 +71,8 @@ export interface Applying {
   profile: Profile;
   search: SearchConfig;
   runner: CvRunner;
+  /** How much the agent may browse for one job's company brief. */
+  research: ResearchBudget;
   /** The model that writes the CV and cover letter; null in rules mode, where select's stand. */
   writer: Model | null;
   /** The judge model, which checks the written claims one by one; null in rules mode. */
@@ -92,7 +95,7 @@ export function applyingPlaces(places: Places): Applying {
     const writer = writing ? { model: modelChoice(settings, "writer"), ask: (prompt: string) => askModel(places, "writer", prompt) } : null;
     const verifier = writing ? { model: modelChoice(settings, "judge"), ask: (prompt: string) => askModel(places, "judge", prompt) } : null;
     const profile = readProfile(places.dataDir);
-    return { paths, logistics: logisticsOf(profile), profile, search: loadSearch(settings, profile), runner, writer, verifier, stagingDir: env["AUTOPILOT_STAGING"] || "runs/staging" };
+    return { paths, logistics: logisticsOf(profile), profile, search: loadSearch(settings, profile), runner, research: researchBudget(settings), writer, verifier, stagingDir: env["AUTOPILOT_STAGING"] || "runs/staging" };
   } catch (error) {
     throw new Refusal(errorMessage(error));
   } finally {
@@ -125,6 +128,8 @@ const handed = z.strictObject({
   folder: z.string(),
   sendDate: z.string(),
   startDate: z.string(),
+  /** The pages and minutes the agent may spend on the company brief; a page over it is refused. */
+  research: z.strictObject({ pages: z.number(), minutes: z.number() }),
 });
 
 const numbers = (t: Task): [run: number, job: number] => [Number(t.runId.slice(4)), Number(t.jobId.slice(4))];
@@ -222,7 +227,7 @@ function recordPosting(c: Change, task: Task, applying: Applying, read: ParsedPo
 }
 
 /** Keeps the agent's brief on the company in the application, in place of any earlier one. */
-function recordBrief(c: Change, task: Task, points: Parameters<typeof companyBrief>[0]): { points: BriefPoint[] } {
+function recordBrief(c: Change, task: Task, applying: Applying, points: Parameters<typeof companyBrief>[0]): { points: BriefPoint[] } {
   let brief: BriefPoint[];
   try {
     brief = companyBrief(points);
@@ -230,6 +235,10 @@ function recordBrief(c: Change, task: Task, points: Parameters<typeof companyBri
     throw new Refusal(errorMessage(error));
   }
   keep(c, task, "brief", brief);
+  // Beside the other files of the application, so that what a letter says can be traced later.
+  const appDir = join(applying.paths.dataDir, "applications", applicationOf(c, task).folder);
+  mkdirSync(appDir, { recursive: true });
+  writeFileSync(join(appDir, "company_brief.json"), `${JSON.stringify(brief, null, 2)}\n`);
   return { points: brief };
 }
 
@@ -529,6 +538,7 @@ function handOut(c: Change, task: Task, applying: Applying): z.infer<typeof hand
     folder: join("applications", folder),
     sendDate: intake.sendDate,
     startDate: intake.startDate,
+    research: applying.research,
   };
 }
 
@@ -692,7 +702,7 @@ export const tailor: AgentStage<Applying> = {
       },
       output: z.strictObject({ points: z.array(z.strictObject({ id: z.string(), about: z.enum(BRIEF_ABOUT), text: z.string(), source: z.string() })) }),
     },
-    (change, task, input) => recordBrief(change, task, input.points),
+    (change, task, input, applying) => recordBrief(change, task, applying, input.points),
   ),
   kit.slow(
     {

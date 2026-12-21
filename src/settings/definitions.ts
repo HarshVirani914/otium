@@ -211,6 +211,8 @@ export const DEFINITIONS: readonly SettingDef[] = [
   doc("pipeline", "notifications.quiet_hours.end", { type: "clock" }, "Notifications", "Quiet hours until", "HH:MM; must differ from the start.", "08:00"),
 
   doc("pipeline", "accounts.address", { type: "email" }, "Portal accounts", "Address for portal accounts", "In the mailbox the pipeline reads, for example you+jobs@gmail.com. Empty makes no accounts.", ""),
+  doc("pipeline", "research.pages", { type: "int", min: 0, max: 100 }, "Agent", "Pages read for a company brief", "Pages the agent may open while tailoring one job. When they are used up the letter is written from what was recorded.", 8),
+  doc("pipeline", "research.minutes", { type: "number", min: 0, max: 120 }, "Agent", "Minutes spent on a company brief", "Minutes from the first page opened while tailoring one job; after them no further page is opened.", 5),
   doc("pipeline", "personal.withheld", { type: "terms" }, "Agent", "Personal fields kept for you", "Personal fields (for example date_of_birth) the agent never gets, even when a form requires them: the job waits for you instead. Empty gives every field the profile holds.", [], {
     check: (value) => {
       const unknown = (value as string[]).filter((entry) => !fieldNamed(entry));
