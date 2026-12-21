@@ -51,6 +51,12 @@ export const PERSONAL_FIELDS = [
 ] as const;
 export type PersonalField = (typeof PERSONAL_FIELDS)[number];
 
+/** The personal field a name stands for, ignoring case, spaces and hyphens ("Date of birth" is date_of_birth); null for a name that is none. */
+export function fieldNamed(name: string): PersonalField | null {
+  const key = name.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return (PERSONAL_FIELDS as readonly string[]).includes(key) ? (key as PersonalField) : null;
+}
+
 export const FORM_LANGS = ["en", "de"] as const;
 export type FormLang = (typeof FORM_LANGS)[number];
 

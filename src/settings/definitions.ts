@@ -5,6 +5,7 @@
 
 import { HARNESSES } from "../harnesses/index.ts";
 import { CUSTOM_HARNESS, judgeProblem, MODEL_OPTIONS, modelProblem, PROVIDER_CHOICES, ROLE_DEFAULTS, toolsProblem, type ModelAgent, type ModelRole } from "../agents/models.ts";
+import { fieldNamed, PERSONAL_FIELDS } from "../answers/personal.ts";
 import { SITES } from "../boards/sites.ts";
 import { DEFAULT_LIMITS } from "../discovery/limiter.ts";
 import { GERMAN_LEVELS } from "../discovery/search.ts";
@@ -210,7 +211,12 @@ export const DEFINITIONS: readonly SettingDef[] = [
   doc("pipeline", "notifications.quiet_hours.end", { type: "clock" }, "Notifications", "Quiet hours until", "HH:MM; must differ from the start.", "08:00"),
 
   doc("pipeline", "accounts.address", { type: "email" }, "Portal accounts", "Address for portal accounts", "In the mailbox the pipeline reads, for example you+jobs@gmail.com. Empty makes no accounts.", ""),
-  doc("pipeline", "personal.withheld", { type: "terms" }, "Agent", "Personal fields kept for you", "Personal fields (for example date_of_birth) the agent never gets, even when a form requires them: the job waits for you instead. Empty gives every field the profile holds.", []),
+  doc("pipeline", "personal.withheld", { type: "terms" }, "Agent", "Personal fields kept for you", "Personal fields (for example date_of_birth) the agent never gets, even when a form requires them: the job waits for you instead. Empty gives every field the profile holds.", [], {
+    check: (value) => {
+      const unknown = (value as string[]).filter((entry) => !fieldNamed(entry));
+      return unknown.length === 0 ? null : `${unknown.join(", ")}: not a personal field. Use one of ${PERSONAL_FIELDS.join(", ")}.`;
+    },
+  }),
   doc("pipeline", "accounts.reserve", { type: "email", nullable: true }, "Portal accounts", "Reserve address", "For a portal that blocks the first. Empty has none.", null),
 
   env("agent.kind", "AUTOPILOT_AGENT", { type: "choice", options: AGENT_KINDS }, "Agent", "Agent", "The agent `otium init` set up and `otium doctor` checks.", "hermes", { restart: false }),

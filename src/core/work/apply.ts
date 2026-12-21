@@ -19,7 +19,7 @@ import { z } from "zod";
 import { isDiversityQuestion, lookupAnswer, normalise } from "../../answers/bank.ts";
 import { CONTROLS, consentOf, isMotivationQuestion, isTicked, kindOf, type Control } from "../../answers/kinds.ts";
 import { problemsOfWrittenText } from "./tailor.ts";
-import { FORM_LANGS, PERSONAL_FIELDS, personalField, ROLE_TYPES, type FormLang, type PersonalField, type RoleType } from "../../answers/personal.ts";
+import { fieldNamed, FORM_LANGS, PERSONAL_FIELDS, personalField, ROLE_TYPES, type FormLang, type PersonalField, type RoleType } from "../../answers/personal.ts";
 import { answersOf } from "../answers.ts";
 import { resolveValue, VALUE_SOURCES, type WrittenValue } from "../../answers/resolve.ts";
 import type { Mail } from "../../accounts/mail.ts";
@@ -80,7 +80,7 @@ function formPlaces(places: Places): Form {
       boards: boardsOf(places),
       mail: places.mail ?? null,
       addresses: () => addressesOf(places, new Date()),
-      withheld: (settings.get("pipeline.personal.withheld") as string[]).map((f) => f.trim()),
+      withheld: (settings.get("pipeline.personal.withheld") as string[]).flatMap((f) => fieldNamed(f) ?? []),
       judge: places.mail?.judge ?? ((prompt) => readByModel(places, prompt)),
       accounts: places.accounts
         ? { vault: places.accounts.vault, browser: places.browser ?? null, mail: places.accounts.mail?.source ?? null, mailFrom: places.accounts.mail?.senders ?? {}, addresses: ((a) => () => a)(loadPipelineConfig(settings).accounts) }
