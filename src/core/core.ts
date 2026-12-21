@@ -166,7 +166,7 @@ export function openCore(dataDir: string, now: () => Date = () => new Date(), op
         settings.close();
       }
       const at = now().toISOString();
-      return transaction(db, () => researchPage(db, name, budget, at) ?? submitClick(db, name, args, page, at));
+      return transaction(db, () => researchPage(db, name, args, budget, at) ?? submitClick(db, name, args, page, at));
     },
     orchestrate: (everyMs) => orchestrate(db, places, now, everyMs, options.model, options.mail, options.notify),
     recordService: (kind, reason) => recordService(db, kind, reason, now()),

@@ -4,6 +4,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 
+import { opensAddress } from "../boards/guard.ts";
 import type { Settings } from "../settings/store.ts";
 import { appendEvent } from "./events.ts";
 
@@ -12,8 +13,6 @@ export interface ResearchBudget {
   minutes: number;
 }
 
-const OPENS = new Set(["browser_navigate"]);
-
 /** The budget the settings hold. */
 export const researchBudget = (settings: Settings): ResearchBudget => ({
   pages: settings.get("pipeline.research.pages") as number,
@@ -21,8 +20,8 @@ export const researchBudget = (settings: Settings): ResearchBudget => ({
 });
 
 /** Notes a page opened during a tailor task; returns the refusal once its budget is used, or null. */
-export function researchPage(db: DatabaseSync, name: string, budget: ResearchBudget, at: string): string | null {
-  if (!OPENS.has(name)) return null;
+export function researchPage(db: DatabaseSync, name: string, args: Record<string, unknown>, budget: ResearchBudget, at: string): string | null {
+  if (!opensAddress(name, args)) return null;
   const held = db.prepare("SELECT number, job FROM core_tasks WHERE kind = 'tailor' AND state = 'held' ORDER BY number DESC LIMIT 1").get() as { number: number; job: number } | undefined;
   if (!held) return null;
   const jobId = `job-${held.job}`;

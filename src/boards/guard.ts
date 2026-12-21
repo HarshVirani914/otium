@@ -30,6 +30,10 @@ import type { SiteLimits } from "../pacing/limits.ts";
 import { pageKind, siteOfUrl, type Site, type SiteOrigins } from "./sites.ts";
 import type { SettingsReader } from "../settings/source.ts";
 
+/** Whether an agent's call opens an address: a navigation, or a new tab given one. */
+export const opensAddress = (tool: string, args: Record<string, unknown>): boolean =>
+  tool === "browser_navigate" || (tool === "browser_tabs" && args["action"] === "new" && args["url"] !== undefined);
+
 /** Decides a browser tool call: a refusal to give the agent instead of calling the browser, or null to pass it on. */
 export type BrowserGuard = (tool: string, args: Record<string, unknown>, page: Page) => string | null;
 
@@ -106,7 +110,7 @@ export function boardGuard(opts: BoardGuardOptions): BrowserGuard {
   };
 
   return (tool, args, page) => {
-    if (tool === "browser_navigate" || (tool === "browser_tabs" && args["action"] === "new" && args["url"] !== undefined)) {
+    if (opensAddress(tool, args)) {
       const url = typeof args["url"] === "string" ? args["url"] : "";
       const site = siteOfUrl(url, opts.origins);
       if (site === null) return null;

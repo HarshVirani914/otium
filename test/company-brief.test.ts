@@ -56,6 +56,17 @@ test("browsing for the brief stops at the page budget", async (t) => {
   assert.match(go() ?? "", /research budget[\s\S]*record_company_brief/);
 });
 
+test("a new tab opened on an address counts as a page too", async (t) => {
+  const kit = await tailoringCore(t, { batch: 1 });
+  setSetting(kit.data, "pipeline.research.pages", 1);
+  await kit.give("next_task");
+  const call = (name: string, args: Record<string, unknown>) => kit.core.submitClick(name, args, { url: null, label: null, signIn: false });
+  assert.equal(call("browser_tabs", { action: "list" }), null);
+  assert.equal(call("browser_tabs", { action: "new", url: "https://acme.example/about" }), null);
+  assert.match(call("browser_tabs", { action: "new", url: "https://acme.example/blog" }) ?? "", /research budget/);
+  assert.match(call("browser_navigate", { url: "https://acme.example/blog" }) ?? "", /research budget/);
+});
+
 test("and at the time budget", async (t) => {
   const kit = await tailoringCore(t, { batch: 1 });
   await kit.give("next_task");
