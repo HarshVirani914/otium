@@ -3,13 +3,12 @@
 // selected one; whether the result is
 // backed by the facts is the truth check's, and rendering it is the build's.
 
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import { CvData } from "../cv/data.ts";
 import type { TextRef } from "../cv/types.ts";
-import { dumpYaml, loadYaml } from "../cv/yaml.ts";
-import type { Written } from "./writer.ts";
+import { loadYaml } from "../cv/yaml.ts";
 
 export interface Paragraph {
   index: number;
@@ -61,19 +60,3 @@ export function builtLogistics(dataDir: string, folder: string): { text: string;
   if (!content || !text) throw new Error("the selected letter has no logistics paragraph");
   return { text, gaps: content.meta.logistics_gaps ?? [] };
 }
-
-/** Replaces the selected letter's text with a written one, keeping its header, and puts the plan beside it; throws without a letter. */
-export function putWrittenLetter(dataDir: string, folder: string, written: Written): void {
-  const content = contentOf(dataDir, folder) as (Content & { recipient?: object; closing?: string; meta: { written?: boolean } }) | null;
-  if (!content) throw new Error("this application has no cover letter");
-  // The truth check reads this: written text is not made of library items.
-  content.meta.written = true;
-  content.recipient = { ...content.recipient, salutation_line: written.salutation };
-  content.closing = written.closing;
-  content.body.blocks = written.paragraphs.map((text) => (text === written.logistics ? { text, logistics: true } : { text }));
-  writeFileSync(fileOf(dataDir, folder), dumpYaml(content));
-  writeFileSync(join(dataDir, "applications", folder, "plan.md"), `# Plan\n\n${written.plan}\n`);
-}
-
-/** Takes the letter out, so that a build never sends one nothing was written for. */
-export const dropLetter = (dataDir: string, folder: string): void => rmSync(fileOf(dataDir, folder), { force: true });

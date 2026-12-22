@@ -28,11 +28,7 @@ import { FIT_STATUSES, FitError, recordFit, VERDICTS, type FitRecord, type Judge
 import { intakeFor, type Intake } from "../../tailoring/intake.ts";
 import { readLetter, type Paragraph } from "../../tailoring/letter.ts";
 import { appendItem, classify, ITEM_KINDS, loadLibrary, ProvisionalError, validate, type Classification, type ProposedItem } from "../../tailoring/provisional.ts";
-import { type CvCheck, type LetterCheck } from "../../tailoring/checks.ts";
-import { type WrittenCv } from "../../tailoring/cv-writer.ts";
-import { type Judged } from "../../tailoring/review.ts";
-import type { ClaimVerdict } from "../../tailoring/verifier.ts";
-import type { Written } from "../../tailoring/writer.ts";
+import { type LetterCheck } from "../../tailoring/checks.ts";
 import { errorMessage } from "../../util/error.ts";
 import type { Places } from "../command.ts";
 import { folderOfPosting } from "../application-folders.ts";
@@ -58,8 +54,8 @@ import type { AgentStage } from "./stage.ts";
 const CV_TIMEOUT_MS = 300_000;
 /** With the four CV commands of a build, still inside a task's lease. */
 const WRITER_TIMEOUT_MS = 300_000;
-/** One claim and its sources are short, so a verifier that takes longer is stuck. */
-const VERIFIER_TIMEOUT_MS = 120_000;
+/** The judge reads one letter and its sources, so one that takes longer is stuck. */
+const JUDGE_TIMEOUT_MS = 120_000;
 
 export interface Applying {
   /** Where a job's staged uploads are made. */
@@ -106,7 +102,7 @@ type WriterPlaces = Pick<Places, "dataDir" | "env">;
 async function askModel(places: WriterPlaces, role: Role, prompt: string): Promise<string> {
   const settings = Settings.open(places.dataDir);
   try {
-    const timeoutMs = role === "writer" ? WRITER_TIMEOUT_MS : VERIFIER_TIMEOUT_MS;
+    const timeoutMs = role === "writer" ? WRITER_TIMEOUT_MS : JUDGE_TIMEOUT_MS;
     return await callModel(role, prompt, { settings, env: environmentOf(places as Places, settings), system: macSystem(), timeoutMs, usage: usageSink(places.dataDir) });
   } finally {
     settings.close();
@@ -163,15 +159,12 @@ export interface Application {
   written: Letter | null;
 }
 
-/** What the verifier said of each claim, or why it could not say. */
-export type Verified = { model: ModelChoice } & ({ verdicts: ClaimVerdict[] } | { failed: string });
-
 /**
- * What the writer wrote, with everything it was given; "rules" is a record kept before there
- * was one writer. An application without a cover letter has no plan, letter, brief or letter checks.
+ * What the writer wrote and what it was written from; "rules" is a record kept before there was
+ * one writer. An application without a cover letter has no letter and no brief.
  */
 export type Letter =
-  | ({ by: "writer"; model: ModelChoice; profileVersion: number; base?: { id: string; version: number }; keywords?: { asked: string[]; found: string[] }; checks: LetterCheck[]; cv: WrittenCv & { checks: CvCheck[] }; reviewed?: Review; verified?: Verified } & Pick<Written, "stories"> & Partial<Pick<Written, "plan" | "letter" | "claims">> & { brief?: BriefPoint[] })
+  | { by: "writer"; model: ModelChoice; profileVersion: number; base?: { id: string; version: number }; keywords?: { asked: string[]; found: string[] }; checks: LetterCheck[]; cv: { summary: string; sections: { id: string; bullets: string[] }[] }; letter?: string; brief?: BriefPoint[] }
   | { by: "rules"; reason: string };
 
 /** What tailoring recorded for a job; one record per job, whichever runs worked on it. Null before the first claim. */
@@ -332,18 +325,10 @@ const writing = <T>(what: string, work: Promise<T>): Promise<T> =>
     throw new Error(`The writer could not write the ${what}: ${errorMessage(error)}`);
   });
 
-/** What the review said of each mark the checks made, or why it could not say. */
-export type Review = { marks: Judged[] } | { failed: string };
-
-/** What the build's output says of the checks and the verifier. */
-function saidOf(failures: string[], verified: Verified | undefined, letter: boolean): string {
-  const asked = (reasons: string[]): string => reasons.map((r) => `· the job waits for the user: ${r}`).join("\n");
-  if (failures.length > 0) return asked(failures);
-  const passed = `✓ ${letter ? "they pass" : "it passes"} the checks`;
-  if (!verified) return passed;
-  if ("failed" in verified) return `${passed}\n${asked([`the verifier could not check the claims: ${verified.failed}`])}`;
-  const unsupported = verified.verdicts.filter((v) => !v.supported);
-  return `${passed}\n${unsupported.length > 0 ? asked(unsupported.map((v) => `“${v.claim}” is not supported: ${v.reason}`)) : `✓ the verifier found all ${verified.verdicts.length} claims supported`}`;
+/** What the build's output says of the checks. */
+function saidOf(failures: string[], letter: boolean): string {
+  if (failures.length > 0) return failures.map((r) => `· the job waits for the user: ${r}`).join("\n");
+  return `✓ ${letter ? "they pass" : "it passes"} the checks`;
 }
 
 const frontString = (front: Record<string, unknown> | null | undefined, key: string): string | undefined => (typeof front?.[key] === "string" ? (front[key] as string) : undefined);
@@ -386,7 +371,7 @@ async function writeFromApprovedBase(applying: Applying, { folder, frontMatter, 
     const checks: LetterCheck[] = [{ check: "claims", failures: out.problems }];
     const what = out.letter ? "CV and cover letter" : "CV";
     return {
-      result: answered(true, `✓ ${what} written from the base CV “${out.base}”\n${saidOf(out.problems, undefined, out.letter !== null)}\n`, ""),
+      result: answered(true, `✓ ${what} written from the base CV “${out.base}”\n${saidOf(out.problems, out.letter !== null)}\n`, ""),
       written: {
         by: "writer",
         model: writer.model,
@@ -394,9 +379,8 @@ async function writeFromApprovedBase(applying: Applying, { folder, frontMatter, 
         base: { id: out.base, version: out.baseVersion },
         keywords: out.keywords,
         ...(out.letter ? { letter: out.letter, brief } : {}),
-        stories: [],
         checks,
-        cv: { summary: { text: out.summary, facts: [] }, sections: out.sections.map((s) => ({ story: s.id, bullets: s.bullets.map((t) => ({ text: t, facts: [] })) })), checks: [] },
+        cv: { summary: out.summary, sections: out.sections.map((s) => ({ id: s.id, bullets: s.bullets })) },
       },
     };
   } catch (error) {

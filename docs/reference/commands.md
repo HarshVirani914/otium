@@ -80,19 +80,6 @@ comes to need you and a submitted application are said above the prompt.
 | `export_profile` (yours only) | `folder` | Writes the newest profile as `profile/profile.json` under an absolute folder, by default your data folder; a file it replaces is copied beside it |
 | `list_story_cards` | none | The story cards an earlier Otium kept, until the base CVs replace stories (read only) |
 | `get_story_card` | `path` | The text of one story card, by its path `stories/<name>.yml` |
-| `list_stories` | none | Every story kept as evidence, at its newest version |
-| `get_story` | `id`, `version` | One version of a story: its facts, facets and absence list, and every version |
-| `list_card_moves` | none | Every story card and whether its move into the evidence store is `not_moved`, `proposed` or `moved` |
-| `get_card_move` | `id` | One card's text, the library sentences about it, the proposal waiting for it and why the last one was rejected |
-| `propose_story` | `story` | Proposes a story card's structured story for you to decide on; refused when it loses part of the card |
-| `approve_story_proposal` (yours only) | `proposal` | Saves a proposed story as its first version |
-| `reject_story_proposal` (yours only) | `proposal`, `why` | Turns a proposed story down; the card stays |
-| `list_skills` | none | Every skill of the profile with its evidence strength, `backed` or `listed_only`, and the facts that back it |
-| `list_story_warnings` | none | Weak evidence: `number_without_source`, `unbacked_skill`, `near_duplicate` (two facts of one story with nearly the same words and the same numbers) and `no_facets` |
-| `list_voice_samples` | none | The approved library sentences by language, each once, with the ids that hold it. In `writer` mode up to 8 in the letter's language show the writer your tone; it copies none of them |
-| `save_story` (yours only) | `story`, `based_on`, `note` | Approves a story, whole, as its next version |
-| `import_stories` (yours only) | `folder` | Seeds an empty database with every `evidence/*.yml` of a folder, by default your data folder; refused once any story is kept |
-| `export_stories` (yours only) | `folder` | Writes every story to `evidence/<id>.yml` in a folder, by default your data folder |
 | `list_documents` | none | The settings of the documents (the names the employer sees, the order of the merged PDF) and every kept PDF with every version |
 | `import_documents` (yours only) | `folder` | Seeds an empty database from a folder of PDFs and the `documents.json` an export wrote beside them; refused once documents are kept |
 | `upload_document` (yours only) | `file`, `content`, `path` | Keeps a PDF as the next version: its content as base64, or a path on this computer |
@@ -454,55 +441,6 @@ The CV commands still read a profile in their own text format. For each command 
 that text from the kept profile in a temporary directory, with the story cards beside it; it is
 never kept. Story cards stay read only (`list_story_cards`, `get_story_card`) until the base CVs
 replace stories.
-
-### Evidence
-
-A story is also kept as evidence: atomic facts that a letter's claims can be traced to. Tailoring
-does not read it yet; it still reads the story cards.
-
-`save_story` takes the whole story, and each save is a new version; none is edited or removed.
-Only you save one. `based_on` is the version you edited (0 for a new story); a save based on a
-version that has moved on is refused.
-
-| Field | What it holds |
-| --- | --- |
-| `id` | The story's name: letters, digits, dots, dashes, underscores |
-| `kind` | `job`, `project` or `study` |
-| `for_whom`, `dates`, `role` | Who it was for, when, and your role (`role` may be `""`) |
-| `team` | `alone` or `with_others` |
-| `facts` | At least one. Each has an `id` that stays the same in later versions, `says` (one true thing, in English), `kind` (`action`, `tool`, `number`, `outcome`, `constraint`, `lesson`), `tools`, `qualifiers` (what must be said with it, such as `co-developed`) |
-| `facts[].number` | For a fact of kind `number` only: `value`, `meaning`, `basis` (`measured` or `estimate`) and `source` (`""` when not known) |
-| `facets` | The ways the story can be told: a `name` and the ids of the `facts` it rests on |
-| `absences` | The absence list: what must never be claimed about the story |
-
-A skill of your profile is `backed` when a fact in the newest version of some story names it in
-`tools`, ignoring case and a version or bracketed detail (`Python 3.12` is `Python`); otherwise
-it is `listed_only`.
-
-#### Moving a story card
-
-An agent turns a story card into a story: it reads the card and the library sentences about it
-(`get_card_move`) and proposes the story under the card's id (`propose_story`). You compare the two
-on the **Move story cards** page and approve or reject. A new proposal replaces one still waiting;
-once the story is in the store the card cannot be proposed again. The card is never changed.
-
-A proposal is refused, then and again at approval, when it loses any of these:
-
-- **A number.** Every run of digits in the card (`40`, `1,5`) must appear in some fact's text, number
-  value, tools or qualifiers. The card's `id`, `kind`, `dates`, `for_whom` and `role` are not counted.
-- **A qualifier.** `about`, `around`, `roughly`, `approximately`, `nearly`, `almost`, `up to`,
-  `at least`, `more than`, `less than` or `~` before a number must be on a fact that holds that
-  number. `co-developed`, `co-built`, `co-authored`, `helped`, `contributed`, `assisted`, `solo`,
-  `early version`, `early stage`, `prototype`, `proof of concept`, `pilot`, `beta`, `in testing`,
-  `in development`, `in progress`, `not yet`, and every item of a card's `qualifiers` list, must be
-  in some fact.
-- **An absence item.** Every item of `facts_i_must_not_claim` must be in `absences` word for word
-  (case and spacing aside).
-
-`export_stories` writes one `evidence/<id>.yml` per story, with the fields above, at its newest
-version; a file it replaces is copied beside it as `<name>.before-export-<time>`.
-`import_stories` reads them into a database that holds no story yet; if one file cannot be read,
-none is imported.
 
 ### Documents
 

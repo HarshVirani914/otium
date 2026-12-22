@@ -3,10 +3,9 @@
 // needed no critical new text, and what the writer model wrote passed its checks and the
 // verifier. Pure rules over what tailoring recorded; the callers decide what happens to a job that fails them.
 
-import type { CvCheck, LetterCheck } from "../tailoring/checks.ts";
+import type { LetterCheck } from "../tailoring/checks.ts";
 import type { CvResult } from "../tailoring/cv.ts";
 import type { FitRecord } from "../tailoring/fit.ts";
-import type { ClaimVerdict } from "../tailoring/verifier.ts";
 
 /** What the rules read of a tailored application. */
 export interface Gated {
@@ -15,7 +14,7 @@ export interface Gated {
   commands: { command: string; exitCode: number; truth?: CvResult["truth"] }[];
   proposals: { id: string; critical: boolean; reasons: string[] }[];
   /** How the cover letter came to be, and what the checks found in one the writer model wrote. */
-  written?: { by: string; checks?: LetterCheck[]; cv?: { checks: CvCheck[] }; verified?: { verdicts?: ClaimVerdict[]; failed?: string } } | null;
+  written?: { by: string; checks?: LetterCheck[] } | null;
 }
 
 /** The overnight rule for one tailored application: the reasons it fails, none when it passes. */
@@ -56,10 +55,6 @@ export function checkReasons(draft: Gated): string[] {
     // No result is no pass: a letter recorded without its checks is read by the user.
     if (!draft.written.checks) reasons.push("cover letter written by the model, not checked against the facts");
     for (const failure of draft.written.checks?.flatMap((c) => c.failures) ?? []) reasons.push(`cover letter: ${failure}`);
-    for (const failure of draft.written.cv?.checks.flatMap((c) => c.failures) ?? []) reasons.push(`CV: ${failure}`);
-    const verified = draft.written.verified;
-    if (verified?.failed) reasons.push(`the verifier could not check the claims: ${verified.failed}`);
-    for (const v of verified?.verdicts ?? []) if (!v.supported) reasons.push(`${v.where}: the verifier found “${v.claim}” unsupported: ${v.reason}`);
   }
   return reasons;
 }

@@ -2,6 +2,7 @@
 // newest numbered migration. Owns the schema only. The database is shared with the settings
 // and the tracker, so the core's tables carry a prefix and it counts its own migrations.
 
+import { retireStories } from "./old-stories.ts";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -378,5 +379,7 @@ export function openCoreDatabase(dataDir: string): DatabaseSync {
   // After the transaction: the backup it takes cannot be made inside one.
   migrateProfile(db, dataDir);
   migrateSearches(db);
+  // After the profile move, which reads the stories.
+  transaction(db, () => retireStories(db, dataDir));
   return db;
 }

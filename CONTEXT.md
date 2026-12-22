@@ -69,36 +69,6 @@ A structured record of one project, job or course of study, the source every cla
 about it must trace back to.
 _Avoid_: project summary
 
-**Story**:
-One job, project or course of study kept as evidence: its facts, facets and absence list. Every
-change is a new version only the user approves.
-_Avoid_: evidence record
-
-**Proposed story**:
-A story an agent made from a story card, waiting for the user to approve or reject it. A card is
-moved once its story is approved.
-_Avoid_: draft
-
-**Evidence**:
-The stories as the core keeps them, the single facts a letter's claims are traced to.
-
-**Fact**:
-One true thing about a story, with an id that stays the same across the story's versions.
-_Avoid_: claim (a claim is what a letter says, and rests on facts)
-
-**Qualifier**:
-Words that must go with a fact, such as "co-developed" or "in testing"; leaving them out claims
-more than is true.
-
-**Facet**:
-One way a story can be told, naming the facts it rests on. A suggestion, not a limit.
-
-**Absence list**:
-What must never be claimed about a story.
-
-**Evidence strength**:
-Whether a skill of the profile is backed by at least one fact or listed only.
-
 **Fact version**:
 One version of the profile, as the core keeps it in `otium.db`. Only the user saves one; none is
 edited or removed, and every run reads the newest.
@@ -262,20 +232,9 @@ the built CV and letter.
 Writing a job's application folder: fit check, selection, truth check, build, ATS check.
 _Avoid_: drafting (the job state is `drafting`; the activity is tailoring)
 
-**Plan**:
-What the writer decides before it writes a letter: what the company needs, the facts that answer
-each key requirement or the gap, the screener's doubts and one through-line. Kept with the letter.
-
 **Letter checks**:
-The rules code runs on a written letter against the facts it was written from: numbers,
-qualifiers, skills and tools, stock phrases, the absence list, the claim map. A written CV passes
-the same ones except the claim map, and each of its sentences must name facts that exist. Only what
-passes them goes out unread.
-
-**Claim map**:
-What the writer says each claim of its letter rests on: facts, the profile, the posting, the
-company brief or the logistics paragraph. A claim with no such source is **untraced**; a claim
-about the company has one only in the posting or the brief.
+The rules code runs on a written CV and letter against what they were written from: numbers,
+skills and tools, stock phrases and web addresses. The judge reads what they cannot.
 
 **Company brief**:
 What an agent read on a company's own pages for one application: what the company is, what that
@@ -297,8 +256,7 @@ The one file in `src/harnesses/` that describes a coding-agent program (Claude C
 **Writer**, **Judge**, **Mail reader**, **Model role**:
 The three model roles: the writer writes the CV and cover letter, the judge checks each claim in
 them against its facts and is never the writer's own model, the mail reader picks the confirmation
-mail of an application. Each role runs on a harness, `lisa`, `local` or `custom`. As the step that does the checking the judge is
-the **verifier**, and what it says of one claim is a **verdict** (not the fit verdict).
+mail of an application. Each role runs on a harness, `lisa`, `local` or `custom`.
 
 **Command**:
 One action on a run, a job, a source or a setting, the same whether the dashboard, the CLI or an

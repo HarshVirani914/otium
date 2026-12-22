@@ -59,7 +59,7 @@ test("a cover letter the writer model wrote is held only for what its checks fou
   ];
   const gate = (written: Parameters<typeof checkReasons>[0]["written"]) => checkReasons({ fit: null, commands: passed, proposals: [], written });
   assert.deepEqual(gate({ by: "rules" }), []);
-  assert.deepEqual(gate({ by: "writer", checks: [{ check: "numbers", failures: [] }] }), []);
-  assert.deepEqual(gate({ by: "writer", checks: [{ check: "numbers", failures: ["the number 99"] }, { check: "stock_phrases", failures: ["“thrilled”"] }] }), ["cover letter: the number 99", "cover letter: “thrilled”"]);
+  assert.deepEqual(gate({ by: "writer", checks: [{ check: "claims", failures: [] }] }), []);
+  assert.deepEqual(gate({ by: "writer", checks: [{ check: "claims", failures: ["the number 99"] }, { check: "claims", failures: ["“thrilled”"] }] }), ["cover letter: the number 99", "cover letter: “thrilled”"]);
   assert.deepEqual(gate({ by: "writer" }), ["cover letter written by the model, not checked against the facts"]);
 });
