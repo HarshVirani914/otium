@@ -1,5 +1,5 @@
-# Runbook for SAP SuccessFactors career sites (spec user story 40a, "Runbooks per
-# application system"). The browser agent receives it with every SuccessFactors apply task;
+# Runbook for SAP SuccessFactors career sites.
+# The browser agent receives it with every SuccessFactors apply task;
 # the pipeline itself uses closed, success and step_cap. Discovery has
 # no SuccessFactors adapter, so this runbook is picked by the apply URL's host, for
 # postings found through the registry or the Bundesagentur.

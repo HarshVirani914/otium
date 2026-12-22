@@ -15,7 +15,9 @@ export const NAME = "otium";
 export const BROWSER_NAME = "otium-browser";
 export const TOKEN_ENV = "AUTOPILOT_PIPELINE_TOKEN";
 /** The skills every harness gets, byte for byte. */
-export const SKILLS = ["otium-run", "apply"];
+export const SKILLS = ["otium-run", "tailor"];
+/** Names an earlier Otium installed a skill under; taken out again, so no agent reads the old text. */
+const OLD_SKILLS = ["apply"];
 const SKILLS_SOURCE = new URL("../../hermes/skills/", import.meta.url).pathname;
 
 /** Prints the request header when the harness connects, so that the plugin holds no token. Claude Code does not pass its own environment on to the helper, so in practice the Keychain answers. */
@@ -26,8 +28,16 @@ export const ABSENT = /not found|not installed|no such|unknown|does not exist/i;
 
 export const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
+/** Removes Otium's skills under their old names from a folder and returns the names; a skill of the user's by that name stays. */
+export function removeOldSkills(folder: string): string[] {
+  const old = OLD_SKILLS.filter((skill) => ours(join(folder, skill)));
+  for (const skill of old) rmSync(join(folder, skill), { recursive: true, force: true });
+  return old;
+}
+
 /** Copies the skills into a folder, replacing earlier copies of them. */
 export function writeSkills(into: string): void {
+  removeOldSkills(into);
   for (const skill of SKILLS) {
     rmSync(join(into, skill), { recursive: true, force: true });
     cpSync(join(SKILLS_SOURCE, skill), join(into, skill), { recursive: true });
@@ -83,6 +93,7 @@ export const skillsPresent = (home: string): boolean => existsSync(join(home, ".
 /** Removes Otium's own skills from the shared folder (unless `keep`), noting each in `steps`. */
 export function removeSkills(t: Target, steps: string[], keep: boolean): void {
   const folder = skillsHome(t);
+  if (!keep) for (const skill of removeOldSkills(folder)) steps.push(`removed the skill ${skill} from ${folder}`);
   for (const skill of keep ? [] : SKILLS) {
     if (!ours(join(folder, skill))) continue;
     rmSync(join(folder, skill), { recursive: true, force: true });

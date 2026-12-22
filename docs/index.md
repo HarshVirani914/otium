@@ -11,7 +11,7 @@ Everything else is here, grouped by what you are trying to do.
 | [Prerequisites](setup/prerequisites.md) | You want the setup by hand, or `init` asked for something you do not have |
 | [Mail](setup/mail.md) | You are setting up the mailbox for portal accounts (IMAP or Mailflare) |
 | [CV tools only](setup/cv-tools.md) | You want to tailor and track applications by hand, with no pipeline, browser or model |
-| [Your own agent](setup/own-agent.md) | You want Claude Code, Codex, Antigravity CLI or OpenCode to drive a night |
+| [Your own agent](setup/own-agent.md) | You want Claude Code, Codex, Antigravity CLI or OpenCode to drive a run |
 | [Local models](setup/local-models.md) | You run a model on this machine (Ollama, llama.cpp) |
 | [The dashboard](dashboard.md) | You want to know what each page is for |
 | [Troubleshooting](troubleshooting.md) | Something does not work |
@@ -21,17 +21,15 @@ Everything else is here, grouped by what you are trying to do.
 
 | Guide | Read it when |
 | --- | --- |
-| [Architecture](architecture.md) | You want the parts, the phases of a night and where state lives |
+| [Architecture](architecture.md) | You want the parts, the stages of a job and where state lives |
 | [Reference](reference.md) | You need the detail of one phase: discovery, tailoring, gate, applying, review, pacing, mail |
 | [Hermes adapter](hermes.md) | You want to know what the Hermes profile contains and why |
-| [Mock application site](mock-site.md) | You work on applying, or want to see a night without real postings |
+| [Mock application site](mock-site.md) | You work on applying, or want to see a run without real postings |
 | [Acceptance run](acceptance.md) | You want to check an agent and model, or understand the checker |
 | [Verified agents and models](verified.md) | You want to know what has passed the full run |
-| [Context budget](context-budget.md) | You tune how much an agent reads |
-| [Product spec](spec/otium-v1.md) | You want the original problem, user stories and decisions |
 | [Moving to the settings store](migrating-settings.md) | You used `search.yml`, `pipeline.yml` or `autopilot.env` before 0.7.0 |
 | [Decision records](adr) | You want to know why a structural choice was made |
-| [Domain vocabulary](../CONTEXT.md) | You want the exact meaning of run, job, posting, story card, library and the rest |
+| [Domain vocabulary](../CONTEXT.md) | You want the exact meaning of run, job, posting, base CV and the rest |
 
 ## Contributing
 

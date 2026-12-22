@@ -401,4 +401,4 @@ restart Otium. Your documents, rules and an `answers.yml` are carried into the d
 
 The v1 pipeline (discovery, tailoring, overnight gate, applying with runbooks, the review UI, accounts and mail, replies,
 pacing, the LISA controller, the Hermes adapter, the mock application site and the first acceptance run) is described in the
-[v1 spec](docs/spec/otium-v1.md) and the [reference](docs/reference.md).
+v1 spec and the [reference](docs/reference.md).

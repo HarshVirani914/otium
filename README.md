@@ -89,7 +89,7 @@ find postings ──► filter and score ──► write CV + letter ──► c
 | --- | --- |
 | **Find** | Reads company job boards (Greenhouse, Lever, Ashby, Workday, Personio and more), the German Bundesagentur für Arbeit and, in your own logged-in browser, LinkedIn, XING, StepStone and Indeed. |
 | **Pick** | Filters, removes duplicates, scores, and keeps the best batch (15 jobs by default). |
-| **Write** | Builds a CV and cover letter per job from your approved text. An optional [writer mode](docs/reference/pipeline.md#writer-mode) lets a model word them from your facts. |
+| **Write** | Writes a CV and cover letter per job from a base CV you approved and your profile, and checks every claim against them ([how](docs/reference/pipeline.md#tailoring-from-a-base-cv)). |
 | **Check** | Anything that fails a check waits for you in Needs you and is never sent as it is. |
 | **Apply** | Fills the form, uploads the documents and keeps the confirmation as proof. |
 

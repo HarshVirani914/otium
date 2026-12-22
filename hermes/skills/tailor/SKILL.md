@@ -1,9 +1,9 @@
 ---
-name: apply
+name: tailor
 description: The judgement rules for tailoring one job's CV and cover letter inside the otium pipeline - reading the posting into its front matter, the company brief and the fit verdict. Load it from the tailoring task of the otium-run skill; Otium's tools do everything else.
 ---
 
-# Apply: judgement rules for tailoring one job
+# Tailor: judgement rules for tailoring one job
 
 The CV and letter are written by the pipeline from a base CV the user approved and their
 profile. The commands do everything else (`run_cv`, `build_application`); you do the three
@@ -16,7 +16,7 @@ things they cannot, each through one tool:
 | Whether and how the user fits | `record_fit` | "The fit verdict" below |
 
 The order, the tool names and what to do when a command fails are in the otium-run
-skill, section "Tailoring one job". Nobody is asked anything while you tailor: the intake
+skill, section "The loop", under the tailor task. Nobody is asked anything while you tailor: the intake
 answers (CV language, cover letter, send date, start date, contact) are set by the pipeline
 or read from the posting, and the user reviews in the dashboard what could not be sent.
 

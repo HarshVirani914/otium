@@ -23,7 +23,7 @@ time. From a chat it starts a dry run unless the user asks for a live one.
   a prompt nobody answers is denied after 30 s. Delegated agents auto-approve
   (`subagent_auto_approve: true`, as the spec says) so none stalls on a prompt; the deny
   rule and the disabled toolsets bind them just the same.
-- **Skills**: the orchestration skill and the apply skill from `hermes/skills/`,
+- **Skills**: the orchestration skill and the tailoring skill from `hermes/skills/`,
   as read-only copies the launcher makes at every `up` (`runs/hermes-skills/`), so
   Hermes's `skill_manage` cannot change them; edit the originals.
 

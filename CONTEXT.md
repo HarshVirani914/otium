@@ -1,8 +1,9 @@
 # Otium
 
-An overnight pipeline that finds relevant job postings, tailors a CV and cover letter for
-each from the user's approved text, applies to them one by one, and leaves what needs the
-user for a morning review.
+A pipeline that runs at any time, within caps per rolling 24 hours. It finds relevant job
+postings, tailors a CV and cover letter for each from a base CV the user approved and their
+profile, and applies to them one by one with no approval per application. A job only the user can
+move on waits in **needs you**.
 
 ## People and data
 
@@ -69,11 +70,6 @@ One version of the profile, as the core keeps it in `otium.db`. Only the user sa
 edited or removed, and every run reads the newest.
 _Avoid_: revision, draft
 
-**Plugin**:
-What a harness needs to work a run: the skills and the address of the service and of the
-browser. It holds no secret and chooses no model.
-_Avoid_: package, extension
-
 **Upload rule**:
 Which document goes with an application, under which file name the employer sees, and for
 which jobs. A rule names an uploaded document or a file built for the job.
@@ -98,7 +94,10 @@ _Avoid_: log line, audit entry
 ## A run
 
 **Run**:
-One pass of the pipeline through its phases, from discovery to reporting.
+One batch of work, started by the user or the schedule: it sources postings, picks the best, and
+takes each through the stages on its own, so jobs of one run are at different stages at once. Only
+the user stops it.
+_Avoid_: night, phase
 
 **Posting**:
 A job advertisement as a board publishes it.
@@ -193,7 +192,7 @@ How well a job fits the user, from 0 to 100%, with must-haves weighted most.
 _Avoid_: fit score, rating
 
 **Band**:
-A range of match scores: apply, ask or skip. Only a job in the skip band, missing more must-haves
+A range of match scores, named apply, ask and skip in the code; nobody is asked in the middle one. Only a job in the skip band, missing more must-haves
 than tolerated, is skipped at the gate; the others go on unless a check fails.
 
 **Gap tolerance**:
@@ -211,7 +210,8 @@ the built CV and letter.
 
 **Tailoring**:
 Writing a job's application folder: fit check, writing from a base CV, checks, build, ATS check.
-_Avoid_: drafting (the job state is `drafting`; the activity is tailoring)
+Its rules for the agent are the `tailor` skill.
+_Avoid_: drafting, applying
 
 **Letter checks**:
 The rules code runs on a written CV and letter against what they were written from: numbers,
@@ -232,7 +232,11 @@ hours, location and availability, and the work permit when the posting asks. Nob
 a **gap**, where the user falls short of the posting.
 
 **Harness definition**:
-The one file in `src/harnesses/` that describes a coding-agent program (Claude Code, Codex, OpenCode): its program names and, for each of three things it can do, how: answer a prompt (how to start it, where its answer is, how its failures read), hold Otium's plugin (install, remove, whether it connects), and be started headless for a run. A harness may have any of the three. Adding a harness is adding its file. The **custom harness** is the one the user defines in the settings from the terminal. _Avoid_: agent plugin, adapter.
+The one file in `src/harnesses/` that describes a harness: its program names and how it does each of
+the three things it may be able to do, which are answering a prompt, holding Otium's plugin and being
+started headless for a run. Adding a harness is adding its file. The **custom harness** is the one
+the user defines in the settings from the terminal.
+_Avoid_: agent plugin, adapter
 
 **Writer**, **Judge**, **Mail reader**, **Model role**:
 The three model roles: the writer writes the CV and cover letter, the judge checks each claim in
@@ -254,10 +258,13 @@ An agent doing one task the pipeline hands it: follow a job to its form, tailor 
 _Avoid_: controller, orchestrator (the pipeline orchestrates)
 
 **Harness**:
-The agent program a worker runs in: Claude Code, Codex, OpenCode, Hermes.
+A program that runs a coding agent, such as Claude Code, Codex, OpenCode or Hermes. A worker runs in
+one, and a model role may use one.
 
 **Plugin**:
-What connects a harness to Otium: the skills and the settings that reach the Otium service.
+What a harness is given to work a run: the skills and the addresses of the Otium service and of the
+browser. It holds no secret and chooses no model.
+_Avoid_: package, extension
 
 **Otium service**:
 The always-on processes on the Mac: the pipeline, the dashboard and the browser.

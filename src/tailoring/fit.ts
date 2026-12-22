@@ -1,7 +1,7 @@
-// The agent's half of fit.md (apply skill, Step 3): `node cv/fit.mjs` writes the hard
+// The agent's half of fit.md (see the tailoring skill's fit verdict): `src/cv/fit.ts` writes the hard
 // filters, a row per must-have and a proposed verdict, and leaves "Needs judgement
 // (agent)" and "Final verdict" for the agent. The pipeline writes those two sections
-// from the agent's rows; fit.mjs keeps them when it is run again.
+// from the agent's rows; fit keeps them when it is run again.
 
 import { readFileSync, writeFileSync } from "node:fs";
 

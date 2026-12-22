@@ -1,5 +1,5 @@
 // The per-job application folder in applications/{Company}_{Role} and its
-// job_posting.md, in the format the apply skill's references/job-posting.md defines
+// job_posting.md, in the format the tailoring skill's references/job-posting.md defines
 // (YAML front matter read by the cv scripts, then the posting text verbatim).
 
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -10,7 +10,7 @@ import { stringify } from "yaml";
 import type { Posting } from "../discovery/posting.ts";
 import type { Contact, Intake } from "./intake.ts";
 
-/** The apply skill keeps folder names under 40 characters. */
+/** The tailoring skill keeps folder names under 40 characters. */
 const MAX_FOLDER = 39;
 const MAX_COMPANY = 24;
 
@@ -32,7 +32,7 @@ export const JD_ENUMS = {
   internshipKind: ["mandatory", "voluntary", "either", "unknown"],
 } as const;
 
-/** What the agent reads from the posting (apply skill, Step 2). */
+/** What the agent reads from the posting (see the tailoring skill's job-posting reference). */
 export interface ParsedPosting {
   company?: string | undefined;
   role?: string | undefined;
@@ -140,7 +140,7 @@ export function writeJobPosting(appDir: string, frontMatter: Record<string, unkn
   mkdirSync(appDir, { recursive: true });
   const file = join(appDir, "job_posting.md");
   // The CV commands read it with js-yaml (YAML 1.1), which turns a bare 2026-11-29 into a Date:
-  // strings are quoted, as in the apply skill's example.
+  // strings are quoted, as in the tailoring skill's example.
   const yaml = stringify(frontMatter, { lineWidth: 0, defaultStringType: "QUOTE_DOUBLE", defaultKeyType: "PLAIN" }).trimEnd();
   writeFileSync(file, `---\n${yaml}\n---\n\n${posting.description.trim()}\n`, "utf8");
   return file;

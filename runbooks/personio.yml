@@ -1,5 +1,5 @@
-# Runbook for Personio job pages (spec user story 40a, "Runbooks per application
-# system"). The browser agent receives it with every Personio apply task;
+# Runbook for Personio job pages.
+# The browser agent receives it with every Personio apply task;
 # the pipeline itself uses closed, success and step_cap.
 #
 # The format is modelled on the site notes the AIHawk project published; no text was copied.

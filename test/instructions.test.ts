@@ -20,7 +20,7 @@ const read = (path: string): string => readFileSync(join(root, path), "utf8");
 const SKILLS = "hermes/skills";
 const RUN = `${SKILLS}/otium-run/SKILL.md`;
 const TAILOR = `${SKILLS}/tailor/SKILL.md`;
-const referenceFiles = (): string[] => readdirSync(join(root, SKILLS, "apply/references")).map((f) => `${SKILLS}/apply/references/${f}`);
+const referenceFiles = (): string[] => readdirSync(join(root, SKILLS, "tailor/references")).map((f) => `${SKILLS}/tailor/references/${f}`);
 const runbookFiles = (): string[] => readdirSync(join(root, "runbooks")).map((f) => `runbooks/${f}`);
 
 /** The tools an agent has, and the names of their inputs. */

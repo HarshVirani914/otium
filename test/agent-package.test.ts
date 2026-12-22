@@ -103,7 +103,7 @@ describe("the Antigravity package", () => {
       const run = readFileSync(join(plugin, "skills", "otium-run", "SKILL.md"), "utf8");
       assert.ok(Buffer.byteLength(run) < 24_000, "agy loads only the first 24000 bytes of a skill");
       assert.match(run, /next_task/);
-      assert.match(readFileSync(join(plugin, "skills", "apply", "SKILL.md"), "utf8"), /Reading a posting|fit verdict|Apply/i);
+      assert.match(readFileSync(join(plugin, "skills", "tailor", "SKILL.md"), "utf8"), /Reading a posting|fit verdict|Apply/i);
       assert.deepEqual(checkSkills(join(plugin, "skills")), []);
     } finally {
       rmSync(out, { recursive: true, force: true });

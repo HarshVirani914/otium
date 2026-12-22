@@ -475,7 +475,7 @@ start_review() {
   )
 }
 
-# A read-only copy of hermes/skills (the orchestration and apply skills): Hermes edits
+# A read-only copy of hermes/skills (the orchestration and tailoring skills): Hermes edits
 # skills in its external_dirs in place where it can (skill_manage), and must not be able
 # to change them. Fresh at every start, so edits to the originals arrive with the next.
 copy_skills() {
