@@ -4,12 +4,13 @@
 // The earlier text is seeded through SQL (the story card table) because no command can create a row of it any more.
 
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { openCoreDatabase } from "../src/core/db.ts";
+import { makeOldCards } from "./old-cards.ts";
 import { guardFromProfile } from "../src/collect/guard.ts";
 import { applicationDetailsOf, logisticsOf, skillsOf } from "../src/profile/facts.ts";
 import { profileShape } from "../src/profile/profile.ts";
@@ -28,6 +29,7 @@ function dataDir(t: TestContext): string {
 /** A database whose core_facts holds the example profile, as an earlier version of Otium left it. */
 function withOldFacts(dir: string, yaml = readFileSync(EXAMPLE, "utf8")): void {
   const db = openCoreDatabase(dir);
+  makeOldCards(db);
   db.prepare("INSERT INTO core_story_cards (path, version, content, who, note, at) VALUES (?, 1, ?, 'user', 'imported', ?)").run("profile/personal_profile.yml", yaml, AT);
   db.close();
 }
@@ -89,6 +91,7 @@ test("a value the user already set in core_profile is never overwritten, and eac
   // The user had edited their profile on the Profile page before the move ran: seeded through SQL, as the earlier text is.
   const first = openCoreDatabase(dir);
   first.prepare("INSERT INTO core_profile (version, data, who, at) VALUES (1, ?, 'user', ?)").run(JSON.stringify(profileShape.parse({ about: { name: "Sam Example" }, skills: ["Rust"] })), AT);
+  makeOldCards(first);
   first.prepare("INSERT INTO core_story_cards (path, version, content, who, note, at) VALUES (?, 1, ?, 'user', 'imported', ?)").run("profile/personal_profile.yml", readFileSync(EXAMPLE, "utf8"), AT);
   first.close();
 
@@ -138,59 +141,12 @@ test("no code reads core_facts, the .approved folder or the YAML profile outside
       if (entry.isDirectory()) walk(path);
       else if (entry.name.endsWith(".ts")) {
         const text = readFileSync(path, "utf8");
-        // The CV builder (src/cv, handed a file by cv-handoff.ts) goes when the base CVs replace it; the move reads the old text once.
-        const allowed = /src\/(profile\/migrate|profile\/cv-handoff|core\/db)\.ts$/.test(path) || path.includes("/src/cv/");
+        // The move reads the old text once.
+        const allowed = /src\/(profile\/migrate|core\/db)\.ts$/.test(path);
         if (!allowed && /core_facts|\.approved["`/]|personal_profile\.yml|loadLogistics|loadSkills|loadApplicationDetails/.test(text)) offenders.push(path.replace(`${SRC}/`, "src/"));
       }
     }
   };
   walk(SRC);
   assert.deepEqual(offenders, []);
-});
-
-test("the CV builder is handed the story of each job and a profile file that is never missing while another command rebuilds it", async () => {
-  const { cvProfile, cvDirFor } = await import("../src/profile/cv-handoff.ts");
-  const p = profileShape.parse(JSON.parse(readFileSync(new URL("../examples/user-data/profile/profile.json", import.meta.url), "utf8")));
-  const jobs = (cvProfile(p)["experience"] as { id: string; story?: string }[]);
-  assert.equal(jobs.find((j) => j.id === "northwind_dev")?.story, "northwind", "a job keeps the story it was told from");
-
-  // Another command may be reading the folder while this one rebuilds it: files are replaced in
-  // place, never removed first, so a folder entry made by a reader survives a rebuild.
-  const dir = mkdtempSync(join(tmpdir(), "otium-handoff-"));
-  const db = openCoreDatabase(dir);
-  db.prepare("INSERT INTO core_profile (version, data, who, at) VALUES (1, ?, 'user', ?)").run(JSON.stringify(p), AT);
-  db.prepare("INSERT INTO core_story_cards (path, version, content, who, note, at) VALUES ('stories/northwind.yml', 1, 'id: northwind\\n', 'user', 'x', ?)").run(AT);
-  db.close();
-  const view = cvDirFor(dir);
-  assert.ok(existsSync(join(view, "profile", "personal_profile.yml")) && existsSync(join(view, "stories", "northwind.yml")));
-  writeFileSync(join(view, "profile", "held-open"), "x");
-  writeFileSync(join(view, "stories", "held-open"), "x");
-  cvDirFor(dir);
-  assert.ok(existsSync(join(view, "profile", "held-open")) && existsSync(join(view, "stories", "held-open")), "the folders are not recreated");
-  assert.ok(existsSync(join(view, "profile", "personal_profile.yml")) && existsSync(join(view, "stories", "northwind.yml")));
-  rmSync(dir, { recursive: true, force: true });
-});
-
-test("the folder handed to the CV builder is inside the user's data folder, private, and a link planted in the shared temp folder is never followed", async () => {
-  const { cvDirFor } = await import("../src/profile/cv-handoff.ts");
-  const { createHash } = await import("node:crypto");
-  const { lstatSync, symlinkSync } = await import("node:fs");
-  const dir = mkdtempSync(join(tmpdir(), "otium-handoff-"));
-  const aim = mkdtempSync(join(tmpdir(), "otium-aim-"));
-  const old = join(tmpdir(), `otium-cv-${createHash("sha256").update(dir).digest("hex").slice(0, 12)}`);
-  symlinkSync(aim, old);
-  try {
-    const p = profileShape.parse(JSON.parse(readFileSync(new URL("../examples/user-data/profile/profile.json", import.meta.url), "utf8")));
-    const db = openCoreDatabase(dir);
-    db.prepare("INSERT INTO core_profile (version, data, who, at) VALUES (1, ?, 'user', ?)").run(JSON.stringify(p), AT);
-    db.close();
-    const view = cvDirFor(dir);
-    assert.ok(view.startsWith(`${dir}/`), `the folder is ${view}, not inside ${dir}`);
-    assert.equal(lstatSync(view).mode & 0o077, 0, "only the user can open it");
-    assert.deepEqual(readdirSync(aim), [], "nothing was written where the planted link points");
-  } finally {
-    rmSync(old, { force: true });
-    rmSync(aim, { recursive: true, force: true });
-    rmSync(dir, { recursive: true, force: true });
-  }
 });

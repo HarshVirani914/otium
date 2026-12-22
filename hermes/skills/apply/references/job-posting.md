@@ -70,7 +70,7 @@ contact:                                 # null when no contact person is named
 - **JD in German, summary in English:** copy must-haves from the original posting when you
   have it; the source language does not change the CV language.
 - **Soft skills** ("strukturiertes Denken", "hands-on") go in `must_haves` only when listed
-  as a requirement; the fit gate marks them "needs judgement" and you cite a story.
+  as a requirement; the fit gate marks them "needs judgement" and you cite the profile or a base CV.
 - **screener:** judge from company size and type. A marketing or recruiting agency is
   screened by HR with no technical background; an AI startup often by a founder or tech
   lead. List 2–3 concrete worries that reader would have about *this* candidate

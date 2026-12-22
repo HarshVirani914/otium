@@ -14,7 +14,7 @@ const month = line;
 /** Keeps the name a library item or an earlier file points at; empty for an entry added in the dashboard. */
 const id = line;
 
-/** The story card a job was told from; the CV builder picks bullets by it. Goes with the stories. */
+/** A name an earlier Otium gave this job; kept so that a profile saved then still loads. */
 const story = line;
 
 const experience = z.strictObject({ id, story, title: line, company: line, location: line, start: month, end: month, what: long, skills: list });

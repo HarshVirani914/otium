@@ -5,7 +5,6 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { keepStoryCards } from "../core/cards.ts";
 import { openCoreDatabase, transaction } from "../core/db.ts";
 import { PROFILE_FILE } from "../profile/commands.ts";
 import { profileShape, type Profile } from "../profile/profile.ts";
@@ -57,9 +56,7 @@ export class ProfileDraft {
       const profile = profileShape.parse(JSON.parse(readFileSync(file, "utf8")));
       if (kept && JSON.stringify(kept.profile) === JSON.stringify(profile)) return false;
       transaction(db, () => {
-        const at = new Date().toISOString();
-        saveProfile({ db, who: "cli", reason: "kept by setup", at }, profile, kept?.version ?? 0);
-        keepStoryCards(db, dataDir, "cli", at);
+        saveProfile({ db, who: "cli", reason: "kept by setup", at: new Date().toISOString() }, profile, kept?.version ?? 0);
       });
       return true;
     } finally {

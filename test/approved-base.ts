@@ -32,13 +32,13 @@ export function seedApprovedBase(data: string): void {
 }
 
 /** A command for AUTOPILOT_CLAUDE_COMMAND that picks the seeded base and finds no problem. */
-export function baseWriter(dir: string, data: string): string {
+export function baseWriter(dir: string, data: string, problems: string[] = []): string {
   const db = openCoreDatabase(data);
   const ref = `experience:${keptProfile(db)!.profile.experience[0]!.id}`;
   db.close();
   const selection = { base: "ai-engineer", headline: "AI Engineer", summary: "Builds tools in Python.", sections: [{ ref, bullets: ["b1"] }], skills: ["Python"], letter: { salutation: "Dear Hiring Team,", paragraphs: [BASE_LINE], closing: "Kind regards" } };
   const command = join(dir, "base-writer.sh");
-  writeFileSync(command, `#!/bin/bash\nin=$(cat)\ncase "$in" in\n"You check a job application"*) echo '{"problems": []}' ;;\n*) cat <<'ANSWER'\n${JSON.stringify(selection)}\nANSWER\n;;\nesac\n`);
+  writeFileSync(command, `#!/bin/bash\nin=$(cat)\ncase "$in" in\n"You check a job application"*) echo '${JSON.stringify({ problems })}' ;;\n*) cat <<'ANSWER'\n${JSON.stringify(selection)}\nANSWER\n;;\nesac\n`);
   chmodSync(command, 0o755);
   return command;
 }

@@ -7,15 +7,22 @@
 // Credit: ported from the owner's earlier Resumes repository (MIT, see README).
 
 import { execFileSync } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import type { CvData } from "./data.ts";
 import { DENSITIES, isSingleColumn, labels, pageCount, PdfPrinter, renderDocument, type DocType } from "./render.ts";
-import { resolveCv, resolveLetter, writtenPage, type CvView, type LetterView } from "./resolve.ts";
+import type { cvView, letterView } from "../tailoring/documents.ts";
 import type { Lang } from "./types.ts";
 
+export type CvView = ReturnType<typeof cvView>;
+export type LetterView = ReturnType<typeof letterView>;
 type View = { meta: { lang: Lang; layout?: string | undefined } };
+
+/** A page select wrote from an approved base CV; null without one. */
+export function writtenPage<T>(appDir: string, name: "cv" | "cover-letter"): T | null {
+  const file = join(appDir, `${name}.json`);
+  return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as T) : null;
+}
 
 async function emit(printer: PdfPrinter, type: DocType, view: View, htmlPath: string, pdfPath: string, out: string[]): Promise<void> {
   const single = isSingleColumn(type, view);
@@ -33,14 +40,11 @@ async function emit(printer: PdfPrinter, type: DocType, view: View, htmlPath: st
 }
 
 /** The build command: writes the HTML and PDF files and returns what it prints. */
-export async function buildCommand(data: CvData, appDir: string, app: string): Promise<string> {
-  const written = writtenPage<CvView>(appDir, "cv");
-  if (!written && !existsSync(join(appDir, "cv.content.yml"))) throw new Error(`${app}: no cv.content.yml`);
-  const warnings: string[] = [];
+export async function buildCommand(appDir: string, app: string): Promise<string> {
+  const cv = writtenPage<CvView>(appDir, "cv");
+  if (!cv) throw new Error(`${app}: no cv.json; select writes it`);
+  const letter = writtenPage<LetterView>(appDir, "cover-letter");
   const out: string[] = [];
-  const cv = written ?? resolveCv(data, appDir, warnings);
-  // A written CV with no written letter has none: an earlier selection's must not go out with it.
-  const letter = written ? writtenPage<LetterView>(appDir, "cover-letter") : resolveLetter(data, appDir, warnings);
   const printer = new PdfPrinter();
   try {
     await emit(printer, "cv", cv, join(appDir, "cv.html"), join(appDir, "cv.pdf"), out);
@@ -48,7 +52,7 @@ export async function buildCommand(data: CvData, appDir: string, app: string): P
   } finally {
     await printer.close();
   }
-  return [...out, `✓ ${app}`, ...warnings.map((w) => `⚠ ${w}`)].join("\n");
+  return [...out, `✓ ${app}`].join("\n");
 }
 
 const norm = (t: string): string => t.replace(/­/g, "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -57,7 +61,7 @@ function pdfPages(pdf: string): number {
   return Number((execFileSync("pdfinfo", [pdf], { encoding: "utf8" }).match(/Pages:\s+(\d+)/) ?? [])[1]);
 }
 
-export function atsCheck(data: CvData, appDir: string): { errors: string[]; pages: number; bullets: number } {
+export function atsCheck(appDir: string): { errors: string[]; pages: number; bullets: number } {
   const errors: string[] = [];
   const pdf = join(appDir, "cv.pdf");
   if (!existsSync(pdf)) return { errors: ["cv.pdf not found — build first"], pages: 0, bullets: 0 };
@@ -68,7 +72,8 @@ export function atsCheck(data: CvData, appDir: string): { errors: string[]; page
     return { errors: ["pdftotext not available — install poppler (brew install poppler, apt install poppler-utils)"], pages: 0, bullets: 0 };
   }
   const text = norm(raw);
-  const view = writtenPage<CvView>(appDir, "cv") ?? resolveCv(data, appDir, []);
+  const view = writtenPage<CvView>(appDir, "cv");
+  if (!view) return { errors: ["cv.json not found — select writes it"], pages: 0, bullets: 0 };
   const L = labels(view.meta.lang);
   const expected = [L["SUMMARY"], L["EDUCATION"], view.experience.length ? L["EXPERIENCE"] : null, view.thesis?.bullets.length ? L["THESIS"] : null, view.projects.length ? view.projects_heading || L["PROJECTS"] : null]
     .filter((h): h is string => Boolean(h))
@@ -100,8 +105,8 @@ export function atsCheck(data: CvData, appDir: string): { errors: string[]; page
   return { errors, pages, bullets: bullets.length };
 }
 
-export function atsCheckCommand(data: CvData, appDir: string): { ok: boolean; out: string } {
-  const { errors, pages, bullets } = atsCheck(data, appDir);
+export function atsCheckCommand(appDir: string): { ok: boolean; out: string } {
+  const { errors, pages, bullets } = atsCheck(appDir);
   if (errors.length) return { ok: false, out: [...errors.map((e) => `✗ ${e}`), "", "ATS check FAILED"].join("\n") };
   return { ok: true, out: `✓ ATS check passed (${pages} page(s), ${bullets} bullets extracted intact, sections in order)` };
 }

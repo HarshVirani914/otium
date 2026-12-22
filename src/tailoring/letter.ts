@@ -1,14 +1,8 @@
-// The paragraphs of an application's cover letter, as the user reads them. Owns reading the
-// body blocks of cover-letter.content.yml, and putting a written letter in place of the
-// selected one; whether the result is
-// backed by the facts is the truth check's, and rendering it is the build's.
+// The paragraphs of an application's cover letter, as the user reads them. Owns reading
+// cover-letter.json, which select writes from an approved base CV; rendering it is the build's.
 
 import { existsSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
-
-import { CvData } from "../cv/data.ts";
-import type { TextRef } from "../cv/types.ts";
-import { loadYaml } from "../cv/yaml.ts";
+import { join } from "node:path";
 
 export interface Paragraph {
   index: number;
@@ -16,47 +10,10 @@ export interface Paragraph {
   text: string;
 }
 
-type Block = { lib?: string | string[]; text?: string; slots?: Record<string, unknown>; heading?: string; logistics?: boolean };
-
-/** The letter written from the profile, which stands before any selected one. */
-const pageOf = (dataDir: string, folder: string): string => join(dataDir, "applications", folder, "cover-letter.json");
-type Content = { meta: { lang: string; logistics_gaps?: string[] }; body: { blocks: Block[] } };
-
-const fileOf = (dataDir: string, folder: string): string => join(dataDir, "applications", folder, "cover-letter.content.yml");
-
-function contentOf(dataDir: string, folder: string): Content | null {
-  if (existsSync(pageOf(dataDir, folder))) return JSON.parse(readFileSync(pageOf(dataDir, folder), "utf8")) as Content;
-  const file = fileOf(dataDir, folder);
-  if (!existsSync(file)) return null;
-  const content = loadYaml(file) as Content;
-  return Array.isArray(content?.body?.blocks) ? content : null;
-}
-
-const textOf = (data: CvData, lang: string, block: Block, where: string): string => data.textOf((block.lib != null ? block : block.text) as TextRef, lang, where);
-
 /** The letter's paragraphs in order, or null when the application has no letter; throws when it cannot be read. */
 export function readLetter(dataDir: string, folder: string): Paragraph[] | null {
-  const content = contentOf(dataDir, folder);
-  if (!content) return null;
-  const data = new CvData(dataDir);
-  const where = relative(dataDir, fileOf(dataDir, folder));
-  return content.body.blocks.map((block, index) => ({ index, heading: block.heading ?? "", text: textOf(data, content.meta.lang, block, `${where}: body block ${index + 1}`) }));
-}
-
-/** Whether select made a cover letter for this application. */
-export const hasLetter = (dataDir: string, folder: string): boolean => existsSync(fileOf(dataDir, folder));
-
-/** The language select chose for this application's letter; throws without a letter. */
-export function letterLanguage(dataDir: string, folder: string): "en" | "de" {
-  const content = contentOf(dataDir, folder);
-  if (!content) throw new Error("this application has no cover letter");
-  return content.meta.lang === "de" ? "de" : "en";
-}
-
-/** The logistics paragraph select built for this application, with the gaps it found; throws without one. */
-export function builtLogistics(dataDir: string, folder: string): { text: string; gaps: string[] } {
-  const content = contentOf(dataDir, folder);
-  const text = content?.body.blocks.find((b) => b.logistics)?.text;
-  if (!content || !text) throw new Error("the selected letter has no logistics paragraph");
-  return { text, gaps: content.meta.logistics_gaps ?? [] };
+  const file = join(dataDir, "applications", folder, "cover-letter.json");
+  if (!existsSync(file)) return null;
+  const { body } = JSON.parse(readFileSync(file, "utf8")) as { body: { blocks: { heading?: string; text: string }[] } };
+  return body.blocks.map((block, index) => ({ index, heading: block.heading ?? "", text: block.text }));
 }

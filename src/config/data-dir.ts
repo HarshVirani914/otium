@@ -4,7 +4,7 @@
 // Owns path resolution only; it never reads the files.
 // Settings: see docs/reference.md.
 
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 export const DEFAULT_DATA_DIR = "user";
 
@@ -25,4 +25,9 @@ export function dataPaths(env: Record<string, string | undefined>): DataPaths {
     documentsDir: env["AUTOPILOT_DOCUMENTS"] || join(dataDir, "documents"),
     pipelinePath: env["AUTOPILOT_PIPELINE"] || join(dataDir, "pipeline.yml"),
   };
+}
+
+/** The paths of a named data directory, whatever AUTOPILOT_DATA or AUTOPILOT_RESUMES the environment holds. */
+export function userPaths(dataDir: string, env: Record<string, string | undefined>): DataPaths {
+  return dataPaths({ ...env, AUTOPILOT_DATA: resolve(dataDir), AUTOPILOT_RESUMES: "" });
 }

@@ -9,31 +9,22 @@
 //   node src/cv/main.ts tracker clean [--status Rejected,Withdrawn] [--delete] [--yes]
 //        default: a dry run listing what would be archived; --yes does it;
 //        --delete removes rows and folders permanently instead of archiving.
-//   node src/cv/main.ts provisional list [--app {Company}_{Role}]
-//   node src/cv/main.ts provisional approve <id> [--en "edited text"] [--de "edited text"]
-//   node src/cv/main.ts provisional reject <id>
 //
 // Tailoring one application ({app} = applications/{Company}_{Role}, relative to the data
-// directory), in this order:
+// directory), in this order. write is for a posting found by hand; a run does the same itself:
 //   node src/cv/main.ts fit {app}                  hard filters and must-haves -> fit.md, a proposed verdict
-//   node src/cv/main.ts select {app}               rule-based selection -> cv.content.yml, cover-letter.content.yml, decisions.md
-//   node src/cv/main.ts check-truth {app} [--json] fails on anything the fact base does not back
+//   node src/cv/main.ts write {app}                cv.json and cover-letter.json from an approved base CV (model calls)
 //   node src/cv/main.ts build {app}                cv.html/pdf and cover-letter.html/pdf (Chromium)
 //   node src/cv/main.ts ats-check {app}            the PDFs read back in order (needs poppler)
 //
 // A command prints what it did and exits 0, or prints "✗ <reason>" to stderr and exits 1.
 
-import { rmSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, resolve } from "node:path";
 
 import { dataPaths } from "../config/data-dir.ts";
 import { atsCheckCommand, buildCommand } from "./build.ts";
-import { checkTruthCommand } from "./check-truth.ts";
 import { CvData } from "./data.ts";
 import { fitCommand } from "./fit.ts";
-import { writtenPage } from "./resolve.ts";
-import { loadProvisional, promote, reject } from "./provisional.ts";
-import { selectCommand } from "./select.ts";
 import { archive, byHand, noteByQuery, one, put, remove, setByQuery, tracked } from "../core/by-hand.ts";
 import type { LedgerJob } from "../core/ledger.ts";
 import { CHANNELS, TRACKER_STATUSES } from "../core/statuses.ts";
@@ -134,78 +125,39 @@ channels: ${CHANNELS.join(", ")}`;
   return run();
 }
 
-/** Lists, approves (with optional --en / --de edits) or rejects provisional library items. */
-export function provisional(dataDir: string, args: string[]): string {
-  const [cmd, ...rest] = args;
-  const { flags, pos } = parseArgs(rest);
-  const libraryDir = join(dataDir, "library");
-  switch (cmd) {
-    case "list": {
-      const app = flag(flags, "app");
-      const items = loadProvisional(libraryDir).filter((i) => !app || i.for_app === app);
-      if (!items.length) return "(none)";
-      return items
-        .map((i) => [
-          `${i.critical ? "CRITICAL " : ""}${i.id}  [${i.kind}${i.story ? `, ${i.story}` : ""}]  for ${i.for_app}`,
-          ...(i.en ? [`  EN: ${i.en.trim()}`] : []),
-          ...(i.de ? [`  DE: ${i.de.trim()}`] : []),
-          `  sources: ${(i.sources ?? []).join(", ") || "none"}`,
-        ].join("\n"))
-        .join("\n");
-    }
-    case "approve": {
-      if (!pos[0]) throw new Error('usage: approve <id> [--en "..."] [--de "..."]');
-      return `✓ ${pos[0]} approved → ${promote(libraryDir, pos[0], { en: flag(flags, "en"), de: flag(flags, "de") })}`;
-    }
-    case "reject": {
-      if (!pos[0]) throw new Error("usage: reject <id>");
-      reject(libraryDir, pos[0]);
-      return `✓ ${pos[0]} rejected`;
-    }
-    default:
-      return "usage: node src/cv/main.ts provisional <list [--app X]|approve <id> [--en ..] [--de ..]|reject <id>>";
-  }
-}
-
 type Outcome = { ok: boolean; out: string };
 type Command = (dataDir: string, args: string[]) => Outcome | Promise<Outcome>;
 
 /** The application folder a command names: relative to the data directory, or absolute. */
-function application(dataDir: string, args: string[]): { appDir: string; app: string; data: CvData } {
+function application(dataDir: string, args: string[]): { appDir: string; app: string } {
   const arg = args.find((a) => !a.startsWith("--"));
   if (!arg) throw new Error("name the application folder, for example applications/Acme_AIIntern");
-  return { appDir: resolve(dataDir, arg), app: arg, data: new CvData(dataDir) };
+  return { appDir: resolve(dataDir, arg), app: arg };
 }
 
 const passed = (out: string): Outcome => ({ ok: true, out });
 
 const COMMANDS: Record<string, Command> = {
   tracker: (dataDir, args) => passed(tracker(dataDir, args)),
-  provisional: (dataDir, args) => passed(provisional(dataDir, args)),
   fit: (dataDir, args) => {
-    const { data, appDir, app } = application(dataDir, args);
-    return passed(fitCommand(data, appDir, app));
+    const { appDir, app } = application(dataDir, args);
+    return passed(fitCommand(new CvData(dataDir), appDir, app));
   },
-  select: (dataDir, args) => {
-    const { data, appDir } = application(dataDir, args);
-    // A page written from the profile stands before a selection and skips its truth check, so
-    // one left from earlier would go out in place of what is selected now.
-    for (const name of ["cv.json", "cover-letter.json"]) rmSync(join(appDir, name), { force: true });
-    return passed(selectCommand(data, appDir));
-  },
-  "check-truth": (dataDir, args) => {
-    const { data, appDir } = application(dataDir, args);
-    // Documents written from the profile were read against it as they were written.
-    if (writtenPage(appDir, "cv")) return passed(JSON.stringify({ ok: true, errors: [], notes: ["written from your profile and checked then"], provisional: [] }));
-    return checkTruthCommand(data, appDir, args.includes("--json"));
+  write: async (dataDir, args) => {
+    const { app } = application(dataDir, args);
+    // Loaded here alone: the writer needs the core, which the other commands do not. The list
+    // goes first, since the stages import one another through the task queue.
+    await import("../core/work/list.ts");
+    const { writeByHand } = await import("../core/work/tailor.ts");
+    return writeByHand({ dataDir, env: process.env }, basename(app));
   },
   build: async (dataDir, args) => {
-    const { data, appDir, app } = application(dataDir, args);
-    return passed(await buildCommand(data, appDir, app));
+    const { appDir, app } = application(dataDir, args);
+    return passed(await buildCommand(appDir, app));
   },
   "ats-check": (dataDir, args) => {
-    const { data, appDir } = application(dataDir, args);
-    return atsCheckCommand(data, appDir);
+    const { appDir } = application(dataDir, args);
+    return atsCheckCommand(appDir);
   },
 };
 
@@ -225,8 +177,7 @@ export async function runCvCommand(command: string | undefined, args: string[], 
       console.log(out);
       return 0;
     }
-    // check-truth --json prints its report on stdout either way, for the pipeline.
-    (args.includes("--json") ? console.log : console.error)(out);
+    console.error(out);
     return 1;
   } catch (err) {
     console.error(`✗ ${(err as Error).message}`);

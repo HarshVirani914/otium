@@ -78,7 +78,7 @@ test("slash commands start and stop through the launcher, reach every core comma
 test("Tab completes slash commands", async (t) => {
   const { session } = await open(t);
   const approving = session.complete("/ap")[0];
-  assert.ok(approving.includes("/approve_provisional") && !approving.some((c) => c === "/approve" || c === "/approve_job"), String(approving));
+  assert.ok(approving.includes("/approve_base_cv") && !approving.some((c) => c === "/approve" || c === "/approve_job"), String(approving));
   assert.deepEqual(session.complete("hello")[0], []);
 });
 

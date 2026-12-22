@@ -33,6 +33,5 @@ contact:
 A sample posting, to try the CV commands on:
 
     node src/cv/main.ts fit applications/ExampleCorp_WerkstudentAI
-    node src/cv/main.ts select applications/ExampleCorp_WerkstudentAI
-    node src/cv/main.ts check-truth applications/ExampleCorp_WerkstudentAI
+    node src/cv/main.ts write applications/ExampleCorp_WerkstudentAI
     node src/cv/main.ts build applications/ExampleCorp_WerkstudentAI

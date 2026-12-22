@@ -36,7 +36,7 @@ Each command renews its lease; `renew_task` renews it when work takes long betwe
   `report_task` done.
 - **A tailor task**: `record_job_posting`, then `record_company_brief` with what the
   company's own pages say (leave it out when they cannot be read), then `run_cv` and
-  `record_fit`, then `build_application`, and `propose_provisional` only where the library lacks a sentence.
+  `record_fit`, then `build_application`.
   Judge each must-have honestly: the core turns your rows into a match percentage and decides
   what happens. Only a posting that breaks one of the task's `dealbreakers` may be skipped
   outright: `record_fit` with verdict skip and that dealbreaker, then report done without

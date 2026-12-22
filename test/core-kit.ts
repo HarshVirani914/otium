@@ -4,7 +4,7 @@
 
 import { Settings } from "../src/settings/store.ts";
 import { execFile } from "node:child_process";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
 
@@ -51,16 +51,12 @@ export const MODEL_ENV = { AUTOPILOT_MODEL_PROXY: "127.0.0.1:0", AUTOPILOT_MODEL
 /** Puts into a user data directory the files a run needs to pass preflight. */
 export function makeReady(data: string, documents = true, profile?: string, facts = true): void {
   if (facts) {
-    // The profile is saved as the user saves it; the story cards are put into their table by SQL,
-    // because no command creates one (they go when the base CVs replace stories).
+    // The profile is saved as the user saves it.
     const kept = openCoreDatabase(data);
     const at = new Date().toISOString();
     try {
       transaction(kept, () => {
         saveProfile({ db: kept, who: "cli", reason: "the example user's profile", at }, profileShape.parse(JSON.parse(readFileSync(profile ?? join(EXAMPLE, "profile", "profile.json"), "utf8"))), 0);
-        for (const name of readdirSync(join(EXAMPLE, "stories")).sort()) {
-          kept.prepare("INSERT INTO core_story_cards (path, version, content, who, note, at) VALUES (?, 1, ?, 'cli', 'the example user', ?)").run(`stories/${name}`, readFileSync(join(EXAMPLE, "stories", name), "utf8"), at);
-        }
       });
     } finally {
       kept.close();

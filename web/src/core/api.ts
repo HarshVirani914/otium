@@ -203,18 +203,6 @@ export interface DocumentList {
   order: string[]
 }
 
-export interface ProvisionalItem {
-  id: string
-  kind: string
-  for_app: string
-  story: string | null
-  en: string | null
-  de: string | null
-  sources: string[]
-  critical: boolean
-  proposed: string | null
-}
-
 export interface Answers {
   answers: { id: string; questions: string[]; answer: string }[]
   pending: { question: string; jobs: string[] }[]
@@ -274,9 +262,6 @@ export const core = {
   schedule: () => give<{ schedule: ScheduleRow | null }>("get_schedule"),
   setSchedule: (s: { harness: string; days: string[]; time: string; dry_run: boolean }) => give<{ schedule: ScheduleRow }>("set_schedule", s),
   removeSchedule: () => give("remove_schedule"),
-  provisional: () => give<{ items: ProvisionalItem[] }>("list_provisional"),
-  approveProvisional: (id: string, edits: { en?: string; de?: string }) => give<{ file: string }>("approve_provisional", { item_id: id, ...edits }),
-  rejectProvisional: (id: string) => give("reject_provisional", { item_id: id }),
   answers: () => give<Answers>("list_answers"),
   editAnswer: (id: string, changes: { answer?: string; questions?: string[] }) => give<{ answers: Answers["answers"] }>("edit_answer", { id, ...changes }),
   removeAnswer: (id: string) => give<{ answers: Answers["answers"] }>("remove_answer", { id }),

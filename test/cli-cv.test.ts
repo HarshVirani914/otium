@@ -45,10 +45,6 @@ test("otium cv runs the tailoring steps on an application folder", (t) => {
   const dir = dataDir(t);
   const fit = otium(dir, "cv", "fit", APP);
   assert.equal(fit.code, 0, fit.err);
-  const select = otium(dir, "cv", "select", APP);
-  assert.equal(select.code, 0, select.err);
-  const truth = otium(dir, "cv", "check-truth", APP);
-  assert.equal(truth.code, 0, truth.out + truth.err);
 });
 
 test("an unknown cv command and a missing application folder fail with a message and a non-zero exit", (t) => {
@@ -71,7 +67,7 @@ test("otium skills installs the by-hand skills into an agent's skills folder and
   const installed = run("skills", "install", "agents");
   assert.equal(installed.code, 0, installed.err);
   assert.match(installed.out, /otium-apply, otium-sync-profile, otium-tracker/);
-  assert.ok(existsSync(join(home, ".agents", "skills", "otium-apply", "references", "cover-letter.md")));
+  assert.ok(existsSync(join(home, ".agents", "skills", "otium-apply", "references", "company.md")));
   const project = join(home, "proj");
   assert.equal(run("skills", "install", "claude", "--project", project).code, 0);
   assert.ok(existsSync(join(project, ".claude", "skills", "otium-tracker", "SKILL.md")));
@@ -86,6 +82,6 @@ test("the by-hand skills follow the Agent Skills standard and name only commands
   const skills = readSkills(CV_SKILLS_DIR);
   assert.deepEqual(skills.map((s) => s.name), ["otium-apply", "otium-sync-profile", "otium-tracker"]);
   const text = skills.map((s) => s.body).join("\n");
-  for (const [, command] of text.matchAll(/otium cv ([a-z-]+)/g)) assert.ok(["fit", "select", "check-truth", "build", "ats-check", "provisional", "tracker"].includes(String(command)), String(command));
+  for (const [, command] of text.matchAll(/otium cv ([a-z-]+)/g)) assert.ok(["fit", "write", "build", "ats-check", "tracker"].includes(String(command)), String(command));
   assert.doesNotMatch(text, /\.mjs|run_cv|record_fit|pipeline's tool/);
 });

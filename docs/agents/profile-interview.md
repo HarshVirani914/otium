@@ -18,12 +18,10 @@ you. `examples/user-data/README.md` explains each file.
 - Keep each file's structure and keys exactly as the example has them; replace values,
   add or remove list entries. Do not rename keys: the CV commands read them.
 - Show the user what you are about to write for each file and wait for a yes before
-  writing it. The user approves every line of `library/`; nothing goes there unasked.
-- Remove everything of the example person: education, experience, projects, story
-  cards (`stories/*.yml`), bullets (`library/bullets/*.yml`), summaries and letter
-  blocks, certifications, awards, languages and skills. Leave
-  `profile/profile.json`'s `about` and `forms` blocks as the setup wizard filled them, unless
-  the user corrects them.
+  writing it.
+- Remove everything of the example person: education, experience, projects, certifications,
+  awards, languages and skills. Leave `profile/profile.json`'s `about` and `forms` blocks as the
+  setup wizard filled them, unless the user corrects them.
 - Do not touch anything outside the user data directory, and never commit it.
 - Do not apply to jobs, open job sites or create accounts. This is only the interview.
 
@@ -37,21 +35,10 @@ you. `examples/user-data/README.md` explains each file.
    user lives and would work, relocation, remote preference, notice days, earliest start,
    weekly hours, the end of study if the user studies, and role types the user does not
    take. Setup keeps this file as the profile in `otium.db`; the file is only the way in.
-3. `stories/<id>.yml`, one story card per job or project (see `stories/README.md`):
-   what the user did, how, with what, and the true numbers. Ask for one number or
-   outcome per story that the CV does not give, if the user has one.
-4. `library/bullets/<id>.yml`: two to four approved CV bullets per story, in English
-   and, if the user applies in German, in German. Each bullet must be backed by its
-   story card.
-5. `library/summaries.yml` and `library/cover-letter-blocks.yml`: a short summary per
-   kind of role the user targets, and the letter paragraphs (opening, motivation,
-   closing) in the user's own voice. Ask what kinds of roles the user wants.
-6. `config/selection.yml`: one angle per kind of role (which experience, projects and
-   summary it gets).
-7. `answers.yml`: ask the common screening questions the example lists (work permit,
+3. `answers.yml`: ask the common screening questions the example lists (work permit,
    notice period, salary, how the user heard of the job, willingness to relocate) and
    write the user's answers.
-8. Check it: delete `applications/ExampleCorp_WerkstudentAI` if it is still there,
+4. Check it: delete `applications/ExampleCorp_WerkstudentAI` if it is still there,
    then make a test application folder from any real posting the user gives you and
    run, from the repository root:
 
@@ -60,3 +47,5 @@ you. `examples/user-data/README.md` explains each file.
    ```
 
    Fix what it reports, then tell the user to run `otium doctor`.
+5. Tell the user to draft and approve a base CV for each kind of role on the dashboard's
+   Profile page. No CV or letter is written without one.

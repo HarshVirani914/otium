@@ -2,7 +2,7 @@
 // them, on a copy of examples/user-data with the profile and an approved base CV in otium.db.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { parse, stringify } from "yaml";
@@ -10,6 +10,7 @@ import { parse, stringify } from "yaml";
 import { openCoreDatabase, transaction } from "../src/core/db.ts";
 import { profileShape } from "../src/profile/profile.ts";
 import { keptProfile, saveProfile } from "../src/profile/store.ts";
+import { Settings } from "../src/settings/store.ts";
 import { cvView, letterView } from "../src/tailoring/documents.ts";
 import { seedApprovedBase } from "./approved-base.ts";
 import { tempDir } from "./temp.ts";
@@ -32,7 +33,11 @@ function dataDir(t: TestContext): string {
 }
 
 function cv(dir: string, ...args: string[]): { code: number | null; out: string; err: string } {
-  const r = spawnSync(process.execPath, [MAIN, ...args], { env: { ...process.env, AUTOPILOT_DATA: dir }, encoding: "utf8", timeout: 120_000 });
+  return cvWith({}, dir, ...args);
+}
+
+function cvWith(env: Record<string, string>, dir: string, ...args: string[]): { code: number | null; out: string; err: string } {
+  const r = spawnSync(process.execPath, [MAIN, ...args], { env: { ...process.env, AUTOPILOT_DATA: dir, ...env }, encoding: "utf8", timeout: 120_000 });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 
@@ -83,4 +88,20 @@ test("build writes a one-page CV and letter from the written pages, and ats-chec
   for (const f of ["cv.html", "cv.pdf", "cover-letter.html", "cover-letter.pdf"]) assert.ok(existsSync(join(dir, APP, f)), f);
   const ats = cv(dir, "ats-check", APP);
   assert.equal(ats.code, 0, ats.err);
+});
+
+test("write makes the CV and letter for a posting found by hand, from the approved base CV", (t) => {
+  const dir = dataDir(t);
+  const command = join(dir, "model.sh");
+  const answer = { base: "ai-engineer", headline: "AI engineer", summary: "Builds tools in Python.", sections: [{ ref: "experience:northwind_dev", bullets: ["b1"] }], skills: ["Python"], letter: { salutation: "Dear Ms Beispiel,", paragraphs: ["I built tools in Python that the team uses every day."], closing: "Kind regards" } };
+  writeFileSync(command, `#!/bin/bash\nin=$(cat)\ncase "$in" in\n"You check a job application"*)\necho '{"problems":[]}'\n;;\n*)\ncat <<'ANSWER'\n${JSON.stringify(answer)}\nANSWER\n;;\nesac\n`);
+  chmodSync(command, 0o755);
+  const settings = Settings.open(dir);
+  settings.apply({ set: { "models.judge": "claude" } }, "cli");
+  settings.close();
+
+  const run = cvWith({ AUTOPILOT_CLAUDE_COMMAND: command }, dir, "write", APP);
+  assert.equal(run.code, 0, run.err);
+  assert.match(run.out, /written from the base CV/);
+  for (const f of ["cv.json", "cover-letter.json"]) assert.ok(existsSync(join(dir, APP, f)), f);
 });

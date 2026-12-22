@@ -80,7 +80,8 @@ export function formatMonth(d: Date, lang: Lang): string {
 
 /** Earliest start: send date + notice_days, or the 1st of next month when sent late in the month. */
 export function earliestStart(data: CvData, sendDate: string): Date {
-  const r = data.profile().logistics?.earliest_start ?? { notice_days: 14, month_end_cutoff_day: 32 };
+  const a = data.profile().availability;
+  const r = { notice_days: a.noticeDays ?? 14, month_end_cutoff_day: a.monthEndCutoffDay ?? 32 };
   const d = parseDate(sendDate);
   if (d.getUTCDate() >= r.month_end_cutoff_day) return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
   return new Date(d.getTime() + r.notice_days * 86_400_000);
@@ -88,18 +89,20 @@ export function earliestStart(data: CvData, sendDate: string): Date {
 
 export type LocationCase = "remote" | "commute" | "relocate" | "unknown";
 
-/** remote, commute (a city in selection.yml commute_cities), relocate, or unknown (no city). */
+/** remote, commute (a place the profile takes on-site without moving), relocate, or unknown (no city). */
 export function locationCase(data: CvData, city: string | undefined, workMode: string | undefined): LocationCase {
   if (workMode === "remote") return "remote";
   if (!city) return "unknown";
   const c = city.toLowerCase();
-  return (data.config("selection").commute_cities ?? []).some((x) => c.includes(x.toLowerCase())) ? "commute" : "relocate";
+  const own = data.profile();
+  const near = [...own.availability.places, ...own.availability.occasionalPlaces, own.forms.city || own.about.city.split(",")[0]!];
+  return near.some((x) => x.trim() && c.includes(x.trim().toLowerCase())) ? "commute" : "relocate";
 }
 
 /** The last day the user is available as a student, or null when the profile gives no study end. */
 export function availableUntil(data: CvData): Date | null {
-  const v = data.profile().logistics?.study_end?.available_as_student_until;
-  const m = text(v).match(/(\d{4})-(\d{2})/);
+  const a = data.profile().availability;
+  const m = a.enrolled ? a.studentUntil.match(/(\d{4})-(\d{2})/) : null;
   return m ? new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)) : null;
 }
 
@@ -108,7 +111,7 @@ const CEFR = ["A1", "A2", "B1", "B2", "C1", "C2"];
 /** Compares a required level with the profile's. fluent and native count as C1 and C2. */
 export function languageFit(data: CvData, required: string, language: string): { ok: boolean; note: string } {
   if (!required || required === "none" || required === "unknown") return { ok: true, note: required === "unknown" ? "not stated" : "not required" };
-  const mine = data.profile().languages?.find((l) => l.language.toLowerCase() === language)?.cefr ?? "none";
+  const mine = data.profile().languages.find((l) => l.name.toLowerCase() === language)?.level || "none";
   const need = ({ fluent: "C1", native: "C2" } as Record<string, string>)[required] ?? required;
   const ok = mine === "Native" || (CEFR.indexOf(mine) !== -1 && CEFR.indexOf(mine) >= CEFR.indexOf(need));
   return { ok, note: `requires ${required}, have ${mine}` };

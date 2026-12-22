@@ -36,7 +36,7 @@ export interface NightRecord {
   /** The discovery sessions of the run: sources read and left unread, and how each ended. */
   discovery: { sources: number; read: number; unread: number; outcome: string | null }[];
   /** Every job a CV was drafted for: its fit verdict, and the exit code of the latest run of each CV command. */
-  drafts: { jobId: string; verdict: string | null; commands: Record<string, number>; criticalProposals: number }[];
+  drafts: { jobId: string; verdict: string | null; commands: Record<string, number> }[];
   /** Every value written into a form: its field and where the pipeline says it came from. */
   formValues: { jobId: string; field: string; source: string; ref: string }[];
 }

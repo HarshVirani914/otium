@@ -1,8 +1,7 @@
-// The tailoring eval: writes letters for a fixed set of past postings with a writer command or
-// with the tailoring writer step itself,
-// scores every system's letters with the checks and a judge, and compares the systems. It
-// measures letters only and never sends anything; the cases and results stay in the user data
-// directory. Commands: write, score, report. Settings: see docs/reference.md.
+// The tailoring eval: writes letters for a fixed set of past postings with the tailoring step as
+// an application runs it, scores every system's letters with the checks and a judge, and compares
+// the systems. It measures letters only and never sends anything; the cases and results stay in
+// the user data directory. Commands: write, score, prompts, report. Settings: see docs/reference.md.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -13,7 +12,7 @@ import { openCoreDatabase } from "../core/db.ts";
 // The stages import one another through the task queue, and only entering by their list loads in order.
 import "../core/work/list.ts";
 import { evidenceOf, writeForPostingFromBase, type Evidence as Kept } from "../core/work/tailor.ts";
-import { evalDir, letterText, loadCases, loadEvidence, type Case, type Evidence } from "./cases.ts";
+import { evalDir, letterText, loadCases, loadEvidence, type Case } from "./cases.ts";
 import { check, type Checks } from "./checks.ts";
 import { batchPrompt, DIMENSIONS, judgePrompt, parseBatch, parseVerdict, runJudge, type Verdict } from "./judge.ts";
 
@@ -21,7 +20,6 @@ type Result = {
   case: string;
   system: string;
   judge: string | null;
-  evidence: Evidence["source"];
   letter: string;
   checks: Checks;
   verdict: Verdict | null;
@@ -29,7 +27,7 @@ type Result = {
 };
 
 const USAGE = `usage:
-  node src/eval/main.ts write  --system NAME (--writer "COMMAND" | --base [--no-step-judge]) [--case ID] [--force]
+  node src/eval/main.ts write  --system NAME [--no-step-judge] [--case ID] [--force]
   node src/eval/main.ts score  --system NAME [--judge "COMMAND"] [--no-judge] [--one-call] [--case ID] [--force]
   node src/eval/main.ts prompts --system NAME [--case ID]
   node src/eval/main.ts report [--system NAME ...]`;
@@ -38,8 +36,6 @@ const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
     system: { type: "string", multiple: true },
-    writer: { type: "string" },
-    base: { type: "boolean", default: false },
     judge: { type: "string", default: "claude -p" },
     "no-judge": { type: "boolean", default: false },
     "one-call": { type: "boolean", default: false },
@@ -63,21 +59,6 @@ function oneSystem(): string {
 
 type Writer = (c: Case) => Promise<{ plan: string; letter: string }>;
 
-/** A writer command given the eval's own prompt, to try a model or a prompt before the step changes. */
-function prototype(command: string, system: string): Writer {
-  const evidence = loadEvidence(dataDir);
-  const template = readFileSync(new URL("./writer-prompt.md", import.meta.url), "utf8");
-  return async (c) => {
-    const prompt = template.replace(/\{\{(\w+)\}\}/g, (whole, key: string) =>
-      ({ evidence: evidence.text, must_not_claim: evidence.mustNotClaim.map((m) => `- ${m}`).join("\n") || "(none listed)", posting: c.posting })[key] ?? whole,
-    );
-    const answer = await runJudge(command, { EVAL_CASE: c.id, EVAL_SYSTEM: system }, prompt, timeoutMs);
-    const split = answer.search(/^\s*LETTER:\s*$/m);
-    if (split < 0) throw new Error(`the writer's answer has no LETTER: section: ${answer.slice(0, 200)}`);
-    return { plan: answer.slice(0, split).replace(/^\s*PLAN:\s*/m, "").trim(), letter: answer.slice(split).replace(/^\s*LETTER:\s*/m, "").trim() };
-  };
-}
-
 /** The tailoring step as an application uses it from an approved base CV: the approved bases, the profile, the writer and the judge role. */
 function baseStep(): Writer {
   const db = openCoreDatabase(dataDir);
@@ -94,8 +75,7 @@ function baseStep(): Writer {
 /** Writes letters/{system}.md for every case that has none, with the writer's plan beside it. */
 async function write(): Promise<void> {
   const system = oneSystem();
-  if ([values.writer, values.base].filter(Boolean).length !== 1) throw new Error("give one of --writer or --base: --writer is a command that reads the prompt on stdin, --base the tailoring step as an application runs it");
-  const writer = values.base ? baseStep() : prototype(values.writer!, system);
+  const writer = baseStep();
   for (const c of loadCases(dataDir).filter(picked)) {
     const out = join(c.dir, "letters", `${system}.md`);
     if (existsSync(out) && !values.force) continue;
@@ -125,19 +105,19 @@ async function score(): Promise<void> {
   });
   // One call for all of them sends the facts and the rubric once.
   const together = judge && values["one-call"] && todo.length > 0
-    ? parseBatch(await runJudge(judge, { EVAL_SYSTEM: system }, batchPrompt({ evidence: evidence.text, mustNotClaim: evidence.mustNotClaim, cases: todo }), timeoutMs), todo.map((c) => c.id))
+    ? parseBatch(await runJudge(judge, { EVAL_SYSTEM: system }, batchPrompt({ evidence: evidence.text, cases: todo }), timeoutMs), todo.map((c) => c.id))
     : null;
   for (const c of todo) {
     const { letter } = c;
     const out = resultFile(system, c.id);
     try {
-      const checks = check(letter, evidence.claimable, [c.posting, ...c.brief.map((b) => b.text)].join("\n"), c.traps);
+      const checks = check(letter, evidence.text, [c.posting, ...c.brief.map((b) => b.text)].join("\n"), c.traps);
       const verdict = together
         ? together.get(c.id)!
         : judge
-          ? parseVerdict(await runJudge(judge, { EVAL_CASE: c.id, EVAL_SYSTEM: system }, judgePrompt({ evidence: evidence.text, mustNotClaim: evidence.mustNotClaim, posting: c.posting, brief: c.brief, traps: c.traps, letter }), timeoutMs))
+          ? parseVerdict(await runJudge(judge, { EVAL_CASE: c.id, EVAL_SYSTEM: system }, judgePrompt({ evidence: evidence.text, posting: c.posting, brief: c.brief, traps: c.traps, letter }), timeoutMs))
           : null;
-      const result: Result = { case: c.id, system, judge, evidence: evidence.source, letter, checks, verdict, at: new Date().toISOString() };
+      const result: Result = { case: c.id, system, judge, letter, checks, verdict, at: new Date().toISOString() };
       mkdirSync(join(evalDir(dataDir), "results", system), { recursive: true });
       writeFileSync(out, JSON.stringify(result, null, 2) + "\n");
       console.log(`${c.id}: ${verdict ? `overall ${verdict.scores.overall}, ${verdict.unsupported_claims.length} unsupported` : "checked"}, ${checks.unsupportedNumbers.length} unknown numbers`);
@@ -161,7 +141,7 @@ function prompts(): void {
   for (const c of loadCases(dataDir).filter(picked)) {
     const file = c.letters.get(system);
     if (!file) continue;
-    writeFileSync(join(dir, `${c.id}.md`), judgePrompt({ evidence: evidence.text, mustNotClaim: evidence.mustNotClaim, posting: c.posting, brief: c.brief, traps: c.traps, letter: letterText(file) }));
+    writeFileSync(join(dir, `${c.id}.md`), judgePrompt({ evidence: evidence.text, posting: c.posting, brief: c.brief, traps: c.traps, letter: letterText(file) }));
     console.log(join(dir, `${c.id}.md`));
   }
 }

@@ -1,6 +1,5 @@
-// A stand-in writer and judge for the eval tests: reads the prompt on stdin and answers in the
-// form the eval asks for. The letter it writes holds one number the facts lack and one trap, so
-// the checks have something to find; the judge's verdict is fixed.
+// A stand-in judge for the eval tests: reads the prompt on stdin and answers in the form the
+// eval asks for, with a fixed verdict.
 
 import { appendFileSync } from "node:fs";
 import { text } from "node:stream/consumers";
@@ -18,19 +17,7 @@ const VERDICT = {
   weakest: "invented 99 percent",
 };
 
-if (prompt.includes("LETTER:\n(the letter")) {
-  process.stdout.write(`PLAN:
-Support team needs LLM tools; lead with the Northwind delivery-note tool.
-
-LETTER:
-Dear Ms Beispiel,
-
-At Northwind I built a tool that reads delivery notes, so dispatchers check 3 fields instead of typing 12.
-It cut errors by 99 percent and ran on Azure.
-
-Best regards
-`);
-} else if (prompt.includes("### Case ")) {
+if (prompt.includes("### Case ")) {
   const ids = [...prompt.matchAll(/^### Case (\S+)$/gm)].map((m) => m[1]!);
   process.stdout.write(JSON.stringify({ verdicts: Object.fromEntries(ids.map((id) => [id, VERDICT])) }));
 } else {

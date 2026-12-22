@@ -173,15 +173,15 @@ test("the skill no longer holds the consent and answer rules as their only enfor
   assert.match(skill, /needsYou/);
 });
 
-test("a value that rests on a story or document follows the same kind rules as a written one", async (t) => {
+test("a value that rests on a document follows the same kind rules as a written one", async (t) => {
   const { on, parked } = await applying(t);
-  const yesNo = await on("record_form_value", { field: "Do you hold a forklift licence?", value: "Yes", required: true, source: "story", ref: "story-1", confidence: 0.9 });
-  assert.ok(yesNo["needsYou"], "a yes/no from a story");
+  const yesNo = await on("record_form_value", { field: "Do you hold a forklift licence?", value: "Yes", required: true, source: "document", ref: "cv", confidence: 0.9 });
+  assert.ok(yesNo["needsYou"], "a yes/no from a document");
   assert.match((await parked()) ?? "", /forklift licence/);
   const b = await applying(t);
   await assert.rejects(b.on("record_form_value", { field: "Anything else you want to add?", value: "I have 14 years of Kubernetes and Terraform experience.", required: false, control: "textarea", source: "document", ref: "cv", confidence: 0.9 }), /14|Kubernetes|Terraform/);
   const c = await applying(t);
-  const other = await c.on("record_form_value", { field: "Describe your experience with SAP S/4HANA", value: "I worked with it.", required: true, control: "textarea", source: "story", ref: "story-2", confidence: 0.9 });
+  const other = await c.on("record_form_value", { field: "Describe your experience with SAP S/4HANA", value: "I worked with it.", required: true, control: "textarea", source: "document", ref: "cv", confidence: 0.9 });
   assert.ok(other["needsYou"], "free text that is not a motivation question");
 });
 

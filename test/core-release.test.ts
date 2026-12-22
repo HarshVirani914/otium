@@ -2,7 +2,7 @@
 // upload folder without asking, and the letter the user can read afterwards.
 
 import assert from "node:assert/strict";
-import { cpSync, existsSync, writeFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
@@ -46,15 +46,13 @@ test("a job that passes the gate is staged into its upload folder without asking
   assert.ok(existsSync(join(produced.folder, produced.anlagen)));
 });
 
-const LETTER = "meta: { company: Acme, role: Data Engineer, lang: en }\nbody:\n  blocks:\n    - lib: letter-techstaunch\n    - lib: closing-en\n";
+const LETTER = { body: { blocks: [{ text: "At TechStaunch I built services in Python." }, { text: "I look forward to hearing from you." }] } };
 
 test("the user reads a job's letter paragraph by paragraph, and nothing offers to edit it", async (t) => {
   const { give, settle, jobId, data } = await tailored(t);
   const record = await settle(jobId, "staged");
   const folder = join(data, record["stages"].find((s: any) => s.stage === "tailored").produced.folder);
-  // A letter in the library's form is read only where no written page stands before it.
-  rmSync(join(folder, "cover-letter.json"), { force: true });
-  writeFileSync(join(folder, "cover-letter.content.yml"), LETTER);
+  writeFileSync(join(folder, "cover-letter.json"), JSON.stringify(LETTER));
   const shown = await give("get_letter", { job_id: jobId });
-  assert.deepEqual(shown, { jobId, paragraphs: [{ index: 0, heading: "", text: "At TechStaunch I built services in Python for 9 months." }, { index: 1, heading: "", text: "I look forward to hearing from you." }] });
+  assert.deepEqual(shown, { jobId, paragraphs: [{ index: 0, heading: "", text: "At TechStaunch I built services in Python." }, { index: 1, heading: "", text: "I look forward to hearing from you." }] });
 });

@@ -8,7 +8,7 @@ export const TITLES: Record<StepId, string> = {
   agents: "Your agents",
   data: "Your data folder",
   you: "About you",
-  cv: "Your CV, experience and stories",
+  cv: "Your CV and experience",
   search: "What you are looking for",
   mail: "Mailbox for portal accounts",
   model: "Model endpoint",

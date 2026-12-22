@@ -28,10 +28,9 @@ through its tools:
 | `record_route` | In `selection`: read the page in the agent's tab (through its own browser session) for the job `next_route` handed out: `page` keeps the employer's own job description for tailoring, `found` selects the job on its application page (refused on a page with no form yet), `none` skips it with the reason |
 | `next_job` | In `tailoring` (or from `discovery` on, in the pipelined run): hand the calling agent the best-scored selected job (it moves to `drafting`), or the one it already holds |
 | `record_job_posting` | Write the job's `job_posting.md`: the agent's front matter, the intake answers defaulted, the posting text |
-| `run_cv` | Run the CV command `fit`, `select`, `check-truth`, `build` or `ats-check` (`src/cv`) on the job's folder; return the exit code, output and files |
-| `build_application` | After `record_fit`: run `select`, `check-truth`, `build` and `ats-check` in one call, stopping at the first failure; output only for the failed command |
+| `run_cv` | Run the CV command `fit`, `select`, `build` or `ats-check` (`src/cv`) on the job's folder; return the exit code, output and files |
+| `build_application` | After `record_fit`: run `select`, `build` and `ats-check` in one call, stopping at the first failure; output only for the failed command |
 | `record_fit` | Write the agent's fit rows and verdict into `fit.md` and record each must-have's final status |
-| `propose_provisional` | Add a sentence for this one application to `library/provisional.yml`, classed critical or not |
 | `finish_draft` | Move the draft to `drafted` (every command passed, in order) or `failed` with the reason |
 | `get_draft` | What tailoring recorded for a job: agent, folder, front matter, fit, command runs, proposals |
 | `gate_jobs` | In `tailoring` or `applying` (or from `discovery` on): release each drafted job that passes the overnight rule, queue the rest for the user with the reasons and write them to the tracker as `Queued` |
@@ -283,41 +282,27 @@ German calendar day the run started, the day before when it started between midn
 and 07:00), `start_date` follows the profile's earliest-start rule from that date, and
 `contact` is the person the posting names or null for a generic greeting.
 
-`run_cv` returns the exit code, stdout and stderr, every file in the folder with whether
-the run wrote it, and `check-truth --json`'s report; a failing script is a result, not a
-tool error. `record_fit` needs a passing `fit` run and a judgement for every "needs
-judgement" row; it writes the agent sections of `fit.md`, which `fit` keeps on a rerun.
-`finish_draft` accepts `drafted` only when the latest run of every command passed, with
-`check-truth` and `build` after the last `select` and `ats-check` after the last `build`.
-
-`propose_provisional` appends an item to `library/provisional.yml` with the job's
-folder as `for_app` and classes it. It is critical, and the job is held for the user, when
-it has a number or a profile skill no approved library item has, makes a company claim
-(a `letter-company` or `letter-custom` line, or the company's name), is a letter
-opening, carries German text, or the agent marks it critical. Item ids must be new to
-the library.
+`run_cv` returns the exit code, stdout and stderr, and every file in the folder with whether
+the run wrote it; a failing script is a result, not a tool error. `record_fit` needs a passing
+`fit` run and a judgement for every "needs judgement" row; it writes the agent sections of
+`fit.md`, which `fit` keeps on a rerun. `finish_draft` accepts `drafted` only when the latest run
+of every command passed, with `build` after the last `select` and `ats-check` after the last
+`build`.
 
 #### Logistics paragraph
 
-In both modes `select` builds the letter's logistics paragraph by code, in the letter's language,
-and marks it `logistics: true` in `cover-letter.content.yml`. The `logistics` sentences of
-`library/cover-letter-blocks.yml` are no longer used.
+`select` builds the letter's logistics paragraph by code, in the letter's language.
 
 | Says | From |
 |---|---|
 | start date | the posting's `start_date` (the profile's `logistics.earliest_start` rule), or `start_text` |
 | hours in term and in breaks, and the month they are available until | `logistics.weekly_hours` and `logistics.study_end`; a profile with weekly hours is a student's and never says full-time. The exception, for a letter written from a base CV: a student marked as able to take a full-time job now (`availability.fullTimeNow`) says so for a full-time posting, with the month the studies end, and keeps the student hours for every other posting |
 | full-time | only without weekly hours, for a full-time role |
-| commute, relocation or remote | the posting's `city` and `work_mode`, `commute_cities` in `config/selection.yml`, `logistics.relocation.willing` |
-| work permit | the approved library sentence `letter.permit` (`letter.permit_fulltime` for a full-time role) names in `config/selection.yml`; none otherwise |
+| commute, relocation or remote | the posting's `city` and `work_mode`, the profile's places and relocation answer |
+| work permit | the profile's permit summary, only when the posting asks about a permit or visa |
 
-Where the user falls short (the contract outlasts their availability, the role asks for more hours,
-it is on site somewhere they will not move to), `meta.logistics_gaps` lists it for the writer.
-
-`check-truth` fails a letter without exactly one logistics paragraph, one whose paragraph differs
-from what the profile and the posting give now, and a written letter that states a start date,
-hours, location, permit or availability anywhere else. That last check matches English and German
-phrasings; it cannot catch every way of saying one.
+A letter that states another start date, other hours, a relocation or place the profile does not
+hold, or full-time for a part-time profile is refused.
 
 #### Tailoring from a base CV
 
@@ -388,16 +373,13 @@ never sends anything. Everything it reads and writes is in the user data directo
   `pattern` that finds a mention). Beside it `posting.md` and `letters/{system}.md|.txt|.html|.pdf`,
   one letter per system that wrote one. A `.html` letter is read as the CV build writes it,
   from the salutation to the signature. An optional `company_brief.json` holds what was read on
-  the company's pages, in the form an application keeps it (`about`, `text`, `source`): `--base`
+  the company's pages, in the form an application keeps it (`about`, `text`, `source`): `write`
   gives it to the writer, the judge reads it beside the posting, and a number in it counts as
   backed.
-- `write --system NAME --writer "COMMAND"` asks the writer for a plan and a letter per case
-  (prompt: `src/eval/writer-prompt.md`) and keeps them as `letters/NAME.md` and `plans/NAME.md`.
-  With `--base`, the step writes them as an application's is written once a base CV is approved:
-  the approved bases and the profile, the `models.writer` model, the code checks, the logistics
-  paragraph and one rewrite, with the judge role reading the result. It needs an approved base CV
-  and writes the base, headline, keywords and any problems left to `plans/NAME.md`. `score` still
-  judges against the profile and story cards. Give one of `--writer` or `--base`.
+- `write --system NAME` writes each case's letter as an application's is written: the approved
+  base CVs and the profile, the `models.writer` model, the code checks, the logistics paragraph
+  and one rewrite, with the judge role reading the result. It needs an approved base CV and keeps
+  `letters/NAME.md`, with the base, headline, keywords and any problems left in `plans/NAME.md`.
 - `score --system NAME [--judge "COMMAND"] [--no-judge]` runs the checks and the judge
   (prompt and rubric: `src/eval/judge-prompt.md`) on every letter of that system and keeps
   `eval/results/NAME/{id}.json`. The checks find numbers that are in neither the facts nor the
@@ -407,19 +389,18 @@ never sends anything. Everything it reads and writes is in the user data directo
   or leaves it out, and scores opening, argument, coverage, worries, company, voice and overall
   from 1 to 5.
   With `--one-call` the judge reads every letter in one call, so the facts and the rubric are
-  sent once. `write --base --no-step-judge` leaves the pipeline's own judge out, for a run that
+  sent once. `write --no-step-judge` leaves the pipeline's own judge out, for a run that
   `score` judges anyway.
 - `prompts --system NAME` writes the judge's prompt for each letter to `eval/prompts/NAME/{id}.md`,
   for a judge the eval cannot call (a chat in another provider's app). Save each answer as
   `eval/answers/{judge}/NAME/{id}.json` and score with `--judge "node src/eval/saved.ts {judge}"`;
-  the eval gives every writer and judge command `EVAL_CASE` and `EVAL_SYSTEM`.
+  the eval gives every judge command `EVAL_CASE` and `EVAL_SYSTEM`.
 - `report [--system NAME ...]` compares the systems in `eval/report.md`. A letter is clean when
   the judge found no unsupported claim and no claimed trap, and the checks no unknown number.
 
 `write` and `score` skip a case that already has its letter or result unless `--force`;
 `--case ID` (repeatable) limits them, and `--timeout` (seconds, default 900) bounds each call.
-The facts are the approved profile and story cards when the store holds them, else the data
-directory's own files. A writer or judge command is any program that reads the prompt on stdin
+The facts are the kept profile and the approved base CVs. A judge command is any program that reads the prompt on stdin
 and prints the answer; it is split on spaces, with no shell. `node src/eval/chat.ts MODEL`
 asks an OpenAI-compatible endpoint (`--api URL`, else `AUTOPILOT_MODEL_API`) with the model key
 from the Keychain. The judge defaults to `claude -p`, which needs the `claude` command to be
@@ -430,7 +411,7 @@ signed in.
 `gate_jobs` decides, for every drafted job of the run, whether it may be submitted
 unattended. A job is `released` for the applying phase only when its fit verdict is
 `apply` with no must-have left `missing` (a `partially` row does not hold it), its
-latest `check-truth` and `ats-check` passed, and no critical provisional item was
+latest `ats-check` passed, what was written was checked against the facts, and no problem was
 proposed for it or used in its CV. Every other job is `queued` for the user with all the
 reasons it failed, which `get_status` shows. Whether every screening question has an
 approved answer is checked later, while applying.
@@ -501,7 +482,7 @@ again by the pipeline, which records the entry or profile field, the match and t
 confidence, refuses an unknown one, and notes whether the written value equals what the
 source says (`matchesResolved`: a mismatch is recorded, not refused, so a translated or
 reworded option stays visible for the morning review);
-`story` and `document` values carry the agent's reference and confidence.
+`document` values carry the agent's reference and confidence.
 `get_form_values` reads them back for a job.
 
 ### Applying
@@ -688,9 +669,6 @@ The review UI's other views are the morning review (issue #25):
   Read only: a serious problem is fixed in the user data directory afterwards. A file is
   served only when it is a PDF directly in the folder the job's draft names, inside
   `applications/` of the user data directory (real paths, so a link cannot lead out).
-- **Provisional text.** Each item of `library/provisional.yml` with the reasons it was
-  held. Approve (as it is or edited) moves it into the approved library
-  (`src/cv/provisional.ts`, which puts everything back if a write fails); Reject drops it.
 - **Queued jobs.** Approve or Skip each job the gate queued. An approved job goes out in
   the next live (not dry) run, or the apply-only run Apply now starts: `next_application`
   releases it into that run as soon as it is asked, with its draft. A dry run never takes it. A LinkedIn-only job is approved
@@ -702,10 +680,10 @@ The review UI's other views are the morning review (issue #25):
   `scripts/otium.sh vault`, which decrypts the vault on the Mac with the Keychain key
   and prints it in the terminal.
 - **Tracker history.** The tracker's rows (read only), the employer replies with interview
-  invites called out, and the provisional decisions.
+  invites called out.
 
 The review UI reads the state database and the user data directory, and writes its
-`library/`, tracker and `answers.yml`; Hermes reads none of them (#52).
+tracker and `answers.yml`; Hermes reads none of them (#52).
 
 ### Accounts and verification mail
 

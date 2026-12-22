@@ -40,7 +40,7 @@ export async function runCvTools(w: Wizard): Promise<Context> {
   const cmd = w.ctx.system.which("otium") ? "otium" : "./otium";
   p.note(
     [
-      `${cmd} cv fit|select|check-truth|build|ats-check applications/{Company}_{Role}`,
+      `${cmd} cv fit|write|build|ats-check applications/{Company}_{Role}`,
       `${cmd} tracker list`,
       "Or open your agent and say: \"Apply to this job: <link or text>\" (the otium-apply skill).",
     ].join("\n"),

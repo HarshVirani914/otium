@@ -21,7 +21,7 @@ export interface AnswerEntry {
 /** How a question matched an entry: identical wording, or identical once normalised. */
 export type AnswerMatch = "exact" | "normalised";
 
-/** Confidence of each kind of resolution; story cards and documents carry the agent's own. */
+/** Confidence of each kind of resolution; documents and written answers carry the agent's own. */
 export const CONFIDENCE = { exact: 1, normalised: 0.9, rule: 1, profile: 1 } as const;
 
 /** The answer given to an optional diversity question the bank does not cover. */

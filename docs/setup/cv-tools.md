@@ -18,15 +18,15 @@ check) if they are missing. Nothing is asked about mail, a model, the vault or n
 
 ## The commands
 
+`write` needs a base CV you have approved, on the dashboard's Profile page (`./otium up`).
+
 | Command | What it does |
 | --- | --- |
 | `otium cv fit applications/Acme_AIEngineer` | hard filters and must-haves, a proposed verdict (`fit.md`) |
-| `otium cv select applications/Acme_AIEngineer` | picks the CV and letter text from your approved library |
-| `otium cv check-truth applications/Acme_AIEngineer` | fails on anything your facts do not back |
+| `otium cv write applications/Acme_AIEngineer` | writes the CV and letter from your approved base CV, checked against your facts (calls your model) |
 | `otium cv build applications/Acme_AIEngineer` | `cv.pdf` and `cover-letter.pdf` |
 | `otium cv ats-check applications/Acme_AIEngineer` | reads the PDFs back as an applicant tracking system would |
 | `otium tracker list`, `add`, `set`, `note`, `archive`, `clean` | your applications and their status |
-| `otium cv provisional list`, `approve`, `reject` | library sentences an agent proposed |
 
 The application folder is relative to your data folder. The commands work from any folder.
 
@@ -35,7 +35,7 @@ The application folder is relative to your data folder. The commands work from a
 `otium skills install [claude|agents] [--project DIR]` copies three skills into the folder your agent
 reads, and `otium skills remove` takes them out again:
 
-- `otium-apply`: the steps from a posting to a built CV and letter, with the two hard stops where the agent waits for you.
+- `otium-apply`: the steps from a posting to a built CV and letter, with a hard stop where the agent waits for you.
 - `otium-tracker`: "mark Acme as Rejected", "what is open".
 - `otium-sync-profile`: change a fact and rebuild the open applications.
 

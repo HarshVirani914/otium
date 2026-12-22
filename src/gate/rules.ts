@@ -1,19 +1,16 @@
 // The overnight submit rules: a tailored application may be applied to unattended only when
-// its fit verdict is apply with no must-have missing, its truth and ATS checks passed, it
-// needed no critical new text, and what the writer model wrote passed its checks and the
-// verifier. Pure rules over what tailoring recorded; the callers decide what happens to a job that fails them.
+// its fit verdict is apply with no must-have missing, its ATS check passed, and what the writer
+// model wrote passed its checks and the judge. Pure rules over what tailoring recorded; the callers decide what happens to a job that fails them.
 
 import type { LetterCheck } from "../tailoring/checks.ts";
-import type { CvResult } from "../tailoring/cv.ts";
 import type { FitRecord } from "../tailoring/fit.ts";
 
 /** What the rules read of a tailored application. */
 export interface Gated {
   fit: FitRecord | null;
-  /** The CV command runs, oldest first; truth is what check-truth reported. */
-  commands: { command: string; exitCode: number; truth?: CvResult["truth"] }[];
-  proposals: { id: string; critical: boolean; reasons: string[] }[];
-  /** How the cover letter came to be, and what the checks found in one the writer model wrote. */
+  /** The CV command runs, oldest first. */
+  commands: { command: string; exitCode: number }[];
+  /** What the checks found in the CV and cover letter the writer model wrote. */
   written?: { by: string; checks?: LetterCheck[] } | null;
 }
 
@@ -33,28 +30,14 @@ export function ruleReasons(draft: Gated): string[] {
   return [...reasons, ...checkReasons(draft)];
 }
 
-/** The reasons what was built may not go out unattended, whatever the fit: its checks and its new text. */
+/** The reasons what was built may not go out unattended, whatever the fit. */
 export function checkReasons(draft: Gated): string[] {
   const reasons: string[] = [];
-  // Tailoring already demands both checks passed; the gate does not trust that alone.
-  const latest = new Map(draft.commands.map((c) => [c.command, c]));
-  const truth = latest.get("check-truth");
-  const report = truth?.truth ?? null;
-  if (!truth || truth.exitCode !== 0 || report?.ok === false) reasons.push("truth check did not pass");
-  const ats = latest.get("ats-check");
+  // Tailoring already demands the check passed; the gate does not trust that alone.
+  const ats = new Map(draft.commands.map((c) => [c.command, c])).get("ats-check");
   if (!ats || ats.exitCode !== 0) reasons.push("ATS check did not pass");
-
-  // Critical text proposed for the job, and any critical provisional item the CV uses.
-  const critical = new Map<string, string>();
-  for (const p of draft.proposals) if (p.critical) critical.set(p.id, p.reasons.join(", "));
-  for (const p of report?.provisional ?? []) if (p.critical && !critical.has(p.id)) critical.set(p.id, "");
-  if (critical.size > 0) {
-    reasons.push(`critical new text: ${[...critical].map(([id, why]) => (why ? `${id} (${why})` : id)).join("; ")}`);
-  }
-  if (draft.written?.by === "writer") {
-    // No result is no pass: a letter recorded without its checks is read by the user.
-    if (!draft.written.checks) reasons.push("cover letter written by the model, not checked against the facts");
-    for (const failure of draft.written.checks?.flatMap((c) => c.failures) ?? []) reasons.push(`cover letter: ${failure}`);
-  }
+  // No result is no pass: documents recorded without their checks are read by the user.
+  if (!draft.written?.checks) reasons.push("CV and cover letter not checked against the facts");
+  for (const failure of draft.written?.checks?.flatMap((c) => c.failures) ?? []) reasons.push(`cover letter: ${failure}`);
   return reasons;
 }

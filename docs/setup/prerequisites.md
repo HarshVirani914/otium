@@ -7,7 +7,7 @@ each problem.
 
 | Step | What |
 | --- | --- |
-| 1. User data directory | Your profile, library and answers, made from `examples/user-data` |
+| 1. User data directory | Your profile and answers, made from `examples/user-data` |
 | 2. Account mailbox | An address for portal accounts the pipeline can read: a plus address over IMAP ([mail.md](mail.md)), or a dedicated Mailflare address |
 | 3. Mailflare MCP key | Mailflare only: read and search, limited to that mailbox (and your own address) |
 | 4. Keychain | The model key, the IMAP password or the Mailflare key, and the vault key |
@@ -32,8 +32,7 @@ unchanged, so check each one:
   means "leave this job for me".
 - Date of birth: `YYYY-MM-DD`. It is entered only when a form requires it.
 
-`examples/user-data/README.md` explains the other files: stories, the approved library,
-the selection config, `answers.yml` (taken into the answer bank once), and
+`examples/user-data/README.md` explains the other files: `answers.yml` (taken into the answer bank once), and
 `pipeline.yml` (its values, and those of `search.yml`, are imported into the settings at the first start).
 
 ## 2. Account mailbox on Mailflare

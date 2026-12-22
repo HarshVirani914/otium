@@ -78,8 +78,6 @@ comes to need you and a submitted application are said above the prompt.
 | `save_profile` (yours only) | `profile`, `based_on` | Keeps a new profile as the next version; refused when `based_on` is not the newest version or a field fails its check |
 | `import_profile` (yours only) | none | Keeps `profile/profile.json` of your data folder as the first profile; refused once one is kept |
 | `export_profile` (yours only) | `folder` | Writes the newest profile as `profile/profile.json` under an absolute folder, by default your data folder; a file it replaces is copied beside it |
-| `list_story_cards` | none | The story cards an earlier Otium kept, until the base CVs replace stories (read only) |
-| `get_story_card` | `path` | The text of one story card, by its path `stories/<name>.yml` |
 | `list_documents` | none | The settings of the documents (the names the employer sees, the order of the merged PDF) and every kept PDF with every version |
 | `import_documents` (yours only) | `folder` | Seeds an empty database from a folder of PDFs and the `documents.json` an export wrote beside them; refused once documents are kept |
 | `upload_document` (yours only) | `file`, `content`, `path` | Keeps a PDF as the next version: its content as base64, or a path on this computer |
@@ -118,8 +116,7 @@ comes to need you and a submitted application are said above the prompt.
 | `record_company_brief` | `task_id`, `points`, `worker` | Agents only: keeps what the company's own pages say, each point with its page |
 | `run_cv` | `task_id`, `command`, `worker` | Agents only: runs one CV command on the application folder |
 | `record_fit` | `task_id`, `judgements`, `verdict`, `reason`, `fix_first`, `worker` | Agents only: writes the fit rows and verdict |
-| `build_application` | `task_id`, `worker` | Agents only: `select`, `check-truth`, `build` and `ats-check`, stopping at the first failure |
-| `propose_provisional` | `task_id`, `item`, `critical`, `worker` | Agents only: adds a sentence for this application to the library |
+| `build_application` | `task_id`, `worker` | Agents only: `select`, `build` and `ats-check`, stopping at the first failure |
 | `count_step` | `task_id`, `url`, `worker` | Agents only: counts a page of the application against the runbook's step cap |
 | `resolve_questions` | `task_id`, `questions`, `worker` | Agents only: answers screening questions from the answer bank |
 | `get_personal_field` | `task_id`, `field`, `reason`, `lang`, `role_type`, `worker` | Agents only: hands out a personal field a form requires (the date of birth is withheld in `next_task`). Records the field and the reason on the job, never the value. A field the profile lacks, or `pipeline.personal.withheld` lists, parks the job as needs you |
@@ -421,13 +418,12 @@ that nothing is overwritten; without it a new folder under `exports/` in the use
 used. The files are readable by you only, and hold nothing of the settings or the Keychain. In the
 CSV a value that a spreadsheet would run as a formula starts with `'`; the JSON has it as it is.
 
-### Profile and stories
+### Profile
 
 The profile is the only place your facts live: `otium.db` keeps every version, and a run reads
 the newest, never a file. A run is refused until a profile is kept. You change it on the
 **Profile** page or with `save_profile`; a field that fails its check, or an edit made from a
-version that has moved on, is refused. An agent can read the profile and propose a sentence for
-one application (`propose_provisional`); it cannot change a fact.
+version that has moved on, is refused. An agent can read the profile; it cannot change a fact.
 
 `import_profile` keeps `profile/profile.json` of your data folder as the first profile, once; it
 is refused when one is kept. `export_profile` writes the newest profile back as that file, owner
@@ -436,11 +432,6 @@ by hand changes nothing until you import it. The first time a database that an e
 filled with the profile as text is opened, the profile is moved into the new store: a copy of
 `otium.db` is made first as `otium.db.before-one-profile-<time>`, a value you already set is never
 replaced, and each difference is listed in the `profile_migrated` event.
-
-The CV commands still read a profile in their own text format. For each command the core makes
-that text from the kept profile in a temporary directory, with the story cards beside it; it is
-never kept. Story cards stay read only (`list_story_cards`, `get_story_card`) until the base CVs
-replace stories.
 
 ### Documents
 

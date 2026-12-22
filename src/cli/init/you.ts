@@ -1,5 +1,5 @@
 // Init step "you": the user's identity, contact and application-form details, kept in their
-// profile. Replaces the example person's values; does not touch stories or the library.
+// profile. Replaces the example person's values; does not touch base CVs.
 
 import { EXAMPLE_NAME, ProfileDraft } from "../profilefile.ts";
 import { type Wizard, email } from "./shared.ts";

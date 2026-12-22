@@ -3,7 +3,7 @@
 // (programs, Keychain, network, mailbox). Files are written to a scratch repository copy.
 
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -307,7 +307,6 @@ test("the CV step keeps a profile that is the user's own, so the first run is no
 
   const file = join(data, "profile", "profile.json");
   writeFileSync(file, readFileSync(file, "utf8").replaceAll("Example ", "Real ").replaceAll("Alex Muster", "Real Person"));
-  rmSync(join(data, "stories", "northwind.yml"));
   await runInit(loadContext(root, mac.system, {}), scripted([]).prompter, {}, "cv");
   assert.equal(kept(), "Real Person");
   const again = scripted([]);
@@ -495,7 +494,7 @@ test("otium init cv-tools sets up only the by-hand tools: data, details, skills 
   for (const dir of [".claude", ".agents"]) {
     for (const skill of ["otium-apply", "otium-tracker", "otium-sync-profile"]) assert.ok(existsSync(join(home, dir, "skills", skill, "SKILL.md")), `${dir}/${skill}`);
   }
-  assert.ok(existsSync(join(home, ".claude", "skills", "otium-apply", "references", "library.md")));
+  assert.ok(existsSync(join(home, ".claude", "skills", "otium-apply", "references", "company.md")));
   const env = readFileSync(join(root, "autopilot.env"), "utf8");
   assert.doesNotMatch(env, /AUTOPILOT_MAIL|AUTOPILOT_IMAP|AUTOPILOT_LISA/);
   assert.deepEqual(mac.ran, [], "nothing was installed or started");

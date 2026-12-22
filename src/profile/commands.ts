@@ -9,7 +9,6 @@ import { z } from "zod";
 import { errorMessage } from "../util/error.ts";
 
 import { changing, reading, type Command } from "../core/command.ts";
-import { keepStoryCards } from "../core/cards.ts";
 import { Refusal } from "../core/refusal.ts";
 import { profileShape } from "./profile.ts";
 import { keptProfile, saveProfile } from "./store.ts";
@@ -64,8 +63,6 @@ export const PROFILE_COMMANDS: readonly Command[] = [
         throw new Refusal(`${PROFILE_FILE} is not a profile: ${errorMessage(error)}`);
       }
       const version = saveProfile(change, profile, 0);
-      // Until the base CVs replace stories, the CV tools read the cards of the same folder.
-      keepStoryCards(change.db, dataDir, change.who, change.at);
       return { version, profile };
     },
   }),
