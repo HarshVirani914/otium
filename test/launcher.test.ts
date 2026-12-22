@@ -186,10 +186,10 @@ test("up starts the browser, the pipeline and the review UI as processes; only t
     assert.equal(profile.env["PLAYWRIGHT_MCP_URL"], "http://127.0.0.1:8932/mcp", "Hermes reaches Playwright only through the browser proxy");
     // A read-only copy of hermes/skills, so Hermes's skill_manage cannot change them.
     assert.equal(profile.env["AUTOPILOT_RUN_SKILLS"], join(s.repo, "runs/hermes-skills/run"));
-    const applyCopy = join(s.repo, "runs/hermes-skills/run/apply/SKILL.md");
-    assert.match(readFileSync(applyCopy, "utf8"), /^---\nname: apply\n/);
+    const tailorCopy = join(s.repo, "runs/hermes-skills/run/tailor/SKILL.md");
+    assert.match(readFileSync(tailorCopy, "utf8"), /^---\nname: tailor\n/);
     assert.ok(!lstatSync(join(s.repo, "runs/hermes-skills/run")).isSymbolicLink());
-    assert.equal(statSync(applyCopy).mode & 0o222, 0, "the apply skill copy is read-only");
+    assert.equal(statSync(tailorCopy).mode & 0o222, 0, "the tailoring skill copy is read-only");
     assert.equal(statSync(join(s.repo, "runs/hermes-skills/run/otium-run/SKILL.md")).mode & 0o222, 0);
 
     // Every other process gets no secret at all.

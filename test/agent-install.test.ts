@@ -67,8 +67,12 @@ describe("Codex", () => {
     const r = recorder();
     const { t, root } = target(r.run, { command: "codex" });
     try {
+      const old = join(root, "home", ".agents", "skills", "apply");
+      mkdirSync(old, { recursive: true });
+      writeFileSync(join(old, "SKILL.md"), "---\nname: apply\ndescription: tailoring inside the otium pipeline\n---\n");
       const res = await installCodex(t);
       assert.equal(res.ok, true, res.error ?? "");
+      assert.ok(!existsSync(old), "the skill's old name is taken out");
       assert.ok(existsSync(join(root, "home", ".agents", "skills", "otium-run", "SKILL.md")));
       assert.deepEqual(r.calls, ["codex mcp add otium --url http://p/mcp", "codex mcp add browser --url http://b/mcp"]);
       assert.match(res.todo[0] ?? "", /bearer_token_env_var = "AUTOPILOT_PIPELINE_TOKEN"/);
@@ -87,7 +91,7 @@ describe("Codex", () => {
       assert.match((await installCodex(t)).error ?? "", /needs a project folder/);
       const proj = join(root, "proj");
       const res = await installCodex({ ...t, project: proj });
-      assert.ok(existsSync(join(proj, ".agents", "skills", "apply", "SKILL.md")));
+      assert.ok(existsSync(join(proj, ".agents", "skills", "tailor", "SKILL.md")));
       assert.match(res.todo.join(" "), /user config/);
     } finally {
       rmSync(root, { recursive: true, force: true });

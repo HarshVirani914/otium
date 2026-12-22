@@ -16,7 +16,7 @@ const scratch = (): string => mkdtempSync(join(tmpdir(), "pkg-"));
 describe("the skill source", () => {
   test("the repository's skills follow the Agent Skills standard", () => {
     assert.deepEqual(checkSkills(), []);
-    assert.deepEqual(readSkills().map((s) => s.name), ["apply", "otium-run"]);
+    assert.deepEqual(readSkills().map((s) => s.name), ["otium-run", "tailor"]);
   });
 
   test("a wrong name, a missing description and an over-long file are each named", () => {
@@ -57,7 +57,7 @@ describe("the Claude Code package", () => {
       assert.equal(mcp.mcpServers.browser.url, opts.browserUrl);
       const run = readFileSync(join(plugin, "skills", "otium-run", "SKILL.md"), "utf8");
       assert.match(run, /^---\nname: otium-run\n/);
-      assert.ok(existsSync(join(plugin, "skills", "apply", "references", "job-posting.md")));
+      assert.ok(existsSync(join(plugin, "skills", "tailor", "references", "job-posting.md")));
       assert.deepEqual(checkSkills(join(plugin, "skills")), []);
     } finally {
       rmSync(out, { recursive: true, force: true });
