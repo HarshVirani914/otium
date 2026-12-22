@@ -103,7 +103,8 @@ export function logisticsFor(profile: Profile, post: PostingFacts, lang: Lang, d
   }
   if (until && a.enrolled) {
     months.push(iso(until).slice(0, 7));
-    parts.push(enrolled ? (de ? `Als Student stehe ich bis ${monthIn(lang, until)} zur Verfügung.` : `I am available as a student until ${monthIn(lang, until)}.`) : de ? `Mein Studium endet im ${monthIn(lang, until)}.` : `My studies end in ${monthIn(lang, until)}.`);
+    // Someone who can work full-time now is not limited by it, and the CV shows the degree's dates.
+    if (!fullTimeNow) parts.push(enrolled ? (de ? `Als Student stehe ich bis ${monthIn(lang, until)} zur Verfügung.` : `I am available as a student until ${monthIn(lang, until)}.`) : de ? `Mein Studium endet im ${monthIn(lang, until)}.` : `My studies end in ${monthIn(lang, until)}.`);
   }
 
   const home = profile.about.city.split(",")[0]!.trim();

@@ -321,7 +321,7 @@ test("a student who can take a full-time job now says so for a full-time posting
   const out = await run({ profile: finishing, facts: { roleType: "full-time", durationMonths: 24 } });
   assert.deepEqual(out.problems, []);
   assert.match(out.letter ?? "", /I can work full-time\./);
-  assert.match(out.letter ?? "", /My studies end in September 2027\./);
+  assert.doesNotMatch(out.letter ?? "", /studies end|September 2027/, "the CV shows the degree's dates; the letter does not raise them");
   assert.doesNotMatch(out.letter ?? "", /hours a week|as a student until/);
 });
 
