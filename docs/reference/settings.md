@@ -226,8 +226,7 @@ decides by it and by the checks of what was built:
 ### Tailoring
 
 Three **model roles** do Otium's model work. The **writer** writes a CV and cover letter. The **judge**
-is the verifier: it checks single claims against their facts, so a small model is
-enough. The **mail reader** picks the confirmation mail of an application when more than one could be
+reads what was written against what it was written from. The **mail reader** picks the confirmation mail of an application when more than one could be
 it. Each role runs on one backend: a **harness** on this computer (`claude`, `codex` or `opencode`, signed
 in with your own subscription, so no API key is needed), `lisa` (the OpenAI-compatible endpoint of
 `model.api`, whose key is in the Keychain), `local` (an OpenAI-compatible server on this computer,

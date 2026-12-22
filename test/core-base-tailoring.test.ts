@@ -63,7 +63,7 @@ async function built(t: TestContext, selection: object, judged: object = { probl
     await greenhouse.stop();
   });
   const search = stringify({ ...(parse(readFileSync(SEARCH, "utf8")) as Record<string, unknown>), sources: [{ system: "greenhouse", board: "scored" }], batch_size: 1 });
-  const { mcp, cli, http, data } = await startCore(t, {
+  const { mcp, http, data } = await startCore(t, {
     env,
     search,
     seed: (to) => {
@@ -71,7 +71,6 @@ async function built(t: TestContext, selection: object, judged: object = { probl
     },
   });
   setSetting(data, "models.judge", "claude");
-  await done(cli, "import_stories", { folder: EXAMPLE });
   const drafted = (await done(mcp, "draft_base_cvs", { families: [{ name: "AI engineer", titles: ["AI Engineer"] }] }))["drafts"][0];
   await done(http, "approve_base_cv", { id: drafted.id, version: drafted.version });
   await done(mcp, "start_run");

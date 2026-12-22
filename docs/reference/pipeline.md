@@ -413,11 +413,6 @@ never sends anything. Everything it reads and writes is in the user data directo
   for a judge the eval cannot call (a chat in another provider's app). Save each answer as
   `eval/answers/{judge}/NAME/{id}.json` and score with `--judge "node src/eval/saved.ts {judge}"`;
   the eval gives every writer and judge command `EVAL_CASE` and `EVAL_SYSTEM`.
-- `node src/eval/recall.ts NAME [--judge "COMMAND"]` measures the verifier: it asks
-  it (Claude Haiku unless `--judge` names another command) about every sentence of that system's
-  scored letters, with all the facts as sources, and counts how many of the judge's unsupported
-  claims it also finds and how many sentences and letters it flags. Details go to
-  `eval/verifier/NAME.json`.
 - `report [--system NAME ...]` compares the systems in `eval/report.md`. A letter is clean when
   the judge found no unsupported claim and no claimed trap, and the checks no unknown number.
 

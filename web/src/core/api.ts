@@ -203,60 +203,6 @@ export interface DocumentList {
   order: string[]
 }
 
-export interface Story {
-  id: string
-  kind: "job" | "project" | "study"
-  for_whom: string
-  dates: string
-  role: string
-  team: "alone" | "with_others"
-  facts: {
-    id: string
-    says: string
-    kind: string
-    tools: string[]
-    qualifiers: string[]
-    number?: { value: string; meaning: string; basis: "measured" | "estimate"; source: string }
-  }[]
-  facets: { name: string; facts: string[] }[]
-  absences: string[]
-}
-
-export interface StoryVersion {
-  version: number
-  at: string
-  who: string
-  note: string
-}
-
-export interface StoryLine extends Pick<Story, "id" | "kind" | "for_whom" | "dates" | "role" | "team">, StoryVersion {}
-
-export interface StoryDetail extends StoryVersion {
-  story: Story
-  /** Every version, the newest first. */
-  versions: StoryVersion[]
-}
-
-export interface StoryWarning {
-  kind: "number_without_source" | "unbacked_skill" | "near_duplicate" | "no_facets"
-  story: string | null
-  facts: string[]
-  skill: string | null
-  text: string
-}
-
-export interface CardLine {
-  id: string
-  state: "not_moved" | "proposed" | "moved"
-}
-
-export interface CardMove extends CardLine {
-  card: string
-  library: { id: string; angles: string[]; en: string; de: string }[]
-  proposal: { proposal: number; story: Story; who: string; at: string } | null
-  rejected: string | null
-}
-
 export interface ProvisionalItem {
   id: string
   kind: string
@@ -312,14 +258,6 @@ export const core = {
   update: (jobId: string, changes: { status?: string; contacts?: string; notes?: string; follow_up?: string; deadline?: string }) => give<{ job: Application }>("update_application", { job_id: jobId, ...changes }),
   add: (application: { company: string; role: string; url: string }) => give<{ job: Application }>("add_application", application),
   exportData: (folder: string) => give("export_data", { folder }),
-  stories: () => give<{ stories: StoryLine[] }>("list_stories"),
-  story: (id: string, version?: number) => give<StoryDetail>("get_story", { id, ...(version ? { version } : {}) }),
-  storyWarnings: () => give<{ warnings: StoryWarning[] }>("list_story_warnings"),
-  saveStory: (story: Story, basedOn: number, note: string) => give<StoryDetail>("save_story", { story, based_on: basedOn, ...(note ? { note } : {}) }),
-  cardMoves: () => give<{ cards: CardLine[] }>("list_card_moves"),
-  cardMove: (id: string) => give<CardMove>("get_card_move", { id }),
-  approveStory: (proposal: number) => give("approve_story_proposal", { proposal }),
-  rejectStory: (proposal: number, why: string) => give("reject_story_proposal", { proposal, ...(why ? { why } : {}) }),
   documents: () => give<DocumentList>("list_documents"),
   importDocuments: (folder: string) => give<{ added: string[]; skipped: { file: string; why: string }[] }>("import_documents", { folder }),
   uploadDocument: (file: string, content: string) => give<{ file: string; version: number }>("upload_document", { file, content }),

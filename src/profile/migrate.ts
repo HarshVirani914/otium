@@ -8,7 +8,7 @@ import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 
 import { appendEvent } from "../core/events.ts";
-import { listStories, storyOf } from "../core/evidence.ts";
+import { oldStories } from "../core/old-stories.ts";
 import { importOld } from "./import-old.ts";
 import { profileShape, type Profile } from "./profile.ts";
 import { keptProfile } from "./store.ts";
@@ -74,8 +74,7 @@ export function migrateProfile(db: DatabaseSync, dataDir: string, now: Date = ne
   const backup = join(dataDir, `otium.db.before-one-profile-${stamp(now)}`);
   if (!existsSync(backup)) db.exec(`VACUUM INTO '${backup.replaceAll("'", "''")}'`);
 
-  const stories = listStories(db).map((s) => storyOf(db, s.id).story);
-  const old = importOld(row.content, stories);
+  const old = importOld(row.content, oldStories(db));
   const kept = keptProfile(db);
   const filled: string[] = [];
   const conflicts: Conflict[] = [];

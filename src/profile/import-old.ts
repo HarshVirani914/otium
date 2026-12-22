@@ -4,7 +4,7 @@
 
 import { parse } from "yaml";
 
-import type { Story } from "../core/evidence.ts";
+import type { Story } from "../core/old-stories.ts";
 import { profileShape, type Profile } from "./profile.ts";
 
 type Old = Record<string, any>;
