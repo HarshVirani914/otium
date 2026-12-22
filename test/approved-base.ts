@@ -1,7 +1,7 @@
 // An approved base CV for the fixture user and a stand-in writer and judge, so that a run in a
 // test can build documents. Holds no test of its own.
 
-import { chmodSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { contentShape } from "../src/basecv/shape.ts";

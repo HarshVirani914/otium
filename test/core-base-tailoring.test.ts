@@ -57,7 +57,7 @@ async function built(t: TestContext, selection: object, judged: object = { probl
   );
   chmodSync(command, 0o755);
   const greenhouse = new FixtureServer();
-  const env = { AUTOPILOT_GREENHOUSE_API: `${await greenhouse.start()}/v1`, AUTOPILOT_NOW: NOW, AUTOPILOT_CV_SCRIPT: CV_SCRIPT, AUTOPILOT_CLAUDE_COMMAND: command, AUTOPILOT_TAILORING_MODE: "writer" };
+  const env = { AUTOPILOT_GREENHOUSE_API: `${await greenhouse.start()}/v1`, AUTOPILOT_NOW: NOW, AUTOPILOT_CV_SCRIPT: CV_SCRIPT, AUTOPILOT_CLAUDE_COMMAND: command };
   t.after(async () => {
     greenhouse.reset();
     await greenhouse.stop();

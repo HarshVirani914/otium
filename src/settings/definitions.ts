@@ -111,8 +111,6 @@ const modelRole = (role: ModelRole, label: string, what: string): SettingDef[] =
 
 const argsProblem = (value: unknown): string | null => (Array.isArray(value) && value.every((a) => typeof a === "string") ? null : "is a list of arguments, each a piece of text.");
 
-const tailoringMode: SettingDef = env("tailoring.mode", "AUTOPILOT_TAILORING_MODE", { type: "choice", options: ["rules", "writer"] }, "Tailoring", "CV and cover letter", "rules: built from your approved library. writer: the writer model writes the cover letter and the CV's summary and bullets from your stories; what passes the checks against them, and the judge, is sent without you; what fails waits for you in Needs you.", "rules", { restart: false });
-
 const capHelp = (what: string, site: string): string => `The most ${what} on ${site} in any 24 hours. Empty means no cap.`;
 const capLabels = { views: ["job pages", "Job pages"], searches: ["search pages", "Search pages"], applications: ["applications", "Applications"] } as const;
 
@@ -240,7 +238,6 @@ export const DEFINITIONS: readonly SettingDef[] = [
   env("model.models", "AUTOPILOT_MODEL_MODELS", { type: "terms" }, "Model", "Models", "Tried in this order.", []),
   env("model.vision_models", "AUTOPILOT_MODEL_VISION_MODELS", { type: "terms" }, "Model", "Vision models", "Models that read screenshots, tried in this order.", []),
 
-  tailoringMode,
   ...modelRole("writer", "Writer", "Writes each CV and cover letter."),
   ...modelRole("judge", "Judge", "Checks each claim the writer made against its facts, so a small model is enough. It must not be the writer's model."),
   ...modelRole("mail", "Mail reader", "Reads a confirmation mail when more than one could be the one."),

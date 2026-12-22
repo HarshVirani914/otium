@@ -226,7 +226,7 @@ decides by it and by the checks of what was built:
 ### Tailoring
 
 Three **model roles** do Otium's model work. The **writer** writes a CV and cover letter. The **judge**
-is the [verifier](pipeline.md#verifier): it checks single claims against their facts, so a small model is
+is the verifier: it checks single claims against their facts, so a small model is
 enough. The **mail reader** picks the confirmation mail of an application when more than one could be
 it. Each role runs on one backend: a **harness** on this computer (`claude`, `codex` or `opencode`, signed
 in with your own subscription, so no API key is needed), `lisa` (the OpenAI-compatible endpoint of
@@ -267,7 +267,6 @@ not, tokens when the backend says them; Claude Code does not); `model_usage` sum
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `tailoring.mode` | rules | CV and cover letter. `rules`: built from your approved library. `writer`: the cover letter and the CV's summary and bullets are written by the writer model from your stories (see [Writer mode](pipeline.md#writer-mode)) and checked against them. What the checks mark is read once more by the writer model; what it cannot pass or fix, and what the judge rejects, waits for you in Needs you. |
 | `models.writer` | claude | Writer's backend: `claude`, `codex`, `opencode`, `lisa`, `local` or `custom`. |
 | `models.writer_model` | (empty) | Writer's model. Empty means `sonnet` on claude (the harness's own default on the others), the first of `model.models` on lisa, `models.local_model` on local. |
 | `models.judge` | lisa | Judge's backend. |

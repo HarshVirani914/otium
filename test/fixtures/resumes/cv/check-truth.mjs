@@ -1,4 +1,4 @@
-// Fake check-truth: passes when cv.content.yml exists; --json reports the provisional
+// Fake check-truth: passes when a CV was written (cv.json, or cv.content.yml); --json reports the provisional
 // items the CV uses, as the real script does.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,7 +9,7 @@ const { appDir, app, fail } = start('check-truth');
 const json = process.argv.includes('--json');
 const content = path.join(appDir, 'cv.content.yml');
 const errors = [];
-if (!fs.existsSync(content)) errors.push('cv.content.yml not found');
+if (!fs.existsSync(content) && !fs.existsSync(path.join(appDir, 'cv.json'))) errors.push('cv.json not found');
 if (fail) errors.push('cv.content.yml: number "99" not found in stories/ or the profile');
 const used = fs.existsSync(content) ? parse(fs.readFileSync(content, 'utf8')).bullets : [];
 const provisional = provisionalItems()

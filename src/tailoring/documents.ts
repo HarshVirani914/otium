@@ -1,33 +1,15 @@
-// Writes an application's CV and cover letter from the profile: one model call to write both, one
-// to read them against the profile. Saves them as cv.json and cover-letter.json, the pages the
-// build renders. It calls no model of its own; titles, employers and dates are copied by code.
+// The CV and cover letter pages: what a writer chose and wrote, around the facts code copies from
+// the profile. Renders nothing and calls no model; titles, employers and dates are copied by code.
 
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
 
 import { labels } from "../cv/render.ts";
-import { profileText, type Profile } from "../profile/profile.ts";
-import { briefSection, type BriefPoint } from "./brief.ts";
-import { unknownNumbers } from "./checks.ts";
+import type { Profile } from "../profile/profile.ts";
 
-type Ask = (prompt: string) => Promise<string>;
 type Lang = "en" | "de";
-
-export interface DocumentsGiven {
-  profile: Profile;
-  posting: string;
-  company: string;
-  brief: BriefPoint[];
-  cvLang: Lang;
-  /** The letter's language; null when the application takes no cover letter. */
-  letter: Lang | null;
-  /** The user data directory, where the photo is. */
-  dataDir: string;
-  /** The date on the letter, as YYYY-MM-DD. */
-  date: string;
-}
 
 const text = z.string().transform((t) => t.replace(/\s+/g, " ").trim()).pipe(z.string().min(1));
 const letterShape = z.object({ salutation: text, paragraphs: z.array(text).min(1), closing: text });
@@ -40,45 +22,6 @@ const answerShape = z.object({
 });
 export type Answer = z.output<typeof answerShape>;
 
-const checkShape = z.object({ fixes: z.array(z.object({ old: z.string().min(1), new: z.string() })).default([]), problems: z.array(z.string()).default([]) });
-
-export interface Documents {
-  headline: string;
-  summary: string;
-  sections: { id: string; bullets: string[] }[];
-  /** The whole letter, greeting to closing; null without one. */
-  letter: string | null;
-  /** Numbers the profile and posting do not hold; each holds the job for the user. */
-  numbers: string[];
-  /** What the second reading could not fix, or why it could not be done. */
-  problems: string[];
-}
-
-const filled = (template: string, parts: Record<string, string>): string =>
-  readFileSync(new URL(template, import.meta.url), "utf8").replace(/\{\{(\w+)\}\}/g, (whole, key: string) => parts[key] ?? whole);
-
-const language = (lang: Lang): string => (lang === "de" ? "German" : "English");
-
-/** The profile with an id on every entry the CV may show, for the model to choose by. */
-function numbered(p: Profile): string {
-  const tagged = <T extends object>(prefix: string, list: T[]): (T & { id: string })[] => list.map((e, i) => ({ id: `${prefix}${i + 1}`, ...e }));
-  const { forms: _, ...shown } = p;
-  const { email: _e, phone: _p, ...about } = p.about;
-  return JSON.stringify({ ...shown, about, experience: tagged("job", p.experience), projects: tagged("project", p.projects), research: tagged("research", p.research) }, null, 1);
-}
-
-export function documentsPrompt({ profile, posting, brief, cvLang, letter }: DocumentsGiven): string {
-  return filled("./documents-prompt.md", {
-    profile: numbered(profile),
-    posting: posting.trim(),
-    company_brief: briefSection(brief),
-    cv_language: language(cvLang),
-    letter_task: letter
-      ? `Write it in ${language(letter)}, about 250 to 350 words. German uses "Sie". Open with what this hire is needed for (a need in the company notes, else the posting's main task) and how this candidate's evidence meets it, answer the main requirements with evidence, name one honest gap if there is a clear one, and end with start date, hours and location as far as the posting asks. Plain, specific, first person. No web address, demo link, GitHub or LinkedIn handle anywhere in it: the CV carries the contact links.`
-      : "This application takes no cover letter: set `letter` to null.",
-  });
-}
-
 /** A model may fence its JSON or say a word around it; throws when what is left is not the asked form. */
 export function jsonIn<T extends z.ZodType>(answer: string, shape: T, who: string): z.output<T> {
   try {
@@ -86,21 +29,6 @@ export function jsonIn<T extends z.ZodType>(answer: string, shape: T, who: strin
   } catch {
     throw new Error(`the ${who}'s answer is not in the asked form: ${answer.slice(0, 200)}`);
   }
-}
-
-const wordsOf = (a: Answer): string =>
-  [a.headline, a.summary, ...a.entries.flatMap((e) => e.bullets), ...(a.letter ? [a.letter.salutation, ...a.letter.paragraphs, a.letter.closing] : [])].join("\n\n");
-
-/** The text with each fix applied to whatever line holds its old sentence. */
-function fixed(a: Answer, fixes: { old: string; new: string }[]): Answer {
-  const fix = (s: string): string => fixes.reduce((out, f) => out.replace(f.old, () => f.new), s);
-  return {
-    ...a,
-    headline: fix(a.headline),
-    summary: fix(a.summary),
-    entries: a.entries.map((e) => ({ ...e, bullets: e.bullets.map(fix).filter(Boolean) })),
-    letter: a.letter && { salutation: a.letter.salutation, paragraphs: a.letter.paragraphs.map(fix).filter(Boolean), closing: a.letter.closing },
-  };
 }
 
 const handle = (url: string): string => url.replace(/\/+$/, "").split("/").pop() ?? "";
@@ -184,47 +112,5 @@ export function letterView(p: Profile, letter: NonNullable<Answer["letter"]>, co
     sidebar_bewerbung: [],
     body: { blocks: letter.paragraphs.map((t) => ({ text: t })) },
     closing: letter.closing,
-  };
-}
-
-/**
- * Writes cv.json, and cover-letter.json when a letter is wanted, into `appDir`. Throws when the
- * writer's answer cannot be used; a failed second reading is a problem on the result instead,
- * so the user reads what nobody else did.
- */
-export async function writeDocuments(appDir: string, given: DocumentsGiven, ask: Ask): Promise<Documents> {
-  const { profile, posting, company, letter } = given;
-  let answer = jsonIn(await ask(documentsPrompt(given)), answerShape, "writer");
-  if (letter && !answer.letter) throw new Error("the writer wrote no cover letter");
-  if (!letter) answer = { ...answer, letter: null };
-  // The page prints the name under the closing, so one the writer signed would show twice.
-  if (answer.letter && profile.about.name) answer.letter.closing = answer.letter.closing.replace(profile.about.name, "").trim();
-
-  const facts = profileText(profile);
-  const sources = [facts, posting, ...given.brief.map((b) => b.text)];
-  const numbersOf = (a: Answer): string[] => unknownNumbers(wordsOf(a), sources).map((n) => `the number ${n.number} is not in your profile: “…${n.context}…”`);
-  let problems: string[];
-  try {
-    const check = filled("./documents-check-prompt.md", { facts, posting: posting.trim(), company_brief: briefSection(given.brief), text: wordsOf(answer), numbers: numbersOf(answer).join("\n") || "(none)" });
-    const said = jsonIn(await ask(check), checkShape, "second reading");
-    const missing = said.fixes.filter((f) => !wordsOf(answer).includes(f.old));
-    answer = fixed(answer, said.fixes);
-    problems = [...said.problems, ...missing.map((f) => `this should be changed and could not be: “${f.old}”`)];
-  } catch (error) {
-    problems = [`nobody read it against your profile: ${(error as Error).message}`];
-  }
-
-  writeFileSync(join(appDir, "cv.json"), JSON.stringify(cvView(profile, answer, company, given.cvLang, given.dataDir), null, 2));
-  const letterFile = join(appDir, "cover-letter.json");
-  if (letter && answer.letter) writeFileSync(letterFile, JSON.stringify(letterView(profile, answer.letter, company, letter, given.date, given.dataDir), null, 2));
-  else rmSync(letterFile, { force: true });
-  return {
-    headline: answer.headline,
-    summary: answer.summary,
-    sections: answer.entries,
-    letter: answer.letter ? [answer.letter.salutation, ...answer.letter.paragraphs, answer.letter.closing].join("\n\n") : null,
-    // Checked after the fixes, so a fix cannot bring a new number in.
-    numbers: numbersOf(answer),
-    problems,
   };
 }
