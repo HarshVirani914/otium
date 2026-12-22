@@ -313,3 +313,21 @@ test("a letter may name a skill the profile holds and the base leaves out", asyn
   const s = setup(t, [withLetter([...GOOD.letter.paragraphs, "I have also worked with Terraform."])]);
   assert.deepEqual((await s.run()).problems, []);
 });
+
+const finishing: typeof profile = { ...profile, availability: { ...profile.availability, hoursSemester: 20, hoursBreaks: 40, fullTimeNow: true } };
+
+test("a student who can take a full-time job now says so for a full-time posting, not the student hours", async (t) => {
+  const { run } = setup(t, [withLetter(["I can start full-time right away."])]);
+  const out = await run({ profile: finishing, facts: { roleType: "full-time", durationMonths: 24 } });
+  assert.deepEqual(out.problems, []);
+  assert.match(out.letter ?? "", /I can work full-time\./);
+  assert.match(out.letter ?? "", /My studies end in September 2027\./);
+  assert.doesNotMatch(out.letter ?? "", /hours a week|as a student until/);
+});
+
+test("the same student keeps the student hours for a working-student posting", async (t) => {
+  const { run } = setup(t, [GOOD]);
+  const out = await run({ profile: finishing, facts: { roleType: "working-student" } });
+  assert.match(out.letter ?? "", /20 hours a week during term/);
+  assert.doesNotMatch(out.letter ?? "", /full-time/i);
+});

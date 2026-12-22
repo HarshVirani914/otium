@@ -23,7 +23,7 @@ interface Profile {
   languages: { name: string; level: string }[]
   certifications: Credential[]
   awards: Credential[]
-  availability: { startDate: string; hoursPerWeek: string; enrolled: boolean; studentUntil: string; places: string[]; willRelocate: boolean; workPermit: string; permitSummary: string }
+  availability: { startDate: string; hoursPerWeek: string; enrolled: boolean; studentUntil: string; fullTimeNow: boolean; places: string[]; willRelocate: boolean; workPermit: string; permitSummary: string }
   forms: { street: string; postalCode: string; city: string; country: string; nationality: string; salutation: string; dateOfBirth: string; salary: string }
 }
 interface Search { id: string; name: string; enabled: boolean; keywords: string[]; excluded: string[]; places: string[]; country: string; remote: boolean; workplace: string[]; jobTypes: string[]; levels: string[]; postedWithinDays: number | null }
@@ -230,6 +230,11 @@ export function ProfilePage() {
               <SwitchField name="I am a student" checked={draft.availability.enrolled} onChange={(enrolled) => when({ enrolled })} />
             </div>
             {draft.availability.enrolled ? <TextField name="Enrolled until" value={draft.availability.studentUntil} onChange={(studentUntil) => when({ studentUntil })} placeholder="2027-05" /> : null}
+            {draft.availability.enrolled ? (
+              <div className="flex items-end">
+                <SwitchField name="I can take a full-time job now" checked={draft.availability.fullTimeNow} onChange={(fullTimeNow) => when({ fullTimeNow })} />
+              </div>
+            ) : null}
             <div className="flex items-end">
               <SwitchField name="Willing to relocate" checked={draft.availability.willRelocate} onChange={(willRelocate) => when({ willRelocate })} />
             </div>

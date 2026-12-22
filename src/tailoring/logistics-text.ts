@@ -88,9 +88,13 @@ export function logisticsFor(profile: Profile, post: PostingFacts, lang: Lang, d
   const given = numbers(a.hoursPerWeek);
   const hours = [...given, ...(semester === null ? [] : [semester]), ...(breaks === null ? [] : [breaks])];
   // Full-time is a fact only of someone with no cap: no student hours, no stated hours below a full week.
-  const fullTime = !a.enrolled && semester === null && (given.length === 0 || Math.max(...given) >= 35);
-  const enrolled = a.enrolled && until !== null && (start === null || start <= until);
-  if (enrolled && semester !== null && breaks !== null) {
+  // A student who can already take a full-time job says so for one; every other posting gets the student's hours.
+  const fullTimeNow = a.enrolled && a.fullTimeNow && post.roleType === "full-time";
+  const fullTime = fullTimeNow || (!a.enrolled && semester === null && (given.length === 0 || Math.max(...given) >= 35));
+  const enrolled = !fullTimeNow && a.enrolled && until !== null && (start === null || start <= until);
+  if (fullTimeNow) {
+    parts.push(de ? "Ich kann in Vollzeit arbeiten." : "I can work full-time.");
+  } else if (enrolled && semester !== null && breaks !== null) {
     parts.push(de ? `In der Vorlesungszeit kann ich ${semester} Stunden pro Woche arbeiten, in der vorlesungsfreien Zeit ${breaks} Stunden.` : `I can work ${semester} hours a week during term and ${breaks} hours a week in the breaks.`);
   } else if (given.length > 0 && !fullTime) {
     parts.push(de ? `Ich kann ${a.hoursPerWeek.trim()} Stunden pro Woche arbeiten.` : `I can work ${a.hoursPerWeek.trim()} hours a week.`);
@@ -121,7 +125,7 @@ export function logisticsFor(profile: Profile, post: PostingFacts, lang: Lang, d
 
   if (enrolled && post.roleType === "full-time") gaps.push(`The posting is for a full-time role; the candidate is a student and can work ${a.hoursPerWeek || semester || "part-time"} hours a week.`);
   else if (!fullTime && post.hoursPerWeek && given.length > 0 && post.hoursPerWeek > Math.max(...given)) gaps.push(`The posting asks for ${post.hoursPerWeek} hours a week; the candidate can work ${a.hoursPerWeek}.`);
-  if (until && a.enrolled && start && post.durationMonths) {
+  if (until && a.enrolled && !fullTimeNow && start && post.durationMonths) {
     const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + post.durationMonths, start.getUTCDate() - 1));
     if (end > until) {
       months.push(iso(end).slice(0, 7));

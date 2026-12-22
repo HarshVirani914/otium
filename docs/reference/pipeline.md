@@ -306,7 +306,7 @@ and marks it `logistics: true` in `cover-letter.content.yml`. The `logistics` se
 | Says | From |
 |---|---|
 | start date | the posting's `start_date` (the profile's `logistics.earliest_start` rule), or `start_text` |
-| hours in term and in breaks, and the month they are available until | `logistics.weekly_hours` and `logistics.study_end`; a profile with weekly hours is a student's and never says full-time |
+| hours in term and in breaks, and the month they are available until | `logistics.weekly_hours` and `logistics.study_end`; a profile with weekly hours is a student's and never says full-time. The exception, for a letter written from a base CV: a student marked as able to take a full-time job now (`availability.fullTimeNow`) says so for a full-time posting, with the month the studies end, and keeps the student hours for every other posting |
 | full-time | only without weekly hours, for a full-time role |
 | commute, relocation or remote | the posting's `city` and `work_mode`, `commute_cities` in `config/selection.yml`, `logistics.relocation.willing` |
 | work permit | the approved library sentence `letter.permit` (`letter.permit_fulltime` for a full-time role) names in `config/selection.yml`; none otherwise |
