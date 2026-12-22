@@ -41,7 +41,7 @@ Each command renews its lease; `renew_task` renews it when work takes long betwe
   what happens. Only a posting that breaks one of the task's `dealbreakers` may be skipped
   outright: `record_fit` with verdict skip and that dealbreaker, then report done without
   building. Any other skip still builds the application; the gate then ends the job.
-  The `apply` skill holds the judgement rules. Then `report_task` with outcome done.
+  The `tailor` skill holds the judgement rules. Then `report_task` with outcome done.
 - **An apply task**: section 3.
 - **No task**: end your session with the report of section 4, even while the answer says it is
   still sourcing: the service starts an agent again when a task waits, for instance after

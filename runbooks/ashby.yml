@@ -1,5 +1,5 @@
-# Runbook for Ashby-hosted job boards (spec user story 40a, "Runbooks per application
-# system"). The browser agent receives it with every Ashby apply task;
+# Runbook for Ashby-hosted job boards.
+# The browser agent receives it with every Ashby apply task;
 # the pipeline itself uses closed, success and step_cap.
 #
 # The format is modelled on the site notes the AIHawk project published; no text was copied.

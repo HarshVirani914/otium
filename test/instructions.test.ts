@@ -1,6 +1,6 @@
 // What the agents are told must not contradict itself. The skills, their references and the
 // runbooks are one body of instructions, and an agent that meets two rules for the same
-// situation guesses. These tests keep the structure that prevents that: the apply skill is
+// situation guesses. These tests keep the structure that prevents that: the tailoring skill is
 // written for the pipeline (no manual steps to skip), every tool the instructions name exists,
 // every file a skill links exists, and a standing decision has one owner.
 
@@ -19,8 +19,8 @@ const read = (path: string): string => readFileSync(join(root, path), "utf8");
 
 const SKILLS = "hermes/skills";
 const RUN = `${SKILLS}/otium-run/SKILL.md`;
-const APPLY = `${SKILLS}/apply/SKILL.md`;
-const referenceFiles = (): string[] => readdirSync(join(root, SKILLS, "apply/references")).map((f) => `${SKILLS}/apply/references/${f}`);
+const TAILOR = `${SKILLS}/tailor/SKILL.md`;
+const referenceFiles = (): string[] => readdirSync(join(root, SKILLS, "tailor/references")).map((f) => `${SKILLS}/tailor/references/${f}`);
 const runbookFiles = (): string[] => readdirSync(join(root, "runbooks")).map((f) => `runbooks/${f}`);
 
 /** The tools an agent has, and the names of their inputs. */
@@ -38,9 +38,9 @@ function offered(t: TestContext): { names: Set<string>; args: Set<string> } {
   };
 }
 
-test("the apply skill and its references name only tools the agent has, and no step it cannot do", (t) => {
+test("the tailoring skill and its references name only tools the agent has, and no step it cannot do", (t) => {
   const { names, args } = offered(t);
-  for (const file of [APPLY, ...referenceFiles()]) {
+  for (const file of [TAILOR, ...referenceFiles()]) {
     const text = read(file);
     for (const [, name] of text.matchAll(/`([a-z][a-z0-9]*(?:_[a-z0-9]+)+)`/g)) {
       // A tool or one of its inputs, or a field of the files the pipeline writes (front matter, library items).
@@ -64,7 +64,7 @@ test("every tool a runbook tells the agent to call is one it has", (t) => {
 });
 
 test("every file a skill links to exists, and no reference file is orphaned", () => {
-  const skills = [RUN, APPLY, ...referenceFiles()];
+  const skills = [RUN, TAILOR, ...referenceFiles()];
   const linked = new Set<string>();
   for (const file of skills) {
     for (const [, target] of read(file).matchAll(/\]\(([^)#\s]+\.md)\)/g)) {
@@ -78,11 +78,11 @@ test("every file a skill links to exists, and no reference file is orphaned", ()
   }
 });
 
-test("the apply skill's tools table lists tools the run skill also uses, in its own order of work", () => {
-  const apply = read(APPLY);
+test("the tailoring skill's tools table lists tools the run skill also uses, in its own order of work", () => {
+  const tailor = read(TAILOR);
   const run = read(RUN);
   for (const tool of ["record_job_posting", "record_company_brief", "record_fit"]) {
-    assert.ok(apply.includes(`\`${tool}\``), `the apply skill says when ${tool} is a judgement`);
+    assert.ok(tailor.includes(`\`${tool}\``), `the tailoring skill says when ${tool} is a judgement`);
     assert.ok(run.includes(`\`${tool}\``), `the run skill says when ${tool} is called`);
   }
 });

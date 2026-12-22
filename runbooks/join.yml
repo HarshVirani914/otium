@@ -1,4 +1,4 @@
-# Runbook for JOIN job pages (spec user story 40a, "Runbooks per application system").
+# Runbook for JOIN job pages.
 # The browser agent receives it with every JOIN apply task; the pipeline
 # itself uses closed, success and step_cap.
 #

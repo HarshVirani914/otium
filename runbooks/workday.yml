@@ -1,5 +1,5 @@
-# Runbook for Workday career sites (spec user story 40a, "Runbooks per application
-# system"). The browser agent receives it with every Workday apply task;
+# Runbook for Workday career sites.
+# The browser agent receives it with every Workday apply task;
 # the pipeline itself uses closed, success and step_cap.
 #
 # The format is modelled on the site notes the AIHawk project published; no text was copied.

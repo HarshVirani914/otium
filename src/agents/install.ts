@@ -8,6 +8,7 @@ import { join } from "node:path";
 
 import { buildAntigravityPlugin, buildClaudePlugin, buildCodexPackage, MARKETPLACE_NAME, PLUGIN_NAME, type PackageOptions } from "./package.ts";
 import { PIPELINE_SERVER, BROWSER_SERVER } from "../review/agents.ts";
+import { SKILLS, removeOldSkills } from "../harnesses/plugin-kit.ts";
 
 export type Run = (command: string, args: string[], options?: { cwd?: string }) => Promise<{ code: number; stdout: string; stderr: string }>;
 
@@ -71,6 +72,7 @@ export async function installCodex(t: InstallTarget): Promise<InstallResult> {
   if (missing) return fail(steps, missing);
   const pkg = buildCodexPackage(t.work, t.options);
   const target = skillsTarget(t);
+  for (const name of removeOldSkills(target)) steps.push(`removed skill ${name} from ${target}`);
   for (const name of readdirSync(pkg.skillsDir)) {
     cpSync(join(pkg.skillsDir, name), join(target, name), { recursive: true });
     steps.push(`copied skill ${name} to ${target}`);
@@ -94,7 +96,8 @@ export async function uninstallCodex(t: Pick<InstallTarget, "command" | "scope" 
     if (r.code !== 0 && !/not found|no such|unknown/i.test(r.stderr + r.stdout)) return fail(steps, `codex mcp remove failed: ${firstLine(r)}`);
   }
   const target = skillsTarget({ ...t, work: "" } as InstallTarget);
-  for (const name of ["otium-run", "apply"]) {
+  for (const name of removeOldSkills(target)) steps.push(`removed skill ${name} from ${target}`);
+  for (const name of SKILLS) {
     const dir = join(target, name);
     if (existsSync(dir)) {
       rmSync(dir, { recursive: true, force: true });
@@ -141,6 +144,7 @@ export async function installOpenCode(t: InstallTarget): Promise<InstallResult> 
   const pkg = buildCodexPackage(t.work, t.options);
   try {
     const target = skillsTarget(t);
+    removeOldSkills(target);
     for (const name of readdirSync(pkg.skillsDir)) {
       cpSync(join(pkg.skillsDir, name), join(target, name), { recursive: true });
       steps.push(`copied skill ${name} to ${target}`);
@@ -165,7 +169,8 @@ export async function installOpenCode(t: InstallTarget): Promise<InstallResult> 
 export async function uninstallOpenCode(t: Pick<InstallTarget, "scope" | "project" | "home">): Promise<InstallResult> {
   const steps: string[] = [];
   const target = skillsTarget(t);
-  for (const name of ["otium-run", "apply"]) {
+  for (const name of removeOldSkills(target)) steps.push(`removed skill ${name} from ${target}`);
+  for (const name of SKILLS) {
     const dir = join(target, name);
     if (existsSync(dir)) {
       rmSync(dir, { recursive: true, force: true });

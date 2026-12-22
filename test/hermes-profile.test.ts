@@ -230,9 +230,9 @@ test("Hermes gets no the model endpoint, Mailflare or vault secret; the token is
   }
 });
 
-test("skills: the launcher's read-only copy of hermes/skills (orchestration and apply), nothing in the profile", () => {
+test("skills: the launcher's read-only copy of hermes/skills (orchestration and tailoring), nothing in the profile", () => {
   assert.deepEqual(job["skills"]["external_dirs"], ["/repo/runs/hermes-skills/run"]);
-  assert.ok(!existsSync(join(home, "profiles/otium/skills/apply")), "the apply skill is not copied into the profile");
+  assert.ok(!existsSync(join(home, "profiles/otium/skills/tailor")), "the tailoring skill is not copied into the profile");
   assert.ok(existsSync(join(root, "hermes/skills/otium-run/SKILL.md")));
   assert.ok(existsSync(join(home, "profiles/otium/SOUL.md")));
 });

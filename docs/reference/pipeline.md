@@ -1,60 +1,10 @@
 [Reference](../reference.md)
 
-## Pipeline MCP server
+## How each part works
 
-> The sections from here to "Hermes adapter" describe the first pipeline, which has been
-> removed. Today's commands are in [The core's commands](commands.md#the-cores-commands); these
-> sections are due for a rewrite.
-
-A TypeScript (strict) MCP server that owns the run state. Agents drive a run only
-through its tools:
-
-| Tool | What it does |
-| --- | --- |
-| `start_run` | Start a run in phase `warm-up`; `dry_run: true` stops before every final Submit; `apply_only: true` (Apply now) starts a live run in phase `applying` for the approved and handed-back jobs only |
-| `get_status` | The latest run (phase, status, dry-run flag) and the state of each job |
-| `stop_run` | Halt the open run; its phase and jobs are kept |
-| `resume_run` | Continue the open run from its saved phase |
-| `complete_phase` | Mark the current phase done and move to the next; after `reporting` the run is finished |
-| `run_discovery` | In `discovery`: fetch job boards (default: the company boards in the search settings plus the registry's manual and discovered boards) through the per-host limiter, or take them from a collected set at most 12 hours old; store their postings and add them as jobs; skip what the tracker has, filter with the reason, score the rest; add boards named in apply URLs to the registry |
-| `import_registry` | Read the vendored seed lists and the companies you added by hand into the company registry, each board with the lists that name it |
-| `validate_registry` | Read registry boards to mark them live or dead; prune a board not found on `prune_after` separate days |
-| `get_registry` | Counts per status and source, and the registry entries matching a filter |
-| `start_discovery` | In `discovery`: read the default sources in the background and return at once; boards are stored, scored and (with `early_select_score`) selected as they come in; stops at `discovery_budget_minutes` |
-| `get_discovery` | Progress of the background discovery read: state, sources read and left, jobs added and selected, errors, sources carried over |
-| `select_jobs` | In `selection`: keep the top N discovered jobs by score (default: `batch_size` in the search settings) as `selected`, skip the rest. With `route_board_jobs`, a top job found on a job board is listed under `routing` instead, and the rest stay as spares until every route is done (#108) |
-| `drop_job` | Removes a discovered or selected job from the run with a kept reason: kind `already-applied` (with evidence; the tracker gets an Applied row so later runs skip it), `posting-closed`, `no-way-to-apply` or `duplicate` (with `kept_job_id`). `detail` needs at least 30 characters; a job being a poor fit is not a reason. Refused for jobs already drafting or later, and after 8 drops in one run |
-| `next_route` | In `selection`, with `route_board_jobs` (#108): the best top job found on a job board whose application form is not known yet, for the browser agent to follow there; tops the batch up from the spares when a job had no way to apply; `done` when the batch is complete |
-| `record_route` | In `selection`: read the page in the agent's tab (through its own browser session) for the job `next_route` handed out: `page` keeps the employer's own job description for tailoring, `found` selects the job on its application page (refused on a page with no form yet), `none` skips it with the reason |
-| `next_job` | In `tailoring` (or from `discovery` on, in the pipelined run): hand the calling agent the best-scored selected job (it moves to `drafting`), or the one it already holds |
-| `record_job_posting` | Write the job's `job_posting.md`: the agent's front matter, the intake answers defaulted, the posting text |
-| `run_cv` | Run the CV command `fit`, `select`, `build` or `ats-check` (`src/cv`) on the job's folder; return the exit code, output and files |
-| `build_application` | After `record_fit`: run `select`, `build` and `ats-check` in one call, stopping at the first failure; output only for the failed command |
-| `record_fit` | Write the agent's fit rows and verdict into `fit.md` and record each must-have's final status |
-| `finish_draft` | Move the draft to `drafted` (every command passed, in order) or `failed` with the reason |
-| `get_draft` | What tailoring recorded for a job: agent, folder, front matter, fit, command runs, proposals |
-| `gate_jobs` | In `tailoring` or `applying` (or from `discovery` on): release each drafted job that passes the overnight rule, queue the rest for the user with the reasons and write them to the tracker as `Queued` |
-| `stage_documents` | For a released job: stage its uploads by `documents.yml`, merge them into one Anlagen PDF, and return the approved letter text |
-| `lookup_answer` | Answer a screening question from `answers.yml` (exact or normalised match), "Prefer not to say" for an optional diversity question the bank does not cover, or `unknown` |
-| `get_personal_field` | A personal form field from the profile's `application_details`; date of birth only when required |
-| `record_form_value` | In `applying`: record a value written into a job's form with its source, reference and confidence |
-| `classify_landing` | In `applying`, for a job-board posting: read the page its apply button led to (through the agent's own browser session) and switch the job to that page's runbook, the board's own form (`board-form`, under the board's cap), LinkedIn's Easy Apply (`linkedin-easy-apply`, when it is the posting's only way to apply, under LinkedIn's cap), or flag it for the user (a login wall, an unusual-activity notice). A page with no form yet is refused, and the agent follows it further (#108) |
-| `get_form_values` | The values recorded for a job's form, with their provenance |
-| `use_site` | Count one job-page view or application on LinkedIn, XING, StepStone or Indeed against the night's cap and pacing; refused when either says no or the site is stopped |
-| `report_site_warning` | Stop a job board for the rest of the night after a warning, checkpoint, verification prompt or login wall |
-| `get_board_searches` | The job boards to read tonight, the search pages to open on each, and each board's budget and stop |
-| `record_board_postings` | In `discovery`: store the postings read on one job board as jobs, with where each is applied to (company page, the board, or by hand) |
-| `get_site_limits` | Each job board's counts over the last 24 hours, caps, stop and next allowed time |
-| `get_run_timings` | Wall-clock times per stage of the latest run: phases, discovery reads, first and last job per state, time to a full batch of drafts |
-| `wait` | Wait up to 300 seconds without touching anything, for an agent told to ask again later |
-| `get_model_status` | The model controller: up or down, proxy URL, parallelism limit, median latency, warm-up and outage |
-
-Phases: `warm-up`, `discovery`, `selection`, `tailoring`, `applying`, `reporting`.
-Job states: `discovered`, `filtered`, `selected`, `drafting`, `drafted`, `released`,
-`queued`, `applying`, `needs-you`, `submitted`, `failed`, `skipped`.
-
-State lives in SQLite (`node:sqlite`) at `AUTOPILOT_STATE_DB` (default
-`runs/state.db`), so a restarted server picks up where it stopped.
+> Several sections still name tools and phases of the first pipeline, which has been removed.
+> The commands that exist are in [Commands](commands.md#the-cores-commands); where the two
+> disagree, that page is right.
 
 ### Discovery
 
@@ -275,7 +225,7 @@ call names the agent and is refused for a job another agent holds.
 The application folder is `applications/{Company}_{Role}`: the company without its
 legal form and the title without gender markers, in PascalCase, under 40 characters,
 with `_2`, `_3` when the name is taken. `record_job_posting` writes `job_posting.md` in
-the apply skill's format from the agent's reading of the posting and answers the intake
+the tailoring skill's format from the agent's reading of the posting and answers the intake
 questions without the user: `cv_lang` follows `posting_language`, `cover_letter` is true
 unless the agent says the form takes no letter, `send_date` is the run's night (the
 German calendar day the run started, the day before when it started between midnight
@@ -307,8 +257,8 @@ hold, or full-time for a part-time profile is refused.
 #### Tailoring from a base CV
 
 Once at least one [base CV](../../CONTEXT.md) is approved, `select` writes the
-documents from the base alone (`src/tailoring/from-base.ts`); with none approved the profile
-writer below still runs. Code shortlists the bases by the posting's title and words (three at
+documents from the base alone (`src/tailoring/from-base.ts`); with none approved nothing
+is written. Code shortlists the bases by the posting's title and words (three at
 most). The writer chooses one by id, arranges its bullets by id, writes a headline, a summary and
 the letter. Code takes every CV line from the base, never from the model, and refuses:
 
@@ -383,7 +333,7 @@ never sends anything. Everything it reads and writes is in the user data directo
 - `score --system NAME [--judge "COMMAND"] [--no-judge]` runs the checks and the judge
   (prompt and rubric: `src/eval/judge-prompt.md`) on every letter of that system and keeps
   `eval/results/NAME/{id}.json`. The checks find numbers that are in neither the facts nor the
-  posting (dates excepted, and a number only named in `facts_i_must_not_claim` backs nothing),
+  posting (dates excepted),
   mentions of a trap, stock phrases and the length. The judge lists unsupported claims (a
   dropped qualifier counts), says for each trap whether the letter claims it, names it as a gap
   or leaves it out, and scores opening, argument, coverage, worries, company, voice and overall
@@ -855,7 +805,7 @@ touches neither a job board nor the browser.
 
 ### Retention
 
-Personal data must not pile up (spec story 79). `run_retention()` deletes what is due
+Personal data must not pile up. `run_retention()` deletes what is due
 and lists it (`deleted`, with a `kind` for each: `step-artefact`, `staging`,
 `agent-log`, `failed-draft`, `unselected-job`). The server runs the same sweep when a
 run starts, and `record_submission` deletes the finished application's own artefacts

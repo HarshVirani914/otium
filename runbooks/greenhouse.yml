@@ -1,5 +1,5 @@
-# Runbook for Greenhouse job boards (spec user story 40a, "Runbooks per application
-# system"). The browser agent receives it with every Greenhouse apply task;
+# Runbook for Greenhouse job boards.
+# The browser agent receives it with every Greenhouse apply task;
 # the pipeline itself uses closed, success and step_cap.
 #
 # The format is modelled on the site notes the AIHawk project published; no text was copied.

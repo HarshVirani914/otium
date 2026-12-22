@@ -46,7 +46,7 @@ function tree(root: string): Map<string, string> {
   return out;
 }
 
-const skillText = (): [string, string][] => ["apply", "otium-run"].flatMap((s) => [...tree(join(SKILLS, s))].map(([name, text]): [string, string] => [join(s, name), text]));
+const skillText = (): [string, string][] => ["otium-run", "tailor"].flatMap((s) => [...tree(join(SKILLS, s))].map(([name, text]): [string, string] => [join(s, name), text]));
 
 test("one command installs the Claude Code plugin, repeatably, without the token in it", async (t) => {
   const m = machine(t);
@@ -85,14 +85,36 @@ test("one command installs for Codex: the same skills, and the token only by the
 
 test("a skill of the user's own with the same name is never overwritten", async (t) => {
   const m = machine(t);
-  const own = join(m.home, ".agents", "skills", "apply");
+  const own = join(m.home, ".agents", "skills", "tailor");
   mkdirSync(own, { recursive: true });
-  writeFileSync(join(own, "SKILL.md"), "---\nname: apply\ndescription: my own\n---\nMine.\n");
+  writeFileSync(join(own, "SKILL.md"), "---\nname: tailor\ndescription: my own\n---\nMine.\n");
   const { http } = await startCore(t, { env: m.env });
   assert.equal((await http.give("install_plugin", { harness: "codex" })).refused, `${own} holds a skill that is not Otium's. Move it elsewhere, then install again.`);
   assert.ok(readFileSync(join(own, "SKILL.md"), "utf8").includes("Mine."));
   assert.ok(!existsSync(join(m.home, ".agents", "skills", "otium-run")));
   assert.deepEqual(m.said(), []);
+});
+
+test("an install and a removal take out the skill an earlier Otium installed under its old name, never the user's own", async (t) => {
+  const m = machine(t);
+  const old = join(m.home, ".agents", "skills", "apply");
+  const { http } = await startCore(t, { env: m.env });
+  const put = (text: string) => {
+    mkdirSync(old, { recursive: true });
+    writeFileSync(join(old, "SKILL.md"), text);
+  };
+  put("---\nname: apply\ndescription: The judgement rules for tailoring inside the otium pipeline\n---\nOld.\n");
+  await done(http, "install_plugin", { harness: "codex" });
+  assert.deepEqual(readdirSync(join(m.home, ".agents", "skills")).sort(), ["otium-run", "tailor"]);
+
+  put("---\nname: apply\ndescription: The judgement rules for tailoring inside the otium pipeline\n---\nOld.\n");
+  await done(http, "remove_plugin", { harness: "codex" });
+  assert.deepEqual(readdirSync(join(m.home, ".agents", "skills")), []);
+
+  put("---\nname: apply\ndescription: my own\n---\nMine.\n");
+  await done(http, "install_plugin", { harness: "codex" });
+  await done(http, "remove_plugin", { harness: "codex" });
+  assert.deepEqual(readdirSync(join(m.home, ".agents", "skills")), ["apply"]);
 });
 
 test("removing takes out only what the install put there, and a missing harness is named", async (t) => {

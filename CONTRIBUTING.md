@@ -87,7 +87,7 @@ src/acceptance/  the acceptance run's scenario, checker and morning
 src/mock-site/   the mock application site and mailbox
 web/             the dashboard (React, shadcn/ui)
 runbooks/        one YAML per application system
-hermes/skills/   the run and apply skills every agent reads
+hermes/skills/   the run and tailoring skills every agent reads
 ```
 
 ## Adding a job-board adapter

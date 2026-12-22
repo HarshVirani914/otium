@@ -74,8 +74,8 @@ Residual points:
 
 - `skill_manage` stays (the `skills` toolset has no read-only variant). It writes only
   into the profile's own `skills/` in the Hermes home; the orchestration skill and the
-  apply skill are read-only copies the launcher makes at every `up`
-  (`runs/hermes-skills/run` and `runs/hermes-skills/resumes`, `chmod a-w`), so they cannot be
+  tailoring skill are read-only copies the launcher makes at every `up`
+  (`runs/hermes-skills/run`, `chmod a-w`), so they cannot be
   changed, although Hermes edits skills in `external_dirs` in place where it can
   (`website/docs/user-guide/features/skills.md`). `skills.creation_nudge_interval: 0`
   stops the prompts to write new skills.
@@ -114,7 +114,7 @@ Residual points:
 | Delegation | 8 concurrent children, 20 for a headless `hermes chat -q` run (`oneshot_max_children`; Hermes defaults to 2, so a one-shot run would tailor jobs itself), depth 1, `orchestrator_enabled: false`, `subagent_auto_approve: true` (as the spec says) | a child never waits on an approval prompt nobody could answer; the `deny: ["*"]` rule and the disabled toolsets are unchanged and still bind it, so auto-approving has nothing dangerous to approve |
 | Pipeline server | `http://127.0.0.1:8930/mcp` with `Authorization: Bearer ${AUTOPILOT_PIPELINE_TOKEN}`, tool timeout 400 s | a cv command may take 300 s and a `wait` call at most 60 s (#81: a longer wait is several calls), so every answer comes well inside it and no timeout counts toward Hermes's circuit breaker (4 failures shut the server out for about 40 s); Hermes's own tool deadline is 420 s. The pipeline keeps up to 64 MCP sessions and never closes one with a call in flight: closing the oldest dropped running calls' answers, which Hermes then waited out for the full 400 s |
 | Playwright | `http://127.0.0.1:8932/mcp` (the browser proxy in the pipeline process), `browser_evaluate`, `browser_run_code`, `browser_run_code_unsafe` (the 0.0.84 name) and `browser_install` excluded; the proxy also lists and accepts only a fixed allowlist of tools for the agent (`AGENT_TOOLS` in `src/accounts/browser-proxy.ts`: no `browser_drop`, `browser_close`, `browser_network_request(s)`, nothing unreviewed) | a page script could read a password field back past the redaction |
-| Skills | `external_dirs`: `runs/hermes-skills/run`, `runs/hermes-skills/resumes` | read-only copies, made at every `up`, of this repository's `hermes/skills` and of `Resumes/.claude/skills/apply` (`AUTOPILOT_APPLY_SKILL`); Hermes sees the apply skill and none of the other Resumes skills, and cannot edit either |
+| Skills | `external_dirs`: `runs/hermes-skills/run` | a read-only copy, made at every `up`, of this repository's `hermes/skills` (the run skill and the tailoring skill), which Hermes cannot edit |
 
 The launcher sets `AUTOPILOT_PIPELINE_MCP_URL`, `PLAYWRIGHT_MCP_URL` and
 `AUTOPILOT_BROWSER_PROXY` to the pipeline process on 127.0.0.1 (#52).

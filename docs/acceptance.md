@@ -33,7 +33,7 @@ agent, version, model and effort replaces the earlier one. The launch of Claude 
 the others has been checked by tests with stand-in agents; run it once for real per agent before
 a release.
 
-`acceptance` needs what `up` needs (Node 26, Google Chrome, Hermes, the apply skill, the Keychain
+`acceptance` needs what `up` needs (Node 26, Google Chrome, Hermes, the tailoring skill, the Keychain
 secrets for the model endpoint and the vault; not Mailflare's), but no user data of yours: its inputs
 are the fictional user in `examples/user-data`. It:
 

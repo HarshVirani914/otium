@@ -460,7 +460,7 @@ for a run; adding a harness is adding that file, nothing in `plugins.ts`, `sched
 `commands.ts` changes. `install_plugin` with no harness named installs for each harness with a plugin
 that is found on this computer and answers `installed` and `skipped` (with the reason, such as "OpenCode is not found").
 
-`install_plugin` puts the same skills (`otium-run` and `apply`, byte for byte those in
+`install_plugin` puts the same skills (`otium-run` and `tailor`, byte for byte those in
 `hermes/skills`) and the address of the service and of the browser into a harness, with
 the harness's own commands. Installing again replaces the earlier install; `remove_plugin` takes
 it out. No model is chosen and the pipeline token is written nowhere.
