@@ -11,10 +11,8 @@ import { test, type TestContext } from "node:test";
 import { approve, saveDraft } from "../src/basecv/store.ts";
 import { keepStoryCards } from "../src/core/cards.ts";
 import { openCoreDatabase, transaction } from "../src/core/db.ts";
-import { importStories } from "../src/core/evidence.ts";
 import { profileShape } from "../src/profile/profile.ts";
 import { saveProfile } from "../src/profile/store.ts";
-import { fakeWriter, PLAN } from "./fake-writer.ts";
 
 const MAIN = new URL("../src/eval/main.ts", import.meta.url).pathname;
 const FAKE = `${process.execPath} ${new URL("./fake-eval-model.ts", import.meta.url).pathname}`;
@@ -97,28 +95,6 @@ test("a judge answer that does not fit the rubric fails that case and keeps no r
   const scored = evalCli(dir, "score", "--system", "x", "--judge", "echo {}");
   assert.equal(scored.code, 1);
   assert.match(scored.err, /examplecorp: the judge's answer does not fit the rubric/);
-});
-
-test("--real writes with the tailoring step itself: the writer setting's model, given the evidence store", (t) => {
-  const dir = dataDir(t);
-  const writer = fakeWriter(dir);
-  const env = { AUTOPILOT_CLAUDE_COMMAND: writer.command };
-  const db = openCoreDatabase(dir);
-  try {
-    const change = { db, who: "cli" as const, reason: "the example user", at: new Date().toISOString() };
-    const empty = evalWith(env, dir, "write", "--system", "real", "--real");
-    assert.equal(empty.code, 2);
-    assert.match(empty.err, /no story is kept/);
-    transaction(db, () => importStories(change, dir, undefined));
-  } finally {
-    db.close();
-  }
-  const written = evalWith(env, dir, "write", "--system", "real", "--real");
-  assert.equal(written.code, 0, written.err);
-  const c = join(dir, "eval", "cases", "examplecorp");
-  assert.match(readFileSync(join(c, "letters", "real.md"), "utf8"), /^Dear Hiring Team,[\s\S]*Kind regards\n$/);
-  assert.equal(readFileSync(join(c, "plans", "real.md"), "utf8"), `${PLAN}\n`);
-  assert.match(writer.prompt() ?? "", /delivery-note-tool[\s\S]*ExampleCorp/);
 });
 
 const BULLET = "Built a tool that reads delivery notes and fills the shipment form.";
@@ -236,9 +212,9 @@ test("--no-step-judge writes a base letter without the pipeline's own judge call
   assert.doesNotMatch(readFileSync(join(dir, "eval", "cases", "examplecorp", "plans", "base.md"), "utf8"), /the judge was asked/);
 });
 
-test("--base, --real and --writer are three ways to write: one at a time", (t) => {
+test("--base and --writer are two ways to write: one at a time", (t) => {
   const dir = dataDir(t);
-  const both = evalCli(dir, "write", "--system", "x", "--base", "--real");
+  const both = evalCli(dir, "write", "--system", "x", "--base", "--writer", "cat");
   assert.equal(both.code, 2);
-  assert.match(both.err, /give one of --writer, --real or --base/);
+  assert.match(both.err, /give one of --writer or --base/);
 });

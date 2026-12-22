@@ -32,17 +32,15 @@ import { type CvCheck, type LetterCheck } from "../../tailoring/checks.ts";
 import { type WrittenCv } from "../../tailoring/cv-writer.ts";
 import { type Judged } from "../../tailoring/review.ts";
 import type { ClaimVerdict } from "../../tailoring/verifier.ts";
-import { writeFromEvidence, type Given, type Written } from "../../tailoring/writer.ts";
+import type { Written } from "../../tailoring/writer.ts";
 import { errorMessage } from "../../util/error.ts";
 import type { Places } from "../command.ts";
 import { folderOfPosting } from "../application-folders.ts";
 import { approvedBases, type Base } from "../../basecv/store.ts";
-import { writeDocuments } from "../../tailoring/documents.ts";
 import { baseText, writeFromBase } from "../../tailoring/from-base.ts";
 import { stockPhrasesIn, unknownNumbers, webAddressesIn } from "../../tailoring/checks.ts";
 import { keywordsOf } from "../../tailoring/keywords.ts";
 import { profileText, type Profile } from "../../profile/profile.ts";
-import { listStories, storyOf } from "../evidence.ts";
 import { keptProfile, readProfile } from "../../profile/store.ts";
 import { userPaths } from "../cards.ts";
 import { keepFiles } from "../ledger.ts";
@@ -51,6 +49,7 @@ import { usageSink } from "../model-usage.ts";
 import { environmentOf } from "../preflight/preflight.ts";
 import { Refusal } from "../refusal.ts";
 import { findRun, type Change } from "../runs.ts";
+import { park } from "../stages.ts";
 import { postingOfJob } from "../sourcing-store.ts";
 import type { Task } from "../tasks.ts";
 import type { AgentStage } from "./stage.ts";
@@ -73,10 +72,10 @@ export interface Applying {
   runner: CvRunner;
   /** How much the agent may browse for one job's company brief. */
   research: ResearchBudget;
-  /** The model that writes the CV and cover letter; null in rules mode, where select's stand. */
-  writer: Model | null;
-  /** The judge model, which checks the written claims one by one; null in rules mode. */
-  verifier: Model | null;
+  /** The model that writes the CV and cover letter from an approved base CV. */
+  writer: Model;
+  /** The judge model, which reads what was written. */
+  judge: Model;
 }
 
 interface Model {
@@ -91,11 +90,10 @@ export function applyingPlaces(places: Places): Applying {
     const env = environmentOf(places, settings);
     const { cvDir, ...paths } = userPaths(places.dataDir, env);
     const runner: CvRunner = { dataDir: cvDir, node: process.execPath, cvScript: env["AUTOPILOT_CV_SCRIPT"] || CV_SCRIPT, timeoutMs: CV_TIMEOUT_MS };
-    const writing = env["AUTOPILOT_TAILORING_MODE"] === "writer";
-    const writer = writing ? { model: modelChoice(settings, "writer"), ask: (prompt: string) => askModel(places, "writer", prompt) } : null;
-    const verifier = writing ? { model: modelChoice(settings, "judge"), ask: (prompt: string) => askModel(places, "judge", prompt) } : null;
+    const writer = { model: modelChoice(settings, "writer"), ask: (prompt: string) => askModel(places, "writer", prompt) };
+    const judge = { model: modelChoice(settings, "judge"), ask: (prompt: string) => askModel(places, "judge", prompt) };
     const profile = readProfile(places.dataDir);
-    return { paths, logistics: logisticsOf(profile), profile, search: loadSearch(settings, profile), runner, research: researchBudget(settings), writer, verifier, stagingDir: env["AUTOPILOT_STAGING"] || "runs/staging" };
+    return { paths, logistics: logisticsOf(profile), profile, search: loadSearch(settings, profile), runner, research: researchBudget(settings), writer, judge, stagingDir: env["AUTOPILOT_STAGING"] || "runs/staging" };
   } catch (error) {
     throw new Refusal(errorMessage(error));
   } finally {
@@ -161,7 +159,7 @@ export interface Application {
   /** The CV command runs, oldest first. */
   commands: { command: CvCommand; exitCode: number; truth?: CvResult["truth"] }[];
   proposals: ({ id: string; kind: string } & Classification)[];
-  /** How the CV and cover letter select last made came to be; null in rules mode. */
+  /** How the CV and cover letter select last made came to be; null before the first select. */
   written: Letter | null;
 }
 
@@ -169,8 +167,8 @@ export interface Application {
 export type Verified = { model: ModelChoice } & ({ verdicts: ClaimVerdict[] } | { failed: string });
 
 /**
- * What the writer wrote, with everything it was given, or why writer mode kept the rules
- * documents. An application without a cover letter has no plan, letter, brief or letter checks.
+ * What the writer wrote, with everything it was given; "rules" is a record kept before there
+ * was one writer. An application without a cover letter has no plan, letter, brief or letter checks.
  */
 export type Letter =
   | ({ by: "writer"; model: ModelChoice; profileVersion: number; base?: { id: string; version: number }; keywords?: { asked: string[]; found: string[] }; checks: LetterCheck[]; cv: WrittenCv & { checks: CvCheck[] }; reviewed?: Review; verified?: Verified } & Pick<Written, "stories"> & Partial<Pick<Written, "plan" | "letter" | "claims">> & { brief?: BriefPoint[] })
@@ -257,31 +255,18 @@ export interface Evidence {
   own: Profile;
   profileVersion: number;
   profile: string;
-  stories: Given["stories"];
-  /** The approved base CVs; when there are any, a task's documents are written from them. */
+  /** The approved base CVs, which a task's documents are written from. */
   bases: Base[];
 }
 
 export function evidenceOf(db: DatabaseSync): Evidence {
   const kept = keptProfile(db);
   if (!kept) throw new Refusal("No profile is kept yet. Fill it in on the Profile page, then run again.");
-  // The stories are what the eval's real step writes letters from; a task's documents come from the profile alone.
-  const stories = listStories(db).map(({ id }) => {
-    const { story, version } = storyOf(db, id);
-    return { story, version };
-  });
-  return { own: kept.profile, profileVersion: kept.version, profile: profileText(kept.profile), stories, bases: approvedBases(db) };
-}
-
-/** The writer step on a posting outside any task, as the eval runs it: the writer setting's model, whatever the tailoring mode. Throws with why not. */
-export async function writeForPosting(places: WriterPlaces, evidence: Evidence, posting: string): Promise<Written> {
-  if (evidence.stories.length === 0) throw new Error("no story is kept in the evidence store, so the writer has nothing to write from");
-  return writeFromEvidence({ profile: evidence.profile, stories: evidence.stories, posting }, (prompt) => askModel(places, "writer", prompt));
+  return { own: kept.profile, profileVersion: kept.version, profile: profileText(kept.profile), bases: approvedBases(db) };
 }
 
 /**
- * A letter for a posting, written the way an application's is once a base CV is approved: the
- * writer role's model, the approved bases and the profile. Throws when no base is approved.
+ * A letter for a posting, written the way an application's is: the writer role's model, the approved bases and the profile. Throws when no base is approved.
  */
 export async function writeForPostingFromBase(places: WriterPlaces, evidence: Evidence, posting: string, options: { /** False leaves the judge out, for an eval whose judge reads every letter itself. */ judge?: boolean; brief?: BriefPoint[] } = {}): Promise<{ plan: string; letter: string }> {
   if (evidence.bases.length === 0) throw new Error("no base CV is approved, so there is nothing to write from; draft and approve one on the Profile page");
@@ -337,6 +322,8 @@ export function problemsOfWrittenText(db: DatabaseSync, text: string): string[] 
 interface Step {
   result: CvResult;
   written?: Letter | null;
+  /** Why the job cannot go on without the user; the job is set aside with it. */
+  needsUser?: string;
 }
 
 /** Marks a failure with the document it was writing. */
@@ -359,64 +346,10 @@ function saidOf(failures: string[], verified: Verified | undefined, letter: bool
   return `${passed}\n${unsupported.length > 0 ? asked(unsupported.map((v) => `“${v.claim}” is not supported: ${v.reason}`)) : `✓ the verifier found all ${verified.verdicts.length} claims supported`}`;
 }
 
-/** Select, once there is a profile: writes the documents from it, with no rules and no library. */
-async function writeFromProfile(applying: Applying, { folder, frontMatter, brief }: Application, writer: Model, profile: Profile, profileVersion: number): Promise<Step> {
-  const { dataDir } = applying.paths;
-  const appDir = join(dataDir, "applications", folder);
-  const answered = (ok: boolean, stdout: string, stderr: string): CvResult => ({
-    command: "select",
-    exitCode: ok ? 0 : 1,
-    ok,
-    stdout,
-    stderr,
-    files: ["cv.json", "cover-letter.json"].filter((n) => existsSync(join(appDir, n))).map((n) => ({ path: join("applications", folder, n), bytes: statSync(join(appDir, n)).size, written: ok })),
-    truth: null,
-  });
-  try {
-    const cvLang = frontMatter?.["cv_lang"] === "de" ? "de" : "en";
-    const lang = frontMatter?.["posting_language"] === "de" ? "de" : "en";
-    const documents = await writeDocuments(
-      appDir,
-      {
-        profile,
-        posting: readFileSync(join(appDir, "job_posting.md"), "utf8"),
-        company: String(frontMatter?.["company"] ?? ""),
-        brief,
-        cvLang,
-        letter: frontMatter?.["cover_letter"] === false ? null : lang,
-        dataDir,
-        date: String(frontMatter?.["send_date"] ?? new Date().toISOString().slice(0, 10)),
-      },
-      (prompt) => writing("documents", writer.ask(prompt)),
-    );
-    const checks: LetterCheck[] = [
-      { check: "numbers", failures: documents.numbers },
-      { check: "claims", failures: documents.problems },
-    ];
-    const failures = checks.flatMap((c) => c.failures);
-    const what = documents.letter ? "CV and cover letter" : "CV";
-    return {
-      result: answered(true, `✓ ${what} written from your profile\n${saidOf(failures, undefined, documents.letter !== null)}\n`, ""),
-      written: {
-        by: "writer",
-        model: writer.model,
-        profileVersion,
-        ...(documents.letter ? { letter: documents.letter, brief } : {}),
-        stories: [],
-        checks,
-        cv: { summary: { text: documents.summary, facts: [] }, sections: documents.sections.map((s) => ({ story: s.id, bullets: s.bullets.map((t) => ({ text: t, facts: [] })) })), checks: [] },
-      },
-    };
-  } catch (error) {
-    for (const name of ["cv.json", "cover-letter.json"]) rmSync(join(appDir, name), { force: true });
-    return { result: answered(false, "", `✗ ${errorMessage(error)}`), written: null };
-  }
-}
-
 const frontString = (front: Record<string, unknown> | null | undefined, key: string): string | undefined => (typeof front?.[key] === "string" ? (front[key] as string) : undefined);
 const frontNumber = (front: Record<string, unknown> | null | undefined, key: string): number | null => (typeof front?.[key] === "number" ? (front[key] as number) : null);
 
-/** Select, once a base CV is approved: the CV holds its lines, the letter its facts, and a judge reads both. */
+/** Select: the CV holds the approved base's lines, the letter its facts, and a judge reads both. */
 async function writeFromApprovedBase(applying: Applying, { folder, frontMatter, brief }: Application, writer: Model, judge: Model, profile: Profile, profileVersion: number, bases: Base[]): Promise<Step> {
   const { dataDir } = applying.paths;
   const appDir = join(dataDir, "applications", folder);
@@ -472,13 +405,14 @@ async function writeFromApprovedBase(applying: Applying, { folder, frontMatter, 
   }
 }
 
-/** Runs one CV command; in writer mode select writes the documents, and its writer's failure fails the select. */
-async function runStep(applying: Applying, application: Application, command: CvCommand, evidence: Evidence | null): Promise<Step> {
+const NO_BASE = "Approve a base CV on the Profile page: documents are written only from one you approved.";
+
+/** Runs one CV command; select writes the documents from an approved base CV, and its writer's failure fails the select. */
+async function runStep(applying: Applying, application: Application, command: CvCommand, evidence: Evidence): Promise<Step> {
   const { folder } = application;
-  if (command === "select" && applying.writer && applying.verifier && evidence?.own && evidence.bases.length > 0) return writeFromApprovedBase(applying, application, applying.writer, applying.verifier, evidence.own, evidence.profileVersion, evidence.bases);
-  if (command === "select" && applying.writer && evidence?.own) return writeFromProfile(applying, application, applying.writer, evidence.own, evidence.profileVersion);
-  const result = await runIn(applying, folder, command);
-  return command === "select" && result.ok ? { result, written: null } : { result };
+  if (command !== "select") return { result: await runIn(applying, folder, command) };
+  if (evidence.bases.length === 0) return { result: { command, exitCode: 1, ok: false, stdout: "", stderr: `✗ ${NO_BASE}`, files: [], truth: null }, written: null, needsUser: NO_BASE };
+  return writeFromApprovedBase(applying, application, applying.writer, applying.judge, evidence.own, evidence.profileVersion, evidence.bases);
 }
 
 const addCvRuns = (c: Change, task: Task, runs: { command: CvCommand; exitCode: number }[], truth: CvResult["truth"]): void => recordCvRuns(c.db, task.jobId, runs, truth);
@@ -716,11 +650,12 @@ export const tailor: AgentStage<Applying> = {
       output: cvOutput,
     },
     {
-      start: (change, task, applying, input) => ({ applying, application: applicationForCv(change, task), command: input.command, evidence: applying.writer ? evidenceOf(change.db) : null }),
+      start: (change, task, applying, input) => ({ applying, application: applicationForCv(change, task), command: input.command, evidence: evidenceOf(change.db) }),
       work: ({ applying, application, command, evidence }) => runStep(applying, application, command, evidence),
-      record: (change, task, { result, written }: Step) => {
+      record: (change, task, { result, written, needsUser }: Step) => {
         addCvRuns(change, task, [result], result.truth);
         if (written !== undefined) keep(change, task, "written", written);
+        if (needsUser) park(change, task.jobId, "needs_you", needsUser);
         return result;
       },
     },
@@ -765,20 +700,23 @@ export const tailor: AgentStage<Applying> = {
       output: chainOutput,
     },
     {
-      start: (change, task, applying) => ({ applying, application: applicationForCv(change, task), evidence: applying.writer ? evidenceOf(change.db) : null }),
+      start: (change, task, applying) => ({ applying, application: applicationForCv(change, task), evidence: evidenceOf(change.db) }),
       // The lease renewed at the start outlasts the whole chain, each command and the writer stopped at its timeout.
       work: async ({ applying, application, evidence }) => {
         let written: Step["written"];
+        let needsUser: string | undefined;
         const chain = await runChain(async (command) => {
           const step = await runStep(applying, application, command, evidence);
           if (step.written !== undefined) written = step.written;
+          needsUser ??= step.needsUser;
           return step.result;
         });
-        return { chain, written };
+        return { chain, written, needsUser };
       },
-      record: (change, task, { chain, written }: { chain: ChainResult; written: Step["written"] }) => {
+      record: (change, task, { chain, written, needsUser }: { chain: ChainResult; written: Step["written"]; needsUser: string | undefined }) => {
         addCvRuns(change, task, chain.steps, chain.truth);
         if (written !== undefined) keep(change, task, "written", written);
+        if (needsUser) park(change, task.jobId, "needs_you", needsUser);
         return chain;
       },
     },

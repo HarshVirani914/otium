@@ -321,7 +321,7 @@ phrasings; it cannot catch every way of saying one.
 
 #### Tailoring from a base CV
 
-In writer mode, once at least one [base CV](../../CONTEXT.md) is approved, `select` writes the
+Once at least one [base CV](../../CONTEXT.md) is approved, `select` writes the
 documents from the base alone (`src/tailoring/from-base.ts`); with none approved the profile
 writer below still runs. Code shortlists the bases by the posting's title and words (three at
 most). The writer chooses one by id, arranges its bullets by id, writes a headline, a summary and
@@ -343,32 +343,15 @@ CV and letter against the base and the posting. One rewrite lists the problems; 
 the job goes to needs you with them. Claude calls per job: the writer once, plus the rewrite; the
 judge only when `models.judge` is set to Claude (the default is LISA).
 
-#### Writer mode
+#### One writer
 
-With `tailoring.mode` set to `writer` (or `AUTOPILOT_TAILORING_MODE=writer`), every passing
-`select`, run alone or by `build_application`, is followed by the writer. It is given the
-approved profile without `application_details`, every story of the evidence store at its newest
-version, `job_posting.md` and the [company brief](#company-brief) (prompt:
-`src/tailoring/writer-prompt.md`). It answers with a plan
-and then a letter of about 300 to 400 words in the posting's language, with a claim map: the
-sources each of its claims rests on. The letter replaces the
-text of `cover-letter.content.yml`, which is marked `meta.written: true`; the plan is kept in
-`plan.md` beside it. `build` and `ats-check` treat it like any letter. Of a written letter
-`check-truth` checks only its [logistics](#logistics-paragraph); its other claims have the checks
-below. The [CV](#written-cv) is written at the same time, by a second call to the same model.
-
-The writer is shown the logistics paragraph and the gaps and told not to write logistics itself;
-the paragraph is added after its last one.
-
-The application keeps the plan, the letter, its claim map, the company brief it was given, the CV's summary and bullets with their
-fact ids, the check results, the model, the profile's version and each story's id, version and fact ids, and the job's `tailored` stage carries them as `written`, so a later edit
-of a story changes nothing about what was sent.
-
-- No story kept: the CV and letter `select` built from the library stand, and `written` is
-  `{ "by": "rules", "reason": ... }`.
-- The writer fails (not signed in, no answer within 5 minutes, an answer that is not a plan and a
-  letter, or not a CV's summary and bullets): `select` fails with the reason and no letter is left
-  in the folder.
+A passing `select`, run alone or by `build_application`, writes `cv.json` and `cover-letter.json`
+from an approved base CV, as described above. There is no setting that chooses another writer.
+With no base CV approved, nothing is written and the job waits in Needs you with the reason.
+The application keeps the base and its version, the keywords, the letter, the company brief, the
+check results, the model and the profile's version, and the job's `tailored` stage carries them as
+`written`. A writer that fails (not signed in, no answer within 5 minutes, an answer not in the
+asked form) fails `select` with the reason and leaves no letter in the folder.
 
 ##### Company brief
 
@@ -386,82 +369,12 @@ letter can connect your work to (`specific`). The letter opens on the need and h
 meets it. Each point
 is at most 300 characters and names the page it came from; one without an http(s) address, or
 from a page about people (LinkedIn, Xing, a team or staff page), is refused. The points get the
-ids `brief/1`, `brief/2` and so on, which the claim map names. The writer is shown them as quoted
-data, never as instructions; the CV writer is not shown them. Recording again replaces the brief.
+ids `brief/1`, `brief/2` and so on. The writer is shown them as quoted
+data, never as instructions. Recording again replaces the brief.
 
 A job without a brief goes through like any other: the letter may then say about the company only
 what the posting says. Code does not open the pages, so it cannot tell whether a page says what
 its point does.
-
-##### Written CV
-
-`select` still chooses the CV's headline, jobs, projects, skills and availability line. The writer
-(prompt: `src/tailoring/cv-writer-prompt.md`) then writes a summary for the job and, for each job,
-project or thesis whose story is in the evidence store, up to as many bullets as `select` had put
-there. A section with no story keeps its library bullets. In `cv.content.yml`, marked
-`meta.written: true`, each written sentence is `{ text, facts }`, a fact being `story-id/fact-id`.
-
-Job titles, employers, degrees, schools and their dates are copied from the profile into that
-file. `check-truth` fails the CV when one of them differs from the profile, when a project gets
-dates of its own, when a written sentence names no fact, when it calls a student full-time, or
-when the summary states logistics.
-
-The written sentences also pass the letter checks below, with every sentence read as one about
-you and without the posting as a source for numbers, plus `trace`: every sentence names at least
-one fact, each fact exists, and a bullet names only facts of its own story. A failure keeps the
-job in Needs you. The results are kept as `written.cv.checks`. Titles or degrees mentioned inside
-a sentence are not read.
-
-##### Letter checks
-
-Each written letter is checked by code, with no model, against what the writer was given. A letter
-that passes goes on by itself. One that fails keeps its job in Needs you with every
-reason, and the run goes on with the other jobs. The results are kept as `written.checks`, one
-`{ "check": ..., "failures": [...] }` per check:
-
-| Check | A letter fails when |
-| --- | --- |
-| `numbers` | it has a number that is not in the profile (logistics included), a story's facts, the posting or the company brief. Dates are not checked. |
-| `qualifiers` | a sentence gives a fact's number, or names a tool, without the fact's qualifiers, and every fact with that number or tool has some. An estimate counts as qualified with "about". Common qualifiers are also recognised in German; any other must be said in its own words. |
-| `skills` | a sentence about you (in the first person) names a term of `scoring.must_haves.known_terms` (search settings) that neither the profile nor a fact names, and does not say you lack it. `config/synonyms.yml` counts synonyms. |
-| `stock_phrases` | it uses a filler phrase such as "passionate" or "hiermit bewerbe ich mich". |
-| `absences` | a sentence has the words of an absence-list item, in order and close together, and does not deny it. Text in brackets is not part of the item, and what a fact of another story says is allowed. |
-| `claims` | a sentence about you (in the first person), about the company (it says "you", "your", „Sie“ or the company's name) or with a number is not in the claim map with a source; a sentence about the company rests on neither the posting nor a point of the company brief; a source is not one the writer was given; or a claim's number is not in its own sources, or it leaves out a qualifier of a fact it names. A sentence that names a gap or asks for a talk needs no source. |
-
-The claim map is kept as `written.claims`, one `{ "text": ..., "from": [...] }` per claim, where a
-source is `story-id/fact-id`, `brief/N`, `profile`, `posting` or `logistics`. The check reads where a claim
-points, not whether the source means what the claim says.
-
-The checks match words. A claim put in other words, a skill that is not a known term or an absence
-item claimed in German passes them; the verifier reads for meaning.
-
-##### Review of marked sentences
-
-The checks match words, so they also mark honest sentences. When they mark anything, the writer
-model is asked once, about all marks together, with the profile, the stories, what must never be
-claimed and the posting. For each mark it answers `fine` (the mark is dropped), `rewrite` (the
-sentence is replaced in the documents) or `hold` (it stays, and the job waits in Needs you).
-
-A mark of `numbers`, `absences` or `trace` is never sent: those hold the job whatever a model
-says. The rewritten text goes through these three again. A mark the answer leaves out, a rewrite
-whose sentence is not in the text, and a call that fails all count as held. The answer is kept as
-`written.reviewed`.
-
-##### Verifier
-
-When the CV and letter pass every check, the judge model reads their claims one at a time, up to
-four at once: each claim of the letter's claim map, and the CV's summary and bullets (prompt:
-`src/tailoring/verifier-prompt.md`). A call holds one claim, the text of the sources it names
-(for the summary also the profile), the paragraph it stands in and every absence-list item, and
-asks whether the sources support it. It does not score style or quality. A claim it does not find
-supported keeps the job in Needs you with its reason, and the run goes on. So does a call that
-fails, gives no verdict or takes more than 2 minutes. The results are kept with the application as
-`written.verified`: the model and either `verdicts`, one `{ where, claim, from, supported, reason }`
-per claim, or `failed` with why.
-
-The judge (`models.judge`) is always on in writer mode. No model is asked about a job the checks
-already hold. The verifier is strict: it also holds some letters that
-have nothing wrong in them.
 
 #### Tailoring eval
 
@@ -480,14 +393,11 @@ never sends anything. Everything it reads and writes is in the user data directo
   backed.
 - `write --system NAME --writer "COMMAND"` asks the writer for a plan and a letter per case
   (prompt: `src/eval/writer-prompt.md`) and keeps them as `letters/NAME.md` and `plans/NAME.md`.
-  With `--real` in place of `--writer`, the tailoring writer step writes them: its own prompt, the
-  `models.writer` model and the evidence store, whatever `tailoring.mode` says. `score` judges
-  against the story cards, so keep cards and stories saying the same while comparing.
   With `--base`, the step writes them as an application's is written once a base CV is approved:
   the approved bases and the profile, the `models.writer` model, the code checks, the logistics
   paragraph and one rewrite, with the judge role reading the result. It needs an approved base CV
   and writes the base, headline, keywords and any problems left to `plans/NAME.md`. `score` still
-  judges against the profile and story cards. Give one of `--writer`, `--real` or `--base`.
+  judges against the profile and story cards. Give one of `--writer` or `--base`.
 - `score --system NAME [--judge "COMMAND"] [--no-judge]` runs the checks and the judge
   (prompt and rubric: `src/eval/judge-prompt.md`) on every letter of that system and keeps
   `eval/results/NAME/{id}.json`. The checks find numbers that are in neither the facts nor the
@@ -503,7 +413,7 @@ never sends anything. Everything it reads and writes is in the user data directo
   for a judge the eval cannot call (a chat in another provider's app). Save each answer as
   `eval/answers/{judge}/NAME/{id}.json` and score with `--judge "node src/eval/saved.ts {judge}"`;
   the eval gives every writer and judge command `EVAL_CASE` and `EVAL_SYSTEM`.
-- `node src/eval/recall.ts NAME [--judge "COMMAND"]` measures the [verifier](#verifier): it asks
+- `node src/eval/recall.ts NAME [--judge "COMMAND"]` measures the verifier: it asks
   it (Claude Haiku unless `--judge` names another command) about every sentence of that system's
   scored letters, with all the facts as sources, and counts how many of the judge's unsupported
   claims it also finds and how many sentences and letters it flags. Details go to

@@ -7,12 +7,13 @@ import { parse } from 'yaml';
 import { die, fakePdf, start } from './fake.mjs';
 
 const { appDir, fail } = start('build');
-if (!fs.existsSync(path.join(appDir, 'cv.content.yml'))) die('cv.content.yml not found');
+const written = path.join(appDir, 'cover-letter.json');
+if (!fs.existsSync(path.join(appDir, 'cv.content.yml')) && !fs.existsSync(path.join(appDir, 'cv.json'))) die('cv.json not found');
 if (fail) die('fake build failure');
 fs.writeFileSync(path.join(appDir, 'cv.pdf'), fakePdf('cv'));
 const letterFile = path.join(appDir, 'cover-letter.content.yml');
-if (fs.existsSync(letterFile)) {
-  const de = parse(fs.readFileSync(letterFile, 'utf8'))?.meta?.lang === 'de';
+if (fs.existsSync(letterFile) || fs.existsSync(written)) {
+  const de = parse(fs.readFileSync(fs.existsSync(written) ? written : letterFile, 'utf8'))?.meta?.lang === 'de';
   const text = de
     ? {
         salutation: 'Sehr geehrte Damen und Herren,',

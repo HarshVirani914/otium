@@ -82,12 +82,13 @@ export function sweep(c: Change, folders: Folders): Retention {
 
   for (const path of sweepTree(folders.logs, cutoffMs)) gone("agent-log", path);
 
-  // A job the user says they applied to may have gone out with this very draft.
+  // A job the user says they applied to may have gone out with this very draft. What a model
+  // call cost is not something that happened to the job, so it does not count as its last change.
   const drafts = c.db
     .prepare(
       `SELECT a.folder FROM core_applications a JOIN core_jobs j ON j.number = a.job
        WHERE j.state IN ('skipped', 'closed') AND COALESCE(j.cause, '') <> 'already_applied'
-       AND (SELECT MAX(at) FROM core_events e WHERE e.subject_kind = 'job' AND e.subject_id = 'job-' || j.number) < ?`,
+       AND (SELECT MAX(at) FROM core_events e WHERE e.subject_kind = 'job' AND e.subject_id = 'job-' || j.number AND e.kind <> 'model_call') < ?`,
     )
     .all(cutoff) as { folder: string }[];
   for (const { folder } of drafts) {

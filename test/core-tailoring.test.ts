@@ -2,6 +2,8 @@
 // service. The CV commands are fakes with the real command line.
 
 import assert from "node:assert/strict";
+import { baseWriter, seedApprovedBase } from "./approved-base.ts";
+import { tempDir } from "./temp.ts";
 import { cpSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -28,13 +30,18 @@ async function done(surface: Surface, command: string, input: Record<string, unk
 /** A run with one selected job, and the task for it claimed. */
 async function claimed(t: TestContext) {
   const greenhouse = new FixtureServer();
-  const env = { AUTOPILOT_GREENHOUSE_API: `${await greenhouse.start()}/v1`, AUTOPILOT_PROFILE: PROFILE, AUTOPILOT_NOW: NOW, AUTOPILOT_CV_SCRIPT: new URL("./fixtures/fake-cv.mjs", import.meta.url).pathname };
+  const writerDir = tempDir(t, "otium-tailoring-writer-");
+  const env = { AUTOPILOT_CLAUDE_COMMAND: join(writerDir, "base-writer.sh"), AUTOPILOT_GREENHOUSE_API: `${await greenhouse.start()}/v1`, AUTOPILOT_PROFILE: PROFILE, AUTOPILOT_NOW: NOW, AUTOPILOT_CV_SCRIPT: new URL("./fixtures/fake-cv.mjs", import.meta.url).pathname };
   t.after(async () => {
     greenhouse.reset();
     await greenhouse.stop();
   });
   const search = stringify({ ...(parse(readFileSync(SEARCH, "utf8")) as Record<string, unknown>), sources: [{ system: "greenhouse", board: "scored" }], batch_size: 1 });
-  const { mcp, data } = await startCore(t, { env, search, seed: (dir) => cpSync(LIBRARY, join(dir, "library"), { recursive: true }) });
+  const { mcp, data } = await startCore(t, { env, search, seed: (dir) => {
+    cpSync(LIBRARY, join(dir, "library"), { recursive: true });
+    seedApprovedBase(dir);
+    baseWriter(writerDir, dir);
+  } });
   await done(mcp, "start_run");
   for (const end = Date.now() + 20_000; Date.now() < end; await sleep(50)) {
     const sourcing = (await done(mcp, "get_status"))["sourcing"];
