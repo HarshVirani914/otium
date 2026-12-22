@@ -1,12 +1,13 @@
-// The fit check: compares job_posting.md with the profile's logistics and the fact
-// base, writes applications/{app}/fit.md and proposes a verdict. It settles what can be
-// checked; must-haves it cannot classify are listed under "Needs judgement" for the
-// agent, with story cards as evidence.
+// The fit check: compares job_posting.md with the profile and the approved base CVs, writes
+// applications/{app}/fit.md and proposes a verdict. It settles what can be checked; must-haves
+// it cannot classify are listed under "Needs judgement" for the agent.
 //
 // Credit: ported from the owner's earlier Resumes repository (MIT, see README).
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
+import { keywordsOf } from "../tailoring/keywords.ts";
 
 import type { CvData } from "./data.ts";
 import { availableUntil, earliestStart, isoDate, languageFit, locationCase, parseDate, readJobPosting, type LocationCase } from "./jd.ts";
@@ -23,7 +24,6 @@ export interface MustRow {
   status: "have" | "partially" | "missing" | "needs judgement" | "preference";
   have: string[];
   missing: string[];
-  evidence: string[];
 }
 
 export interface Fit {
@@ -41,18 +41,20 @@ export const PREFERENCE = /\b(ideally|idealerweise|preferably|vorzugsweise|wüns
 
 export function assessFit(data: CvData, appDir: string, today = isoDate(new Date())): Fit {
   const jd = readJobPosting(appDir);
-  const L = data.profile().logistics ?? {};
+  const own = data.profile();
+  const a = own.availability;
+  const here = own.forms.city || own.about.city;
   const rows: FitRow[] = [];
   const add = (area: string, status: string, detail: string): void => {
     rows.push({ area, status, detail });
   };
-  const from = L.current_location ? ` from ${L.current_location}` : "";
+  const from = here ? ` from ${here}` : "";
 
   // Location and work mode
   const loc = locationCase(data, jd.city, jd.work_mode);
-  if (loc === "remote") add("Location", "compatible", `Remote role${L.current_location ? `; you work${from}` : ""}.`);
+  if (loc === "remote") add("Location", "compatible", `Remote role${here ? `; you work${from}` : ""}.`);
   else if (loc === "commute") add("Location", "compatible", `${jd.work_mode} in ${jd.city}: commutable${from}.`);
-  else if (loc === "relocate") add("Location", "compatible with plan", `${jd.work_mode} in ${jd.city}: needs a move (commute_cities in config/selection.yml lists what is commutable).`);
+  else if (loc === "relocate") add("Location", "compatible with plan", `${jd.work_mode} in ${jd.city}: needs a move (your profile's places list what needs no move).`);
   else add("Location", "unknown", "City or work mode not stated in the JD. Ask or check the posting.");
 
   // Start date: the user's answer; the profile rule is only a fallback estimate.
@@ -78,14 +80,14 @@ export function assessFit(data: CvData, appDir: string, today = isoDate(new Date
   }
 
   // Hours (students: a semester limit and a limit in breaks)
-  const hours = L.weekly_hours;
+  const hours = a.hoursSemester !== null && a.hoursBreaks !== null ? { semester: a.hoursSemester, breaks: a.hoursBreaks } : null;
   if (hours) {
     if (jd.hours_per_week == null) add("Hours", "unknown", `Not stated. You: ${hours.semester} h/week in the semester, ${hours.breaks} in breaks.`);
     else if (jd.role_type === "werkstudent" && jd.hours_per_week > hours.semester) {
       add("Hours", "not compatible", `${jd.hours_per_week} h/week asked; max ${hours.semester} h during the semester.`);
     } else if (jd.hours_per_week > hours.breaks) add("Hours", "not compatible", `${jd.hours_per_week} h/week > ${hours.breaks}.`);
     else add("Hours", "compatible", `${jd.hours_per_week} h/week.`);
-    const days = L.permit_full_days_per_year;
+    const days = a.permitFullDaysPerYear;
     if (days && ["internship", "full-time"].includes(jd.role_type) && (jd.hours_per_week ?? 40) > hours.semester && (jd.duration_months ?? 0) > 6) {
       add("Work permit", "check", `Full-time for ${jd.duration_months} months may exceed the permit's ${days} full days per year. Check whether the internship is mandatory or how days are counted.`);
     }
@@ -94,7 +96,7 @@ export function assessFit(data: CvData, appDir: string, today = isoDate(new Date
   // Languages
   const de = languageFit(data, jd.german_required, "german");
   if (jd.german_required === "unknown" && jd.posting_language === "de") {
-    const level = data.profile().languages?.find((l) => l.language.toLowerCase() === "german")?.cefr ?? "none";
+    const level = own.languages.find((l) => l.name.toLowerCase() === "german")?.level || "none";
     de.ok = false;
     de.note = `German-language posting, level not stated; you have ${level}: expect German at work`;
   }
@@ -103,11 +105,10 @@ export function assessFit(data: CvData, appDir: string, today = isoDate(new Date
   add("English", en.ok ? "compatible" : "partially", en.note);
 
   // Role type
-  const excluded = L.excluded_role_types ?? {};
-  const own = excluded[jd.role_type];
+  const excluded = a.excludedRoleTypes[jd.role_type];
   const roleNote: [string, string] =
-    own !== undefined
-      ? ["not compatible", own || `You do not take ${jd.role_type} roles.`]
+    excluded !== undefined
+      ? ["not compatible", excluded || `You do not take ${jd.role_type} roles.`]
       : jd.role_type === "freelance"
         ? ["partially", "Freelance role; check the scope."]
         : jd.role_type === "unknown"
@@ -115,17 +116,18 @@ export function assessFit(data: CvData, appDir: string, today = isoDate(new Date
           : ["compatible", `${jd.role_type}.`];
   add("Role type", ...roleNote);
   // A mandatory internship is open only to students whose study regulations require one.
-  if (jd.role_type === "internship" && jd.internship_kind === "mandatory" && L.mandatory_internship === false) {
+  if (jd.role_type === "internship" && jd.internship_kind === "mandatory" && !a.mandatoryInternship) {
     add("Internship kind", "not compatible", "Only a mandatory internship is offered, and your degree requires none, so only a voluntary one is possible.");
   }
 
   // Must-haves
-  const factText = data.factBaseText();
-  const skills = data.skillInventory().map((s) => s.toLowerCase());
+  const factText = data.factText();
+  const skills = data.skills();
   const mustRows: MustRow[] = jd.must_haves.map((raw) => {
     const m = String(raw);
-    const terms = data.termsIn(m);
-    const have = terms.filter((t) => data.hasConcept(factText, t) || skills.includes(t));
+    const { asked, claimable } = keywordsOf(m, skills, factText, [], jd.posting_language);
+    const terms = asked.map((t) => t.toLowerCase());
+    const have = claimable.map((t) => t.toLowerCase());
     const missing = terms.filter((t) => !have.includes(t));
     // "n8n, Make oder Zapier" / "A or B" / "A/B": any one alternative covers it
     const anyOf = /\b(oder|or|bzw\.?)\b|\//i.test(m);
@@ -135,7 +137,7 @@ export function assessFit(data: CvData, appDir: string, today = isoDate(new Date
     else if (!missing.length || (anyOf && have.length)) status = "have";
     else if (have.length) status = "partially";
     else status = "missing";
-    return { must: m, status, have, missing, evidence: storiesFor(data, have) };
+    return { must: m, status, have, missing };
   });
 
   // Proposed verdict
@@ -155,19 +157,10 @@ export function assessFit(data: CvData, appDir: string, today = isoDate(new Date
   return { jd, rows, mustRows, verdict, reason, start, loc };
 }
 
-function storiesFor(data: CvData, terms: string[]): string[] {
-  const hits = new Set<string>();
-  for (const it of data.library().items.values()) {
-    if (!it.approved || !it.story) continue;
-    if (terms.some((t) => data.hasConcept(`${it.en ?? ""} ${it.de ?? ""}`, t))) hits.add(it.story);
-  }
-  return [...hits];
-}
-
 export function renderFit(app: string, r: Fit): string {
   const t = (rows: FitRow[]): string => rows.map((x) => `| ${x.area} | ${x.status} | ${x.detail} |`).join("\n");
   const m = r.mustRows
-    .map((x) => `| ${x.must} | ${x.status} | ${x.have.join(", ") || "—"} | ${x.missing.join(", ") || "—"} | ${x.evidence.map((s) => `stories/${s}.yml`).join(", ") || "—"} |`)
+    .map((x) => `| ${x.must} | ${x.status} | ${x.have.join(", ") || "—"} | ${x.missing.join(", ") || "—"} |`)
     .join("\n");
   return `# Fit — ${r.jd.company}: ${r.jd.role}
 
@@ -181,8 +174,8 @@ ${t(r.rows)}
 
 ## Must-haves
 
-| Must-have | Status | Have | Missing | Evidence |
-|---|---|---|---|---|
+| Must-have | Status | Have | Missing |
+|---|---|---|---|
 ${m}
 
 ## Proposed verdict (script)

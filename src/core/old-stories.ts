@@ -1,6 +1,6 @@
-// What is left of the stories an earlier Otium kept: the one-time profile move reads them, and
-// opening the database writes them to a file in the user data directory and drops their tables.
-// Owns that file; nothing writes a story any more.
+// What is left of the stories and story cards an earlier Otium kept: the one-time profile move
+// reads them, and opening the database writes them to a file in the user data directory and drops
+// their tables. Owns that file; nothing writes a story any more.
 
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -14,7 +14,7 @@ export interface Story {
   facts: { says: string; qualifiers: string[]; tools: string[] }[];
 }
 
-const TABLES = ["core_stories", "core_story_facts", "core_story_qualifiers", "core_story_facets", "core_story_absences", "core_story_proposals"];
+const TABLES = ["core_stories", "core_story_facts", "core_story_qualifiers", "core_story_facets", "core_story_absences", "core_story_proposals", "core_story_cards"];
 
 const held = (db: DatabaseSync, table: string): boolean => db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) !== undefined;
 

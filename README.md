@@ -222,8 +222,8 @@ Issues and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.
   [ashishtiwari03/work-in-germany](https://github.com/ashishtiwari03/work-in-germany)
   (`config.yml`) and [kalil0321/ats-scrapers](https://github.com/kalil0321/ats-scrapers)
   (`ats-companies/greenhouse.csv`), both MIT License.
-- The CV commands in `src/cv/` (fit check, selection, truth check, build, ATS check,
-  tracker and provisional items) and their templates and styles are ported to TypeScript
+- The CV commands in `src/cv/` (fit check, build, ATS check
+  and tracker) and their templates and styles are ported to TypeScript
   from the `cv/` scripts of the author's private Resumes repository, by the same author,
   under this repository's MIT License. The CV and letter styles embed the
   [Figtree](https://github.com/erikdkennedy/figtree) and

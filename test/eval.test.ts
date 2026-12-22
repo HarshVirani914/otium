@@ -1,5 +1,5 @@
 // The tailoring eval, driven as the user runs it (node src/eval/main.ts) on a copy of
-// examples/user-data with one case, and a stand-in model as both writer and judge.
+// examples/user-data with one case, and stand-in writer and judge models.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -9,7 +9,6 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { approve, saveDraft } from "../src/basecv/store.ts";
-import { keepStoryCards } from "../src/core/cards.ts";
 import { openCoreDatabase, transaction } from "../src/core/db.ts";
 import { profileShape } from "../src/profile/profile.ts";
 import { saveProfile } from "../src/profile/store.ts";
@@ -30,14 +29,13 @@ function dataDir(t: TestContext): string {
   return dir;
 }
 
-/** Keeps the example's profile and story cards in otium.db, as setup does, since the eval reads what is kept. */
+/** Keeps the example's profile in otium.db, as setup does, since the eval reads what is kept. */
 function keepExample(dir: string): void {
   const db = openCoreDatabase(dir);
   try {
     transaction(db, () => {
       const at = new Date().toISOString();
       saveProfile({ db, who: "cli", reason: "a test user", at }, profileShape.parse(JSON.parse(readFileSync(join(dir, "profile", "profile.json"), "utf8"))), 0);
-      keepStoryCards(db, dir, "cli", at);
     });
   } finally {
     db.close();
@@ -55,20 +53,18 @@ function evalWith(env: Record<string, string>, dir: string, ...args: string[]): 
 
 test("a written letter is scored: an unknown number and a trap are found, the judge's verdict is kept", (t) => {
   const dir = dataDir(t);
-  const written = evalCli(dir, "write", "--system", "fake", "--writer", FAKE);
-  assert.equal(written.code, 0, written.err);
-  const letter = readFileSync(join(dir, "eval", "cases", "examplecorp", "letters", "fake.md"), "utf8");
-  assert.match(letter, /^Dear Ms Beispiel,/);
-  assert.match(readFileSync(join(dir, "eval", "cases", "examplecorp", "plans", "fake.md"), "utf8"), /Northwind/);
+  writeFileSync(
+    join(dir, "eval", "cases", "examplecorp", "letters", "fake.md"),
+    "Dear Ms Beispiel,\n\nAt Northwind I built a tool that reads delivery notes, so dispatchers check 3 fields instead of typing 12.\nIt cut errors by 99 percent and ran on Azure.\n\nBest regards\n",
+  );
 
   const scored = evalCli(dir, "score", "--system", "fake", "--judge", FAKE);
   assert.equal(scored.code, 0, scored.err);
   const result = JSON.parse(readFileSync(join(dir, "eval", "results", "fake", "examplecorp.json"), "utf8"));
-  // 3 and 12 are in the Northwind card; 99 is in no fact and not in the posting.
+  // 3 and 12 are in the profile's Northwind entry; 99 is in no fact and not in the posting.
   assert.deepEqual(result.checks.unsupportedNumbers.map((n: { number: string }) => n.number), ["99"]);
   assert.deepEqual(result.checks.trapMentions.map((m: { id: string }) => m.id), ["azure"]);
   assert.equal(result.verdict.scores.overall, 2);
-  assert.equal(result.evidence, "approved");
 
   const report = evalCli(dir, "report");
   assert.equal(report.code, 0, report.err);
@@ -135,16 +131,16 @@ function approveExampleBase(dir: string): void {
   }
 }
 
-test("--base writes the letter from an approved base CV, the way an application is made, and --base needs one", (t) => {
+test("write makes the letter from an approved base CV, the way an application is made, and needs one", (t) => {
   const dir = dataDir(t);
   const model = baseModel(dir);
   const env = { AUTOPILOT_CLAUDE_COMMAND: model.command };
-  const none = evalWith(env, dir, "write", "--system", "base", "--base");
+  const none = evalWith(env, dir, "write", "--system", "base");
   assert.equal(none.code, 2);
   assert.match(none.err, /no base CV is approved/);
 
   approveExampleBase(dir);
-  const written = evalWith(env, dir, "write", "--system", "base", "--base");
+  const written = evalWith(env, dir, "write", "--system", "base");
   assert.equal(written.code, 0, written.err);
   const c = join(dir, "eval", "cases", "examplecorp");
   const letter = readFileSync(join(c, "letters", "base.md"), "utf8");
@@ -167,7 +163,7 @@ test("a case's company brief reaches the writer and the judge, alone and in one 
   const c = join(dir, "eval", "cases", "examplecorp");
   writeFileSync(join(c, "company_brief.json"), JSON.stringify([{ about: "company", text: POINT, source: "https://examplecorp.example/about" }]));
   const model = baseModel(dir);
-  const written = evalWith({ AUTOPILOT_CLAUDE_COMMAND: model.command }, dir, "write", "--system", "base", "--base");
+  const written = evalWith({ AUTOPILOT_CLAUDE_COMMAND: model.command }, dir, "write", "--system", "base");
   assert.equal(written.code, 0, written.err);
   assert.ok(model.prompt().includes(POINT), "the writer is shown the brief");
 
@@ -192,7 +188,7 @@ test("--one-call judges every letter in one call to the judge", (t) => {
   const cases = join(dir, "eval", "cases");
   cpSync(join(cases, "examplecorp"), join(cases, "second"), { recursive: true });
   writeFileSync(join(cases, "second", "case.yml"), readFileSync(join(cases, "second", "case.yml"), "utf8").replace("id: examplecorp", "id: second"));
-  assert.equal(evalCli(dir, "write", "--system", "fake", "--writer", FAKE).code, 0);
+  for (const id of ["examplecorp", "second"]) writeFileSync(join(cases, id, "letters", "fake.md"), "Dear Ms Beispiel,\n\nHello.\n\nBest regards\n");
 
   const calls = join(dir, "calls");
   const scored = evalWith({ EVAL_CALLS: calls }, dir, "score", "--system", "fake", "--judge", FAKE, "--one-call");
@@ -207,14 +203,7 @@ test("--no-step-judge writes a base letter without the pipeline's own judge call
   const model = baseModel(dir);
   // A judge that always finds a problem: were it asked, the writer would be asked to rewrite.
   writeFileSync(model.command, readFileSync(model.command, "utf8").replace('{"problems":[]}', '{"problems":[{"quote":"x","why":"the judge was asked"}]}'));
-  const written = evalWith({ AUTOPILOT_CLAUDE_COMMAND: model.command }, dir, "write", "--system", "base", "--base", "--no-step-judge");
+  const written = evalWith({ AUTOPILOT_CLAUDE_COMMAND: model.command }, dir, "write", "--system", "base", "--no-step-judge");
   assert.equal(written.code, 0, written.err);
   assert.doesNotMatch(readFileSync(join(dir, "eval", "cases", "examplecorp", "plans", "base.md"), "utf8"), /the judge was asked/);
-});
-
-test("--base and --writer are two ways to write: one at a time", (t) => {
-  const dir = dataDir(t);
-  const both = evalCli(dir, "write", "--system", "x", "--base", "--writer", "cat");
-  assert.equal(both.code, 2);
-  assert.match(both.err, /give one of --writer or --base/);
 });

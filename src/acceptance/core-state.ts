@@ -84,15 +84,13 @@ export function readPipeline(dataDir: string): PipelineRecord {
         flagKind: progress.state === "needs_you" ? flagOf(progress.why ?? "") : null,
         openCheck: progress.state === "closed" ? "closed" : null,
       });
-      const row = db.prepare("SELECT fit, commands, proposals FROM core_applications WHERE job = ? ORDER BY run DESC LIMIT 1").get(Number(entry.id.slice(4))) as { fit: string | null; commands: string; proposals: string } | undefined;
+      const row = db.prepare("SELECT fit, commands FROM core_applications WHERE job = ? ORDER BY run DESC LIMIT 1").get(Number(entry.id.slice(4))) as { fit: string | null; commands: string } | undefined;
       if (row && stages.some((s) => s.stage === "tailored")) {
         const commands = JSON.parse(row.commands) as { command: string; exitCode: number }[];
-        const proposals = JSON.parse(row.proposals) as { critical?: boolean }[];
         night.drafts.push({
           jobId: entry.id,
           verdict: row.fit ? ((JSON.parse(row.fit) as { verdict?: string }).verdict ?? null) : null,
           commands: Object.fromEntries(commands.map((c) => [c.command, c.exitCode])),
-          criticalProposals: proposals.filter((p) => p.critical).length,
         });
       }
       night.formValues.push(...attempt.answers.map((a) => ({ jobId: entry.id, field: a.field, source: a.source, ref: a.ref })));

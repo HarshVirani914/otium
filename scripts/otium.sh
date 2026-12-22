@@ -215,10 +215,9 @@ check_tools() {
 check_data() {
   [ -d "$data" ] || die "user data directory not found at $data (copy examples/user-data there, or set AUTOPILOT_DATA)"
   local dir
-  for dir in profile stories library config applications; do
+  for dir in profile applications; do
     [ -d "$data/$dir" ] || die "missing $data/$dir"
   done
-  [ -f "$data/library/provisional.yml" ] || die "missing $data/library/provisional.yml (it must be a file)"
 }
 
 # --- Processes -------------------------------------------------------------------------
@@ -716,7 +715,7 @@ acceptance_scratch() {
   local scratch="$1" inputs="${2:-$root/examples/user-data}" dir
   rm -rf "$scratch"
   mkdir -p "$scratch/data/applications" "$scratch/config"
-  for dir in profile stories library config documents; do
+  for dir in profile documents; do
     if [ -d "$inputs/$dir" ]; then cp -R "$inputs/$dir" "$scratch/data/$dir"; else mkdir -p "$scratch/data/$dir"; fi
   done
   (cd "$root" && node src/acceptance/curated.ts "$scratch/data") || return 1

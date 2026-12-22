@@ -1,8 +1,8 @@
 // Preflight: the checks a run passes before it tailors anything. Owns the list of checks,
 // running them into one checklist and wording the refusal; each check is a file of its own.
 
+import { userPaths } from "../../config/data-dir.ts";
 import { z } from "zod";
-import { userPaths } from "../cards.ts";
 
 import { Settings } from "../../settings/store.ts";
 import { errorMessage } from "../../util/error.ts";

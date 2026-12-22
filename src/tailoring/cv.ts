@@ -8,7 +8,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const CV_COMMANDS = ["fit", "select", "check-truth", "build", "ats-check"] as const;
+export const CV_COMMANDS = ["fit", "select", "build", "ats-check"] as const;
 export type CvCommand = (typeof CV_COMMANDS)[number];
 
 /** Output past this many characters is cut, so a noisy script cannot flood the agent. */
@@ -30,8 +30,6 @@ export interface CvResult {
   stderr: string;
   /** Every file in the application folder after the run. */
   files: CvFile[];
-  /** check-truth only: its --json report ({ ok, errors, notes, provisional: [{ id, critical }] }). */
-  truth: { ok: boolean; errors: string[]; notes: string[]; provisional: { id: string; critical: boolean }[] } | null;
 }
 
 export interface CvRunner {
@@ -51,7 +49,7 @@ export async function runCv(runner: CvRunner, command: CvCommand, app: string): 
   const rel = join("applications", app);
   const appDir = join(runner.dataDir, rel);
   const before = snapshot(appDir);
-  const args = [runner.cvScript, command, rel, ...(command === "check-truth" ? ["--json"] : [])];
+  const args = [runner.cvScript, command, rel];
   const { exitCode, stdout, stderr } = await exec(runner, args);
   const files = [...snapshot(appDir)].map(([name, now]) => {
     const was = before.get(name);
@@ -64,7 +62,6 @@ export async function runCv(runner: CvRunner, command: CvCommand, app: string): 
     stdout: cut(stdout),
     stderr: cut(stderr),
     files,
-    truth: command === "check-truth" ? truthReport(stdout) : null,
   };
 }
 
@@ -101,26 +98,12 @@ function snapshot(dir: string): Map<string, { size: number; mtimeMs: number }> {
   return files;
 }
 
-function truthReport(stdout: string): CvResult["truth"] {
-  try {
-    const r = JSON.parse(stdout) as Record<string, unknown>;
-    const list = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
-    const provisional = Array.isArray(r["provisional"])
-      ? (r["provisional"] as Record<string, unknown>[]).map((p) => ({ id: String(p["id"]), critical: p["critical"] === true }))
-      : [];
-    return { ok: r["ok"] === true, errors: list(r["errors"]), notes: list(r["notes"]), provisional };
-  } catch {
-    // The script failed before it could print its report (for example a missing file).
-    return null;
-  }
-}
-
 function cut(text: string): string {
   return text.length <= MAX_OUTPUT ? text : `${text.slice(0, MAX_OUTPUT)}\n… (${text.length - MAX_OUTPUT} more characters)`;
 }
 
 /** The commands that build an application once its fit is recorded, in order. */
-export const BUILD_CHAIN = ["select", "check-truth", "build", "ats-check"] as const satisfies readonly CvCommand[];
+export const BUILD_CHAIN = ["select", "build", "ats-check"] as const satisfies readonly CvCommand[];
 
 /** One command of the chain: its output only when it failed, so a passing chain stays short. */
 export interface ChainStep {
@@ -136,8 +119,6 @@ export interface ChainResult {
   /** The command that failed, or null when all passed. */
   failed: CvCommand | null;
   steps: ChainStep[];
-  /** check-truth's report, when it ran. */
-  truth: CvResult["truth"];
   /** The files this chain wrote in the application folder. */
   written: string[];
 }
@@ -146,22 +127,19 @@ export interface ChainResult {
 export async function runChain(run: (command: CvCommand) => Promise<CvResult>): Promise<ChainResult> {
   const steps: ChainStep[] = [];
   const written = new Set<string>();
-  let truth: CvResult["truth"] = null;
   for (const command of BUILD_CHAIN) {
     const r = await run(command);
     for (const f of r.files) if (f.written) written.add(f.path);
-    if (command === "check-truth") truth = r.truth;
     steps.push({ command, exitCode: r.exitCode, ok: r.ok, output: r.ok ? "" : [r.stdout, r.stderr].filter((s) => s.trim()).join("\n").trim() });
-    if (!r.ok) return { ok: false, failed: command, steps, truth, written: [...written].sort() };
+    if (!r.ok) return { ok: false, failed: command, steps, written: [...written].sort() };
   }
-  return { ok: true, failed: null, steps, truth, written: [...written].sort() };
+  return { ok: true, failed: null, steps, written: [...written].sort() };
 }
 
 /** The commands a finished application must have passed, each after the ones it depends on. */
 const AFTER: Record<CvCommand, CvCommand[]> = {
   fit: [],
   select: [],
-  "check-truth": ["select"],
   build: ["select"],
   "ats-check": ["build"],
 };

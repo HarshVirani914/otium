@@ -1,7 +1,5 @@
-// Init step "cv": gets the user's experience and stories into the user data directory,
-// by hand or by an agent interview. Does not write library sentences itself and does not
-// judge the stories; the CV tools check them.
-
+// Init step "cv": gets the user's profile into the user data directory, by hand or by an agent
+// interview. Does not draft or approve base CVs; the dashboard's Profile page does.
 import { cpSync, existsSync, mkdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { PROFILE_FILE } from "../../profile/commands.ts";
@@ -16,7 +14,7 @@ const AGENTS: { command: string; label: string; args: (prompt: string) => string
   { command: "opencode", label: "OpenCode", args: () => null },
 ];
 
-/** Offers the by-hand or interviewed way to replace the example person's stories; a non-zero exit of the agent is reported, not thrown. */
+/** Offers the by-hand or interviewed way to replace the example person's profile; a non-zero exit of the agent is reported, not thrown. */
 export async function stepCv(w: Wizard): Promise<void> {
   const { ctx, p } = w;
   if (!ProfileDraft.read(ctx.paths.dataDir)) return;
@@ -24,16 +22,16 @@ export async function stepCv(w: Wizard): Promise<void> {
   if (ProfileDraft.importFile(ctx.paths.dataDir, true)) p.log("success", "Kept your profile.json. From now on you change the profile on the Profile page.");
   const stillExample = (): boolean => {
     const kept = ProfileDraft.read(ctx.paths.dataDir);
-    return !kept || kept.str("about.name") === EXAMPLE_NAME || kept.profile.education.some((e) => e.school.startsWith("Example ")) || existsSync(join(ctx.paths.dataDir, "stories", "northwind.yml"));
+    return !kept || kept.str("about.name") === EXAMPLE_NAME || kept.profile.education.some((e) => e.school.startsWith("Example "));
   };
   if (!stillExample()) {
-    p.log("success", "Your experience and stories are in place.");
+    p.log("success", "Your profile is in place.");
     return;
   }
   p.note(
     [
-      "Your education, experience, stories and approved CV text are still the example person's.",
-      "An AI agent can read your CV, interview you, and write them, showing you each file first.",
+      "Your education and experience are still the example person's.",
+      "An AI agent can read your CV, interview you, and write them, showing you each file first. Then approve a base CV on the Profile page.",
       "Or edit the files yourself: examples/user-data/README.md explains each one.",
     ].join("\n"),
     "Your CV",

@@ -2,7 +2,7 @@
 // preflight check, so that what a run needs to start and what a parked job waits for cannot
 // disagree. Owns naming a cause and telling when it is fixed.
 
-import { userPaths } from "./cards.ts";
+import { userPaths } from "../config/data-dir.ts";
 import { Settings } from "../settings/store.ts";
 import type { Check, CheckContext } from "./preflight/check.ts";
 import { environmentOf, type PreflightPlaces } from "./preflight/preflight.ts";

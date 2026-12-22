@@ -33,7 +33,6 @@ import { splash } from "./splash.ts";
 import { stackState } from "./stack.ts";
 import { runUpdate } from "./update.ts";
 import { errorMessage } from "../util/error.ts";
-import { cvDirFor } from "../profile/cv-handoff.ts";
 import { readProfile } from "../profile/store.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -76,11 +75,10 @@ Every day
   stop                 stop every service; state is kept
 
 Your CV and tracker, by hand (no agent, browser or model needed)
-  cv fit|select|check-truth|build|ats-check <applications/Company_Role>
+  cv fit|write|build|ats-check <applications/Company_Role>
                        tailor one application from your approved facts
   cv tracker ...       the application tracker (list, add, set, note, archive, clean)
   tracker ...          the same as cv tracker
-  cv provisional ...   list, approve or reject proposed library sentences
   skills install|remove [claude|agents] [--project DIR]
                        the by-hand skills (apply, tracker, sync-profile) for your own agent
   init cv-tools        set up only these: no Hermes, browser, vault or model
@@ -192,7 +190,7 @@ async function cvByHand(args: string[], dataDir: string): Promise<number> {
     process.stderr.write(`${errorMessage(error)}\n`);
     return 1;
   }
-  return runCvCommand(args[0], args.slice(1), cvDirFor(dataDir));
+  return runCvCommand(args[0], args.slice(1), dataDir);
 }
 
 function cliCore({ env, paths }: Context): Core {

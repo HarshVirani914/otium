@@ -20,7 +20,6 @@ import { carryOver } from "./carry.ts";
 import { ANSWER_COMMANDS } from "./answer-commands.ts";
 import { JOB_ACCOUNT_COMMANDS } from "./job-accounts.ts";
 import { JOB_DOCUMENT_COMMANDS } from "./job-documents.ts";
-import { PROVISIONAL_COMMANDS } from "./provisional-commands.ts";
 import { changing, reading, working, type Command, type Hints, type Places } from "./command.ts";
 import { agentBusy, agentSettings } from "./agent-wake.ts";
 import { appendEvent, eventShape, eventsOf } from "./events.ts";
@@ -28,7 +27,6 @@ import { BASE_CV_COMMANDS } from "../basecv/commands.ts";
 import { PROFILE_COMMANDS } from "../profile/commands.ts";
 import { checkFolder, exportTables, writeExport } from "./export.ts";
 import { addDocument, documentListShape, documentOf, exportDocuments, hasDocuments, incoming, listDocuments, pagesOf, perLanguageShape, readForSeed, removeDocument, restoreDocument, seedDocuments, setBuilt, setDocument, setOrder } from "./documents.ts";
-import { cardDetailShape, cardOf, cardShape, listCards } from "./cards.ts";
 import { addByHand, applicationShape, applications, APPLICATION_STATUSES, updateApplication, importOldStores, importShape, imports, jobShape, ledgerJob, ledgerJobs, reportShape } from "./ledger.ts";
 import { letterOf, paragraphShape } from "./letter.ts";
 import { DAYS, readSchedule, removeSchedule, hermesTarget, setSchedule, type Schedule } from "./schedule.ts";
@@ -89,7 +87,6 @@ function onJob(name: string, title: string, description: string, hints: Hints, a
   });
 }
 
-const cardPath = z.string().trim().min(1).max(300).describe("A story card as stories/<name>.yml.");
 
 const documentFile = z.string().trim().min(1).max(200).describe("The document's file name, as list_documents gives it.");
 
@@ -124,7 +121,6 @@ export const COMMANDS: readonly Command[] = [
   ...ANSWER_COMMANDS,
   ...PROFILE_COMMANDS,
   ...BASE_CV_COMMANDS,
-  ...PROVISIONAL_COMMANDS,
   ...JOB_DOCUMENT_COMMANDS,
   ...JOB_ACCOUNT_COMMANDS,
   changing({
@@ -616,24 +612,6 @@ export const COMMANDS: readonly Command[] = [
       dropJob(change, input.job_id, input.cause);
       return jobRecord(change.db, input.job_id);
     },
-  }),
-  reading({
-    name: "list_story_cards",
-    title: "Story cards",
-    description: "The story cards an earlier Otium kept, until the base CVs replace stories. They are read only: the profile is get_profile's.",
-    givenBy: "both",
-    input: z.strictObject({}),
-    output: z.strictObject({ cards: z.array(cardShape) }),
-    handle: (db) => ({ cards: listCards(db) }),
-  }),
-  reading({
-    name: "get_story_card",
-    title: "One story card",
-    description: "The text of one story card, by its path stories/<name>.yml.",
-    givenBy: "both",
-    input: z.strictObject({ path: cardPath }),
-    output: cardDetailShape,
-    handle: (db, input) => cardOf(db, input.path),
   }),
   working({
     name: "import_documents",

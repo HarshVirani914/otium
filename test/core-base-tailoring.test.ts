@@ -4,7 +4,7 @@
 // Chromium and poppler for the real build.
 
 import assert from "node:assert/strict";
-import { chmodSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -19,7 +19,6 @@ import { FRONT_MATTER } from "./core-tasks-kit.ts";
 import { NOW, SEARCH } from "./fixture-boards.ts";
 import { FixtureServer } from "./fixture-server.ts";
 
-const EXAMPLE = new URL("../examples/user-data", import.meta.url).pathname;
 const BULLET = "Built a tool that reads delivery notes and fills the shipment form.";
 
 const DRAFT = {
@@ -66,9 +65,6 @@ async function built(t: TestContext, selection: object, judged: object = { probl
   const { mcp, http, data } = await startCore(t, {
     env,
     search,
-    seed: (to) => {
-      for (const folder of ["library", "config"]) cpSync(join(EXAMPLE, folder), join(to, folder), { recursive: true });
-    },
   });
   setSetting(data, "models.judge", "claude");
   const drafted = (await done(mcp, "draft_base_cvs", { families: [{ name: "AI engineer", titles: ["AI Engineer"] }] }))["drafts"][0];

@@ -78,10 +78,9 @@ function setup(): Setup {
   cpSync(join(root, "examples/user-data"), join(repo, "examples/user-data"), { recursive: true });
   mkdirSync(join(tmp, "Applications/Google Chrome.app"), { recursive: true });
   const data = join(tmp, "user-data");
-  for (const dir of ["profile", "stories", "library", "config", "applications"]) {
+  for (const dir of ["profile", "applications"]) {
     mkdirSync(join(data, dir), { recursive: true });
   }
-  writeFileSync(join(data, "library/provisional.yml"), "items: []\n");
   const stubs = join(tmp, "bin");
   mkdirSync(stubs);
   for (const [name, body] of Object.entries(STUBS)) {
@@ -424,25 +423,17 @@ test("up refuses to start when a Keychain entry is missing, and names it", () =>
 test("up refuses to start when a user data folder or Chrome is missing", () => {
   const s = setup();
   try {
-    rmSync(join(s.data, "library/provisional.yml"));
-    const run = launch(s, ["up", "--no-fetch"]);
-    assert.equal(run.status, 1);
-    assert.match(run.output, /provisional\.yml/);
-    assert.equal(run.node.length, 0);
+    rmSync(join(s.data, "profile"), { recursive: true });
+    const noProfile = launch(s, ["up", "--no-fetch"]);
+    assert.equal(noProfile.status, 1);
+    assert.match(noProfile.output, /missing .*\/profile/);
+    assert.equal(noProfile.node.length, 0);
 
-    writeFileSync(join(s.data, "library/provisional.yml"), "items: []\n");
-    rmSync(join(s.data, "stories"), { recursive: true });
-    const noStories = launch(s, ["up", "--no-fetch"]);
-    assert.equal(noStories.status, 1);
-    assert.match(noStories.output, /missing .*\/stories/);
-    assert.equal(noStories.node.length, 0);
-
-    mkdirSync(join(s.data, "stories"));
+    mkdirSync(join(s.data, "profile"));
     rmSync(s.data, { recursive: true });
     const noData = launch(s, ["up", "--no-fetch"]);
     assert.match(noData.output, /user data directory not found .*copy examples\/user-data/);
-    for (const dir of ["profile", "stories", "library", "config", "applications"]) mkdirSync(join(s.data, dir), { recursive: true });
-    writeFileSync(join(s.data, "library/provisional.yml"), "items: []\n");
+    for (const dir of ["profile", "applications"]) mkdirSync(join(s.data, dir), { recursive: true });
     rmSync(join(s.tmp, "Applications"), { recursive: true });
     if (!existsSync("/Applications/Google Chrome.app")) {
       const noChrome = launch(s, ["up", "--no-fetch"]);
@@ -492,7 +483,6 @@ test("acceptance runs its own processes on other ports on a scratch copy of the 
   const s = setup();
   try {
     writeFileSync(join(s.data, "applications/tracker.yml"), "- company: Real\n");
-    writeFileSync(join(s.data, "library/provisional.yml"), "items: [real]\n");
     // The acceptance run never needs the real Mailflare key.
     const run = launch(s, ["acceptance"], { KEYCHAIN_MISSING: "otium.mailflare", AUTOPILOT_ACCEPTANCE_KEEP: "1", AUTOPILOT_MODEL_MODELS: "main-model,fast-model" });
     assert.equal(run.status, 0, run.output);
@@ -537,12 +527,10 @@ test("acceptance runs its own processes on other ports on a scratch copy of the 
 
     // The run reads the fictional example user, never the real data, which is left alone.
     assert.ok(!existsSync(join(scratch, "data/applications/tracker.yml")), "the scratch tracker starts empty, with no tracker file");
-    assert.equal(readFileSync(join(scratch, "data/library/provisional.yml"), "utf8"), readFileSync(join(root, "examples/user-data/library/provisional.yml"), "utf8"));
     assert.match(readFileSync(join(scratch, "data/profile/profile.json"), "utf8"), /Alex/);
     assert.match(readFileSync(join(scratch, "answers.yml"), "utf8"), /acc-work-authorization/);
     assert.equal(pipeline.env["AUTOPILOT_DOCUMENTS"], join(scratch, "data/documents"));
     assert.equal(readFileSync(join(s.data, "applications/tracker.yml"), "utf8"), "- company: Real\n");
-    assert.equal(readFileSync(join(s.data, "library/provisional.yml"), "utf8"), "items: [real]\n");
 
     const live = launch(s, ["acceptance", "--live"], { AUTOPILOT_ACCEPTANCE_KEEP: "1" });
     assert.equal(live.status, 0, live.output);

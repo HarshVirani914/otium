@@ -5,7 +5,7 @@
 import type { Criterion, PipelineRecord } from "./check.ts";
 
 /** The commands tailoring runs after the fit verdict; each must have passed for a job that was applied to. */
-const BUILD_COMMANDS = ["select", "check-truth", "build", "ats-check"] as const;
+const BUILD_COMMANDS = ["select", "build", "ats-check"] as const;
 
 /** Form fields only the user's own answer may fill; the agent never writes a diversity answer. */
 const DIVERSITY = /gender|geschlecht|ethnic|race|disabilit|behinderung|veteran|sexual|orientation|diversity/i;

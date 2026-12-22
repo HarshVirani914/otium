@@ -2,14 +2,17 @@
 // band or system, and one whose checks fail waits in needs you with every reason, never sent as
 // it is. The test tailors jobs through the agent's commands and reads what they show.
 
+import { dirname } from "node:path";
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
+import { baseWriter } from "./approved-base.ts";
 
 import { FAKE_CV, readyToStage, tailorNext } from "./core-apply-kit.ts";
 import { FRONT_MATTER, tailoringCore } from "./core-tasks-kit.ts";
 
-async function gating(t: TestContext) {
+async function gating(t: TestContext, problems: string[] = []) {
   const kit = await tailoringCore(t, { batch: 1, env: { AUTOPILOT_CV_SCRIPT: FAKE_CV } });
+  if (problems.length > 0) baseWriter(dirname(kit.data), kit.data, problems);
   await readyToStage(kit.data);
   return kit;
 }
@@ -27,23 +30,21 @@ test("a job whose checks pass is staged without asking, even a weaker match on a
 });
 
 test("a job whose checks fail waits in needs you with the reason, and is not handed back unchanged", async (t) => {
-  const { settle, give } = await gating(t);
+  const { settle, give } = await gating(t, ["a claim the facts do not back"]);
   const task = (await give("next_task"))["task"];
   const on = (command: string, input: Record<string, unknown> = {}) => give(command, { task_id: task.id, ...input });
   await on("record_job_posting", { front_matter: { ...FRONT_MATTER, must_haves: ["Python experience"] } });
   await on("run_cv", { command: "fit" });
   await on("record_fit", { judgements: [], verdict: "apply", reason: "fits" });
-  // A new number makes the sentence critical, which the checks hold.
-  await on("propose_provisional", { item: { id: "p-new", kind: "bullet", story: "techstaunch", en: "Cut Python build time by 25%.", sources: ["stories/techstaunch.yml#what_i_did"] } });
   await on("build_application");
   await on("report_task", { outcome: "done" });
 
   const parked = await settle(task.jobId, "needs_you");
   assert.deepEqual([parked["progress"].stoppedAt, parked["job"].status], ["gated", "NeedsYou"]);
-  assert.match(parked["progress"].why, /^the gate's checks failed: critical new text: p-new/);
+  assert.match(parked["progress"].why, /^the gate's checks failed: cover letter: a claim the facts do not back/);
   const gate = gateOf(parked);
   assert.equal(gate.passed, false);
-  assert.match(gate.reasons.join("; "), /critical new text: p-new/);
+  assert.match(gate.reasons.join("; "), /a claim the facts do not back/);
   const waiting = (await give("list_needs_you", {}, "dashboard"))["jobs"];
   assert.deepEqual(waiting.map((w: any) => [w.job.id, Object.keys(w).sort()]), [[task.jobId, ["job", "stoppedAt", "why"]]]);
 
@@ -54,12 +55,11 @@ test("a job whose checks fail waits in needs you with the reason, and is not han
 test("a cover letter the writer model wrote is held only for what its checks found", async () => {
   const { checkReasons } = await import("../src/gate/rules.ts");
   const passed = [
-    { command: "check-truth", exitCode: 0, truth: null },
     { command: "ats-check", exitCode: 0 },
   ];
-  const gate = (written: Parameters<typeof checkReasons>[0]["written"]) => checkReasons({ fit: null, commands: passed, proposals: [], written });
-  assert.deepEqual(gate({ by: "rules" }), []);
+  const gate = (written: Parameters<typeof checkReasons>[0]["written"]) => checkReasons({ fit: null, commands: passed, written });
+  assert.deepEqual(gate({ by: "rules" }), ["CV and cover letter not checked against the facts"]);
   assert.deepEqual(gate({ by: "writer", checks: [{ check: "claims", failures: [] }] }), []);
   assert.deepEqual(gate({ by: "writer", checks: [{ check: "claims", failures: ["the number 99"] }, { check: "claims", failures: ["“thrilled”"] }] }), ["cover letter: the number 99", "cover letter: “thrilled”"]);
-  assert.deepEqual(gate({ by: "writer" }), ["cover letter written by the model, not checked against the facts"]);
+  assert.deepEqual(gate({ by: "writer" }), ["CV and cover letter not checked against the facts"]);
 });

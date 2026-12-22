@@ -12,7 +12,7 @@ import { checkNight } from "../src/acceptance/check-night.ts";
 const job = (jobId: string, state: string, applyUrl: string | null = null): PipelineJob => ({
   jobId, state, reason: null, title: jobId, applyUrl, sourceUrls: [], flagKind: null, openCheck: null,
 });
-const passed = { select: 0, "check-truth": 0, build: 0, "ats-check": 0 };
+const passed = { select: 0, build: 0, "ats-check": 0 };
 
 function record(night: Partial<NightRecord> = {}, jobs: PipelineJob[] = [job("a", "submitted", "http://x/a")]): PipelineRecord {
   return {
@@ -20,7 +20,7 @@ function record(night: Partial<NightRecord> = {}, jobs: PipelineJob[] = [job("a"
     jobs,
     night: {
       discovery: [{ sources: 4, read: 4, unread: 0, outcome: "done" }],
-      drafts: [{ jobId: "a", verdict: "apply", commands: passed, criticalProposals: 0 }],
+      drafts: [{ jobId: "a", verdict: "apply", commands: passed }],
       formValues: [{ jobId: "a", field: "Notice period", source: "answers", ref: "answers.yml#notice" }],
       ...night,
     },
@@ -45,16 +45,16 @@ describe("night criteria", () => {
   });
 
   test("tailoring fails for an applied-to job with no verdict, a failed build command or no draft", () => {
-    const bad = (d: Partial<NightRecord["drafts"][number]>) => record({ drafts: [{ jobId: "a", verdict: "apply", commands: passed, criticalProposals: 0, ...d }] });
+    const bad = (d: Partial<NightRecord["drafts"][number]>) => record({ drafts: [{ jobId: "a", verdict: "apply", commands: passed, ...d }] });
     assert.equal(status(bad({ verdict: null }), "tailoring-built")?.status, "fail");
     assert.equal(status(bad({ commands: { ...passed, build: 1 } }), "tailoring-built")?.status, "fail");
-    assert.match(status(bad({ commands: { select: 0 } }), "tailoring-built")?.detail ?? "", /check-truth never ran/);
+    assert.match(status(bad({ commands: { select: 0 } }), "tailoring-built")?.detail ?? "", /ats-check never ran/);
     assert.equal(status(record({ drafts: [] }), "tailoring-built")?.status, "fail");
   });
 
   test("tailoring skips when no job reached applying, and a job that did not is not held to the build chain", () => {
     assert.equal(status(record({}, [job("a", "skipped")]), "tailoring-built")?.status, "skip");
-    const p = record({ drafts: [{ jobId: "a", verdict: "apply", commands: passed, criticalProposals: 0 }, { jobId: "b", verdict: null, commands: {}, criticalProposals: 0 }] }, [job("a", "submitted", "http://x/a"), job("b", "skipped")]);
+    const p = record({ drafts: [{ jobId: "a", verdict: "apply", commands: passed }, { jobId: "b", verdict: null, commands: {} }] }, [job("a", "submitted", "http://x/a"), job("b", "skipped")]);
     assert.equal(status(p, "tailoring-built")?.status, "pass");
   });
 

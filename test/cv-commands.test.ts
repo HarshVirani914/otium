@@ -1,269 +1,107 @@
-// The CV commands (src/cv/main.ts fit, select, check-truth, build, ats-check, provisional), driven as
-// the pipeline and the user run them, on a copy of examples/user-data.
-// Ported in part from the Resumes repository's cv/test suites.
-
+// The CV commands (src/cv/main.ts fit, build, ats-check), driven as the pipeline and the user run
+// them, on a copy of examples/user-data with the profile and an approved base CV in otium.db.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-
 import { parse, stringify } from "yaml";
+
+import { openCoreDatabase, transaction } from "../src/core/db.ts";
+import { profileShape } from "../src/profile/profile.ts";
+import { keptProfile, saveProfile } from "../src/profile/store.ts";
+import { Settings } from "../src/settings/store.ts";
+import { cvView, letterView } from "../src/tailoring/documents.ts";
+import { seedApprovedBase } from "./approved-base.ts";
+import { tempDir } from "./temp.ts";
 
 const MAIN = new URL("../src/cv/main.ts", import.meta.url).pathname;
 const EXAMPLE = new URL("../examples/user-data", import.meta.url).pathname;
 const APP = "applications/ExampleCorp_WerkstudentAI";
 
 function dataDir(t: TestContext): string {
-  const dir = mkdtempSync(join(tmpdir(), "autopilot-cv-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = tempDir(t, "autopilot-cv-");
   cpSync(EXAMPLE, dir, { recursive: true });
-  // The CV builder still reads its own YAML profile (until the base CVs replace it); a user's data folder no longer holds one.
-  copyFileSync(new URL("./fixtures/old-profile.yml", import.meta.url).pathname, join(dir, "profile", "personal_profile.yml"));
+  const db = openCoreDatabase(dir);
+  transaction(db, () => {
+    const profile = profileShape.parse(JSON.parse(readFileSync(join(dir, "profile", "profile.json"), "utf8")));
+    saveProfile({ db, who: "cli", reason: "the test's profile", at: new Date().toISOString() }, profile, keptProfile(db)?.version ?? 0);
+  });
+  db.close();
+  seedApprovedBase(dir);
   return dir;
 }
 
 function cv(dir: string, ...args: string[]): { code: number | null; out: string; err: string } {
-  const r = spawnSync(process.execPath, [MAIN, ...args], { env: { ...process.env, AUTOPILOT_DATA: dir }, encoding: "utf8", timeout: 120_000 });
+  return cvWith({}, dir, ...args);
+}
+
+function cvWith(env: Record<string, string>, dir: string, ...args: string[]): { code: number | null; out: string; err: string } {
+  const r = spawnSync(process.execPath, [MAIN, ...args], { env: { ...process.env, AUTOPILOT_DATA: dir, ...env }, encoding: "utf8", timeout: 120_000 });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 
 /** Rewrites the sample posting's front matter with `changes` (null removes a field). */
-function posting(dir: string, changes: Record<string, unknown>, app = APP): void {
-  const file = join(dir, app, "job_posting.md");
-  if (!existsSync(file)) {
-    mkdirSync(join(dir, app), { recursive: true });
-    cpSync(join(dir, APP, "job_posting.md"), file);
-  }
+function posting(dir: string, changes: Record<string, unknown>): void {
+  const file = join(dir, APP, "job_posting.md");
   const [, fm, body] = readFileSync(file, "utf8").match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/) ?? [];
   const jd = { ...(parse(fm ?? "") as Record<string, unknown>), ...changes };
   for (const [k, v] of Object.entries(changes)) if (v === null) delete jd[k];
   writeFileSync(file, `---\n${stringify(jd, { version: "1.1" })}---\n${body ?? ""}`);
 }
 
-const yml = (dir: string, file: string): Record<string, unknown> => parse(readFileSync(join(dir, APP, file), "utf8")) as Record<string, unknown>;
-const truth = (dir: string, app = APP): { ok: boolean; errors: string[]; provisional: { id: string; critical: boolean }[] } =>
-  JSON.parse(cv(dir, "check-truth", app, "--json").out) as { ok: boolean; errors: string[]; provisional: { id: string; critical: boolean }[] };
-
-function editContent(dir: string, file: string, change: (doc: Record<string, unknown>) => void): void {
-  const doc = yml(dir, file);
-  change(doc);
-  writeFileSync(join(dir, APP, file), stringify(doc));
-}
-
-test("fit, select and check-truth pass on the example, and selection is deterministic", (t) => {
+test("the CV program has no command that selects, checks or proposes library text", (t) => {
   const dir = dataDir(t);
-  const fit = cv(dir, "fit", APP);
-  assert.equal(fit.code, 0, fit.err);
-  assert.match(fit.out, /Proposed verdict: APPLY/);
-  assert.match(readFileSync(join(dir, APP, "fit.md"), "utf8"), /\| Location \| compatible \| hybrid in Nürnberg: commutable from Nuremberg\. \|/);
-
-  assert.equal(cv(dir, "select", APP).code, 0);
-  const first = ["cv.content.yml", "cover-letter.content.yml", "decisions.md"].map((f) => readFileSync(join(dir, APP, f), "utf8"));
-  assert.equal(cv(dir, "select", APP).code, 0);
-  assert.deepEqual(["cv.content.yml", "cover-letter.content.yml", "decisions.md"].map((f) => readFileSync(join(dir, APP, f), "utf8")), first);
-
-  const content = yml(dir, "cv.content.yml") as { meta: { angle: string }; experience: { ref: string; bullets: { lib: string }[] }[] };
-  assert.equal(content.meta.angle, "ai-engineering");
-  assert.deepEqual(content.experience.map((e) => e.ref), ["northwind_dev"], "the experience entry's bullets come from its profile story");
-  const t1 = truth(dir);
-  assert.deepEqual(t1.errors, []);
-  assert.equal(t1.ok, true);
+  for (const command of ["select", "check-truth", "provisional"]) assert.equal(cv(dir, command, APP).code, 1, command);
 });
 
-test("a selection removes pages written earlier, so they are not built in its place unchecked", (t) => {
-  const dir = dataDir(t);
-  const pages = ["cv.json", "cover-letter.json"].map((name) => join(dir, APP, name));
-  for (const page of pages) writeFileSync(page, "{}");
-  assert.equal(cv(dir, "select", APP).code, 0);
-  assert.deepEqual(pages.filter((page) => existsSync(page)), []);
-});
-
-test("the letter greets a named contact formally by surname, otherwise the company's team", (t) => {
-  const dir = dataDir(t);
-  const greeting = (): string => {
-    assert.equal(cv(dir, "select", APP).code, 0);
-    return (yml(dir, "cover-letter.content.yml")["recipient"] as { salutation_line: string }).salutation_line;
-  };
-  assert.equal(greeting(), "Dear Ms Beispiel,");
-  posting(dir, { cv_lang: "de", contact: { name: "Jan", last_name: "Muster", gender: "m" } });
-  assert.equal(greeting(), "Sehr geehrter Herr Muster,");
-  posting(dir, { contact: { name: "Victoria" } });
-  assert.equal(greeting(), "Sehr geehrtes ExampleCorp-Team,", "a first name alone never gets Frau/Herr");
-  posting(dir, { cv_lang: "en", contact: null, company: "Big Example GmbH & Co. KG" });
-  assert.equal(greeting(), "Dear Big Example Hiring Team,");
-});
-
-test("fit: a move, an excluded role type, a mandatory-only internship and preference wording", (t) => {
+test("fit reads the profile and the approved bases: a move, an excluded role type, a must-have they hold", (t) => {
   const dir = dataDir(t);
   const rows = (): string => {
-    assert.equal(cv(dir, "fit", APP).code, 0);
+    const run = cv(dir, "fit", APP);
+    assert.equal(run.code, 0, run.err);
     return readFileSync(join(dir, APP, "fit.md"), "utf8");
   };
   posting(dir, { city: "Hamburg", work_mode: "on-site" });
   assert.match(rows(), /\| Location \| compatible with plan \| on-site in Hamburg: needs a move/);
 
-  posting(dir, { role_type: "thesis" });
-  const thesis = rows();
-  assert.match(thesis, /\| Role type \| not compatible \| You already have a thesis topic\. \|/);
-  assert.match(thesis, /\*\*skip\*\*/);
-
-  posting(dir, { role_type: "internship", internship_kind: "mandatory" });
-  assert.match(rows(), /\| Internship kind \| not compatible \|/);
-
-  posting(dir, { role_type: "werkstudent", internship_kind: null, must_haves: ["Python", "Kubernetes ist ein Plus"] });
-  assert.match(rows(), /\| Kubernetes ist ein Plus \| (preference|needs judgement) \|/);
-});
-
-test("check-truth: free text, an edit that adds words, an unknown number and a banned phrase fail", (t) => {
-  const dir = dataDir(t);
-  cv(dir, "select", APP);
-  editContent(dir, "cv.content.yml", (doc) => {
-    const exp = doc["experience"] as { bullets: unknown[] }[];
-    const first = exp[0] as { bullets: unknown[] };
-    first.bullets[0] = "Led a team of 9 engineers.";
-    first.bullets[1] = { lib: "northwind-tests", text: "Added a large test set that runs on every change in GitHub Actions." };
-  });
-  const errors = truth(dir).errors.join("\n");
-  assert.match(errors, /experience northwind_dev #1: free text/);
-  assert.match(errors, /number "9" not found/);
-  assert.match(errors, /edited text adds "large"/);
-
-  cv(dir, "select", APP);
-  editContent(dir, "cv.content.yml", (doc) => {
-    const first = (doc["experience"] as { bullets: unknown[] }[])[0] as { bullets: unknown[] };
-    first.bullets[0] = { lib: "northwind-forms", text: "Built a Python and FastAPI tool that reads delivery notes with the OpenAI API." };
-  });
-  assert.deepEqual(truth(dir).errors, [], "removing words is an allowed edit");
-
-  writeFileSync(
-    join(dir, "library", "bullets", "extra.yml"),
-    stringify({ bullets: [{ id: "extra-auto", angles: ["ai-engineering"], en: "Made the form fully automated.", approved: true }] }),
-  );
-  editContent(dir, "cv.content.yml", (doc) => {
-    ((doc["experience"] as { bullets: unknown[] }[])[0] as { bullets: unknown[] }).bullets[0] = { lib: "extra-auto" };
-  });
-  assert.match(truth(dir).errors.join("\n"), /a person still checks the flagged fields — "fully automated"/, "config truth.banned applies");
-});
-
-test("check-truth: a slot value that is not the posting's fails; application_details numbers never back a CV", (t) => {
-  const dir = dataDir(t);
-  cv(dir, "select", APP);
-  editContent(dir, "cover-letter.content.yml", (doc) => {
-    const story = (doc["body"] as { blocks: { lib?: string; slots?: Record<string, string> }[] }).blocks.find((b) => b.lib) as { slots?: Record<string, string> };
-    story.slots = { city: "Berlin" };
-  });
-  assert.match(truth(dir).errors.join("\n"), /slot city is "Berlin", but job_posting.md gives "Nürnberg"/);
-
-  // 90402 is the postal code in application_details: form data, not a fact for a CV.
-  cv(dir, "select", APP);
-  writeFileSync(join(dir, "library", "bullets", "extra.yml"), stringify({ bullets: [{ id: "extra-zip", angles: [], en: "Worked in 90402.", approved: true }] }));
-  editContent(dir, "cv.content.yml", (doc) => {
-    ((doc["experience"] as { bullets: unknown[] }[])[0] as { bullets: unknown[] }).bullets[0] = { lib: "extra-zip" };
-  });
-  assert.match(truth(dir).errors.join("\n"), /number "90402" not found/);
-});
-
-test("provisional items: usable only in their own application with sources; approve moves one into the library", (t) => {
-  const dir = dataDir(t);
-  const item = (id: string, forApp: string, extra: Record<string, unknown> = {}) => ({
-    id, kind: "bullet", story: "northwind", for_app: forApp, en: "Built a Python and FastAPI tool.", sources: ["stories/northwind.yml#what_i_did"], critical: true, proposed: "2026-11-20", ...extra,
-  });
-  writeFileSync(
-    join(dir, "library", "provisional.yml"),
-    `# kept comment\n${stringify({ items: [item("p-own", "ExampleCorp_WerkstudentAI"), item("p-other", "Other_App"), item("p-nosrc", "ExampleCorp_WerkstudentAI", { sources: [] })] })}`,
-  );
-  cv(dir, "select", APP);
-  const use = (id: string): void =>
-    editContent(dir, "cv.content.yml", (doc) => {
-      ((doc["experience"] as { bullets: unknown[] }[])[0] as { bullets: unknown[] }).bullets[0] = { lib: id };
-    });
-  use("p-own");
-  const own = truth(dir);
-  assert.deepEqual([own.errors, own.provisional], [[], [{ id: "p-own", critical: true }]]);
-  use("p-other");
-  assert.match(truth(dir).errors.join("\n"), /provisional "p-other" was proposed for Other_App, not ExampleCorp_WerkstudentAI/);
-  use("p-nosrc");
-  assert.match(truth(dir).errors.join("\n"), /provisional "p-nosrc" has no sources/);
-
-  const approved = cv(dir, "provisional", "approve", "p-own", "--en", "Built a Python tool.");
-  assert.equal(approved.code, 0, approved.err);
-  assert.match(approved.out, /p-own approved → library\/bullets\/northwind.yml/);
-  const bullets = readFileSync(join(dir, "library", "bullets", "northwind.yml"), "utf8");
-  assert.match(bullets, /# CV bullets for one story card/, "comments stay");
-  const placed = (parse(bullets) as { bullets: { id: string; en: string; approved: boolean; for_app?: string }[] }).bullets.find((b) => b.id === "p-own");
-  assert.deepEqual([placed?.en, placed?.approved, placed?.for_app], ["Built a Python tool.", true, undefined]);
-  assert.equal(cv(dir, "provisional", "reject", "p-other").code, 0);
-  assert.deepEqual((parse(readFileSync(join(dir, "library", "provisional.yml"), "utf8")) as { items: { id: string }[] }).items.map((i) => i.id), ["p-nosrc"]);
-  assert.match(cv(dir, "provisional", "approve", "nope").err, /no provisional item "nope"/);
-});
-
-test("a letter story with no text in the letter's language is left out, and select names it", (t) => {
-  const dir = dataDir(t);
-  const file = join(dir, "library", "cover-letter-blocks.yml");
-  const doc = parse(readFileSync(file, "utf8")) as { stories: Record<string, unknown>[] };
-  for (const it of doc.stories) if (it["id"] === "letter-northwind") delete it["de"];
-  writeFileSync(file, stringify(doc));
-  posting(dir, { cv_lang: "de" });
-  const r = cv(dir, "select", APP);
-  assert.equal(r.code, 0, r.err);
-  assert.doesNotMatch(JSON.stringify(yml(dir, "cover-letter.content.yml")), /letter-northwind/);
-  assert.match(readFileSync(join(dir, APP, "decisions.md"), "utf8"), /Left out, no German text: `letter-northwind`/);
-});
-
-test("a letter never tells one paragraph twice: identical texts, or a story an application-specific line already covers", (t) => {
-  const dir = dataDir(t);
-  const file = join(dir, "library", "cover-letter-blocks.yml");
-  const doc = parse(readFileSync(file, "utf8")) as { stories: Record<string, unknown>[]; custom?: Record<string, unknown>[] };
-  const original = doc.stories.find((it) => it["id"] === "letter-triage") as Record<string, unknown>;
-  doc.stories.push({ ...original, id: "letter-triage-copy" });
-  writeFileSync(file, stringify(doc));
-  const selection = join(dir, "config", "selection.yml");
-  writeFileSync(selection, readFileSync(selection, "utf8").replace("max: 2, max_with_opening: 2", "max: 3, max_with_opening: 3"));
-  const told = (): string[] => ((yml(dir, "cover-letter.content.yml")["body"] as { blocks: { lib?: string | string[] }[] }).blocks).flatMap((b) => [b.lib ?? []].flat());
-
-  assert.equal(cv(dir, "select", APP).code, 0);
-  assert.equal(told().filter((id) => id.startsWith("letter-triage")).length, 1, "identical texts are told once");
-  assert.ok(told().includes("letter-northwind"), "another story takes the place");
-
-  doc.custom = [{ id: "custom-triage-line", for_app: "ExampleCorp_WerkstudentAI", story: null, en: "I built a support-ticket agent in a course project.", de: "Ich habe in einem Kursprojekt einen Support-Ticket-Agenten gebaut.", sources: ["stories/ticket-triage.yml#what_i_did"], approved: true }];
-  writeFileSync(file, stringify(doc));
-  assert.equal(cv(dir, "select", APP).code, 0);
-  assert.ok(told().includes("custom-triage-line"));
-  assert.equal(told().filter((id) => id.startsWith("letter-triage")).length, 0, "a story the custom line is built from is not told again");
-});
-
-test("an experience entry with no bullets in its story fails select with what to set", (t) => {
-  const dir = dataDir(t);
-  const profile = join(dir, "profile", "personal_profile.yml");
-  writeFileSync(profile, readFileSync(profile, "utf8").replace("story: northwind", "story: nowhere"));
-  const r = cv(dir, "select", APP);
-  assert.equal(r.code, 1);
-  assert.match(r.err, /experience "northwind_dev": no approved bullets in library\/bullets\/nowhere.yml/);
-});
-
-test("an experience entry may name its story as the card's path", (t) => {
-  const dir = dataDir(t);
-  const before = cv(dataDir(t), "select", APP);
-  assert.equal(before.code, 0, before.err);
-  const profile = join(dir, "profile", "personal_profile.yml");
-  writeFileSync(profile, readFileSync(profile, "utf8").replace("story: northwind", 'story: "stories/northwind.yml"'));
-  const r = cv(dir, "select", APP);
-  assert.equal(r.code, 0, r.err);
+  posting(dir, { city: "Nürnberg", role_type: "thesis", must_haves: ["Python", "Kubernetes ist ein Plus"] });
+  const fit = rows();
+  assert.match(fit, /\| Role type \| not compatible \|/);
+  assert.match(fit, /\| Python \| have \| python \|/);
+  assert.match(fit, /\| Kubernetes ist ein Plus \| (preference|needs judgement) \|/);
 });
 
 const pdfTools = spawnSync("pdftotext", ["-v"]).error === undefined;
 
-test("build writes a one-page CV and letter that ats-check reads back in order", { skip: pdfTools ? false : "needs poppler (pdftotext)" }, (t) => {
+test("build writes a one-page CV and letter from the written pages, and ats-check reads them", { skip: pdfTools ? false : "needs poppler (pdftotext)" }, (t) => {
   const dir = dataDir(t);
-  cv(dir, "select", APP);
+  const db = openCoreDatabase(dir);
+  const profile = keptProfile(db)!.profile;
+  db.close();
+  const answer = { headline: "AI engineer", summary: "Builds tools in Python.", entries: [{ id: "experience:1", bullets: ["Built tools in Python that the team uses every day."] }], skills: [{ group: "Skills", items: ["Python"] }], letter: { salutation: "Dear team,", paragraphs: ["I build tools in Python."], closing: "Kind regards" } };
+  writeFileSync(join(dir, APP, "cv.json"), JSON.stringify(cvView(profile, answer, "ExampleCorp GmbH", "en", dir)));
+  writeFileSync(join(dir, APP, "cover-letter.json"), JSON.stringify(letterView(profile, answer.letter, "ExampleCorp GmbH", "en", "2026-11-20", dir)));
   const built = cv(dir, "build", APP);
   assert.equal(built.code, 0, built.err);
   assert.match(built.out, /cv.pdf: 1 page/);
   for (const f of ["cv.html", "cv.pdf", "cover-letter.html", "cover-letter.pdf"]) assert.ok(existsSync(join(dir, APP, f)), f);
-  assert.match(readFileSync(join(dir, APP, "cv.html"), "utf8"), /Alex Muster/);
   const ats = cv(dir, "ats-check", APP);
   assert.equal(ats.code, 0, ats.err);
-  assert.match(ats.out, /ATS check passed \(1 page\(s\)/);
+});
+
+test("write makes the CV and letter for a posting found by hand, from the approved base CV", (t) => {
+  const dir = dataDir(t);
+  const command = join(dir, "model.sh");
+  const answer = { base: "ai-engineer", headline: "AI engineer", summary: "Builds tools in Python.", sections: [{ ref: "experience:northwind_dev", bullets: ["b1"] }], skills: ["Python"], letter: { salutation: "Dear Ms Beispiel,", paragraphs: ["I built tools in Python that the team uses every day."], closing: "Kind regards" } };
+  writeFileSync(command, `#!/bin/bash\nin=$(cat)\ncase "$in" in\n"You check a job application"*)\necho '{"problems":[]}'\n;;\n*)\ncat <<'ANSWER'\n${JSON.stringify(answer)}\nANSWER\n;;\nesac\n`);
+  chmodSync(command, 0o755);
+  const settings = Settings.open(dir);
+  settings.apply({ set: { "models.judge": "claude" } }, "cli");
+  settings.close();
+
+  const run = cvWith({ AUTOPILOT_CLAUDE_COMMAND: command }, dir, "write", APP);
+  assert.equal(run.code, 0, run.err);
+  assert.match(run.out, /written from the base CV/);
+  for (const f of ["cv.json", "cover-letter.json"]) assert.ok(existsSync(join(dir, APP, f)), f);
 });

@@ -15,7 +15,7 @@ export class FitError extends Error {}
 export interface Judgement {
   must: string;
   status: FitStatus;
-  /** The story card field the decision rests on, for example stories/techstaunch.yml#what_i_did. */
+  /** The profile or base CV entry the decision rests on. */
   evidence?: string | undefined;
   note?: string | undefined;
 }

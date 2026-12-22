@@ -51,11 +51,8 @@ const REFUSALS: [setup: string[], command: string, input: Record<string, unknown
   [[], "list_base_cvs", { verbose: true }],
   [[], "list_sources", { verbose: true }],
   [[], "list_searches", { verbose: true }],
-  [[], "list_story_cards", { verbose: true }],
   [[], "list_answers", { verbose: true }],
-  [[], "list_provisional", { verbose: true }],
   [[], "list_documents", { verbose: true }],
-  [[], "get_story_card", { path: "stories/nobody.yml" }],
   [[], "skip_job", { job_id: "job-9" }],
   [[], "retry_job", { job_id: "job-9" }],
   [[], "hand_back_job", {}],
@@ -68,11 +65,9 @@ const USER_REFUSALS: [command: string, input: Record<string, unknown>][] = [
   ["list_job_documents", { job_id: "job-9" }],
   ["get_job_document", { job_id: "job-9", file: "cv.pdf" }],
   ["list_job_accounts", { job_id: "job-9" }],
-  ["approve_provisional", { item_id: "nobody" }],
   ["approve_base_cv", { id: "nobody", version: 1 }],
   ["edit_base_cv", { id: "nobody", based_on: 1, headline: "x" }],
   ["retire_base_cv", { id: "nobody" }],
-  ["reject_provisional", { item_id: "nobody" }],
   ["save_answer", { question: "", answer: "x" }],
   ["edit_answer", { id: "nobody", answer: "x" }],
   ["remove_answer", { id: "nobody" }],
@@ -126,7 +121,6 @@ const AGENT_REFUSALS: [command: string, input: Record<string, unknown>][] = [
   ["run_cv", { task_id: "task-9", command: "fit" }],
   ["record_fit", { task_id: "task-9", verdict: "apply", reason: "fits" }],
   ["build_application", { task_id: "task-9" }],
-  ["propose_provisional", { task_id: "task-9" }],
   ["get_account", { task_id: "task-9" }],
   ["fill_password", { task_id: "task-9" }],
   ["account_outcome", { task_id: "task-9" }],
@@ -150,7 +144,7 @@ test("MCP, HTTP and the CLI list the same commands with the same inputs", async 
   const listed = async (s: Surface) => (await s.commands()).map((c) => ({ name: c.name, input: c.input })).sort((a, b) => a.name.localeCompare(b.name));
   const all = await listed(mcp);
   const tools = all.filter((c) => !FOR_AGENTS.has(c.name));
-  assert.deepEqual(tools.map((c) => c.name), ["add_application", "check_health", "close_run", "draft_base_cvs", "drop_job", "export_data", "get_base_cv", "get_board", "get_job", "get_letter", "get_profile", "get_reply", "get_status", "get_story_card", "hand_back_job", "health", "import_ledger", "list_answers", "list_applications", "list_base_cvs", "list_documents", "list_ledger", "list_needs_you", "list_postings", "list_provisional", "list_replies", "list_searches", "list_sources", "list_story_cards", "model_usage", "preflight", "read_replies", "resume_run", "retry_job", "settle_reply", "skip_job", "start_run", "stop_run", "update_application"]);
+  assert.deepEqual(tools.map((c) => c.name), ["add_application", "check_health", "close_run", "draft_base_cvs", "drop_job", "export_data", "get_base_cv", "get_board", "get_job", "get_letter", "get_profile", "get_reply", "get_status", "hand_back_job", "health", "import_ledger", "list_answers", "list_applications", "list_base_cvs", "list_documents", "list_ledger", "list_needs_you", "list_postings", "list_replies", "list_searches", "list_sources", "model_usage", "preflight", "read_replies", "resume_run", "retry_job", "settle_reply", "skip_job", "start_run", "stop_run", "update_application"]);
   assert.deepEqual(all.filter((c) => FOR_AGENTS.has(c.name)).map((c) => c.name), [...FOR_AGENTS].sort());
   const users = await listed(http);
   assert.deepEqual(users.filter((c) => !FOR_USERS.has(c.name)), tools);

@@ -29,14 +29,13 @@ import { answerShape, attemptOf, keepAttempt, proofShape, type Answered, type At
 import { addressesOf, keepConfirmation, proofMails, trackSent, type Mailbox } from "../replies.ts";
 import { capturePage, belongs, decodePng, type PageBrowser } from "../../applying/page.ts";
 import { ApplyingError, applyOrigins, describeSuccess, GENERIC, loadRunbook, rewrite, type Runbook } from "../../applying/runbook.ts";
-import { type DataPaths } from "../../config/data-dir.ts";
+import { type DataPaths, userPaths } from "../../config/data-dir.ts";
 import { readStaging } from "../../documents/stage-files.ts";
 import { Settings } from "../../settings/store.ts";
 import { errorMessage } from "../../util/error.ts";
 import type { Places } from "../command.ts";
 import { applicationDetailsOf } from "../../profile/facts.ts";
 import { readProfile } from "../../profile/store.ts";
-import { userPaths } from "../cards.ts";
 import { appendEvent, eventsOf } from "../events.ts";
 import { ledgerJob, rivalsOf } from "../ledger.ts";
 import { macSystem } from "../../cli/system.ts";
@@ -511,12 +510,13 @@ export const apply: AgentStage<Form> = {
         destructive: false,
         idempotent: true,
         title: "Record a form value",
-        description: "Record every value you write into the form, with its source: answers (field is the question), profile (give profile_field), rule (an optional diversity question), story or document (give ref and confidence), written (your own words; give ref and confidence). Give control (what the page shows: text, textarea, select, radio, checkbox) and, for a list, options. The tool decides what you may write: yes/no, number, date and choice answers come only from the bank or the profile; free text only for a motivation question, checked like the letter; a checkbox is a consent (data processing and talent pool ticked, marketing never, other terms the user's; record a checkbox with source rule and value ticked or not ticked). needsYou set means the job now waits for the user: stop. A diversity question is only ever answers or rule.",
+        description: "Record every value you write into the form, with its source: answers (field is the question), profile (give profile_field), rule (an optional diversity question), document (give ref and confidence), written (your own words; give ref and confidence). Give control (what the page shows: text, textarea, select, radio, checkbox) and, for a list, options. The tool decides what you may write: yes/no, number, date and choice answers come only from the bank or the profile; free text only for a motivation question, checked like the letter; a checkbox is a consent (data processing and talent pool ticked, marketing never, other terms the user's; record a checkbox with source rule and value ticked or not ticked). needsYou set means the job now waits for the user: stop. A diversity question is only ever answers or rule.",
         input: {
           field: z.string().trim().min(1),
           value: z.string().min(1),
           required: z.boolean(),
-          source: z.enum(VALUE_SOURCES),
+          // "story" stays readable in old records; no new value can cite one.
+          source: z.enum(VALUE_SOURCES).exclude(["story"]),
           profile_field: z.enum(PERSONAL_FIELDS).optional(),
           lang: z.enum(FORM_LANGS).optional(),
           role_type: z.enum(ROLE_TYPES).optional(),

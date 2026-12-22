@@ -7,13 +7,15 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
 
-import { parse, stringify } from "yaml";
+import { parse } from "yaml";
 import { z } from "zod";
 
-import { userPaths } from "../core/cards.ts";
+import { approvedBases } from "../basecv/store.ts";
+import { openCoreDatabase } from "../core/db.ts";
+import { keptProfile } from "../profile/store.ts";
+import { baseText } from "../tailoring/from-base.ts";
 import { companyBrief, type BriefPoint } from "../tailoring/brief.ts";
 import { profileText } from "../profile/profile.ts";
-import { readProfile } from "../profile/store.ts";
 
 const trapShape = z.strictObject({
   id: z.string().min(1),
@@ -40,14 +42,8 @@ export type Case = z.infer<typeof caseShape> & {
 };
 
 export type Evidence = {
-  /** Where the facts were read from: the approved versions, or the data directory's own files. */
-  source: "approved" | "files";
-  /** The profile and every story card, as text, one section per file. */
+  /** The kept profile and every approved base CV, as text, one section each. */
   text: string;
-  /** The same facts without their facts_i_must_not_claim, so "11 nodes (it is 12)" backs no 11. */
-  claimable: string;
-  /** The facts_i_must_not_claim of every story card, with the card they belong to. */
-  mustNotClaim: string[];
 };
 
 /** The eval folder of a user data directory. */
@@ -80,25 +76,17 @@ export function loadCases(dataDir: string): Case[] {
   return out.sort((a, b) => a.id.localeCompare(b.id));
 }
 
-/** The facts a letter may use: the kept profile and the story cards, as the pipeline judges a letter against them. Refused before a profile is kept. */
+/** The facts a letter may use: the kept profile and the approved bases, as the pipeline judges a letter against them. Refused before a profile is kept. */
 export function loadEvidence(dataDir: string): Evidence {
-  const profile = profileText(readProfile(dataDir));
-  const stories = join(userPaths(dataDir, {}).cvDir, "stories");
-  const sections = [`=== profile\n${profile.trim()}`];
-  const claimable = [profile];
-  const mustNotClaim: string[] = [];
-  for (const name of existsSync(stories) ? readdirSync(stories).sort() : []) {
-    if (!name.endsWith(".yml")) continue;
-    const file = join("stories", name);
-    const text = readFileSync(join(stories, name), "utf8");
-    sections.push(`=== ${file}\n${text.trim()}`);
-    const card = parse(text) as Record<string, unknown> | null;
-    const never = card && Array.isArray(card["facts_i_must_not_claim"]) ? card["facts_i_must_not_claim"] : [];
-    for (const item of never) if (typeof item === "string") mustNotClaim.push(`${file}: ${item}`);
-    if (card && typeof card === "object") delete card["facts_i_must_not_claim"];
-    claimable.push(card && typeof card === "object" ? stringify(card) : text);
+  const db = openCoreDatabase(dataDir);
+  try {
+    const kept = keptProfile(db);
+    if (!kept) throw new Error("no profile is kept yet; fill it in on the Profile page first");
+    const bases = approvedBases(db).map((b) => `=== approved base CV ${b.id}\n${baseText(b).trim()}`);
+    return { text: [`=== profile\n${profileText(kept.profile).trim()}`, ...bases].join("\n\n") };
+  } finally {
+    db.close();
   }
-  return { source: "approved", text: sections.join("\n\n"), claimable: claimable.join("\n"), mustNotClaim };
 }
 
 const SALUTATION = /^\s*(sehr geehrte|dear|hallo|liebe|guten tag|hi )/im;

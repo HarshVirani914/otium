@@ -1,26 +1,23 @@
 ---
 name: otium-sync-profile
-description: Updates a fact in the otium profile or a story card and rebuilds the open applications so the change lands everywhere. Use when the user changes GPA, contact details, certifications, languages, logistics (location, hours, start, study end), or a project fact.
+description: Updates a fact in the otium profile and rebuilds the open applications so the change lands everywhere. Use when the user changes GPA, contact details, certifications, languages, logistics (location, hours, start, study end), or a project fact.
 ---
 
 # Sync profile
 
-Facts live in one place each: personal facts and logistics in `profile/personal_profile.yml`;
-project and job facts in `stories/{id}.yml`, both in the user data directory (`AUTOPILOT_DATA`).
-CV and letter text lives in `library/` and is never edited by a sync.
+Facts live in the profile, which the user changes on the dashboard's Profile page. A base CV
+holds its own wording of them, approved by the user.
 
 ## Steps
 
-1. Edit the fact in the profile or the story card.
-2. If the fact appears in library text (a number, a status, a duration): search `library/`
-   for it (`grep -rn "<old value>" library/`). Each hit is a library change: propose the new EN
-   + DE wording to the user per `otium-apply`'s `references/library.md`, and save it only once
-   they approve.
-3. For each open application (`otium tracker list --status Drafting`), rerun
-   `otium cv select`, `otium cv check-truth` and `otium cv build` on its folder
-   (`applications/{app}`). Sent applications are not rebuilt.
+1. Tell the user what to change on the Profile page, and which base CV bullets still carry the
+   old value.
+2. For each open application (`otium tracker list --status Drafting`), after the change run
+   `otium cv write`, `otium cv build` and `otium cv ats-check` on its folder
+   (`applications/{app}`). `write` calls the model, so ask before doing it for many. Sent
+   applications are not rebuilt.
 
 ## Output
 
-Report: the fields changed, library items proposed or changed, open applications rebuilt, and
-any truth-check failure the change caused.
+Report: the facts changed, base CVs that need a new version, applications rebuilt, and any
+failed check.

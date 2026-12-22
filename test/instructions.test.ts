@@ -81,7 +81,7 @@ test("every file a skill links to exists, and no reference file is orphaned", ()
 test("the apply skill's tools table lists tools the run skill also uses, in its own order of work", () => {
   const apply = read(APPLY);
   const run = read(RUN);
-  for (const tool of ["record_job_posting", "record_fit", "propose_provisional"]) {
+  for (const tool of ["record_job_posting", "record_company_brief", "record_fit"]) {
     assert.ok(apply.includes(`\`${tool}\``), `the apply skill says when ${tool} is a judgement`);
     assert.ok(run.includes(`\`${tool}\``), `the run skill says when ${tool} is called`);
   }

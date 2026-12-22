@@ -78,7 +78,7 @@ function gate(c: Change, runId: string, id: string, ready: Ready): void {
   const match = fit && breakdown ? matchOf(breakdown, fit, ready.search) : null;
   const judged: Judged =
     application && fit && match
-      ? judge(fit, match, checkReasons({ fit, commands: application.commands, proposals: application.proposals, written: application.written }), ready.search)
+      ? judge(fit, match, checkReasons({ fit, commands: application.commands, written: application.written }), ready.search)
       : { action: "park", reasons: ["nothing was recorded of its tailoring"] };
   const reasons = judged.reasons.join("; ");
   advance(c, id, "gated", { tookIn: { folder: application ? join("applications", application.folder) : null }, produced: { passed: judged.action === "pass", reasons: judged.reasons, match } });

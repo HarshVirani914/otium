@@ -11,7 +11,7 @@ The one person whose job search the pipeline runs; every fact it writes comes fr
 _Avoid_: Harsh (in generic code and copy), candidate, owner
 
 **User data directory**:
-The folder holding everything personal: profile, stories, library, selection config,
+The folder holding everything personal: profile, answers, documents,
 applications and tracker. Never part of the repository. At run time the pipeline reads and writes
 only its `otium.db`; files there are for a one-time import or an export the user starts.
 _Avoid_: Resumes repo, resumes dir, home
@@ -35,7 +35,7 @@ stable id on every bullet. The agent drafts it from the profile (every employer,
 copied from there, every bullet names the profile entry it comes from) and the user edits and
 approves it. Only an approved version is tailored from; editing one makes a new draft and the
 approved version stays in use until the draft is approved.
-_Avoid_: master CV, template, story
+_Avoid_: master CV, template
 
 **Keyword coverage**:
 For one job, the skill and tool words the posting asks for and which of them the approved base
@@ -64,11 +64,6 @@ A key or password in the macOS Keychain (the model key, the mailbox password, th
 pipeline token). Written, never read back, by the dashboard and the CLI: shown only as stored or missing.
 _Avoid_: credential, token (for the pipeline token alone)
 
-**Story card**:
-A structured record of one project, job or course of study, the source every claim
-about it must trace back to.
-_Avoid_: project summary
-
 **Fact version**:
 One version of the profile, as the core keeps it in `otium.db`. Only the user saves one; none is
 edited or removed, and every run reads the newest.
@@ -83,20 +78,6 @@ _Avoid_: package, extension
 Which document goes with an application, under which file name the employer sees, and for
 which jobs. A rule names an uploaded document or a file built for the job.
 _Avoid_: mapping, attachment config
-
-**Library**:
-The approved sentences (bullets, summaries, letter blocks) a CV or letter may be built
-from, each in English and German.
-_Avoid_: snippets, content bank
-
-**Voice sample**:
-An approved library sentence read as an example of the user's tone and level of detail. The
-writer reads it and never pastes it; the same sentence under several ids is one sample.
-_Avoid_: template, style example
-
-**Provisional item**:
-A library sentence proposed for one application only, used for it at once and approved or
-rejected by the user later.
 
 **Ledger**:
 The one record of every job the user has been in touch with, from any run, any source or by
@@ -225,11 +206,11 @@ The checks a run passes before it tailors anything: everything later stages need
 A source of postings: an applicant tracking system tenant or a job search.
 
 **Application folder**:
-The per-job folder in the user data directory holding the posting, fit, selection and
+The per-job folder in the user data directory holding the posting, fit notes and
 the built CV and letter.
 
 **Tailoring**:
-Writing a job's application folder: fit check, selection, truth check, build, ATS check.
+Writing a job's application folder: fit check, writing from a base CV, checks, build, ATS check.
 _Avoid_: drafting (the job state is `drafting`; the activity is tailoring)
 
 **Letter checks**:
