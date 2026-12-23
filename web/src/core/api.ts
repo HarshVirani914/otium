@@ -14,6 +14,7 @@ export interface SourceState {
   postings: number | null
   failures: number
   error: string | null
+  foundBy: string | null
   removable: boolean
 }
 

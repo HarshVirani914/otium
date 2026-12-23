@@ -127,6 +127,10 @@ export const DEFINITIONS: readonly SettingDef[] = [
 
   doc("search", "german.max_level", { type: "choice", options: GERMAN_LEVELS }, "Places and language", "Highest German level a posting may ask for", "A posting asking for more is dropped (only when the requirement was read with confidence of at least 0.7).", "native"),
 
+  doc("search", "reading.on", { type: "bool" }, "Job boards", "Search by itself", "While Otium runs, read the Bundesagentur and the company boards into the job list whenever they are due. Off, they are read only by a run and by Search now.", true),
+  doc("search", "reading.agency_hours", { type: "int", min: 1, max: 168 }, "Job boards", "Hours between reads of the Bundesagentur", "How long after a read the Bundesagentur is asked again.", 2),
+  doc("search", "reading.board_hours", { type: "int", min: 1, max: 720 }, "Job boards", "Hours between reads of a company board", "How long after a read a company board is read again.", 24),
+  doc("search", "reading.most_found", { type: "int", min: 0, max: 2000 }, "Company boards", "Companies added by themselves", "An employer whose job fits a saved search has its own board read from then on, up to this many. 0 adds none.", 200),
   doc("search", "list.keep_days", { type: "int", min: 1, max: 90 }, "Job boards", "Days a job stays in the list", "How long a job stays in the job list after a source last had it.", 15),
   doc("search", "job_boards.sites", { type: "terms" }, "Job boards", "Portals the browser reads", `Which of ${SITES.join(", ")} an agent reads in your logged-in browser, under each portal's caps. Automated reading can break a portal's terms and cost you the account there, so none is read until you name it.`, []),
   doc("search", "route_board_jobs", { type: "bool" }, "Job boards", "Follow board jobs to the employer", "Selection follows each top board job to its application form first, so only jobs that can be applied to are tailored.", false),
@@ -135,7 +139,7 @@ export const DEFINITIONS: readonly SettingDef[] = [
   doc("search", "bundesagentur.on", { type: "bool" }, "Company boards", "Ask the Bundesagentur", "Ask the Federal Employment Agency's job search for the queries of every saved search in Germany.", true),
   doc("search", "bundesagentur.radius_km", { type: "int", min: 0, max: 200, nullable: true }, "Company boards", "Bundesagentur radius (km)", "How far around each place. Empty uses the service's own.", null, { absentWhenNull: true }),
   doc("search", "bundesagentur.max_pages", { type: "int", min: 1, max: 1000 }, "Company boards", "Bundesagentur pages per search", "Result pages read per search at most.", 2),
-  doc("search", "registry.prune_after", { type: "int", min: 1, max: 3650 }, "Company boards", "Prune a board after (days)", "Separate days a registry board must be not found in a row before it is dropped.", 3),
+  doc("search", "registry.prune_after", { type: "int", min: 1, max: 3650 }, "Company boards", "Give up a board after (days)", "A board not found on this many separate days in a row is no longer read, until you switch it on again.", 3),
   doc("search", "registry.validate_limit", { type: "int", min: 1, max: 100000 }, "Company boards", "Boards validated per call", "Kept so that an older search.yml loads; nothing reads it.", 50),
   doc("companies", "companies", { type: "json" }, "Company boards", "Companies added by hand", "A list of { system, board, company?, note? } read like any registry board.", []),
 

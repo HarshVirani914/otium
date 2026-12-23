@@ -61,6 +61,7 @@ export const cardShape = z.strictObject({
   postedAt: z.string().nullable(),
   firstSeen: z.string(),
   lastSeen: z.string(),
+  /** `companyPage` is true only for a page of the company's own board: anyone can put a link in an advert. */
   links: z.array(z.strictObject({ source: z.enum(FOUND_IN), url: z.string(), companyPage: z.boolean() })),
   /** What the ledger has for this role. */
   application: z.strictObject({ id: z.string(), status: z.enum(TRACKER_STATUSES) }).nullable(),

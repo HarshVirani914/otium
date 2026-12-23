@@ -42,7 +42,7 @@ comes to need you and a submitted application are said above the prompt.
 | `close_run` | `run_id`, `reason` | Closes a stopped run for good; a job it was applying to goes back to staged, or to unconfirmed if Submit was clicked |
 | `get_status` | none | The newest run, how far its sourcing is, and its events |
 | `list_postings` | `run_id`, `outcome` | Every posting a run sourced and what became of it, with the reason and the score |
-| `list_sources` | | Every source a run may read: its state, when it was last read, what it gave and what failed |
+| `list_sources` | | Every source Otium may read: its state, when it was last read and is read next, what it gave, what failed and which job added a company |
 | `set_source` (yours only) | `source`, `on` | Switches a source on or off; switching on also ends a pause |
 | `preview_board` (yours only) | `url` | Recognises the application system behind an address and reads the board once; saves nothing |
 | `add_board` (yours only) | `url`, `company` | Lists the board so that runs read it; refused when already listed |
@@ -51,6 +51,7 @@ comes to need you and a submitted application are said above the prompt.
 | `search_jobs` | any of `text`, `search`, `sources`, `company`, `place`, `work_modes`, `kinds`, `levels`, `posted_within_days`, `languages`, `german_max`, `salary`, `applied`, `hidden`, `include_unknown`, `page`, `size` | The job list, newest first: every job found, once, with its links. `unknown` counts the jobs that pass everything else but do not state a filter's fact, `removed` what each filter alone took away, `options` what each choice would leave |
 | `get_found_job` | `id` | One job of the list with its text, every link, and why it does not fit each saved search |
 | `hide_found_job` (yours only) | `id`, `hidden` | Takes a job out of the list, or puts it back |
+| `search_now` | `sources` (optional) | Reads the Bundesagentur and the company boards into the job list at once; says what is left out, why, and from when it can be read |
 | `open_portal_page` (agents) | `task_id`, `action` | Counts a portal page against its caps and pacing before it is opened |
 | `check_portal_listings` (agents) | `task_id`, `cards` | Which of a results page's job pages are worth opening |
 | `record_portal_postings` (agents) | `task_id`, `postings` | Takes in postings read on a portal as any source's |
@@ -346,14 +347,36 @@ past (`deadline`), or when it is still `Submitted` or `Applied`, has no follow-u
 `pipeline.tracker.follow_up_days` days have passed since it went out (`no_reply`). A rejected,
 ghosted or withdrawn application is never due. **Export** writes everything to a folder (`export_data`).
 
+### Search by itself
+
+While Otium runs, Search reads each source that is `on` into the job list when it is due: the
+Bundesagentur every 2 hours and a company board every 24 (`search.reading.*`), for every enabled
+saved search, whether it applies or only shows. It needs no run, agent, model or CV. After a sleep
+or a restart each source that is due is read once. While a run reads its sources, the background
+waits. `search.reading.on` switches it off.
+
+`search_now` asks for a read at once, of every source or of those named. The service does the
+reading, so nothing happens until it runs. A source read less than 10 minutes ago is left out. A
+portal is still read by an agent during a run: the answer says so, or from when its daily searches
+are free or its stop ends.
+
+**The company list grows by itself.** When a job from the Bundesagentur or a portal fits a saved
+search, the employer's own board is read from then on, up to `search.reading.most_found` boards. It
+is the board the job links to or, by the employer's name, one from the company lists in
+`registry/seeds`, which are never read as a whole. A name can match another company's board: its
+jobs are filtered like any others. `list_sources` names the job that brought a board in (`foundBy`),
+and one you remove does not come back by itself.
+
 ### Source switches and health
 
-A run reads every source that is `on`. The sources are the company boards of the settings, the
-Agentur für Arbeit searches and the boards of the collected set; `list_sources` names each as
-`system:board`. You switch one off or on with `set_source` or on the **Sources** page. A source
-that gives nothing but an error in three runs in a row is `paused` with the reason, and stays so
-until you switch it on, which also forgets the failures. A read that gave some postings counts as
-no failure. A resumed run does not read a source again, so a run counts once.
+The sources are the company boards of the settings, the ones Otium added, the Agentur für Arbeit
+searches and the boards of the collected set; `list_sources` names each as `system:board`. You
+switch one off or on with `set_source` or on the **Sources** page.
+
+A source that gives nothing but an error is read again after half an hour, then an hour, and so on up to
+a day (`nextReadAt`); the first good read ends that. A run reads it regardless. A board that is not
+found on `search.registry.prune_after` separate days in a row is `paused` with the reason until you
+switch it on, which also forgets the failures. A read that gave some postings counts as no failure.
 
 ### Job portals
 
@@ -370,7 +393,7 @@ agent that never takes the task therefore delays the batch by that long.
 
 A portal that is not signed in is left out of the run, which names it. A login wall, CAPTCHA or
 warning reported with `report_portal` blocked stops that portal for 24 hours and no other; three
-blocked runs in a row pause it until you switch it on. An application that has to go through a
+blocked reads in a row pause it until you switch it on. An application that has to go through a
 portal's own form still waits for you.
 
 ### Your own boards
@@ -380,7 +403,7 @@ Paste a career page or the address of a company's board on the **Sources** page,
 `http` or `https` page is opened once and searched for a link to, or an embed of, such a board
 (the first one found counts). The board is read once and its postings shown; nothing is saved until
 `add_board`, which lists it with your companies. A board already listed there or among the search
-sources is refused. `remove_board` takes a listed board out again; a board that only the collected
+sources is refused. `remove_board` takes a listed board, or one Otium added, out again; a board that only the collected
 set has cannot be removed, only switched off.
 
 ### Shares and budgets

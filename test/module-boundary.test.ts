@@ -40,7 +40,6 @@ const ALLOWED: Record<Part, Part[]> = {
 /** Breaks that a later issue ends: "file -> imported file", by issue. */
 const KNOWN: Record<string, string[]> = {
   "#405 Search reads by itself, and its settings check themselves": [
-    "core/own-boards.ts -> core/sourcing.ts",
     "settings/definitions.ts -> discovery/limiter.ts",
     "settings/store.ts -> discovery/registry.ts",
     "settings/store.ts -> discovery/search.ts",

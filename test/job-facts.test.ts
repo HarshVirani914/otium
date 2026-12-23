@@ -50,3 +50,10 @@ test("a stated salary is read with its period, in both ways of writing numbers",
 test("money that is no salary is not read as one", () => {
   for (const text of ["We raised €60 million in 2025", "über 80.000 € Budget für dein Projekt", "500 € Weiterbildungsbudget pro Jahr", "Umsatz von 100.000 € pro Jahr", "seit 1998 mit 60.000 Kunden", "49 € Deutschlandticket pro Monat", "Prämie von 1.000 € pro Jahr", "Pay range: $101,000 - $125,000 CAD base salary per year", "Salary: C$90,000 per year"]) assert.equal(salaryIn(text), null, text);
 });
+
+test("a text made to be slow to read is read quickly", () => {
+  const gap = " ".repeat(20_000);
+  const began = performance.now();
+  for (const text of [`Salary 60000${gap}-${gap}70000`, `Gehalt €${gap}60000${gap}k${gap}€`, `salary € ${"1.000".repeat(8_000)}`, `salary € ${"9 ".repeat(20_000)}`]) salaryIn(text);
+  assert.ok(performance.now() - began < 200, `took ${Math.round(performance.now() - began)} ms`);
+});

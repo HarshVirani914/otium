@@ -40,13 +40,16 @@ export interface SourceApis {
   bundesagentur: string;
 }
 
+/** A posting read before, as far as reusing its detail needs it. */
+export type StoredPosting = NormalisedPosting & Pick<Posting, "removedAt">;
+
 export interface AdapterContext {
   /** Every request of every adapter goes through it. */
   limiter: HostLimiter;
   apis: SourceApis;
   now: Date;
   /** The stored posting with this id, if any, for reusing its detail. */
-  stored: (id: string) => Posting | undefined;
+  stored: (id: string) => StoredPosting | undefined;
   /** How long a stored detail is reused before it is read again; 0 reads every time. */
   detailMaxAgeDays: number;
   /**

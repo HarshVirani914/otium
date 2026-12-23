@@ -9,7 +9,7 @@ import { join, resolve } from "node:path";
 import { z } from "zod";
 
 import { loadSearch } from "../discovery/search.ts";
-import { loadPipelineConfig, SITES, type Site } from "../pacing/config.ts";
+import { loadPipelineConfig, SITES } from "../pacing/config.ts";
 import { Settings } from "../settings/store.ts";
 
 import { boardOf, boardShape } from "./board.ts";
@@ -53,7 +53,8 @@ import { askedOf } from "./portal-searches.ts";
 import { searchOf } from "./search-of.ts";
 import { entryOf, forgetSource, portalEntry, sourceState, sourceStateShape, switchSource } from "./source-state.ts";
 import { sourceKey } from "./sources/list.ts";
-import { configuredSources, type Configured } from "./sourcing.ts";
+import { foundBoards, removeFound } from "../search/companies.ts";
+import { configuredSources, type Configured } from "../search/sources.ts";
 import { TASK_COMMANDS } from "./task-commands.ts";
 import { cancelTasks, renewTasks } from "./tasks.ts";
 import { closeRun, findRun, latestRun, resumeRun, runShape, startRun, stopRun } from "./runs.ts";
@@ -278,14 +279,13 @@ export const COMMANDS: readonly Command[] = [
   reading({
     name: "list_sources",
     title: "Sources",
-    description: "Every source a run may read: whether it is on, switched off or paused after failing, when it was last read, how many postings it gave and what failed.",
+    description: "Every source Otium may read: whether it is on, switched off or paused and why, when it was last read and is read next, how many postings it gave, what failed, and which job added a company to the list.",
     givenBy: "both",
     input: z.strictObject({}),
     output: z.strictObject({ sources: z.array(sourceStateShape), shares: z.array(shareShape) }),
     handle: (db, _input, places, now) => {
-      const configured = configuredSources(places, now);
-      const listed = listedBoards(places);
-      return { sources: entries(configured).map((s) => sourceState(db, s, listed, configured.stops.get(s.system as Site))), shares: sharesOf(configured.search) };
+      const configured = configuredSources(db, places, now);
+      return { sources: entries(configured).map((s) => sourceState(db, s, configured)), shares: sharesOf(configured.search) };
     },
   }),
   changing({
@@ -297,12 +297,12 @@ export const COMMANDS: readonly Command[] = [
     givenBy: "user",
     input: z.strictObject({ source: z.string().describe("The source, as list_sources names it."), on: z.boolean(), reason }),
     output: z.strictObject({ source: sourceStateShape }),
-    before: (places, now) => ({ configured: configuredSources(places, now), listed: listedBoards(places) }),
-    handle: (change, input, { configured, listed }) => {
+    before: (places, now, db) => configuredSources(db, places, now),
+    handle: (change, input, configured) => {
       const source = entries(configured).find((s) => s.key === input.source);
       if (!source) throw new Refusal(`There is no source ${input.source}.`);
       switchSource(change, input.source, input.on);
-      return { source: sourceState(change.db, source, listed, configured.stops.get(source.system as Site)) };
+      return { source: sourceState(change.db, source, configured) };
     },
   }),
   working({
@@ -317,7 +317,7 @@ export const COMMANDS: readonly Command[] = [
     output: previewShape,
     start: (_change, input) => input.url,
     work: async (url, places) => previewBoard(places, await findBoard(url), new Date()),
-    finish: (_change, _input, _started, preview) => preview,
+    finish: (change, _input, _started, preview) => ({ ...preview, listed: preview.listed || foundBoards(change.db).some((b) => sourceKey(b) === preview.source) }),
   }),
   working({
     name: "add_board",
@@ -329,16 +329,20 @@ export const COMMANDS: readonly Command[] = [
     givenBy: "user",
     input: z.strictObject({ url: boardAddress, company: z.string().trim().min(1).max(200).optional().describe("The company's name, where the board gives only its own."), reason }),
     output: z.strictObject({ source: sourceStateShape }),
-    start: (change, input) => ({ url: input.url, company: input.company, who: change.who }),
-    work: async ({ url, company, who }, places) => {
+    start: (change, input) => ({ db: change.db, url: input.url, company: input.company, who: change.who }),
+    work: async ({ db, url, company, who }, places) => {
       const key = addBoard(places, await findBoard(url), company, who);
-      const source = configuredSources(places, new Date()).sources.find((s) => sourceKey(s) === key);
-      return { source: source as NonNullable<typeof source>, listed: listedBoards(places) };
+      const configured = configuredSources(db, places, new Date());
+      const source = configured.sources.find((s) => sourceKey(s) === key);
+      return { source: source as NonNullable<typeof source>, configured };
     },
-    finish: (change, input, _started, { source, listed }) => {
+    finish: (change, input, _started, { source, configured }) => {
       const key = sourceKey(source);
+      // One that was on the list by itself is the user's from now on.
+      removeFound(change.db, key);
+      configured.foundBy.delete(key);
       appendEvent(change.db, { subject: { kind: "source", id: key }, kind: "board_added", who: change.who, reason: input.reason ?? "", change: { from: null, to: "listed" }, at: change.at });
-      return { source: sourceState(change.db, entryOf(source), listed) };
+      return { source: sourceState(change.db, entryOf(source), configured) };
     },
   }),
   working({
@@ -346,12 +350,14 @@ export const COMMANDS: readonly Command[] = [
     destructive: true,
     idempotent: true,
     title: "Remove a company board",
-    description: "Take a company board out of the settings. A board only the collected set has cannot be removed; switch it off instead.",
+    description: "Take a company board off the list; one that Otium added stays off. A board only the collected set has cannot be removed; switch it off instead.",
     givenBy: "user",
     input: z.strictObject({ source: z.string().describe("The source, as list_sources names it."), reason }),
     output: z.strictObject({ removed: z.string() }),
-    start: (change, input) => ({ source: input.source, who: change.who }),
-    work: async ({ source, who }, places) => removeBoard(places, source, who),
+    start: (change, input) => ({ source: input.source, who: change.who, found: removeFound(change.db, input.source) }),
+    work: async ({ source, who, found }, places) => {
+      if (!found || listedBoards(places).has(source)) removeBoard(places, source, who);
+    },
     finish: (change, input) => {
       forgetSource(change.db, input.source);
       appendEvent(change.db, { subject: { kind: "source", id: input.source }, kind: "board_removed", who: change.who, reason: input.reason ?? "", change: { from: "listed", to: "removed" }, at: change.at });
@@ -371,7 +377,7 @@ export const COMMANDS: readonly Command[] = [
     handle: (_db, _input, places) => {
       const settings = Settings.open(places.dataDir);
       try {
-        return askedOf(searchOf(settings, places.dataDir), loadPipelineConfig(settings));
+        return askedOf(searchOf(settings, places.dataDir, "all"), loadPipelineConfig(settings));
       } finally {
         settings.close();
       }
@@ -386,7 +392,7 @@ export const COMMANDS: readonly Command[] = [
     givenBy: "user",
     input: z.strictObject({ ...sharesInput, reason }),
     output: z.strictObject({ shares: z.array(shareShape) }),
-    start: (change, input, places) => ({ edit: sharesEdit(input), who: change.who, before: sharesOf(configuredSources(places, new Date(change.at)).search) }),
+    start: (change, input, places) => ({ edit: sharesEdit(input), who: change.who, before: sharesOf(configuredSources(change.db, places, new Date(change.at)).search) }),
     work: async ({ edit, who }, places) => {
       const settings = Settings.open(places.dataDir);
       try {

@@ -229,7 +229,7 @@ export const PORTAL_COMMANDS: readonly Command[] = [
       closeRead(change, read, input.outcome, error ?? "read");
       const found = store.countBySource(change.db, read.runId, [...store.OUTCOMES]).find((c) => c.source === read.site)?.n ?? 0;
       store.markSourceRead(change.db, read.runId, { key: read.site, system: read.site, board: read.site, error });
-      recordRead(change, read.site, found, error);
+      recordRead(change, read.site, found, error, user.search.pruneAfter);
       return { task_id: read.id, outcome: input.outcome };
     },
   ),

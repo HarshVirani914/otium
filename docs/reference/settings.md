@@ -68,6 +68,9 @@ Defaults are those of a store with nothing set. Topics are the dashboard's.
 
 | Key | Default | What it does |
 | --- | --- | --- |
+| `search.reading.on` | true | Search by itself. While Otium runs, read the Bundesagentur and the company boards into the job list whenever they are due. Off, they are read only by a run and by Search now. |
+| `search.reading.agency_hours` | 2 | Hours between reads of the Bundesagentur. How long after a read the Bundesagentur is asked again. |
+| `search.reading.board_hours` | 24 | Hours between reads of a company board. How long after a read a company board is read again. |
 | `search.list.keep_days` | 15 | Days a job stays in the list. How long a job stays in the job list after a source last had it. |
 | `search.job_boards.sites` | (none) | Portals the browser reads. Which of linkedin, xing, stepstone, indeed an agent reads in your logged-in browser, under each portal's caps. Automated reading can break a portal's terms and cost you the account there, so none is read until you name it. |
 | `search.route_board_jobs` | false | Follow board jobs to the employer. Selection follows each top board job to its application form first, so only jobs that can be applied to are tailored. |
@@ -80,7 +83,8 @@ Defaults are those of a store with nothing set. Topics are the dashboard's.
 | `search.bundesagentur.on` | true | Ask the Bundesagentur. Ask the Federal Employment Agency's job search for the queries of every saved search in Germany. |
 | `search.bundesagentur.radius_km` | none | Bundesagentur radius (km). How far around each place. Empty uses the service's own. |
 | `search.bundesagentur.max_pages` | 2 | Bundesagentur pages per search. Result pages read per search at most. |
-| `search.registry.prune_after` | 3 | Prune a board after (days). Separate days a registry board must be not found in a row before it is dropped. |
+| `search.registry.prune_after` | 3 | Give up a board after (days). A board not found on this many separate days in a row is no longer read, until you switch it on again. |
+| `search.reading.most_found` | 200 | Companies added by themselves. An employer whose job fits a saved search has its own board read from then on, up to this many. 0 adds none. |
 | `search.registry.validate_limit` | 50 | Boards validated per call. Registry boards validate_registry reads per call when it is given no limit. |
 | `companies.companies` | (none) | Companies added by hand. A list of { system, board, company?, note? } read like any registry board. |
 

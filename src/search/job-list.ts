@@ -5,7 +5,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 
-import { siteOfUrl } from "../boards/sites.ts";
+import type { StoredPosting } from "../discovery/posting.ts";
 import { isBoardSystem } from "../discovery/registry.ts";
 import { mergeKey, normaliseCity } from "../jobs/dedupe.ts";
 import type { NormalisedPosting, PostingSource, Source } from "../jobs/posting.ts";
@@ -31,8 +31,6 @@ const FORGOTTEN_MS = 90 * 86_400_000;
 /** Which posting says what a job is, when several do: the company's own board, then the agency, then a portal. */
 const authority = (source: PostingSource): number => (source === "bundesagentur" ? 2 : isBoardSystem(source as Source) ? 3 : 1);
 
-const isCompanyPage = (url: string): boolean => siteOfUrl(url) === null && URL.canParse(url) && !/(^|\.)arbeitsagentur\.de$/i.test(new URL(url).hostname);
-
 type JobRow = { number: number; authority: number };
 
 /** Takes one read of a source into the list; call it inside a transaction. */
@@ -51,8 +49,8 @@ export function takeFound(db: DatabaseSync, read: FoundRead, at: string): void {
   const text = { drop: db.prepare("DELETE FROM found_text WHERE rowid = ?"), add: db.prepare("INSERT INTO found_text (rowid, title, company, place, body) VALUES (?, ?, ?, ?, ?)") };
   const seen = db.prepare("UPDATE found_jobs SET last_seen = MAX(last_seen, ?), closed = 0 WHERE number = ?");
   const link = db.prepare(
-    `INSERT INTO found_links (id, job, source, board, url, page_url, company_page, seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (id) DO UPDATE SET job = excluded.job, url = excluded.url, page_url = excluded.page_url, company_page = excluded.company_page, seen_at = MAX(seen_at, excluded.seen_at), gone = 0`,
+    `INSERT INTO found_links (id, job, source, board, url, page_url, company_page, seen_at, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (id) DO UPDATE SET job = excluded.job, url = excluded.url, page_url = excluded.page_url, company_page = excluded.company_page, seen_at = MAX(seen_at, excluded.seen_at), detail = excluded.detail, gone = 0`,
   );
 
   for (const p of read.postings) {
@@ -76,7 +74,7 @@ export function takeFound(db: DatabaseSync, read: FoundRead, at: string): void {
       }
     }
     seen.run(lastSeen, job.number);
-    link.run(p.id, job.number, p.source, p.board, p.applyUrl, p.pageUrl && p.pageUrl !== p.applyUrl ? p.pageUrl : null, isCompanyPage(p.applyUrl) ? 1 : 0, lastSeen);
+    link.run(p.id, job.number, p.source, p.board, p.applyUrl, p.pageUrl && p.pageUrl !== p.applyUrl ? p.pageUrl : null, isBoardSystem(p.source as Source) ? 1 : 0, lastSeen, p.detailReadAt ? JSON.stringify(p) : null);
   }
 
   if (read.complete) {
@@ -104,6 +102,12 @@ function forget(db: DatabaseSync, at: string): void {
     db.prepare("DELETE FROM found_links WHERE job = ?").run(number);
     db.prepare("DELETE FROM found_jobs WHERE number = ?").run(number);
   }
+}
+
+/** A posting whose details had a request of their own, as last read; undefined when there is none. */
+export function foundDetail(db: DatabaseSync, id: string): StoredPosting | undefined {
+  const row = db.prepare("SELECT detail FROM found_links WHERE id = ? AND detail IS NOT NULL").get(id) as { detail: string } | undefined;
+  return row ? { ...(JSON.parse(row.detail) as NormalisedPosting), removedAt: null } : undefined;
 }
 
 /** Takes the job an address belongs to off the list, since its page says it is closed; it is back when a source lists it again. */

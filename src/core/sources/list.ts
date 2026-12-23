@@ -1,7 +1,7 @@
 // Which sources a run reads: the company boards of the settings, the Agentur für Arbeit
 // searches and every board of the collected set. Owns that list and its order.
 
-import { boardKeyOf, type CollectedBoard, type CollectedSet } from "../../collect/set.ts";
+import type { CollectedBoard, CollectedSet } from "../../collect/set.ts";
 import { boardKey, isBoardSystem, type BoardRef } from "../../discovery/registry.ts";
 import type { SearchConfig } from "../../discovery/search.ts";
 import { boardSource, type Board } from "./board.ts";
@@ -9,7 +9,7 @@ import { collectedSource } from "./collected.ts";
 import type { Source } from "./source.ts";
 
 export const sourceKey = (s: { system: Source["system"]; board: string }): string =>
-  isBoardSystem(s.system) ? boardKey(s.system, s.board) : boardKeyOf(s.system, s.board);
+  isBoardSystem(s.system) ? boardKey(s.system, s.board) : `${s.system}:${s.board}`;
 
 /**
  * The sources of a run, each once. A board the collected set read completely is taken from

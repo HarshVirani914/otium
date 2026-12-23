@@ -63,10 +63,17 @@ test("one job from two sources is one job with two links, the company's own firs
   assert.equal(found.jobs[0].company, "Acme GmbH", "the company's own posting says what the job is");
 });
 
-test("a portal posting that names the company's page links to both", async (t) => {
+test("only a company's own board gives its page: a link in an advert is never shown as one", async (t) => {
+  const { read, find } = await list(t);
+  read({ postings: [posting("1")], complete: BOARD }, ago(1));
+  read({ postings: [posting("ba-1", { source: "bundesagentur", board: "KI", applyUrl: "https://acme-jobs.example/apply" })] });
+  assert.deepEqual((await find()).jobs[0].links.map((l: any) => [l.source, l.companyPage]), [["greenhouse", true], ["bundesagentur", false]]);
+});
+
+test("a portal posting that names an outside page links to both", async (t) => {
   const { read, find } = await list(t);
   read({ postings: [posting("li-1", { source: "linkedin", board: "linkedin", pageUrl: "https://www.linkedin.com/jobs/view/1", applyUrl: "https://acme.example/jobs/9" })] });
-  assert.deepEqual((await find()).jobs[0].links.map((l: any) => [l.url, l.companyPage]), [["https://acme.example/jobs/9", true], ["https://www.linkedin.com/jobs/view/1", false]]);
+  assert.deepEqual((await find()).jobs[0].links.map((l: any) => [l.url, l.companyPage]), [["https://acme.example/jobs/9", false], ["https://www.linkedin.com/jobs/view/1", false]]);
 });
 
 test("two openings of one name on one board stay two, and so do jobs in different cities", async (t) => {

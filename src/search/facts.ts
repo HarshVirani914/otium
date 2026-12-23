@@ -62,9 +62,9 @@ function languageOf(text: string): Facts["language"] {
 }
 
 const CURRENCY = String.raw`(?:€|eur(?:o)?\b|\$|usd\b|£|gbp\b|chf\b)`;
-const AMOUNT = String.raw`\d{1,3}(?:[.,\s]\d{3})+(?:,\d{2}|\.\d{2})?|\d+(?:[.,]\d{1,2})?`;
-const FIGURE = String.raw`(${CURRENCY})?\s*(${AMOUNT})\s*(k\b)?\s*(${CURRENCY})?`;
-const RANGE = new RegExp(String.raw`${FIGURE}(?:\s*(?:-|–|—|bis|to|und|and)\s*(?:zu\s*)?${FIGURE})?`, "giu");
+const AMOUNT = String.raw`\d{1,3}(?:[., ]\d{3}){1,2}(?:,\d{2}|\.\d{2})?|\d{1,7}(?:[.,]\d{1,2})?`;
+const FIGURE = String.raw`(?:(${CURRENCY}) ?)?(${AMOUNT})(?: ?(k\b))?(?: ?(${CURRENCY}))?`;
+const RANGE = new RegExp(String.raw`${FIGURE}(?: ?(?:-|–|—|bis|to|und|and) ?(?:zu )?${FIGURE})?`, "giu");
 const PAY = /gehalt|vergütung|lohn|verdienst|brutto|salary|compensation|\bpay\b|wage|\bbase\b/i;
 /** A dollar beside these is not the US one, which a bare $ is read as. */
 const OTHER_DOLLAR = /\b(cad|aud|nzd|sgd|hkd)\b|\b[ca]\$/i;
@@ -76,9 +76,13 @@ const PERIODS: [Salary["period"], RegExp, [number, number]][] = [
   ["year", /jahr|jährlich|p\.\s?a\.|per year|annual|yearly|a year|per annum/i, [12_000, 500_000]],
 ];
 
+const LONGEST_CLAUSE = 1000;
+
 /** The first salary a text states, with its period; null when no figure is clearly one. */
 export function salaryIn(text: string): Salary | null {
-  for (const clause of text.split(/\n|[!?;]|\.(?=\s+\p{Lu})/u)) {
+  // A posting's text is anyone's: runs of spaces and endless lines would make the figures slow to match.
+  for (const written of text.replace(/[^\S\n]+/g, " ").split(/\n|[!?;]|\.(?= \p{Lu})/u)) {
+    const clause = written.slice(0, LONGEST_CLAUSE);
     if (!new RegExp(CURRENCY, "iu").test(clause) || NOT_PAY.test(clause) || OTHER_DOLLAR.test(clause)) continue;
     for (const m of clause.matchAll(RANGE)) {
       const sign = m[1] ?? m[4] ?? m[5] ?? m[8];

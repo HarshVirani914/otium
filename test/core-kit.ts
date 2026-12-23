@@ -65,8 +65,9 @@ export function makeReady(data: string, documents = true, profile?: string, fact
   // The judge and the mail reader run where the writer does, so no test needs LISA to be up.
   const roles = Settings.open(data);
   try {
-    // The Bundesagentur is on by default, and no test may ask the live service.
-    roles.apply({ set: { "models.judge": "claude", "models.mail": "claude", "search.bundesagentur.on": false } }, "cli");
+    // The Bundesagentur is on by default, and no test may ask the live service. Reading in the
+    // background would add requests to those a test counts; its own tests switch it on.
+    roles.apply({ set: { "models.judge": "claude", "models.mail": "claude", "search.bundesagentur.on": false, "search.reading.on": false } }, "cli");
   } finally {
     roles.close();
   }

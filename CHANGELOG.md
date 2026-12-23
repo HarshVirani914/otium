@@ -8,7 +8,9 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ### Added
 
-- **A job list.** Every job found is kept once, with links to every place it is listed, and can be searched by words, place, kind, level, work mode, language, German level, salary, source and date (`otium search_jobs`). Runs fill it for now.
+- **Search works by itself.** While Otium runs, it reads the Bundesagentur every 2 hours and company boards once a day into the job list, with no run, agent or model, and `otium search_now` reads them at once. A source that fails is tried again later and holds up no other. Switch it off with `search.reading.on`.
+- **The company list grows.** An employer whose job fits one of your saved searches has its own board read from then on, with the reason shown; one you remove stays away.
+- **A job list.** Every job found is kept once, with links to every place it is listed, and can be searched by words, place, kind, level, work mode, language, German level, salary, source and date (`otium search_jobs`).
 - **A saved search can only show jobs.** New ones do, unless you switch on applying; the ones you have are still applied for.
 - **Your saved searches decide what every source is asked for.** Each has up to five queries, sent to the Bundesagentur and to every job portal; the separate keyword lists for both are gone. Your old keywords move into the search whose kind of job they name. No portal is read until you name it; portals you already used stay on.
 - **Every claim in a written letter is traced.** The writer now says which of your facts, your profile, the posting or the logistics paragraph each claim rests on, and the application keeps that list. A claim with no source, a source the writer was not given, a number that differs from the fact it names or a dropped qualifier keeps the job in Needs you, like the other letter checks.
@@ -26,6 +28,8 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ### Fixed
 
+- **The employer's own application link of a Bundesagentur job is read again.** The service had renamed the field, so every such job led to its page on arbeitsagentur.de.
+- **A company board is no longer given up after three failures on one day**, such as while the Mac was offline: only a board not found on three separate days is.
 - **Chrome no longer opens on its own while no run goes.** A job waiting for you kept the agent's browser open to protect its tab, and opened a new window for it after every restart, when that tab was long gone. Closing the window yourself now works too.
 
 ## [0.9.3] - 2026-12-09
