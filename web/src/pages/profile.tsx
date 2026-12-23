@@ -26,7 +26,7 @@ interface Profile {
   availability: { startDate: string; hoursPerWeek: string; enrolled: boolean; studentUntil: string; fullTimeNow: boolean; places: string[]; willRelocate: boolean; workPermit: string; permitSummary: string }
   forms: { street: string; postalCode: string; city: string; country: string; nationality: string; salutation: string; dateOfBirth: string; salary: string }
 }
-interface Search { id: string; name: string; enabled: boolean; queries: string[]; keywords: string[]; excluded: string[]; places: string[]; country: string; remote: boolean; workplace: string[]; jobTypes: string[]; levels: string[]; postedWithinDays: number | null }
+interface Search { id: string; name: string; enabled: boolean; mode: "show" | "show-and-apply"; queries: string[]; keywords: string[]; excluded: string[]; places: string[]; country: string; remote: boolean; workplace: string[]; jobTypes: string[]; levels: string[]; postedWithinDays: number | null }
 interface Answer { version: number; profile: Profile }
 
 const give = (command: string, input: object = {}) => post<Answer>(`/api/commands/${command}`, input)
@@ -163,7 +163,7 @@ export function ProfilePage() {
             items={draft.searches}
             onChange={(v) => set("searches", v)}
             add="Add a search"
-            blank={() => ({ id: "", name: "", enabled: true, queries: [], keywords: [], excluded: [], places: [], country: draft.forms.country, remote: false, workplace: [], jobTypes: [], levels: [], postedWithinDays: null })}
+            blank={() => ({ id: "", name: "", enabled: true, mode: "show", queries: [], keywords: [], excluded: [], places: [], country: draft.forms.country, remote: false, workplace: [], jobTypes: [], levels: [], postedWithinDays: null })}
             title={(s) => s.name || "New search"}
             detail={(s) => (s.enabled ? s.jobTypes.join(", ") || "any kind of job" : "off")}
           >
@@ -172,6 +172,9 @@ export function ProfilePage() {
                 <TextField name="Name" value={s.name} onChange={(name) => change({ name })} />
                 <div className="flex items-end">
                   <SwitchField name="On" checked={s.enabled} onChange={(enabled) => change({ enabled })} />
+                </div>
+                <div className="flex items-end">
+                  <SwitchField name="Apply to these jobs" checked={s.mode === "show-and-apply"} onChange={(on) => change({ mode: on ? "show-and-apply" : "show" })} />
                 </div>
                 <TagField name="Search for" values={s.queries} onChange={(queries) => change({ queries })} className={wide} hint="Up to 5, as you would type them on a job portal. Each one counts against a portal's daily searches" />
                 <TagField name="Job titles or topics" values={s.keywords} onChange={(keywords) => change({ keywords })} className={wide} hint="A title must start a word with one of these" />

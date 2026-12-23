@@ -21,6 +21,7 @@ export const ACCEPTANCE_SEARCH: SavedSearch = {
   id: "acceptance",
   name: "Acceptance",
   enabled: true,
+  mode: "show-and-apply",
   // One query: the mock portals list everything.
   queries: ["Werkstudent KI"],
   keywords: ["AI", "ML", "KI", "Machine Learning", "Data Science", "NLP", "LLM", "Python", "Software", "Engineer", "Frontend", "Computer Vision", "Robotics"],

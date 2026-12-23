@@ -1,0 +1,254 @@
+// The job list: every job found, once, outside any run. Covers how reads change it (one job from
+// several sources, what a failed and a complete read take off it), the fit of the saved searches,
+// and the filters with what each leaves, leaves open and takes away. Reads are put in through the
+// list's own seam, as the sources do; the rest goes through the commands.
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test, type TestContext } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
+
+import { parse, stringify } from "yaml";
+
+import { openCoreDatabase, transaction } from "../src/core/db.ts";
+import { closeFound, takeFound, type FoundPosting, type FoundRead } from "../src/search/job-list.ts";
+import { startCore, type Kit } from "./core-kit.ts";
+import { NOW as NOW_FIXTURE, SEARCH } from "./fixture-boards.ts";
+import { FixtureServer } from "./fixture-server.ts";
+
+const DAY = 86_400_000;
+const NOW = "2026-12-20T12:00:00.000Z";
+const ago = (days: number): string => new Date(Date.parse(NOW) - days * DAY).toISOString();
+
+function posting(id: string, over: Partial<FoundPosting> = {}): FoundPosting {
+  return { id, source: "greenhouse", sourceId: id, board: "acme", company: "Acme GmbH", title: "AI Engineer", location: "Berlin", description: "", postedAt: ago(1), applyUrl: `https://boards.greenhouse.io/acme/jobs/${id}`, contentHash: id, ...over };
+}
+
+/** A core with nothing but a profile: no run, no model, no agent, no base CV. */
+async function list(t: TestContext): Promise<Kit & { read: (r: Partial<FoundRead> & { postings: FoundPosting[] }, at?: string) => void; find: (query?: Record<string, unknown>) => Promise<any> }> {
+  const kit = await startCore(t, { env: { AUTOPILOT_NOW: NOW } });
+  const read = (r: Partial<FoundRead> & { postings: FoundPosting[] }, at = NOW): void => {
+    const db = openCoreDatabase(kit.data);
+    try {
+      transaction(db, () => takeFound(db, { complete: null, ...r }, at));
+    } finally {
+      db.close();
+    }
+  };
+  const find = async (query: Record<string, unknown> = {}) => {
+    const answer = await kit.http.give("search_jobs", query);
+    assert.equal(answer.refused, null, String(answer.refused));
+    return answer.data as any;
+  };
+  return { ...kit, read, find };
+}
+
+/** What the open check and an agent do when a posting's page says it is closed. */
+function closedAt(data: string, url: string): void {
+  const db = openCoreDatabase(data);
+  closeFound(db, url);
+  db.close();
+}
+
+const titles = (found: any): string[] => found.jobs.map((j: any) => j.title);
+const BOARD = { system: "greenhouse", board: "acme" } as const;
+
+test("one job from two sources is one job with two links, the company's own first", async (t) => {
+  const { read, find } = await list(t);
+  read({ postings: [posting("li-1", { source: "linkedin", board: "linkedin", company: "ACME", title: "AI Engineer (m/w/d)", location: "Berlin, Germany", applyUrl: "https://www.linkedin.com/jobs/view/1" })] });
+  read({ postings: [posting("1", { description: "We build agents in Python." })], complete: BOARD });
+  const found = await find();
+  assert.equal(found.total, 1);
+  assert.deepEqual(found.jobs[0].links.map((l: any) => [l.source, l.companyPage]), [["greenhouse", true], ["linkedin", false]]);
+  assert.equal(found.jobs[0].company, "Acme GmbH", "the company's own posting says what the job is");
+});
+
+test("a portal posting that names the company's page links to both", async (t) => {
+  const { read, find } = await list(t);
+  read({ postings: [posting("li-1", { source: "linkedin", board: "linkedin", pageUrl: "https://www.linkedin.com/jobs/view/1", applyUrl: "https://acme.example/jobs/9" })] });
+  assert.deepEqual((await find()).jobs[0].links.map((l: any) => [l.url, l.companyPage]), [["https://acme.example/jobs/9", true], ["https://www.linkedin.com/jobs/view/1", false]]);
+});
+
+test("two openings of one name on one board stay two, and so do jobs in different cities", async (t) => {
+  const { read, find } = await list(t);
+  read({ postings: [posting("1"), posting("2"), posting("3", { location: "Hamburg" })], complete: BOARD });
+  assert.equal((await find()).total, 3);
+  read({ postings: [posting("1"), posting("2"), posting("3", { location: "Hamburg" })], complete: BOARD });
+  assert.equal((await find()).total, 3, "reading again adds nothing");
+});
+
+test("a complete read takes off what its board no longer has; a failed one takes nothing", async (t) => {
+  const { read, find } = await list(t);
+  read({ postings: [posting("1", { title: "One" }), posting("2", { title: "Two" })], complete: BOARD }, ago(2));
+  read({ postings: [posting("1", { title: "One" })] }, ago(1));
+  assert.deepEqual(titles(await find()).sort(), ["One", "Two"]);
+  read({ postings: [posting("1", { title: "One" })], complete: BOARD });
+  assert.deepEqual(titles(await find()), ["One"]);
+  read({ postings: [posting("2", { title: "Two" })] });
+  assert.equal((await find()).total, 2, "a job listed again is back");
+});
+
+test("a job stays while another source still has it", async (t) => {
+  const { read, find } = await list(t);
+  read({ postings: [posting("1")], complete: BOARD }, ago(1));
+  read({ postings: [posting("ba-1", { source: "bundesagentur", board: "KI", applyUrl: "https://www.arbeitsagentur.de/jobsuche/jobdetail/1" })] }, ago(1));
+  read({ postings: [], complete: BOARD });
+  const found = await find();
+  assert.deepEqual(found.jobs.map((j: any) => j.links.map((l: any) => l.source)), [["bundesagentur"]]);
+});
+
+test("a job seen closed, or not seen for the days kept, leaves the list", async (t) => {
+  const { read, find, data } = await list(t);
+  read({ postings: [posting("1", { title: "Closed" }), posting("2", { title: "Open" })] });
+  read({ postings: [posting("3", { title: "Old" })] }, ago(16));
+  assert.equal((await find()).total, 2);
+  closedAt(data, "https://boards.greenhouse.io/acme/jobs/1");
+  assert.deepEqual(titles(await find()), ["Open"]);
+});
+
+test("the searches a job fits are matched again when one changes, and say why the others do not", async (t) => {
+  const { read, find, http } = await list(t);
+  read({ postings: [posting("1", { title: "AI Engineer" }), posting("2", { title: "Baker" })] });
+  assert.deepEqual(titles(await find({ search: "ai-engineer" })), ["AI Engineer"]);
+  const { version, profile } = (await http.give("get_profile", {})).data as any;
+  const searches = profile.searches.map((s: any) => (s.id === "ai-engineer" ? { ...s, keywords: ["Baker"] } : s));
+  assert.equal((await http.give("save_profile", { profile: { ...profile, searches }, based_on: version })).refused, null);
+  assert.deepEqual(titles(await find({ search: "ai-engineer" })), ["Baker"]);
+  const [job] = (await find({ text: "AI Engineer" })).jobs;
+  const { fits } = (await http.give("get_found_job", { id: job.id })).data as any;
+  assert.match(fits.find((f: any) => f.search === "ai-engineer").reason, /^title:/);
+});
+
+test("a saved search's window closes without anything being read", async (t) => {
+  const { read, find } = await list(t);
+  read({ postings: [posting("1", { postedAt: ago(40) })] });
+  assert.equal((await find({ search: "ai-engineer" })).total, 0);
+  assert.equal((await find()).total, 1);
+});
+
+test("each filter keeps what fits, sets apart what is not stated, and says what it took away", async (t) => {
+  const { read, find } = await list(t);
+  read({
+    postings: [
+      posting("1", { title: "Senior AI Engineer", location: "Munich (Hybrid)", description: "Salary: €80,000 - €95,000 per year. German C1 required. We are looking for an engineer to join our team and you will own the data with us." }),
+      posting("2", { title: "Junior AI Engineer", company: "Beta AG", source: "bundesagentur", board: "KI", location: "München", description: "Gehalt: 50.000 € im Jahr. Wir suchen dich für unser Team und du bist mit uns für die Daten verantwortlich.", applyUrl: "https://www.arbeitsagentur.de/2", postedAt: ago(9) }),
+      posting("3", { title: "Werkstudent KI", company: "Gamma", source: "linkedin", board: "linkedin", location: "Hamburg", applyUrl: "https://www.linkedin.com/jobs/view/3" }),
+    ],
+  });
+  const ids = async (query: Record<string, unknown>) => (await find(query)).jobs.map((j: any) => j.links[0].url.at(-1)).sort().join("");
+  const cases: [Record<string, unknown>, string][] = [
+    [{}, "123"],
+    [{ text: "daten verantw" }, "2"],
+    [{ text: "munchen" }, "2"],
+    [{ company: "beta" }, "2"],
+    [{ sources: ["linkedin", "greenhouse"] }, "13"],
+    [{ place: "München" }, "12"],
+    [{ work_modes: ["hybrid"] }, "1"],
+    [{ kinds: ["working-student"] }, "3"],
+    [{ levels: ["junior"] }, "2"],
+    [{ posted_within_days: 7 }, "13"],
+    [{ languages: ["de"] }, "2"],
+    [{ german_max: "B2" }, ""],
+    [{ german_max: "C1" }, "1"],
+    [{ salary: { from: 60000, period: "year" } }, "1"],
+    [{ salary: { from: 60000, period: "year" }, include_unknown: ["salary"] }, "13"],
+    [{ salary: { from: 60000, period: "year", currency: "USD" } }, ""],
+    [{ place: "München", levels: ["senior"] }, "1"],
+  ];
+  for (const [query, expected] of cases) assert.equal(await ids(query), expected, JSON.stringify(query));
+
+  const paid = await find({ salary: { from: 60000, period: "year" }, place: "München" });
+  assert.deepEqual([paid.total, paid.unknown.salary, paid.removed.salary, paid.removed.place], [1, 0, 1, 0]);
+  const levels = await find({ levels: ["senior"] });
+  assert.equal(levels.unknown.levels, 1, "the student job states no level");
+  assert.deepEqual(levels.options.levels, [{ value: "junior", n: 1 }, { value: "senior", n: 1 }], "each choice says what it would leave");
+  const by = await find({ place: "München" });
+  assert.deepEqual(by.options.kinds, [{ value: "full-time", n: 2 }]);
+});
+
+test("a hidden job is out of the list until it is asked for or shown again, also when read again", async (t) => {
+  const { read, find, http } = await list(t);
+  read({ postings: [posting("1")], complete: BOARD });
+  const [{ id }] = (await find()).jobs;
+  await http.give("hide_found_job", { id, hidden: true });
+  read({ postings: [posting("1")], complete: BOARD });
+  assert.equal((await find()).total, 0);
+  assert.equal((await find({ hidden: true })).total, 1);
+  await http.give("hide_found_job", { id, hidden: false });
+  assert.equal((await find()).total, 1);
+  assert.match((await http.give("hide_found_job", { id: "found-999", hidden: true })).refused ?? "", /found-999/);
+});
+
+test("a role the ledger has is shown with its application", async (t) => {
+  const { read, find, http } = await list(t);
+  read({ postings: [posting("1"), posting("2", { title: "Baker" })] });
+  const { job } = (await http.give("add_application", { company: "Acme", role: "AI Engineer" })).data as any;
+  assert.deepEqual((await find()).jobs.map((j: any) => [j.title, j.application?.id ?? null]).sort(), [["AI Engineer", job.id], ["Baker", null]]);
+  assert.deepEqual(titles(await find({ applied: false })), ["Baker"]);
+});
+
+test("jobs come newest first in pages, and no score is given anywhere", async (t) => {
+  const { read, find, http } = await list(t);
+  read({ postings: Array.from({ length: 7 }, (_, i) => posting(String(i), { title: `Role ${i}`, postedAt: ago(i) })) });
+  const first = await find({ size: 3 });
+  assert.deepEqual([first.total, titles(first)], [7, ["Role 0", "Role 1", "Role 2"]]);
+  assert.deepEqual(titles(await find({ size: 3, page: 3 })), ["Role 6"]);
+  const one = (await http.give("get_found_job", { id: first.jobs[0].id })).data;
+  assert.doesNotMatch(JSON.stringify([first, one]), /score/i);
+});
+
+test("20,000 jobs answer a filtered page in under 200 ms", async (t) => {
+  const { read, find } = await list(t);
+  const text = "We build agents in Python and you will join our team to own the data. ".repeat(40);
+  read({ postings: Array.from({ length: 20_000 }, (_, i) => posting(String(i), { company: `Company ${i % 900}`, title: `${i % 3 ? "Senior" : "Junior"} Engineer ${i}`, location: i % 2 ? "Berlin" : "Hamburg", description: text, applyUrl: `https://x.example/${i}`, postedAt: ago(i % 14) })) });
+  await find();
+  const took: number[] = [];
+  for (const query of [{ place: "Berlin", levels: ["junior"] }, { text: "python agents", posted_within_days: 7 }, { search: "ai-engineer", page: 4 }]) {
+    const began = performance.now();
+    await find(query);
+    took.push(Math.round(performance.now() - began));
+  }
+  t.diagnostic(`took ${took.join(", ")} ms`);
+  assert.ok(Math.max(...took) < 200, `took ${took.join(", ")} ms`);
+});
+
+test("what a run reads is in the list, with the jobs it does not apply to", async (t) => {
+  const boards = new FixtureServer();
+  const api = await boards.start();
+  t.after(async () => {
+    boards.reset();
+    await boards.stop();
+  });
+  const search = stringify({ ...(parse(readFileSync(SEARCH, "utf8")) as Record<string, unknown>), sources: [{ system: "greenhouse", board: "scored" }], job_boards: { sites: [] } });
+  const { http } = await startCore(t, { env: { AUTOPILOT_GREENHOUSE_API: `${api}/v1`, AUTOPILOT_NOW: NOW_FIXTURE }, search });
+  assert.equal((await http.give("start_run", { dry_run: true })).refused, null);
+  for (const end = Date.now() + 20_000; Date.now() < end; await sleep(50)) if (((await http.give("get_status", {})).data as any).sourcing?.state === "done") break;
+  const postings = ((await http.give("list_postings", {})).data as any).postings as { outcome: string }[];
+  assert.ok(postings.some((p) => p.outcome === "filtered"));
+  assert.equal(((await http.give("search_jobs", {})).data as any).total, postings.filter((p) => p.outcome !== "merged").length);
+});
+
+test("a run applies only for the searches that ask for it", async (t) => {
+  const kit = await startCore(t);
+  const { version, profile } = (await kit.http.give("get_profile", {})).data as any;
+  assert.ok(profile.searches.every((s: any) => s.mode === "show-and-apply"));
+  await kit.http.give("save_profile", { profile: { ...profile, searches: profile.searches.map((s: any) => ({ ...s, mode: "show" })) }, based_on: version });
+  assert.match((await kit.http.give("start_run", {})).refused ?? "", /only shows/i);
+});
+
+test("the searches from before there were modes are still applied for; one added now only shows", async (t) => {
+  const { data, http } = await startCore(t);
+  const db = openCoreDatabase(data);
+  const { version, data: kept } = db.prepare("SELECT version, data FROM core_profile ORDER BY version DESC LIMIT 1").get() as { version: number; data: string };
+  const profile = JSON.parse(kept);
+  for (const s of profile.searches) delete s.mode;
+  db.prepare("INSERT INTO core_profile (version, data, who, at) VALUES (?, ?, 'user', ?)").run(version + 1, JSON.stringify(profile), NOW);
+  db.close();
+  openCoreDatabase(data).close();
+  openCoreDatabase(data).close();
+  const now = (await http.give("get_profile", {})).data as any;
+  assert.deepEqual([now.version, now.profile.searches.map((s: any) => s.mode)], [version + 2, ["show-and-apply", "show-and-apply"]]);
+  const { mode: _mode, ...added } = now.profile.searches[0];
+  const saved = await http.give("save_profile", { profile: { ...now.profile, searches: [{ ...added, id: "new" }] }, based_on: now.version });
+  assert.equal((saved.data as any).profile.searches[0].mode, "show");
+});

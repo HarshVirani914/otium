@@ -68,6 +68,7 @@ Defaults are those of a store with nothing set. Topics are the dashboard's.
 
 | Key | Default | What it does |
 | --- | --- | --- |
+| `search.list.keep_days` | 15 | Days a job stays in the list. How long a job stays in the job list after a source last had it. |
 | `search.job_boards.sites` | (none) | Portals the browser reads. Which of linkedin, xing, stepstone, indeed an agent reads in your logged-in browser, under each portal's caps. Automated reading can break a portal's terms and cost you the account there, so none is read until you name it. |
 | `search.route_board_jobs` | false | Follow board jobs to the employer. Selection follows each top board job to its application form first, so only jobs that can be applied to are tailored. |
 

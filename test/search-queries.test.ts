@@ -21,7 +21,7 @@ import { Settings } from "../src/settings/store.ts";
 import { startCore } from "./core-kit.ts";
 import { fixtureProfile } from "./fixture-boards.ts";
 
-const BASE = { id: "a", name: "A", enabled: true, keywords: ["AI"], queries: ["AI Engineer"], excluded: [], places: [], country: "Germany", remote: true, workplace: [], jobTypes: ["full-time"], levels: [], postedWithinDays: 7 };
+const BASE = { id: "a", name: "A", enabled: true, mode: "show-and-apply", keywords: ["AI"], queries: ["AI Engineer"], excluded: [], places: [], country: "Germany", remote: true, workplace: [], jobTypes: ["full-time"], levels: [], postedWithinDays: 7 };
 
 function loaded(searches: object[], set: Record<string, unknown> = {}) {
   const settings = Settings.memory();

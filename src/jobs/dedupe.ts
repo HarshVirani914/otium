@@ -2,7 +2,7 @@
 // sources and against the ledger, and a company in a mail's sender. Owns no decision about a job.
 
 /** Lowercase, umlauts folded (ä -> ae), other accents dropped, non-alphanumerics as spaces. */
-function fold(text: string): string {
+export function plain(text: string): string {
   return text
     .toLowerCase()
     .replace(/ä/g, "ae")
@@ -22,7 +22,7 @@ const LEGAL_FORMS = new Set([
 
 /** "BMW Group" and "BMW AG" are both "bmw"; "OKAPI:Orbits GmbH" is "okapi orbits". */
 export function normaliseCompany(company: string): string {
-  return fold(company)
+  return plain(company)
     .split(" ")
     .filter((t) => t !== "" && !LEGAL_FORMS.has(t))
     .join(" ");
@@ -47,7 +47,7 @@ const TITLE_NOISE = new Set([
 
 /** The words of a title that say what the job is, normalised. */
 export function titleWords(title: string): Set<string> {
-  const words = fold(title.replace(GENDER, " "))
+  const words = plain(title.replace(GENDER, " "))
     .split(" ")
     .filter((t) => t !== "")
     .map((t) => TITLE_SYNONYMS[t] ?? t)
@@ -91,7 +91,7 @@ const WORK_MODES = /\b(?:remote|hybrid|on[- ]?site|home ?office|vor ort)\b/giu;
 /** The first city a location names, normalised: "München, Bayern, Germany" is "munich". */
 export function normaliseCity(location: string): string {
   for (const part of location.split(/[,;|/()]| - | – | or | oder |\n/)) {
-    const city = fold(part.replace(WORK_MODES, " "));
+    const city = plain(part.replace(WORK_MODES, " "));
     if (city !== "") return CITY_ALIASES[city] ?? city;
   }
   return "";

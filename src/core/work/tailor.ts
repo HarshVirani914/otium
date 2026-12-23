@@ -16,7 +16,7 @@ import type { DataPaths } from "../../config/data-dir.ts";
 import { activeDealbreakers, DEALBREAKER_WORDS, DEALBREAKERS, type Dealbreaker } from "../../discovery/filters.ts";
 import { type Logistics } from "../../profile/logistics.ts";
 import { researchBudget, type ResearchBudget } from "../research.ts";
-import { logisticsOf } from "../../profile/facts.ts";
+import { applyingFor, logisticsOf } from "../../profile/facts.ts";
 import { loadSearch, type SearchConfig } from "../../discovery/search.ts";
 import { Settings } from "../../settings/store.ts";
 import { BRIEF_ABOUT, companyBrief, type BriefPoint } from "../../tailoring/brief.ts";
@@ -90,7 +90,7 @@ export function applyingPlaces(places: Places): Applying {
     const writer = { model: modelChoice(settings, "writer"), ask: (prompt: string) => askModel(places, "writer", prompt) };
     const judge = { model: modelChoice(settings, "judge"), ask: (prompt: string) => askModel(places, "judge", prompt) };
     const profile = readProfile(places.dataDir);
-    return { paths, logistics: logisticsOf(profile), profile, search: loadSearch(settings, profile), runner, research: researchBudget(settings), writer, judge, stagingDir: env["AUTOPILOT_STAGING"] || "runs/staging" };
+    return { paths, logistics: logisticsOf(profile), profile, search: loadSearch(settings, applyingFor(profile)), runner, research: researchBudget(settings), writer, judge, stagingDir: env["AUTOPILOT_STAGING"] || "runs/staging" };
   } catch (error) {
     throw new Refusal(errorMessage(error));
   } finally {

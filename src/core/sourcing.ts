@@ -8,6 +8,7 @@ import type { DatabaseSync } from "node:sqlite";
 
 import { loadCollection } from "../collect/set.ts";
 import { apisFromEnv, boardHost } from "../discovery/adapters.ts";
+import { takeFound } from "../search/job-list.ts";
 import { mergeKey } from "../jobs/dedupe.ts";
 import { rejectionReason, titlePasses } from "../discovery/filters.ts";
 import { HostLimiter } from "../discovery/limiter.ts";
@@ -18,9 +19,9 @@ import { fetchInParallel } from "../discovery/parallel.ts";
 import type { AdapterContext } from "../discovery/posting.ts";
 import type { Posting } from "../jobs/posting.ts";
 import { rankJobs } from "../discovery/rank.ts";
-import { loadManual } from "../discovery/registry.ts";
+import { isBoardSystem, loadManual } from "../discovery/registry.ts";
 import { scorePosting, type ScoreBreakdown } from "../discovery/scoring.ts";
-import { logisticsOf, skillsOf } from "../profile/facts.ts";
+import { applyingFor, logisticsOf, skillsOf } from "../profile/facts.ts";
 import { readProfile } from "../profile/store.ts";
 import { searchOf } from "./search-of.ts";
 import { loadSearch, type SearchConfig, type ShareKind } from "../discovery/search.ts";
@@ -153,7 +154,7 @@ function prepare(db: DatabaseSync, places: SourcingPlaces, runId: string, now: (
   try {
     const env = environmentOf(places, settings);
     const profile = readProfile(places.dataDir);
-    const search = loadSearch(settings, profile);
+    const search = loadSearch(settings, applyingFor(profile));
     const { sources, status } = sourcesOf(places, settings, search, now());
     const leftOut = new Set(latestRun(db)?.leftOut ?? []);
     const portals = portalSites(search);
@@ -275,6 +276,7 @@ async function readSources(pass: Pass, sources: Source[], context: AdapterContex
           // Checked with the write lock held: a stop that arrived during the read wins.
           if (!running(db, runId)) return false;
           takeIn(pass, read.postings);
+          takeFound(db, { postings: read.postings, complete: read.error === null && read.rejected.length === 0 && isBoardSystem(source.system) ? { system: source.system, board: source.board } : null }, pass.now().toISOString());
           store.markSourceRead(db, runId, { key: sourceKey(source), system: source.system, board: source.board, error: read.error });
           recordRead(change(pass, "read for the run"), sourceKey(source), read.postings.length, read.error);
           return true;
