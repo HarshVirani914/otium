@@ -404,6 +404,17 @@ describe("Join adapter", () => {
     assert.deepEqual([placeholder?.found, placeholder?.error], [0, "company page is for another company (greenteg)"]);
     assert.deepEqual(kit.servers.join.requests, ["/companies/placeholder"]);
   });
+
+  test("a job page of another company does not lend the board its id, and a link to another company's job is not followed", async () => {
+    // The id decides whose jobs are listed, so it must come from the company asked for.
+    const [stranger] = await discoverIn("join", "other-tenant");
+    assert.deepEqual([stranger?.found, stranger?.error], [0, "job page is for another company (stranger)"]);
+    assert.ok(!kit.servers.join.requests.includes("/candidate-api/graphql"));
+    kit.servers.join.requests.length = 0;
+    const [linking] = await discoverIn("join", "foreign-link");
+    assert.deepEqual([linking?.found, linking?.error], [1, null]);
+    assert.equal(kit.servers.join.requests[1], "/companies/foreign-link/17000003-ai-engineer");
+  });
 });
 
 describe("Workable adapter", () => {

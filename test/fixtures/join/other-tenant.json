@@ -1,0 +1,5 @@
+{
+  "company": { "id": 4747, "name": "Other GmbH", "domain": "other-tenant" },
+  "jobPageCompany": { "id": 4848, "name": "Stranger GmbH", "domain": "stranger" },
+  "items": [{ "id": 1, "idParam": "17000001-ai-engineer", "title": "AI Engineer", "status": "ONLINE" }]
+}

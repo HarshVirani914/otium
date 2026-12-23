@@ -321,6 +321,10 @@ interface JoinFixture {
   /** True for a page of a layout nobody has seen yet. */
   unknownLayout?: boolean;
   company: { id: number; name: string; domain: string };
+  /** The company a job's page is for, when it is not the board's. */
+  jobPageCompany?: { id: number; name: string; domain: string };
+  /** A link to another company's job, shown before the board's own jobs. */
+  linkedFirst?: string;
   items: unknown[];
 }
 
@@ -339,17 +343,18 @@ function joinBoard(body: string): string | null {
 }
 
 /** The company page: its first five jobs as links, and the company's id nowhere. */
-function joinPage({ company, items, unknownLayout }: JoinFixture): string {
+function joinPage({ company, items, unknownLayout, linkedFirst }: JoinFixture): string {
   const url = `https://join.com/companies/${company.domain}`;
   const links = items.slice(0, 5).map((item) => `<a locale="en-us" href="${url}/${(item as { idParam?: string } | null)?.idParam ?? "0-untitled"}">Job</a>`);
   const summary = items.length > 0 ? `<div data-testid="PaginationSummary"><p>1-${links.length} of ${items.length} results</p></div>` : "<p>We don&#x27;t have any open positions at the moment</p>";
   const jobs = unknownLayout ? "" : `<div data-island="company.tabsAndJobs" data-island-id="i1">${links.join("")}${summary}</div>`;
   const about = JSON.stringify({ "@context": "https://schema.org", "@type": "Organization", name: company.name, url });
-  return `<!DOCTYPE html><html lang="en"><head><title>Jobs at ${company.name} | JOIN</title><script type="application/ld+json" id="organization" nonce="x">${about}</script></head><body>${jobs}<script type="application/json" data-island-props="i1">{}</script></body></html>`;
+  return `<!DOCTYPE html><html lang="en"><head><title>Jobs at ${company.name} | JOIN</title><script type="application/ld+json" id="organization" nonce="x">${about}</script></head><body>${linkedFirst ? `<a href="${linkedFirst}">Similar job</a>` : ""}${jobs}<script type="application/json" data-island-props="i1">{}</script></body></html>`;
 }
 
 /** A job's page, whose data names the company. */
-function joinJobPage({ company }: JoinFixture): string {
+function joinJobPage({ company: board, jobPageCompany }: JoinFixture): string {
+  const company = jobPageCompany ?? board;
   return `<!DOCTYPE html><html lang="en"><body><script type="application/json" id="island-page-data">${JSON.stringify({ pageData: { job: { companyId: company.id, company } } })}</script></body></html>`;
 }
 
