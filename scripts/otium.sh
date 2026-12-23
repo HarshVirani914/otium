@@ -414,6 +414,7 @@ export_paths() {
     AUTOPILOT_BOARD_SESSIONS="$state/board-sessions.json" \
     AUTOPILOT_PROOF="$state/proof" \
     AUTOPILOT_BROWSER_UPSTREAM="http://127.0.0.1:$p_browser" \
+    AUTOPILOT_BROWSER_PROFILE="$state/browser-profile" \
     AUTOPILOT_NOVNC_URL=""
   # The acceptance stack starts from fixtures, never from the user's autopilot.env.
   [ -n "$prefix" ] && export AUTOPILOT_ENV_FILE="$state/autopilot.env"

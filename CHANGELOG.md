@@ -22,6 +22,10 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 - **Per-job approval.** Otium applies fully automatically: the gate's switches (`pipeline.approval.*`, the watch list), `approve_job`, `edit_letter` and the dashboard's Approve and letter editor are gone. A job whose checks pass is staged whatever its match band or application system; one whose checks fail waits in Needs you with every reason and is never sent as it is, so Hand back is refused for it: apply yourself and drop it, or skip it. A fit check that would skip ends the job. Values you set for the removed settings are kept but ignored. The `Queued` ledger status is gone: an entry that had it takes the status its stage says, `Drafting` when it has none.
 
+### Fixed
+
+- **Chrome no longer opens on its own while no run goes.** A job waiting for you kept the agent's browser open to protect its tab, and opened a new window for it after every restart, when that tab was long gone. Closing the window yourself now works too.
+
 ## [0.9.3] - 2026-12-09
 
 ### Fixed

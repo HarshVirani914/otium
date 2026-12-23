@@ -1,35 +1,62 @@
-// Keeps one idle session open on the agent's browser while anything may need its tabs. Playwright
-// MCP closes the whole browser when its last session ends, so without this the tabs left for the
-// user (a half-filled form, a login) were lost the moment the agent stopped, and a tab opened
-// from the dashboard closed as its own short session ended. It opens no page and reads none.
+// Keeps one idle session on the agent's browser while anything needs its tabs. Playwright MCP closes
+// the whole browser when its last session ends, so without this the tabs left for the user (a
+// half-filled form, a login) were lost the moment the agent stopped. A run opens the browser; a
+// waiting tab only holds one that is open already, since a tab does not survive its browser and
+// a new window would show the user nothing. It opens no page and reads none.
 
 import { PlaywrightTabs } from "../review/tabs.ts";
 
-const POLL_MS = 15_000;
+/** Often enough to take hold of a browser that a click in the dashboard opened, before that click's own session ends. */
+const POLL_MS = 1_000;
+/** How often a run's session is tried, which notices one the browser dropped. */
+const TRY_MS = 15_000;
+
+export interface BrowserNeeds {
+  /** A run is going. */
+  running: () => boolean;
+  /** A tab is left for the user. */
+  waiting: () => boolean;
+  /** The browser is open now; must not open it. */
+  up: () => boolean;
+}
 
 export class BrowserAnchor {
   readonly #tabs: PlaywrightTabs;
-  readonly #wanted: () => boolean;
+  readonly #needs: BrowserNeeds;
   #timer: NodeJS.Timeout | null = null;
+  #checking = false;
   #open = false;
+  #triedAt = 0;
 
-  /** `wanted` says whether the browser must stay up now: a run is going, or a tab waits for the user. */
-  constructor(upstream: string, wanted: () => boolean) {
+  constructor(upstream: string, needs: BrowserNeeds) {
     this.#tabs = new PlaywrightTabs(upstream);
-    this.#wanted = wanted;
+    this.#needs = needs;
   }
 
-  /** Starts watching; the session is opened while the browser is wanted and closed when it is not. */
+  /** Starts watching. */
   start(): void {
-    void this.check();
-    this.#timer = setInterval(() => void this.check(), POLL_MS);
+    void this.#tick();
+    this.#timer = setInterval(() => void this.#tick(), POLL_MS);
     this.#timer.unref();
   }
 
-  /** Brings the session in line with `wanted`; a browser that does not answer is tried again on the next tick. */
+  /** One check at a time: opening a browser takes longer than a poll. */
+  async #tick(): Promise<void> {
+    if (this.#checking || (this.#needs.running() && Date.now() - this.#triedAt < TRY_MS)) return;
+    this.#checking = true;
+    try {
+      await this.check();
+    } finally {
+      this.#checking = false;
+    }
+  }
+
+  /** Brings the session in line with what is needed; a browser that does not answer is tried again later. */
   async check(): Promise<void> {
-    if (this.#wanted()) {
-      // A list is the lightest call; it also notices a session the browser dropped, and opens a new one.
+    if (this.#needs.running() || (this.#needs.waiting() && this.#needs.up())) {
+      // Asking for the tabs opens a closed browser, so without a run it is asked once, to take hold.
+      if (this.#open && !this.#needs.running()) return;
+      this.#triedAt = Date.now();
       await this.#tabs.list().then(() => (this.#open = true), () => (this.#open = false));
     } else if (this.#open) {
       this.#open = false;
