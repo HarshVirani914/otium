@@ -11,6 +11,7 @@ import { mailSourceFromEnv } from "../accounts/mail.ts";
 import { Vault } from "../accounts/vault.ts";
 import { applyOrigins } from "../applying/runbook.ts";
 import { BrowserAnchor } from "../boards/browser-anchor.ts";
+import { profileInUse } from "../boards/profile-in-use.ts";
 import { boardGuard, noLocalFiles, notTheReviewUi } from "../boards/guard.ts";
 import { dataPaths } from "../config/data-dir.ts";
 import { MIN_TOKEN_LENGTH } from "../config/pipeline-token.ts";
@@ -108,8 +109,8 @@ core = openCore(data.dataDir, now, {
   notify: announceCore(notifier, links),
 });
 const running = (): boolean => core?.latestRun()?.status === "running";
-// The browser closes when its last session ends: one is kept while a run goes or a tab waits for the user.
-if (upstream) new BrowserAnchor(upstream, () => running() || (core?.leftTabs().length ?? 0) > 0).start();
+const browserProfile = env["AUTOPILOT_BROWSER_PROFILE"] ?? "runs/browser-profile";
+if (upstream) new BrowserAnchor(upstream, { running, waiting: () => (core?.leftTabs().length ?? 0) > 0, up: () => profileInUse(browserProfile) !== null }).start();
 const idleDown = env["AUTOPILOT_IDLE_DOWN_SECONDS"]
   ? Number(env["AUTOPILOT_IDLE_DOWN_SECONDS"]) * 1000
   : Number(env["AUTOPILOT_IDLE_DOWN_MINUTES"] || 0) * 60_000;
