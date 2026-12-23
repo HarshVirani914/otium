@@ -5,7 +5,6 @@
 
 import type { DatabaseSync } from "node:sqlite";
 
-import { siteOfUrl } from "../boards/sites.ts";
 import { isBoardSystem } from "../discovery/registry.ts";
 import { mergeKey, normaliseCity } from "../jobs/dedupe.ts";
 import type { NormalisedPosting, PostingSource, Source } from "../jobs/posting.ts";
@@ -30,8 +29,6 @@ const FORGOTTEN_MS = 90 * 86_400_000;
 
 /** Which posting says what a job is, when several do: the company's own board, then the agency, then a portal. */
 const authority = (source: PostingSource): number => (source === "bundesagentur" ? 2 : isBoardSystem(source as Source) ? 3 : 1);
-
-const isCompanyPage = (url: string): boolean => siteOfUrl(url) === null && URL.canParse(url) && !/(^|\.)arbeitsagentur\.de$/i.test(new URL(url).hostname);
 
 type JobRow = { number: number; authority: number };
 
@@ -76,7 +73,7 @@ export function takeFound(db: DatabaseSync, read: FoundRead, at: string): void {
       }
     }
     seen.run(lastSeen, job.number);
-    link.run(p.id, job.number, p.source, p.board, p.applyUrl, p.pageUrl && p.pageUrl !== p.applyUrl ? p.pageUrl : null, isCompanyPage(p.applyUrl) ? 1 : 0, lastSeen);
+    link.run(p.id, job.number, p.source, p.board, p.applyUrl, p.pageUrl && p.pageUrl !== p.applyUrl ? p.pageUrl : null, isBoardSystem(p.source as Source) ? 1 : 0, lastSeen);
   }
 
   if (read.complete) {
