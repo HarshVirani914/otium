@@ -127,6 +127,7 @@ export const DEFINITIONS: readonly SettingDef[] = [
 
   doc("search", "german.max_level", { type: "choice", options: GERMAN_LEVELS }, "Places and language", "Highest German level a posting may ask for", "A posting asking for more is dropped (only when the requirement was read with confidence of at least 0.7).", "native"),
 
+  doc("search", "list.keep_days", { type: "int", min: 1, max: 90 }, "Job boards", "Days a job stays in the list", "How long a job stays in the job list after a source last had it.", 15),
   doc("search", "job_boards.sites", { type: "terms" }, "Job boards", "Portals the browser reads", `Which of ${SITES.join(", ")} an agent reads in your logged-in browser, under each portal's caps. Automated reading can break a portal's terms and cost you the account there, so none is read until you name it.`, []),
   doc("search", "route_board_jobs", { type: "bool" }, "Job boards", "Follow board jobs to the employer", "Selection follows each top board job to its application form first, so only jobs that can be applied to are tailored.", false),
 

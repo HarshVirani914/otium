@@ -48,6 +48,9 @@ comes to need you and a submitted application are said above the prompt.
 | `add_board` (yours only) | `url`, `company` | Lists the board so that runs read it; refused when already listed |
 | `remove_board` (yours only) | `source` | Takes a listed board out of the settings |
 | `list_searches` | | What the sources are asked: the queries of your saved searches, and how many of each portal's daily searches one reading takes. You edit the searches in the profile |
+| `search_jobs` | any of `text`, `search`, `sources`, `company`, `place`, `work_modes`, `kinds`, `levels`, `posted_within_days`, `languages`, `german_max`, `salary`, `applied`, `hidden`, `include_unknown`, `page`, `size` | The job list, newest first: every job found, once, with its links. `unknown` counts the jobs that pass everything else but do not state a filter's fact, `removed` what each filter alone took away, `options` what each choice would leave |
+| `get_found_job` | `id` | One job of the list with its text, every link, and why it does not fit each saved search |
+| `hide_found_job` (yours only) | `id`, `hidden` | Takes a job out of the list, or puts it back |
 | `open_portal_page` (agents) | `task_id`, `action` | Counts a portal page against its caps and pacing before it is opened |
 | `check_portal_listings` (agents) | `task_id`, `cards` | Which of a results page's job pages are worth opening |
 | `record_portal_postings` (agents) | `task_id`, `postings` | Takes in postings read on a portal as any source's |

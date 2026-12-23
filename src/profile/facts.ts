@@ -86,3 +86,6 @@ export function applicationDetailsOf(p: Profile): Record<string, unknown> {
 
 /** The last part of a profile link, which is the handle the collection guard hides. */
 export const handleOf = (link: string): string => link.trim().replace(/\/+$/, "").split("/").pop() ?? "";
+
+/** The profile with only the searches a run may apply for. */
+export const applyingFor = (p: Profile): Profile => ({ ...p, searches: p.searches.filter((s) => s.mode === "show-and-apply") });

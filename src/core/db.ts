@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import { migrateProfile } from "../profile/migrate.ts";
+import { migrateModes } from "../profile/migrate-modes.ts";
 import { migrateQueries } from "../profile/migrate-queries.ts";
 import { migrateSearches } from "../profile/migrate-searches.ts";
 import { errorMessage } from "../util/error.ts";
@@ -333,6 +334,48 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (id, version)
   );
   CREATE UNIQUE INDEX core_base_cvs_one_approved ON core_base_cvs (id) WHERE status = 'approved';`,
+  // The job list: every job found, once, its links and its words. A null fact is one the posting does not state.
+  `CREATE TABLE found_jobs (
+    number INTEGER PRIMARY KEY AUTOINCREMENT,
+    merge_key TEXT NOT NULL,
+    company TEXT NOT NULL,
+    title TEXT NOT NULL,
+    place TEXT NOT NULL,
+    city TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    level TEXT,
+    work_mode TEXT,
+    language TEXT,
+    german TEXT,
+    salary TEXT,
+    authority INTEGER NOT NULL,
+    content TEXT,
+    posted_at TEXT,
+    dated TEXT NOT NULL,
+    first_seen TEXT NOT NULL,
+    last_seen TEXT NOT NULL,
+    closed INTEGER NOT NULL DEFAULT 0,
+    hidden INTEGER NOT NULL DEFAULT 0,
+    matched TEXT,
+    fits TEXT
+  );
+  CREATE INDEX found_jobs_merge ON found_jobs (merge_key);
+  CREATE INDEX found_jobs_seen ON found_jobs (last_seen);
+  CREATE TABLE found_links (
+    id TEXT PRIMARY KEY,
+    job INTEGER NOT NULL REFERENCES found_jobs(number),
+    source TEXT NOT NULL,
+    board TEXT NOT NULL,
+    url TEXT NOT NULL,
+    page_url TEXT,
+    company_page INTEGER NOT NULL,
+    seen_at TEXT NOT NULL,
+    gone INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX found_links_job ON found_links (job, gone, source);
+  CREATE INDEX found_links_board ON found_links (source, board, gone);
+  CREATE INDEX found_links_url ON found_links (url);
+  CREATE VIRTUAL TABLE found_text USING fts5 (title, company, place, body, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');`,
 ];
 
 /** One write transaction; the lock is taken first so a check and its change cannot be split by another process. */
@@ -381,6 +424,7 @@ export function openCoreDatabase(dataDir: string): DatabaseSync {
   migrateProfile(db, dataDir);
   migrateSearches(db);
   migrateQueries(db);
+  migrateModes(db);
   // After the profile move, which reads the stories.
   transaction(db, () => retireStories(db, dataDir));
   return db;

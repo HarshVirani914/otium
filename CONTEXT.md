@@ -27,7 +27,8 @@ _Avoid_: personal data, settings
 One named set of what to look for, kept in the profile like a saved search on a job portal: its
 **queries**, then title keywords, words to leave out, places or remote, job types, levels and how
 recently posted. Several
-can be on; a posting is taken when any one of them takes it. Nothing is assumed about the user: the
+can be on; a posting is taken when any one of them takes it. Its mode says whether Otium only shows
+the jobs or also applies to them. Nothing is assumed about the user: the
 user's own searches are the only definition of the roles to find.
 _Avoid_: search settings, titles list, role filter
 
@@ -119,6 +120,12 @@ The module that fills in and sends one application with given documents, and kee
 What connects the three modules: it takes the best new jobs through tailoring and applying by
 itself, within the user's limits. The only part that knows all three.
 _Avoid_: orchestrator (its loop in the code)
+
+**Job list**:
+Every job Search has found, once, with all its links, kept outside any run. A job leaves it when no
+source has it any more, when it is closed, or some days after it was last seen. A fact a posting
+does not state is unknown there, never guessed.
+_Avoid_: pool, collected set, postings (a run's own record)
 
 ## A run
 

@@ -178,6 +178,7 @@
       "id": "ai-engineer",
       "name": "AI engineer",
       "enabled": true,
+      "mode": "show-and-apply",
       "queries": ["AI Engineer", "Machine Learning Engineer"],
       "keywords": [
         "AI",
@@ -215,6 +216,7 @@
       "id": "working-student",
       "name": "Working student",
       "enabled": true,
+      "mode": "show-and-apply",
       "queries": ["Werkstudent KI", "Working Student AI"],
       "keywords": [
         "AI",

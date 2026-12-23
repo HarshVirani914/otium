@@ -55,6 +55,8 @@ export const savedSearchShape = z.strictObject({
   id: line,
   name: z.string().trim().min(1).max(80),
   enabled: z.boolean().default(true),
+  /** Whether Otium only lists the jobs it finds, or also applies to them. */
+  mode: z.enum(["show", "show-and-apply"]).default("show"),
   /** What the sources are asked for, as typed into a portal's search field. */
   queries: z.array(z.string().trim().min(1).max(100)).max(MOST_QUERIES).default([]),
   /** Title words: a posting is kept when its title starts a word with one of them. */

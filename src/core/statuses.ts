@@ -9,6 +9,8 @@ export const TRACKER_STATUSES = [
   "Evaluated", "Skipped", "Drafting", "NeedsYou", "Submitted", "Applied", "Replied", "Interviewing", "Offer", "Rejected", "Ghosted", "Withdrawn",
 ] as const;
 export type TrackerStatus = (typeof TRACKER_STATUSES)[number];
+/** The statuses of a role the user has applied to. */
+export const APPLIED_STATUSES: readonly TrackerStatus[] = ["Submitted", "Applied", "Replied", "Interviewing", "Offer", "Rejected", "Ghosted", "Withdrawn"];
 export const CLOSED_STATUSES: readonly TrackerStatus[] = ["Skipped", "Rejected", "Ghosted", "Withdrawn"];
 
 /** How an application was made. */

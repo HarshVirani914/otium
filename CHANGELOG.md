@@ -8,6 +8,8 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ### Added
 
+- **A job list.** Every job found is kept once, with links to every place it is listed, and can be searched by words, place, kind, level, work mode, language, German level, salary, source and date (`otium search_jobs`). Runs fill it for now.
+- **A saved search can only show jobs.** New ones do, unless you switch on applying; the ones you have are still applied for.
 - **Your saved searches decide what every source is asked for.** Each has up to five queries, sent to the Bundesagentur and to every job portal; the separate keyword lists for both are gone. Your old keywords move into the search whose kind of job they name. No portal is read until you name it; portals you already used stay on.
 - **Every claim in a written letter is traced.** The writer now says which of your facts, your profile, the posting or the logistics paragraph each claim rests on, and the application keeps that list. A claim with no source, a source the writer was not given, a number that differs from the fact it names or a dropped qualifier keeps the job in Needs you, like the other letter checks.
 - **Start date, hours, location, permit and availability are written by code.** Every cover letter now gets one logistics paragraph built from your profile and the posting, in English or German, in both letter modes; your library's `logistics` sentences are no longer used. A student profile never says full-time, in the letter, its sidebar or the CV's availability line. Where you fall short of the posting (say, a contract longer than you are enrolled), the writer may frame it. The truth check fails a letter whose logistics differ.

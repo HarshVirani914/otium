@@ -41,6 +41,7 @@ import { preflightShape, refusalOf, runPreflight } from "./preflight/preflight.t
 import { environmentOf } from "../settings/environment.ts";
 import { modelUsage, usageShape } from "./model-usage.ts";
 import { moduleShape, moduleStates } from "./modules.ts";
+import { JOB_LIST_COMMANDS } from "../search/commands.ts";
 import { systemEvents } from "./system-events.ts";
 import { readRunHistory, type Reading } from "./old-stores.ts";
 import { Refusal } from "./refusal.ts";
@@ -957,5 +958,6 @@ export const COMMANDS: readonly Command[] = [
     before: (places) => artefactFolders(places),
     handle: (change, _input, folders) => sweep(change, folders),
   }),
+  ...JOB_LIST_COMMANDS,
   ...TASK_COMMANDS,
 ];

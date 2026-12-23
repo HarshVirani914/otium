@@ -38,6 +38,7 @@ const schema = z.object({
       max_pages: z.number().int().min(1).default(2),
     })
     .prefault({}),
+  list: z.object({ keep_days: z.number().int().min(1).default(15) }).prefault({}),
   job_boards: z.object({ sites: z.array(z.enum(SITES)).default([]) }).prefault({}),
   dealbreakers: z
     .object({
@@ -101,6 +102,8 @@ export interface SearchConfig {
   sources: Raw["sources"];
   /** What every source that takes a search is asked for. */
   queries: Query[];
+  /** How long a job stays in the job list after a source last had it. */
+  keepDays: number;
   /** The job portals an agent reads in the logged-in browser. */
   portals: Site[];
   /** The queries for Germany written as Bundesagentur boards; none while it is switched off. */
@@ -178,6 +181,7 @@ export function parseSearch(doc: unknown, where: string, profile?: Profile): Sea
   return {
     saved,
     queries,
+    keepDays: s.list.keep_days,
     portals: [...new Set(s.job_boards.sites)],
     insidePlaces: [...new Set(saved.flatMap((x) => [...x.places, ...namesOf(x.country)]))],
     remoteOpenTo: [...new Set(saved.flatMap((x) => (x.remote ? remoteRegionsOf(x.country) : [])))],

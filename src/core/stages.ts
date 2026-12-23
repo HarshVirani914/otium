@@ -13,6 +13,7 @@ import { leftTabShape } from "./change.ts";
 import { eventShape, eventsOf, appendEvent } from "./events.ts";
 import { addFromSource, jobShape, ledgerJob, setChannel, setStatus, type Name } from "./ledger.ts";
 import { Refusal } from "./refusal.ts";
+import { closeFound } from "../search/job-list.ts";
 import type { Change } from "./change.ts";
 import { syncTask } from "./tasks.ts";
 
@@ -221,6 +222,7 @@ export function dropJob(c: Change, id: string, cause: DropCause): void {
   const applied = cause === "already_applied";
   move(c, id, cause === "posting_closed" ? "closed" : "skipped", { kind: "job_dropped", cause, ...(applied ? { status: "Applied" as const } : {}) });
   if (applied) setChannel(c.db, id, "manual");
+  if (cause === "posting_closed") closeFound(c.db, ledgerJob(c.db, id).url);
 }
 
 function resume(c: Change, id: string, from: SideState, kind: string, refused: string): void {

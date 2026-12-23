@@ -8,6 +8,7 @@ import { companyPage, searchUrl, SITES, siteOfUrl, type Site } from "../boards/s
 import { applyOrigins } from "../applying/runbook.ts";
 import { titlePasses } from "../discovery/filters.ts";
 import { type Logistics } from "../profile/logistics.ts";
+import { takeFound, type FoundPosting } from "../search/job-list.ts";
 import { normalised, stableId } from "../discovery/posting.ts";
 import { logisticsOf, skillsOf } from "../profile/facts.ts";
 import { readProfile } from "../profile/store.ts";
@@ -123,7 +124,7 @@ const pages = ({ views, searchViews, nextAt }: SiteView) => ({ views, searchView
 
 function record(change: Change, site: Site, runId: string, user: PortalPlaces, inputs: z.infer<typeof posting>[]): object {
   const rejected: { entry: string; reason: string }[] = [];
-  const read = inputs.flatMap((input) => {
+  const read = inputs.flatMap((input): FoundPosting[] => {
     const entry = `${site} ${input.id}`;
     const reject = (reason: string) => (rejected.push({ entry, reason }), []);
     if (siteOfUrl(input.url, user.origins) !== site) return reject(`url ${input.url} is not a ${site} page`);
@@ -131,9 +132,10 @@ function record(change: Change, site: Site, runId: string, user: PortalPlaces, i
     if (posted !== null && Number.isNaN(posted)) return reject(`postedAt ${input.postedAt} is not a date`);
     const { company, title, location, description } = input;
     const applyUrl = companyPage(input.companyApplyUrl, user.origins).url ?? input.url;
-    return [normalised(site, input.id, site, { company, title, location, description }, posted === null ? null : new Date(posted).toISOString(), applyUrl)];
+    return [{ pageUrl: input.url, ...normalised(site, input.id, site, { company, title, location, description }, posted === null ? null : new Date(posted).toISOString(), applyUrl) }];
   });
-  takeInPortal(change, runId, user, read);
+  takeFound(change.db, { postings: read, complete: null }, change.at);
+  takeInPortal(change, runId, user, read.map(({ pageUrl: _page, ...p }) => p));
   const kept = new Map(store.postingEntries(change.db, runId).map((p) => [p.id, p]));
   return {
     postings: read.map((p) => {

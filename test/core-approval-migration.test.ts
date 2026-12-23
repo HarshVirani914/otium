@@ -12,15 +12,18 @@ import { startCore } from "./core-kit.ts";
 const AT = "2026-12-01T09:00:00.000Z";
 
 /**
- * Puts the database back to the migration before (and the two after it, which rename the story cards' table and add the base CVs'), as a user's is, with jobs no command can make
+ * Puts the database back to the migration before (and the three after it, which rename the story cards' table and add the base CVs' and the job list's), as a user's is, with jobs no command can make
  * any more: ones waiting for a yes, and entries Queued. Seeded through SQL for that reason.
  */
 function seedBefore(data: string): void {
   const db = new DatabaseSync(join(data, "otium.db"));
   try {
     db.exec(`
-      DELETE FROM core_migrations WHERE number >= (SELECT MAX(number) - 2 FROM core_migrations);
+      DELETE FROM core_migrations WHERE number >= (SELECT MAX(number) - 3 FROM core_migrations);
       DROP TABLE core_base_cvs;
+      DROP TABLE found_links;
+      DROP TABLE found_jobs;
+      DROP TABLE found_text;
       CREATE TABLE core_facts (path TEXT NOT NULL, version INTEGER NOT NULL, content TEXT NOT NULL, who TEXT NOT NULL, note TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (path, version));
       ALTER TABLE core_jobs ADD COLUMN approval TEXT CHECK (approval IN ('asked', 'given'));
       CREATE TABLE core_edits (job INTEGER PRIMARY KEY, started_at TEXT NOT NULL);
