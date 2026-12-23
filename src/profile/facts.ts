@@ -3,8 +3,8 @@
 // the mapping from the profile's shape to those readers' shapes; it reads no file and no table,
 // so every reader sees the one profile.
 
-import { LogisticsError, REMOTE_PREFERENCES, type Logistics } from "../discovery/logistics.ts";
-import { ProfileSkillsError, skillForms } from "../discovery/scoring.ts";
+import { LogisticsError, REMOTE_PREFERENCES, type Logistics } from "./logistics.ts";
+import { ProfileSkillsError, skillForms } from "./skills.ts";
 import type { Profile } from "./profile.ts";
 
 const filled = (v: string): v is string => v.trim() !== "";

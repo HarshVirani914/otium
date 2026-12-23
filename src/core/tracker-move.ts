@@ -13,7 +13,7 @@ import { appendEvent } from "./events.ts";
 import { importOldStores, keepFiles, ledgerJob } from "./ledger.ts";
 import type { OldRow } from "./old-stores.ts";
 import { Refusal } from "./refusal.ts";
-import type { Change } from "./runs.ts";
+import type { Change } from "./change.ts";
 import { isChannel, isStatus, keyOf, type Channel, type TrackerStatus } from "./statuses.ts";
 
 export interface TrackerRow {

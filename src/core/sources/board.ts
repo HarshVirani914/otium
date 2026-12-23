@@ -3,7 +3,7 @@
 
 import { fetchBoard } from "../../discovery/adapters.ts";
 import { withCompany } from "../../discovery/parallel.ts";
-import type { Source as System } from "../../discovery/posting.ts";
+import type { Source as System } from "../../jobs/posting.ts";
 import type { Source } from "./source.ts";
 
 export interface Board {

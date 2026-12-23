@@ -5,7 +5,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
-import { SOURCES, type Posting, type PostingSource } from "../discovery/posting.ts";
+import { SOURCES, type Posting, type PostingSource } from "../jobs/posting.ts";
 import type { ScoreBreakdown } from "../discovery/scoring.ts";
 import type { ShareKind } from "../discovery/search.ts";
 import { SITES } from "../pacing/config.ts";

@@ -7,9 +7,11 @@ import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
 import { isLoopback } from "../boards/guard.ts";
-import { BrowserUnreachable, PlaywrightTabs } from "../review/tabs.ts";
-import { attemptOf, type LeftTab } from "./attempts.ts";
-import { findTab, samePage } from "./left-tabs.ts";
+import { BrowserUnreachable, PlaywrightTabs } from "../boards/tabs.ts";
+import { attemptOf } from "./attempts.ts";
+import type { LeftTab } from "./change.ts";
+import { findTab } from "./left-tabs.ts";
+import { samePage } from "../boards/tabs.ts";
 import { ledgerJob } from "./ledger.ts";
 import { Refusal } from "./refusal.ts";
 import { routeOf } from "./routes.ts";

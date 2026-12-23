@@ -3,7 +3,7 @@
 // match words, so a claim put in other words passes them; reading claims for their meaning is
 // the judge's work.
 
-import { skillForms } from "../discovery/scoring.ts";
+import { skillForms } from "../profile/skills.ts";
 
 /** What the checks found wrong; it passed when they found nothing. */
 export interface LetterCheck {

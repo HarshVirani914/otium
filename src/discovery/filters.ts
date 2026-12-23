@@ -12,15 +12,15 @@
 // passes on to scoring.
 
 import { exceedsLevel, germanRequirement } from "./german.ts";
-import { earliestStart, startOfDay, type Logistics } from "./logistics.ts";
+import { earliestStart, startOfDay, type Logistics } from "../profile/logistics.ts";
 import { placesIn } from "./places.ts";
-import type { NormalisedPosting, Posting } from "./posting.ts";
+import type { NormalisedPosting, Posting } from "../jobs/posting.ts";
 import { DEFAULT_FRESHNESS_DAYS } from "./queries.ts";
 import type { SearchConfig } from "./search.ts";
 import type { SavedSearch } from "../profile/profile.ts";
+import { roleType } from "../jobs/terms.ts";
 
 export type WorkMode = "remote" | "hybrid" | "onsite";
-export type RoleType = "working-student" | "internship" | "part-time" | "full-time" | "contract";
 export type Level = "entry" | "junior" | "mid" | "senior" | "lead";
 type Region = "inside" | "open" | "foreign" | "unknown";
 
@@ -244,16 +244,7 @@ function expandPlace(place: string): string[] {
   return key ? (AREAS[key] ?? [name]) : [name];
 }
 
-// --- role type ------------------------------------------------------------------
-
-/** Read from the title only: descriptions mention student programmes in boilerplate. */
-export function roleType(p: Pick<NormalisedPosting, "title">): RoleType {
-  if (/\b(contract|contractor|freelance)\b/i.test(p.title)) return "contract";
-  if (/werkstudent|working student|studentische|student assistant|student job/i.test(p.title)) return "working-student";
-  if (/\bintern(ship)?\b|praktik/i.test(p.title)) return "internship";
-  if (/part[- ]time|teilzeit/i.test(p.title)) return "part-time";
-  return "full-time";
-}
+// --- level ----------------------------------------------------------------------
 
 /** The level a title states, or null when it states none. */
 export function levelOf(p: Pick<NormalisedPosting, "title">): Level | null {

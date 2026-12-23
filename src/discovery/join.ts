@@ -11,7 +11,8 @@
 // entries, which are skipped. A job's page is {api}/companies/{slug}/{idParam}.
 // The request pattern follows the Join scraper in kalil0321/ats-scrapers (MIT).
 
-import { boardError, normalised, type AdapterContext, type BoardResult, type NormalisedPosting } from "./posting.ts";
+import { boardError, normalised, type AdapterContext, type BoardResult } from "./posting.ts";
+import type { NormalisedPosting } from "../jobs/posting.ts";
 import { htmlToText, idOf, isoDate, joined, text, withWorkMode } from "./text.ts";
 import { isRecord } from "../util/record.ts";
 

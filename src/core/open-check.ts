@@ -8,12 +8,12 @@ import type { DatabaseSync } from "node:sqlite";
 import { checkOpen } from "../applying/open-check.ts";
 import { applyOrigins, findRunbook, GENERIC, loadRunbook, rewrite } from "../applying/runbook.ts";
 import { siteOfUrl } from "../boards/sites.ts";
-import type { Posting } from "../discovery/posting.ts";
+import type { Posting } from "../jobs/posting.ts";
 import { errorMessage } from "../util/error.ts";
 import { transaction } from "./db.ts";
 import { failJob } from "./failure.ts";
 import type { CheckContext } from "./preflight/check.ts";
-import type { Change } from "./runs.ts";
+import type { Change } from "./change.ts";
 import { postingOfJob } from "./sourcing-store.ts";
 import { advance, dropJob, jobRecord, markOpen } from "./stages.ts";
 

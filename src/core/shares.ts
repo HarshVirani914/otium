@@ -4,7 +4,7 @@
 
 import { z } from "zod";
 
-import type { PostingSource } from "../discovery/posting.ts";
+import type { PostingSource } from "../jobs/posting.ts";
 import { SHARE_KINDS, type SearchConfig, type ShareKind } from "../discovery/search.ts";
 import { SITES } from "../pacing/config.ts";
 import { Refusal } from "./refusal.ts";

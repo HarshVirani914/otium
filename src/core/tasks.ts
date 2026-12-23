@@ -3,13 +3,14 @@
 // when it is reported, cancelled or its lease runs out. Owns the task table and its events; it
 // does none of the work.
 
-import type { Posting } from "../discovery/posting.ts";
+import type { Posting } from "../jobs/posting.ts";
 import type { DatabaseSync } from "node:sqlite";
 
 import { appendEvent, type Who } from "./events.ts";
 import { anyReadOverdue, cancelReads, expireReads, renewReads } from "./portal-reads.ts";
 import { Refusal } from "./refusal.ts";
-import { latestRun, type Change } from "./runs.ts";
+import { latestRun } from "./runs.ts";
+import type { Change } from "./change.ts";
 import { backToStaged, park, parkUnconfirmed } from "./stages.ts";
 import type { AgentStage } from "./work/stage.ts";
 import { freshSince } from "./open-check.ts";

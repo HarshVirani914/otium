@@ -42,6 +42,13 @@ and the agent just asks for the next task.
 | **Orchestrator** | The service's own loop: it sources and selects, checks postings are open, gates and stages, retries failures and pauses a run while the model is unreachable. |
 | **Tasks** | The work only an agent can do (following a posting to its form, tailoring, applying), handed out under a lease. |
 
+## Modules
+
+Search, Tailor and Apply never import each other; what they share is ground below them, and only
+Autopilot and the app around it know all three
+([ADR 0006](adr/0006-search-tailor-and-apply-work-alone.md)). Which file belongs where, and the
+breaks still to be ended, are in [`test/module-boundary.test.ts`](../test/module-boundary.test.ts).
+
 ## Where things live
 
 | What | Where |

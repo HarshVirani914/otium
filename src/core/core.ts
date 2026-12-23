@@ -15,7 +15,8 @@ import type { PageBrowser } from "../applying/page.ts";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { heldTabs, type HeldTab } from "./left-tabs.ts";
+import { heldTabs } from "./left-tabs.ts";
+import type { HeldTab } from "./change.ts";
 import type { Command } from "./command.ts";
 import { COMMANDS } from "./commands.ts";
 import { carryAnswers } from "./answers.ts";
@@ -29,7 +30,8 @@ import type { AgentActivity, LaunchAgent } from "./agent-wake.ts";
 import { LAUNCHER, startAgent } from "./schedule.ts";
 import type { Who } from "./events.ts";
 import { Refusal } from "./refusal.ts";
-import { latestRun, type Change, type Run } from "./runs.ts";
+import { latestRun, type Run } from "./runs.ts";
+import type { Change } from "./change.ts";
 
 export { Refusal } from "./refusal.ts";
 export type { Who } from "./events.ts";

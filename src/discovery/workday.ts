@@ -23,7 +23,8 @@
 // posting.
 
 import { fetchDetails, reusableDetail } from "./details.ts";
-import { boardError, normalised, stableId, type AdapterContext, type BoardResult, type NormalisedPosting } from "./posting.ts";
+import { boardError, normalised, stableId, type AdapterContext, type BoardResult } from "./posting.ts";
+import type { NormalisedPosting } from "../jobs/posting.ts";
 import { htmlToText, isoDate, preview, text, withWorkMode } from "./text.ts";
 import { isRecord } from "../util/record.ts";
 

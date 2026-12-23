@@ -2,7 +2,7 @@
 // pages discovery opens, and whether a URL is a board's own page or a company's application page.
 // The URL shapes are the boards' public pages, checked by hand only and never by code.
 
-import type { Query } from "../discovery/queries.ts";
+import type { SavedSearch } from "../profile/profile.ts";
 import { SITES, type Site } from "../pacing/config.ts";
 
 export { SITES, type Site };
@@ -27,10 +27,15 @@ export const SITE_ORIGINS: Record<Site, string> = {
 export type SiteOrigins = Partial<Record<string, string>>;
 
 /** What a portal is asked for: a query of the saved searches. */
-export type BoardSearch = Pick<Query, "query" | "location" | "postedWithinDays" | "jobTypes" | "levels">;
+export interface BoardSearch extends Pick<SavedSearch, "jobTypes" | "levels"> {
+  query: string;
+  /** Empty for anywhere. */
+  location: string;
+  postedWithinDays: number;
+}
 
 /** LinkedIn's experience filter: 1 internship, 2 entry, 3 associate, 4 mid-senior, 5 director. */
-const LINKEDIN_LEVELS: Record<Query["levels"][number], number[]> = { entry: [2], junior: [2, 3], mid: [3, 4], senior: [4], lead: [4, 5] };
+const LINKEDIN_LEVELS: Record<SavedSearch["levels"][number], number[]> = { entry: [2], junior: [2, 3], mid: [3, 4], senior: [4], lead: [4, 5] };
 
 function linkedinLevels({ levels, jobTypes }: BoardSearch): string {
   if (levels.length > 0) return [...new Set(levels.flatMap((l) => LINKEDIN_LEVELS[l]))].sort().join(",");

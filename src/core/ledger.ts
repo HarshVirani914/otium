@@ -6,13 +6,13 @@
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
-import { normaliseCompany, sameRole } from "../discovery/dedupe.ts";
-import { nameCore } from "../replies/match.ts";
+import { normaliseCompany, sameRole } from "../jobs/dedupe.ts";
+import { nameCore } from "../jobs/dedupe.ts";
 import { attemptOf, proofLevelOf } from "./attempts.ts";
 import { appendEvent, eventsOf } from "./events.ts";
 import { OLD_STORES, type OldRow, type OldStore, type Reading } from "./old-stores.ts";
 import { Refusal } from "./refusal.ts";
-import type { Change } from "./runs.ts";
+import type { Change } from "./change.ts";
 import { CHANNELS, keyOf, TRACKER_STATUSES, type Channel, type TrackerStatus } from "./statuses.ts";
 
 const SOURCES = [...OLD_STORES, "manual", "sourcing"] as const;

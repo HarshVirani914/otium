@@ -37,8 +37,10 @@ import { harnessFor, idsWith, targetOf, type Installed } from "./plugins.ts";
 import { remindersFor } from "./reminders.ts";
 import { askForMail, mailShape, mailState, readReplyMail, replies, replyShape, replyToRead, settleReply } from "./replies.ts";
 import { appendHealth, blocking, healthShape, latestHealth, recordHealth, runHealth } from "./preflight/health.ts";
-import { environmentOf, preflightShape, refusalOf, runPreflight } from "./preflight/preflight.ts";
+import { preflightShape, refusalOf, runPreflight } from "./preflight/preflight.ts";
+import { environmentOf } from "../settings/environment.ts";
 import { modelUsage, usageShape } from "./model-usage.ts";
+import { moduleShape, moduleStates } from "./modules.ts";
 import { systemEvents } from "./system-events.ts";
 import { readRunHistory, type Reading } from "./old-stores.ts";
 import { Refusal } from "./refusal.ts";
@@ -53,7 +55,8 @@ import { sourceKey } from "./sources/list.ts";
 import { configuredSources, type Configured } from "./sourcing.ts";
 import { TASK_COMMANDS } from "./task-commands.ts";
 import { cancelTasks, renewTasks } from "./tasks.ts";
-import { closeRun, findRun, latestRun, resumeRun, runShape, startRun, stopRun, type Change } from "./runs.ts";
+import { closeRun, findRun, latestRun, resumeRun, runShape, startRun, stopRun } from "./runs.ts";
+import type { Change } from "./change.ts";
 import { OUTCOMES, postingEntries, postingEntryShape, retryFailedSourcing, sourcingOf, sourcingShape } from "./sourcing-store.ts";
 
 const reason = z.string().trim().min(1).max(500).optional().describe("Why, kept in the event log.");
@@ -188,6 +191,15 @@ export const COMMANDS: readonly Command[] = [
       appendHealth(change.db, health, change.who);
       return { health };
     },
+  }),
+  reading({
+    name: "modules",
+    title: "What each module lacks",
+    description: "Search, Tailor and Apply, each usable alone: whether it is ready and what is missing, with what to do about it. A dependency outside Otium is reported as check_health last saw it.",
+    givenBy: "both",
+    input: z.strictObject({}),
+    output: z.strictObject({ modules: z.array(moduleShape) }),
+    handle: (db, _input, places, now) => ({ modules: moduleStates(db, places, now) }),
   }),
   reading({
     name: "preflight",

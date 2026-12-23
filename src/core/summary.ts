@@ -13,7 +13,7 @@ import type { Places } from "./command.ts";
 import { eventsOf } from "./events.ts";
 import { accountUses } from "./job-accounts.ts";
 import { ledgerJob } from "./ledger.ts";
-import { environmentOf } from "./preflight/preflight.ts";
+import { environmentOf } from "../settings/environment.ts";
 import { latestRun, type Run } from "./runs.ts";
 
 interface SummaryJob {

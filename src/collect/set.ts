@@ -8,7 +8,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 
 import { z } from "zod";
 
-import { SOURCES, type NormalisedPosting, type Source } from "../discovery/posting.ts";
+import { SOURCES, type NormalisedPosting, type Source } from "../jobs/posting.ts";
 import { BOARD_SYSTEMS, type BoardRef } from "../discovery/registry.ts";
 import { errorMessage } from "../util/error.ts";
 

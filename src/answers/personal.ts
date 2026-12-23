@@ -3,7 +3,7 @@
 // A field the profile leaves empty is unknown and stays for the user. It does not write the
 // form; provenance.ts records what the agent wrote.
 
-import { JD_ENUMS } from "../tailoring/application.ts";
+import { JD_ENUMS } from "../jobs/terms.ts";
 import { AnswersError, CONFIDENCE } from "./bank.ts";
 
 /** Every field get_personal_field can resolve. */

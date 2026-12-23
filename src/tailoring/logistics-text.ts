@@ -3,7 +3,7 @@
 // writer says about them differs. Owns those sentences and that check; reads the profile and the
 // posting's facts, asks no model, and writes no file.
 
-import { earliestStart } from "../discovery/logistics.ts";
+import { earliestStart } from "../profile/logistics.ts";
 import { logisticsOf } from "../profile/facts.ts";
 import type { Profile } from "../profile/profile.ts";
 

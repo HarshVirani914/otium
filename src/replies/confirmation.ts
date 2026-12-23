@@ -6,7 +6,8 @@
 import type { Mail, MailSource } from "../accounts/mail.ts";
 import { fromSender } from "../applying/runbook.ts";
 import { classifyReply } from "./classify.ts";
-import { domainNamesCompany, leadingWord, nameCore, senderIsTenant } from "./match.ts";
+import { domainNamesCompany, leadingWord, senderIsTenant } from "./match.ts";
+import { nameCore } from "../jobs/dedupe.ts";
 
 export interface About {
   company: string;

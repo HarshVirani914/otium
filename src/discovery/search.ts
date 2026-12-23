@@ -6,17 +6,15 @@
 import { z } from "zod";
 
 import { searchBoard } from "./bundesagentur.ts";
-import { namesOf, remoteRegionsOf } from "./countries.ts";
+import { namesOf, remoteRegionsOf } from "../jobs/countries.ts";
 import { DEFAULT_LIMITS, type HostLimits } from "./limiter.ts";
-import { SOURCES } from "./posting.ts";
+import { SOURCES } from "../jobs/posting.ts";
 import { DEFAULT_FRESHNESS_DAYS, queriesOf, type Query } from "./queries.ts";
 import { SITES, type Site } from "../pacing/config.ts";
 import type { Profile, SavedSearch } from "../profile/profile.ts";
 import { readDocument, type SettingsReader } from "../settings/source.ts";
 import { errorMessage } from "../util/error.ts";
-
-export const GERMAN_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2", "native"] as const;
-export type GermanLevel = (typeof GERMAN_LEVELS)[number];
+import { GERMAN_LEVELS, type GermanLevel } from "../jobs/terms.ts";
 
 const unit = z.number().min(0).max(1);
 const terms = z.array(z.string().min(1));

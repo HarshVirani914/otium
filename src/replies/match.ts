@@ -3,6 +3,7 @@
 
 import type { Mail } from "../accounts/mail.ts";
 import { fromSender } from "../applying/runbook.ts";
+import { nameCore } from "../jobs/dedupe.ts";
 
 /** An application a mail may answer. */
 export interface Sent {
@@ -17,19 +18,6 @@ export interface Sent {
 
 /** The key the senders of an application's system are given under. */
 export const key = (a: Pick<Sent, "runId" | "jobId">): string => `${a.runId}/${a.jobId}`;
-
-const LEGAL = /\b(gmbh|mbh|ag|se|kg|ug|inc|ltd|llc|co|corp|plc|bv|sarl|sa|srl|oy|ab)\b/g;
-
-/** A company's name reduced to what appears in a domain or a mail: lower case letters and digits, no legal form. */
-export function nameCore(name: string): string {
-  return name
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/&/g, " ")
-    .replace(LEGAL, " ")
-    .replace(/[^a-z0-9]+/g, "");
-}
 
 /**
  * Whether the sender's domain, without its top-level domain, holds the company's name (at

@@ -10,7 +10,8 @@
 // publication that is still live. A publication past its end date is closed and left out. An account
 // d.vinci does not know has no host, so its request fails without a response.
 
-import { accountBase, boardError, normalised, type AdapterContext, type BoardResult, type NormalisedPosting } from "./posting.ts";
+import { accountBase, boardError, normalised, type AdapterContext, type BoardResult } from "./posting.ts";
+import type { NormalisedPosting } from "../jobs/posting.ts";
 import { htmlToText, idOf, isPast, isoDate, joined, preview, text } from "./text.ts";
 import { isRecord } from "../util/record.ts";
 

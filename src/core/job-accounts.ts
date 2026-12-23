@@ -10,7 +10,7 @@ import type { Outcome } from "../accounts/site.ts";
 import { reading, type Command } from "./command.ts";
 import { appendEvent } from "./events.ts";
 import { ledgerJob } from "./ledger.ts";
-import type { Change } from "./runs.ts";
+import type { Change } from "./change.ts";
 
 const KINDS = { "signed-up": "account_made", "signed-in": "account_signed_in", rejected: "account_rejected" } as const satisfies Record<Outcome, string>;
 type Kind = (typeof KINDS)[Outcome];

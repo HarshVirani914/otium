@@ -6,9 +6,9 @@
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
-import type { LeftTab } from "./attempts.ts";
-import { appendEvent, type Who } from "./events.ts";
+import { appendEvent } from "./events.ts";
 import { Refusal } from "./refusal.ts";
+import type { Change } from "./change.ts";
 
 export const RUN_STATUSES = ["running", "stopped", "closed"] as const;
 type RunStatus = (typeof RUN_STATUSES)[number];
@@ -25,16 +25,6 @@ export const runShape = z.strictObject({
   updatedAt: z.string(),
 });
 export type Run = z.infer<typeof runShape>;
-
-/** What a change to a run is made with. */
-export interface Change {
-  db: DatabaseSync;
-  who: Who;
-  reason: string;
-  at: string;
-  /** The page the agent's browser shows now, where the service has the browser; parking a job from applying records it as the tab left for the user. */
-  tab?: (() => LeftTab | null) | undefined;
-}
 
 type Row = { number: number; status: RunStatus; dry_run: number; paused: string | null; left_out: string; started_at: string; updated_at: string };
 

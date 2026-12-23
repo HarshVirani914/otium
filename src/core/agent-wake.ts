@@ -11,7 +11,7 @@ import { Settings } from "../settings/store.ts";
 import { boardsHeld, boardsOf } from "./boards.ts";
 import { transaction } from "./db.ts";
 import { appendEvent } from "./events.ts";
-import { environmentOf } from "./preflight/preflight.ts";
+import { environmentOf } from "../settings/environment.ts";
 import { readClaimable } from "./portal-reads.ts";
 import { latestRun } from "./runs.ts";
 import type { SourcingPlaces } from "./sourcing.ts";

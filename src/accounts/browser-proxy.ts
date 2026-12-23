@@ -6,13 +6,13 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 
 import type { BrowserGuard } from "../boards/guard.ts";
-import type { HeldTab } from "../core/left-tabs.ts";
-import { samePage } from "../core/left-tabs.ts";
+import type { HeldTab } from "../core/change.ts";
+import { samePage } from "../boards/tabs.ts";
 import { NO_FOCUS_KEEPER, type FocusKeeper } from "./focus.ts";
 import { CHECK_PROBE, HAND_OVER, humanCheckRefusal } from "./human-check.ts";
 import { failureHint, pageView, readView } from "./page-view.ts";
 import { NO_PAGE, readPage, type Page } from "./page.ts";
-import { parseTabs, PlaywrightTabs, type Tab } from "../review/tabs.ts";
+import { parseTabs, PlaywrightTabs, type Tab } from "../boards/tabs.ts";
 import { pageRequestRefusal } from "../service/loopback.ts";
 import { readBody, sendJson } from "../util/http.ts";
 import { AccountsError } from "./vault.ts";

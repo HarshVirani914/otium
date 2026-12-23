@@ -5,7 +5,8 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import { transaction } from "./db.ts";
-import { latestRun, pauseRun, unpauseRun, type Change } from "./runs.ts";
+import { latestRun, pauseRun, unpauseRun } from "./runs.ts";
+import type { Change } from "./change.ts";
 import { renewTasks } from "./tasks.ts";
 
 /** What the core needs of the model: whether it answers, and a way to ask it now. */

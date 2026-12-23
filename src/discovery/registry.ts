@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
 
-import type { Source } from "./posting.ts";
+import type { Source } from "../jobs/posting.ts";
 import { readDocument, type SettingsReader } from "../settings/source.ts";
 import { errorMessage } from "../util/error.ts";
 

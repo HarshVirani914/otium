@@ -8,7 +8,7 @@ import { macSystem } from "../cli/system.ts";
 import { changing, reading, working, type Command, type Places } from "../core/command.ts";
 import { callModel, ModelCallError } from "../core/model-call.ts";
 import { usageSink } from "../core/model-usage.ts";
-import { environmentOf } from "../core/preflight/preflight.ts";
+import { environmentOf } from "../settings/environment.ts";
 import { Refusal } from "../core/refusal.ts";
 import { keptProfile } from "../profile/store.ts";
 import { Settings } from "../settings/store.ts";

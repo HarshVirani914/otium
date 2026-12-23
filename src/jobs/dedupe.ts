@@ -1,6 +1,5 @@
-// Normalisation for dedupe: company names, job
-// titles and cities, so the same job is recognised across sources and against the
-// tracker.
+// Normalisation of company names, job titles and cities, so that the same job is recognised across
+// sources and against the ledger, and a company in a mail's sender. Owns no decision about a job.
 
 /** Lowercase, umlauts folded (ä -> ae), other accents dropped, non-alphanumerics as spaces. */
 function fold(text: string): string {
@@ -101,4 +100,17 @@ export function normaliseCity(location: string): string {
 /** Cross-source duplicates share this key: normalised company, title and city. */
 export function mergeKey(p: { company: string; title: string; location: string }): string {
   return [normaliseCompany(p.company), [...titleWords(p.title)].sort().join(" "), normaliseCity(p.location)].join("|");
+}
+
+const LEGAL_WORDS = /\b(gmbh|mbh|ag|se|kg|ug|inc|ltd|llc|co|corp|plc|bv|sarl|sa|srl|oy|ab)\b/g;
+
+/** A company's name reduced to what appears in a domain or a mail: lower case letters and digits, no legal form. */
+export function nameCore(name: string): string {
+  return name
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/&/g, " ")
+    .replace(LEGAL_WORDS, " ")
+    .replace(/[^a-z0-9]+/g, "");
 }

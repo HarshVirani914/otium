@@ -18,7 +18,8 @@
 // and reused for details_max_age_days like SmartRecruiters and Workday details.
 
 import { fetchDetails, reusableDetail } from "./details.ts";
-import { normalised, stableId, type AdapterContext, type BoardResult, type NormalisedPosting } from "./posting.ts";
+import { normalised, stableId, type AdapterContext, type BoardResult } from "./posting.ts";
+import type { NormalisedPosting } from "../jobs/posting.ts";
 import { isoDate, joined, preview, text, withWorkMode } from "./text.ts";
 import { errorMessage } from "../util/error.ts";
 import { isRecord } from "../util/record.ts";

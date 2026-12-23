@@ -7,7 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import { appendEvent } from "../core/events.ts";
 import { Refusal } from "../core/refusal.ts";
-import type { Change } from "../core/runs.ts";
+import type { Change } from "../core/change.ts";
 import { profileShape, type Profile } from "./profile.ts";
 
 export interface Kept {

@@ -10,7 +10,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
 import { BrowserProxy } from "../src/accounts/browser-proxy.ts";
-import type { HeldTab } from "../src/core/left-tabs.ts";
+import type { HeldTab } from "../src/core/change.ts";
 import { openCoreDatabase } from "../src/core/db.ts";
 import { keepRoute } from "../src/core/routes.ts";
 import type { Core } from "../src/core/core.ts";

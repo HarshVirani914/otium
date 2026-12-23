@@ -6,6 +6,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
 import { VALUE_SOURCES } from "../answers/resolve.ts";
+import { type LeftTab } from "./change.ts";
 
 export const answerShape = z.strictObject({
   field: z.string(),
@@ -41,10 +42,6 @@ export function proofLevelOf(proof: Proof | null): "strong" | "medium" | null {
   if (proof === null) return null;
   return proof.level ?? (proof.by === "page-text" ? "medium" : "strong");
 }
-
-/** The browser tab an application was left in when it went to the user. */
-export const leftTabShape = z.strictObject({ url: z.string(), title: z.string() });
-export type LeftTab = z.infer<typeof leftTabShape>;
 
 export interface Attempt {
   /** The task the counted pages belong to; another task counts afresh. */

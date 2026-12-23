@@ -4,7 +4,7 @@
 // waiting tab only holds one that is open already, since a tab does not survive its browser and
 // a new window would show the user nothing. It opens no page and reads none.
 
-import { PlaywrightTabs } from "../review/tabs.ts";
+import { PlaywrightTabs } from "./tabs.ts";
 
 /** Often enough to take hold of a browser that a click in the dashboard opened, before that click's own session ends. */
 const POLL_MS = 1_000;

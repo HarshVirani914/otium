@@ -24,7 +24,8 @@ import { locate } from "../../harnesses/locate.ts";
 import { customHarness, modelChoice, type Role } from "../model-call.ts";
 import type { ModelWatch } from "../model-watch.ts";
 import { latestRun } from "../runs.ts";
-import { environmentOf, type PreflightPlaces } from "./preflight.ts";
+import type { PreflightPlaces } from "./preflight.ts";
+import { environmentOf } from "../../settings/environment.ts";
 
 export const LEVELS = ["ok", "warn", "fail"] as const;
 export type Level = (typeof LEVELS)[number];
