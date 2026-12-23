@@ -40,6 +40,7 @@ import { appendHealth, blocking, healthShape, latestHealth, recordHealth, runHea
 import { preflightShape, refusalOf, runPreflight } from "./preflight/preflight.ts";
 import { environmentOf } from "../settings/environment.ts";
 import { modelUsage, usageShape } from "./model-usage.ts";
+import { moduleShape, moduleStates } from "./modules.ts";
 import { systemEvents } from "./system-events.ts";
 import { readRunHistory, type Reading } from "./old-stores.ts";
 import { Refusal } from "./refusal.ts";
@@ -190,6 +191,15 @@ export const COMMANDS: readonly Command[] = [
       appendHealth(change.db, health, change.who);
       return { health };
     },
+  }),
+  reading({
+    name: "modules",
+    title: "What each module lacks",
+    description: "Search, Tailor and Apply, each usable alone: whether it is ready and what is missing, with what to do about it. A dependency outside Otium is reported as check_health last saw it.",
+    givenBy: "both",
+    input: z.strictObject({}),
+    output: z.strictObject({ modules: z.array(moduleShape) }),
+    handle: (db, _input, places, now) => ({ modules: moduleStates(db, places, now) }),
   }),
   reading({
     name: "preflight",

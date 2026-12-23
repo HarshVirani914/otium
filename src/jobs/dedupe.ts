@@ -1,6 +1,5 @@
-// Normalisation for dedupe: company names, job
-// titles and cities, so the same job is recognised across sources and against the
-// tracker.
+// Normalisation of company names, job titles and cities, so that the same job is recognised across
+// sources and against the ledger, and a company in a mail's sender. Owns no decision about a job.
 
 /** Lowercase, umlauts folded (ä -> ae), other accents dropped, non-alphanumerics as spaces. */
 function fold(text: string): string {

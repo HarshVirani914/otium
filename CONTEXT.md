@@ -97,6 +97,29 @@ An appended, never edited record of one change to a job, a run or a setting: who
 dashboard, the CLI or which agent), what changed and why.
 _Avoid_: log line, audit entry
 
+## Modules
+
+**Module**:
+Search, Tailor or Apply: a part of Otium that is useful with the other two switched off. A module
+never uses another one; they hand each other plain records.
+_Avoid_: stage (a step of one job), plugin
+
+**Search**:
+The module that finds jobs for the saved searches and lists them with their links. It needs no
+model, no agent and no base CV.
+_Avoid_: discovery, sourcing (the code's older words for it)
+
+**Tailor**:
+The module that writes a CV and a cover letter for a posting.
+
+**Apply**:
+The module that fills in and sends one application with given documents, and keeps its proof.
+
+**Autopilot**:
+What connects the three modules: it takes the best new jobs through tailoring and applying by
+itself, within the user's limits. The only part that knows all three.
+_Avoid_: orchestrator (its loop in the code)
+
 ## A run
 
 **Run**:

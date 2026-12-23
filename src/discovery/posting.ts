@@ -1,7 +1,6 @@
 // The single posting shape every discovery adapter normalises into, plus the context
 // adapters read with. Adapters own the parsing; this file owns only the shapes.
 
-
 import type { NormalisedPosting, Posting, PostingSource } from "../jobs/posting.ts";
 import type { Fetched, HostLimiter } from "./limiter.ts";
 import { sha256Hex } from "../util/hash.ts";

@@ -32,6 +32,7 @@ comes to need you and a submitted application are said above the prompt.
 | Command | Input | Effect |
 |---|---|---|
 | `start_run` | `dry_run`, `reason` | Starts a run, which carries over unfinished jobs and then sources by itself; a stopped run is closed first and its jobs carried over; refused while one is running, or when preflight fails |
+| `modules` | none | Search, Tailor and Apply, each usable alone: whether it is ready, and what it lacks with what to do about it. Uses the last `check_health` for what lies outside Otium |
 | `preflight` | none | The checklist a run must pass before it starts |
 | `health` | none | The latest result of every health check, and the newest loop errors and service starts and stops |
 | `check_health` | `reason` | Runs the health checks now and records them |
