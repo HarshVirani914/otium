@@ -361,9 +361,11 @@ portal is still read by an agent during a run: the answer says so, or from when 
 are free or its stop ends.
 
 **The company list grows by itself.** When a job from the Bundesagentur or a portal fits a saved
-search and links to a board of a known applicant tracking system, that board is read from then on,
-up to `search.reading.most_found`. `list_sources` names the job that brought it in (`foundBy`). One
-you remove does not come back by itself. A link to an employer's own site is not followed.
+search, the employer's own board is read from then on, up to `search.reading.most_found` boards. It
+is the board the job links to or, by the employer's name, one from the company lists in
+`registry/seeds`, which are never read as a whole. A name can match another company's board: its
+jobs are filtered like any others. `list_sources` names the job that brought a board in (`foundBy`),
+and one you remove does not come back by itself.
 
 ### Source switches and health
 

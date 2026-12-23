@@ -47,6 +47,8 @@ function seedBefore(data: string): void {
     entry(5, "Retried AG", "Queued");
     job(5, "retrying", "selected", "a timeout", null);
     entry(6, "History KG", "Queued");
+    // The agency's searches were once named with a character that cannot be typed.
+    db.prepare("INSERT INTO core_sources (key, off, failures) VALUES (?, 1, 0)").run("bundesagentur\0KI Entwickler @ Hof");
     db.prepare("INSERT INTO core_edits (job, started_at) VALUES (1, ?)").run(AT);
   } finally {
     db.close();
@@ -84,4 +86,11 @@ test("the approval flag, the edit locks and the Queued status are gone, each job
   } finally {
     db.close();
   }
+});
+
+test("a source switched off stays off when the agency's searches get names that can be typed", async (t) => {
+  const { data } = await startCore(t, { seed: seedBefore });
+  const db = new DatabaseSync(join(data, "otium.db"), { readOnly: true });
+  t.after(() => db.close());
+  assert.deepEqual(db.prepare("SELECT key, off FROM core_sources").all().map((r) => ({ ...r })), [{ key: "bundesagentur:KI Entwickler @ Hof", off: 1 }]);
 });

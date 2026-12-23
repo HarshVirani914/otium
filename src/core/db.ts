@@ -382,8 +382,9 @@ const MIGRATIONS: string[] = [
   ALTER TABLE core_sources ADD COLUMN missing_days INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE core_sources ADD COLUMN missing_on TEXT;
   -- The agency's searches are named as every source is, so that they can be typed.
-  UPDATE core_sources SET key = replace(key, char(0), ':');
-  UPDATE core_sources_read SET key = replace(key, char(0), ':');
+  -- Cut as bytes, since SQLite's text functions stop at the character they were joined with.
+  UPDATE core_sources SET key = 'bundesagentur:' || CAST(substr(CAST(key AS BLOB), 15) AS TEXT) WHERE instr(key, char(0)) = 14;
+  UPDATE core_sources_read SET key = 'bundesagentur:' || CAST(substr(CAST(key AS BLOB), 15) AS TEXT) WHERE instr(key, char(0)) = 14;
   -- A posting whose text cost a request of its own, as read, so that it is not asked for again.
   ALTER TABLE found_links ADD COLUMN detail TEXT;
   CREATE TABLE found_boards (

@@ -28,6 +28,7 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ### Fixed
 
+- **The employer's own application link of a Bundesagentur job is read again.** The service had renamed the field, so every such job led to its page on arbeitsagentur.de.
 - **A company board is no longer given up after three failures on one day**, such as while the Mac was offline: only a board not found on three separate days is.
 - **Chrome no longer opens on its own while no run goes.** A job waiting for you kept the agent's browser open to protect its tab, and opened a new window for it after every restart, when that tab was long gone. Closing the window yourself now works too.
 

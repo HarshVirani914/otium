@@ -17,7 +17,7 @@ import { SiteLimits } from "../src/pacing/limits.ts";
 import { backgroundReader } from "../src/search/reading.ts";
 import { Settings } from "../src/settings/store.ts";
 import { makeReady, startCore } from "./core-kit.ts";
-import { fixtureProfile, NOW } from "./fixture-boards.ts";
+import { fixtureProfile, NOW, SEEDS } from "./fixture-boards.ts";
 import { FixtureServer } from "./fixture-server.ts";
 
 const MINUTE = 60_000;
@@ -37,7 +37,7 @@ function showOnly(dir: string): string {
 
 async function servers(t: TestContext) {
   const [greenhouse, lever, agency] = [new FixtureServer(), new FixtureServer(), new FixtureServer()];
-  const env = { AUTOPILOT_GREENHOUSE_API: `${await greenhouse.start()}/v1`, AUTOPILOT_LEVER_API: await lever.start(), AUTOPILOT_BUNDESAGENTUR_API: await agency.start() };
+  const env = { AUTOPILOT_GREENHOUSE_API: `${await greenhouse.start()}/v1`, AUTOPILOT_LEVER_API: await lever.start(), AUTOPILOT_BUNDESAGENTUR_API: await agency.start(), AUTOPILOT_REGISTRY_SEEDS: SEEDS };
   t.after(async () => {
     for (const s of [greenhouse, lever, agency]) {
       s.reset();
@@ -128,10 +128,10 @@ test("a posting's details are not asked for again while they are fresh", async (
   const s = await search(t, { agency: true });
   const details = () => s.agency.requests.filter((r) => r.includes("/jobdetails/")).length;
   await s.read();
-  assert.equal(details(), 1);
+  assert.equal(details(), 2);
   s.pass(3 * HOUR);
   await s.read();
-  assert.deepEqual([agencyReads(s.agency), details()], [2, 1]);
+  assert.deepEqual([agencyReads(s.agency), details()], [2, 2]);
   const [job] = (await s.give("search_jobs", { text: "agenten", sources: ["bundesagentur"] })).jobs.filter((j: any) => j.title === "AI Engineer Agenten");
   assert.match((await s.give("get_found_job", { id: job.id })).text, /Python und RAG/, "the text is kept");
 });
@@ -268,10 +268,18 @@ test("an employer with a fitting job has its board added, with the reason, until
   assert.equal((await s.source("greenhouse:scored")).foundBy, null, "the user added it");
 });
 
+test("an employer known by name in the company lists that ship with Otium has its board read too", async (t) => {
+  const s = await search(t, { agency: true });
+  await s.read();
+  assert.equal((await s.source("greenhouse:acme")).foundBy, '"Machine Learning Engineer Agenten" at ACME Corp fits your search "AI engineer"');
+  assert.equal(boardReads(s.greenhouse, "acme"), 1);
+  assert.equal(await s.source("lever:https://jobs.eu.lever.co/euco"), undefined, "the lists are not read as a whole");
+});
+
 test("the company list stops growing at its limit", async (t) => {
   const s = await search(t, { agency: true, set: { "search.reading.most_found": 0 } });
   await s.read();
-  assert.equal(await s.source("greenhouse:scored"), undefined);
+  assert.equal((await s.give("list_sources"))["sources"].filter((x: any) => x.foundBy !== null).length, 0);
 });
 
 test("in the real service the list fills by itself", async (t) => {

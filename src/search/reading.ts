@@ -2,6 +2,7 @@
 // list, with no run, agent or model. Owns which source is read next and that one host is asked by one
 // read at a time; when a source is due is source-state.ts's, and what a read does to the list job-list.ts's.
 
+import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 
 import { transaction } from "../core/db.ts";
@@ -16,13 +17,16 @@ import { keptProfile } from "../profile/store.ts";
 import { environmentOf } from "../settings/environment.ts";
 import { Settings } from "../settings/store.ts";
 import { errorMessage } from "../util/error.ts";
-import { growCompanies } from "./companies.ts";
+import { growCompanies, lookUpIn } from "./companies.ts";
 import { matchFound } from "./fits.ts";
 import { foundDetail, takeFound } from "./job-list.ts";
 import { readContext, sourcesOf, type SearchPlaces } from "./sources.ts";
 
 /** How often the settings are looked at while nothing is due. */
 const LOOK_MS = 60_000;
+
+/** The company lists that ship with Otium. */
+const SEEDS = join(import.meta.dirname, "..", "..", "registry", "seeds");
 
 export interface Reader {
   /** Starts the reads that are due and can start now. Throws when a setting cannot be read. */
@@ -43,6 +47,7 @@ export function backgroundReader(db: DatabaseSync, places: SearchPlaces, now: ()
   // Shared by the reads that overlap, so that a host that puts up a bot wall is left alone by all of them.
   let limiter: HostLimiter | null = null;
   let lookAgainAt = 0;
+  const lookUp = lookUpIn(places.env["AUTOPILOT_REGISTRY_SEEDS"] || SEEDS);
 
   const begin = (source: Source, host: string, context: Parameters<Source["read"]>[0], pruneAfter: number): void => {
     const key = sourceKey(source);
@@ -60,6 +65,8 @@ export function backgroundReader(db: DatabaseSync, places: SearchPlaces, now: ()
       )
       // Recorded as a failure, or the source would be due again at once.
       .catch((error: unknown) => keep((c) => recordRead(c, key, 0, errorMessage(error), pruneAfter)))
+      // Not even the failure could be written: nothing here may end the service, and the next tick tries again.
+      .catch((error: unknown) => console.error(`search: ${key}: ${errorMessage(error)}`))
       .finally(() => inHand.delete(key));
     inHand.set(key, { host, ended });
   };
@@ -79,7 +86,7 @@ export function backgroundReader(db: DatabaseSync, places: SearchPlaces, now: ()
       if (inHand.size === 0) {
         limiter = null;
         matchFound(db, settings, profile, at);
-        transaction(db, () => growCompanies(db, profile.searches, new Set(sourcesOf(db, settings, search).map(sourceKey)), search.reading.mostFound, at.toISOString()));
+        transaction(db, () => growCompanies(db, profile.searches, new Set(sourcesOf(db, settings, search).map(sourceKey)), search.reading.mostFound, lookUp, at.toISOString()));
       }
       const apis = apisFromEnv(environmentOf(places, settings));
       const sources = sourcesOf(db, settings, search).map((source) => ({ source, key: sourceKey(source) }));

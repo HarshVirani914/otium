@@ -1,8 +1,9 @@
 # Registry seed lists
 
-Snapshots of the public company lists the registry is seeded from. `import_registry`
-reads them; nothing fetches them at run time. To refresh, download the same files at
-a newer commit, update the commits below and run `import_registry` again.
+Snapshots of public company lists. Search looks an employer up in them by name when one of its
+jobs fits a saved search, and then reads that employer's board; the lists are never read as a
+whole, and nothing fetches them at run time. To refresh, download the same files at a newer
+commit and update the commits below.
 
 ## ats-scrapers
 

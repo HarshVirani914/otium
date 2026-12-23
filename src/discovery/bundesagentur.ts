@@ -183,7 +183,8 @@ function posting(item: Listed, detail: Record<string, unknown> | null, board: st
   const company = text(field("firma")) ?? text(field("arbeitgeber")) ?? "";
   const description = text(detail?.["stellenangebotsBeschreibung"]) ?? text(detail?.["stellenbeschreibung"]) ?? "";
   const homeOffice = field("homeofficemoeglich") === true;
-  const external = text(field("externeUrl"));
+  // The service has written it both ways.
+  const external = text(field("externeURL")) ?? text(field("externeUrl"));
   return normalised(
     "bundesagentur",
     item.refnr,
