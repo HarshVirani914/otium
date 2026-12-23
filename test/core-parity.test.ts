@@ -19,6 +19,7 @@ const REFUSALS: [setup: string[], command: string, input: Record<string, unknown
   [[], "health", { verbose: true }],
   [[], "modules", { verbose: true }],
   [[], "search_jobs", { verbose: true }],
+  [[], "search_now", { sources: ["greenhouse:nobody"] }],
   [[], "get_found_job", { id: "found-999" }],
   [[], "model_usage", { verbose: true }],
   [[], "check_health", { verbose: true }],

@@ -19,11 +19,15 @@ function seedBefore(data: string): void {
   const db = new DatabaseSync(join(data, "otium.db"));
   try {
     db.exec(`
-      DELETE FROM core_migrations WHERE number >= (SELECT MAX(number) - 3 FROM core_migrations);
+      DELETE FROM core_migrations WHERE number >= (SELECT MAX(number) - 4 FROM core_migrations);
       DROP TABLE core_base_cvs;
       DROP TABLE found_links;
       DROP TABLE found_jobs;
       DROP TABLE found_text;
+      DROP TABLE found_boards;
+      ALTER TABLE core_sources DROP COLUMN asked;
+      ALTER TABLE core_sources DROP COLUMN missing_days;
+      ALTER TABLE core_sources DROP COLUMN missing_on;
       CREATE TABLE core_facts (path TEXT NOT NULL, version INTEGER NOT NULL, content TEXT NOT NULL, who TEXT NOT NULL, note TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (path, version));
       ALTER TABLE core_jobs ADD COLUMN approval TEXT CHECK (approval IN ('asked', 'given'));
       CREATE TABLE core_edits (job INTEGER PRIMARY KEY, started_at TEXT NOT NULL);
