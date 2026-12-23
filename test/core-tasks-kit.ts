@@ -90,7 +90,7 @@ export async function tailoringCore(t: TestContext, options: { /** False leaves 
     env["AUTOPILOT_CLAUDE_COMMAND"] ??= baseWriter(dir, data);
   }
   let clock = Date.parse(NOW);
-  const open = (): Core => openCore(data, () => new Date(clock), { env, stateDb: join(dir, "state.db"), collected: join(dir, "collected.json.gz"), boardSessions: join(dir, "board-sessions.json"), browser: options.browser, model: options.model, notify: options.notify, vault: options.vault, mail: options.mail, launchAgent: options.launchAgent });
+  const open = (): Core => openCore(data, () => new Date(clock), { env, stateDb: join(dir, "state.db"), boardSessions: join(dir, "board-sessions.json"), browser: options.browser, model: options.model, notify: options.notify, vault: options.vault, mail: options.mail, launchAgent: options.launchAgent });
   let core = open();
   t.after(async () => {
     core.close();

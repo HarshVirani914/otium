@@ -32,13 +32,13 @@ for m in $KEYCHAIN_MISSING; do [ "$m" = "$svc" ] && exit 44; done
 [ "$svc" = otium.pipeline-token ] && { echo ${"7a".repeat(32)}; exit 0; }
 printf 's3cret-%s-value\\n' "$(printf '%s' "$svc" | sed 's/[^A-Za-z0-9_]/-/g')"
 `,
-  // The version check, the collect CLI and the settings read (run for real: the test repository has a stand-in or none),
+  // The version check, the settings read (run for real: the test repository has a stand-in or none),
   // and every other script: one JSON line, then a server stays up, a one-shot command exits.
   node: `#!/bin/bash
 [ "$1" = -p ] && { echo 26; exit 0; }
 # The secrets ensure command makes the pipeline token in the Keychain; the stand-in Keychain already has one.
 [ "$1" = src/cli/main.ts ] && [ "$2" = secrets ] && exit 0
-[ "$2" = stop_run ] || case "$1" in */collect/main.ts|src/collect/main.ts|src/cli/main.ts) exec "$REAL_NODE" "$@" ;; esac
+[ "$2" = stop_run ] || case "$1" in src/cli/main.ts) exec "$REAL_NODE" "$@" ;; esac
 "$REAL_NODE" -e 'const e=process.env; console.log(JSON.stringify({argv:process.argv.slice(1), cwd:process.cwd(), env:Object.fromEntries(Object.entries(e).filter(([k])=>/^(AUTOPILOT_|MAILFLARE_|MOCK_|PLAYWRIGHT_)/.test(k)))}))' -- "$@" >> "$NODE_LOG"
 case "$1" in
   */service/main.ts|*/acceptance/pipeline.ts|*/review/main.ts|*/cli.js|*/mock-site/main.ts|*/mailflare-main.ts) exec sleep 30 ;;
@@ -142,7 +142,7 @@ function cleanup(s: Setup): void {
 test("up starts the browser, the pipeline and the review UI as processes; only the pipeline gets the Keychain secrets", () => {
   const s = setup();
   try {
-    const run = launch(s, ["up", "--no-fetch"], { AUTOPILOT_CLOCK: "21:30:00", MAILFLARE_MCP_URL: "https://mail.example.test/mcp" });
+    const run = launch(s, ["up"], { AUTOPILOT_CLOCK: "21:30:00", MAILFLARE_MCP_URL: "https://mail.example.test/mcp" });
     assert.equal(run.status, 0, run.output);
 
     const browser = started(run.node, "/node_modules/@playwright/mcp/cli.js");
@@ -213,13 +213,13 @@ test("up starts the browser, the pipeline and the review UI as processes; only t
     }
 
     // A second `up` refuses while the processes run; after `down` it starts with the same token, so a Hermes gateway that outlives the stack is not refused.
-    const twice = launch(s, ["up", "--no-fetch"]);
+    const twice = launch(s, ["up"]);
     assert.equal(twice.status, 1);
     assert.match(twice.output, /already running.*otium stop first/);
     const down = launch(s, ["down"]);
     assert.equal(down.status, 0, down.output);
     for (const name of ["pipeline", "browser", "review"]) assert.ok(!existsSync(join(s.repo, `runs/services/${name}.pid`)), name);
-    const again = launch(s, ["up", "--no-fetch"]);
+    const again = launch(s, ["up"]);
     assert.equal(again.status, 0, again.output);
     const next = started(again.node, "src/service/main.ts").env["AUTOPILOT_PIPELINE_TOKEN"];
     assert.match(next ?? "", /^[0-9a-f]{64}$/);
@@ -242,7 +242,7 @@ test("run starts tonight's run through Hermes in the otium profile, live or dry"
     assert.equal(before.status, 1);
     assert.match(before.output, /otium start first/);
 
-    assert.equal(launch(s, ["up", "--no-fetch"]).status, 0);
+    assert.equal(launch(s, ["up"]).status, 0);
     const run = launch(s, ["run", "live"]);
     assert.equal(run.status, 0, run.output);
     // Hermes runs in the background: wait for its whole line.
@@ -259,64 +259,25 @@ test("run starts tonight's run through Hermes in the otium profile, live or dry"
 test("ensure starts the stack only when it is down; the launcher schedules nothing itself", () => {
   const s = setup();
   try {
-    fakeCollection(s);
-    const env = { COLLECT_LOG: join(s.tmp, "collect.log"), SET_FRESH: "1" };
-    const first = launch(s, ["ensure"], env);
+    const first = launch(s, ["ensure"]);
     assert.equal(first.status, 0, first.output);
     started(first.node, "src/service/main.ts");
-    const second = launch(s, ["ensure"], env);
+    const second = launch(s, ["ensure"]);
     assert.equal(second.status, 0, second.output);
     assert.equal(second.node.length, 0, "a running stack is left alone");
-    for (const gone of [["schedule", "22:30", "dry"], ["nightly", "dry"]]) assert.notEqual(launch(s, gone, env).status, 0, gone.join(" "));
+    for (const gone of [["schedule", "22:30", "dry"], ["nightly", "dry"]]) assert.notEqual(launch(s, gone).status, 0, gone.join(" "));
   } finally {
     cleanup(s);
   }
 });
 
-// Stand-ins for the repository's own fetch script and collect CLI, recording their calls.
-function fakeCollection(s: Setup): void {
-  writeFileSync(join(s.repo, "scripts/fetch-collection.sh"), `#!/bin/bash\necho fetch >> "$COLLECT_LOG"\n`);
-  chmodSync(join(s.repo, "scripts/fetch-collection.sh"), 0o755);
-  mkdirSync(join(s.repo, "src/collect"), { recursive: true });
-  writeFileSync(join(s.repo, "src/collect/main.ts"), `import { appendFileSync, writeFileSync } from "node:fs";
-const args = process.argv.slice(2);
-appendFileSync(process.env.COLLECT_LOG, args.join(" ") + "\\n");
-if (args[0] === "fresh") process.exit(process.env.SET_FRESH === "1" ? 0 : 1);
-if (args[0] === "collect") writeFileSync(args[args.indexOf("--out") + 1], "set");
-`);
-}
-
-test("up collects the public boards on the Mac when the fetched set is missing or stale, and completes a fresh one", () => {
+test("up starts the services and reads no board first; the options and commands that did are gone", () => {
   const s = setup();
   try {
-    fakeCollection(s);
-    const log = join(s.tmp, "collect.log");
-    const set = join(s.repo, "runs/collected/collected.json.gz");
-    const run = launch(s, ["up"], { COLLECT_LOG: log, SET_FRESH: "0" });
+    for (const gone of [["up", "--no-fetch"], ["refresh-collection"]]) assert.notEqual(launch(s, gone).status, 0, gone.join(" "));
+    const run = launch(s, ["up"]);
     assert.equal(run.status, 0, run.output);
-    assert.deepEqual(readFileSync(log, "utf8").trim().split("\n"), [
-      "fetch",
-      `fresh ${set}`,
-      `collect --out ${set}.new --previous ${set}`,
-    ]);
-    assert.equal(readFileSync(set, "utf8"), "set");
-    launch(s, ["down"]);
-
-    // A fresh set is completed on the Mac: the sources it skipped or could not read are
-    // read here, with the set the Mac had before as the previous one.
-    const prev = join(s.repo, "runs/collected/previous.json.gz");
-    rmSync(log);
-    const again = launch(s, ["up"], { COLLECT_LOG: log, SET_FRESH: "1" });
-    assert.equal(again.status, 0, again.output);
-    assert.deepEqual(readFileSync(log, "utf8").trim().split("\n"), ["fetch", `fresh ${set}`, `complete ${set} --previous ${prev}`]);
-    assert.equal(readFileSync(prev, "utf8"), "set");
-    launch(s, ["down"]);
-
-    // When the set is stale, the local collection starts from the Mac's previous set.
-    rmSync(log);
-    const stale = launch(s, ["up"], { COLLECT_LOG: log, SET_FRESH: "0" });
-    assert.equal(stale.status, 0, stale.output);
-    assert.deepEqual(readFileSync(log, "utf8").trim().split("\n"), ["fetch", `fresh ${set}`, `collect --out ${set}.new --previous ${prev}`]);
+    assert.equal(existsSync(join(s.repo, "runs/collected")), false);
   } finally {
     cleanup(s);
   }
@@ -325,11 +286,11 @@ test("up collects the public boards on the Mac when the fetched set is missing o
 test("up keeps the Mac awake until --until, rolling over to the next day", () => {
   const s = setup();
   try {
-    const run = launch(s, ["up", "--no-fetch", "--until", "23:00"], { AUTOPILOT_CLOCK: "23:30:00" });
+    const run = launch(s, ["up", "--until", "23:00"], { AUTOPILOT_CLOCK: "23:30:00" });
     assert.equal(run.status, 0, run.output);
     assert.equal(run.caffeinate, "-i -m -s -t 84600");
     launch(s, ["down"]);
-    const bad = launch(s, ["up", "--no-fetch", "--until", "7am"]);
+    const bad = launch(s, ["up", "--until", "7am"]);
     assert.notEqual(bad.status, 0);
   } finally {
     cleanup(s);
@@ -343,7 +304,7 @@ test("autopilot.env supplies the settings the environment leaves unset, and the 
       join(s.repo, "autopilot.env"),
       `# settings\n\nAUTOPILOT_DATA=${s.data}\nMAILFLARE_MCP_URL=https://mail.example.test/mcp\nAUTOPILOT_LISA_API=https://llm.example.test/api\n`,
     );
-    const fromFile = launch(s, ["up", "--no-fetch"], { AUTOPILOT_DATA: "", AUTOPILOT_CLOCK: "21:30:00" });
+    const fromFile = launch(s, ["up"], { AUTOPILOT_DATA: "", AUTOPILOT_CLOCK: "21:30:00" });
     assert.equal(fromFile.status, 0, fromFile.output);
     let pipeline = started(fromFile.node, "src/service/main.ts");
     assert.equal(pipeline.env["AUTOPILOT_DATA"], s.data);
@@ -351,7 +312,7 @@ test("autopilot.env supplies the settings the environment leaves unset, and the 
     assert.equal(pipeline.env["AUTOPILOT_MODEL_API"], "https://llm.example.test/api", "the older AUTOPILOT_LISA_API name is read");
     launch(s, ["down"]);
 
-    const set = launch(s, ["up", "--no-fetch"], { AUTOPILOT_CLOCK: "21:30:00", MAILFLARE_MCP_URL: "https://other.example.test/mcp" });
+    const set = launch(s, ["up"], { AUTOPILOT_CLOCK: "21:30:00", MAILFLARE_MCP_URL: "https://other.example.test/mcp" });
     assert.equal(set.status, 0, set.output);
     pipeline = started(set.node, "src/service/main.ts");
     assert.equal(pipeline.env["MAILFLARE_MCP_URL"], "https://other.example.test/mcp", "the environment wins");
@@ -369,7 +330,7 @@ test("autopilot.env supplies the settings the environment leaves unset, and the 
 test("the IMAP mailbox gets its password from the Keychain; without a mailbox no mail secret is needed", () => {
   const s = setup();
   try {
-    const imap = launch(s, ["up", "--no-fetch"], {
+    const imap = launch(s, ["up"], {
       AUTOPILOT_CLOCK: "21:30:00",
       AUTOPILOT_IMAP_HOST: "imap.gmail.com",
       AUTOPILOT_IMAP_USER: "alex@gmail.com",
@@ -385,18 +346,18 @@ test("the IMAP mailbox gets its password from the Keychain; without a mailbox no
     assert.doesNotMatch(imap.output, /s3cret/);
     launch(s, ["down"]);
 
-    const none = launch(s, ["up", "--no-fetch"], { AUTOPILOT_CLOCK: "21:30:00", KEYCHAIN_MISSING: "otium.mailflare otium.imap" });
+    const none = launch(s, ["up"], { AUTOPILOT_CLOCK: "21:30:00", KEYCHAIN_MISSING: "otium.mailflare otium.imap" });
     assert.equal(none.status, 0, none.output);
     pipeline = started(none.node, "src/service/main.ts");
     assert.equal(pipeline.env["MAILFLARE_MCP_KEY"], undefined);
     assert.equal(pipeline.env["AUTOPILOT_IMAP_PASSWORD"], undefined);
     launch(s, ["down"]);
 
-    const missing = launch(s, ["up", "--no-fetch"], { AUTOPILOT_IMAP_HOST: "imap.gmail.com", KEYCHAIN_MISSING: "otium.imap" });
+    const missing = launch(s, ["up"], { AUTOPILOT_IMAP_HOST: "imap.gmail.com", KEYCHAIN_MISSING: "otium.imap" });
     assert.equal(missing.status, 1);
     assert.match(missing.output, /missing from the login Keychain: otium\.imap/);
 
-    const bad = launch(s, ["up", "--no-fetch"], { AUTOPILOT_MAIL: "gmail" });
+    const bad = launch(s, ["up"], { AUTOPILOT_MAIL: "gmail" });
     assert.equal(bad.status, 1);
     assert.match(bad.output, /AUTOPILOT_MAIL must be imap, mailflare or none/);
   } finally {
@@ -407,7 +368,7 @@ test("the IMAP mailbox gets its password from the Keychain; without a mailbox no
 test("up refuses to start when a Keychain entry is missing, and names it", () => {
   const s = setup();
   try {
-    const run = launch(s, ["up", "--no-fetch"], {
+    const run = launch(s, ["up"], {
       MAILFLARE_MCP_URL: "https://mail.example.test/mcp",
       KEYCHAIN_MISSING: "otium.mailflare otium.vault",
     });
@@ -424,19 +385,19 @@ test("up refuses to start when a user data folder or Chrome is missing", () => {
   const s = setup();
   try {
     rmSync(join(s.data, "profile"), { recursive: true });
-    const noProfile = launch(s, ["up", "--no-fetch"]);
+    const noProfile = launch(s, ["up"]);
     assert.equal(noProfile.status, 1);
     assert.match(noProfile.output, /missing .*\/profile/);
     assert.equal(noProfile.node.length, 0);
 
     mkdirSync(join(s.data, "profile"));
     rmSync(s.data, { recursive: true });
-    const noData = launch(s, ["up", "--no-fetch"]);
+    const noData = launch(s, ["up"]);
     assert.match(noData.output, /user data directory not found .*copy examples\/user-data/);
     for (const dir of ["profile", "applications"]) mkdirSync(join(s.data, dir), { recursive: true });
     rmSync(join(s.tmp, "Applications"), { recursive: true });
     if (!existsSync("/Applications/Google Chrome.app")) {
-      const noChrome = launch(s, ["up", "--no-fetch"]);
+      const noChrome = launch(s, ["up"]);
       assert.equal(noChrome.status, 1);
       assert.match(noChrome.output, /Google Chrome not found/);
     }

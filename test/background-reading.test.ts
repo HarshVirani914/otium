@@ -56,8 +56,8 @@ async function search(t: TestContext, options: { sources?: object[]; agency?: bo
   settings.apply({ set: { ...FAST, "search.reading.on": true, "search.sources": options.sources ?? [], "search.bundesagentur.on": options.agency ?? false, ...options.set } }, "cli");
   let at = Date.parse(NOW);
   const now = () => new Date(at);
-  const places = { dataDir: dir, env, stateDb: join(dir, "state.db"), collectedPath: join(dir, "none.json.gz") };
-  const core = openCore(dir, now, { env, stateDb: places.stateDb, collected: places.collectedPath });
+  const places = { dataDir: dir, env, stateDb: join(dir, "state.db") };
+  const core = openCore(dir, now, { env, stateDb: places.stateDb });
   const db = openCoreDatabase(dir);
   t.after(() => {
     core.close();

@@ -11,9 +11,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { parse, stringify } from "yaml";
 
-import { writeCollectedSet } from "../src/collect/set.ts";
 import { openCore } from "../src/core/core.ts";
-import { normalised } from "../src/discovery/posting.ts";
 import { makeReady, MODEL_ENV, startCore, type Kit, type Surface } from "./core-kit.ts";
 import { NOW, PROFILE, SEARCH } from "./fixture-boards.ts";
 import { FixtureServer } from "./fixture-server.ts";
@@ -83,6 +81,7 @@ test("a started run sources, filters, scores and selects by itself, and each sel
   const report = await sourced(mcp);
 
   assert.deepEqual([report.state, report.sources, report.read, report.errors, report.found, report.selected], ["done", 1, 1, [], 8, 2]);
+  assert.equal("collection" in report, false, "a run reads its boards itself");
   assert.ok(report.filtered > 0 && report.leftOut > 0, JSON.stringify(report));
   const all = await postings(mcp);
   assert.equal(all.length, 8);
@@ -189,24 +188,6 @@ test("a new run reads its sources again and does not take a role twice", async (
   assert.equal((await postings(mcp, { run_id: "run-1" })).length, 8);
 });
 
-test("a fresh collected set is read in place of its boards, and the others are read now", async (t) => {
-  const kit = await core(t, { sources: GREENHOUSE("scored", "acme") });
-  const posting = normalised("greenhouse", "1", "scored", { company: "Set GmbH", title: "AI Engineer", location: "Munich, Germany", description: "Python" }, NOW, "https://example.com/1");
-  writeCollectedSet(kit.collected, {
-    version: 1,
-    collectedAt: NOW,
-    boards: [{ system: "greenhouse", board: "scored", company: null, error: null, rejected: [], postings: [{ ...posting, firstSeen: NOW, lastSeen: NOW }] }],
-    discovered: [],
-  });
-  await done(kit.mcp, "start_run");
-  const report = await sourced(kit.mcp);
-  assert.deepEqual([report.collection, report.read], ["fresh", 2]);
-  const all = await postings(kit.mcp);
-  assert.deepEqual(all.filter((p) => p.board === "scored").map((p) => p.company), ["Set GmbH"]);
-  assert.ok(all.some((p) => p.board === "acme"));
-  assert.ok(kit.greenhouse.requests.every((r) => r.includes("/acme/")), String(kit.greenhouse.requests));
-});
-
 test("a board that fails is reported and the others are read", async (t) => {
   const { mcp } = await core(t, { sources: GREENHOUSE("no-such-board", "scored") });
   await done(mcp, "start_run");
@@ -224,7 +205,6 @@ test("sourcing that fails says why, and resuming the run tries again", async (t)
   const core = openCore(dir, undefined, {
     stateDb,
     env: { ...MODEL_ENV, AUTOPILOT_PIPELINE_TOKEN: "t".repeat(64) },
-    collected: join(dir, "collected.json.gz"),
   });
   const stop = core.orchestrate(20);
   t.after(async () => {
