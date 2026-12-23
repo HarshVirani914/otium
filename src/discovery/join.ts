@@ -5,7 +5,7 @@
 // of any job, GET {api}/companies/{slug}/{idParam}, does, in the data it embeds. POST
 // {api}/candidate-api/graphql with the publicJobs query then lists the jobs 100 at a time
 // with their descriptions. join.com has served another tenant's page for a slug it does
-// not know yet, so the page's company must carry the slug asked for. A job that is
+// not know yet, so the company of both pages must carry the slug asked for. A job that is
 // not online, or has a closing date, is closed and left out; a page can hold null
 // entries, which are skipped.
 // The request pattern follows the Join scraper in kalil0321/ats-scrapers (MIT).
@@ -55,7 +55,11 @@ export async function fetchJoinBoard(board: string, ctx: AdapterContext): Promis
   }
   const company = companyOf(job.body);
   if (company === null) {
-    result.error = "job page names no company id";
+    result.error = "job page names no company";
+    return result;
+  }
+  if (company.slug.toLowerCase() !== slug) {
+    result.error = `job page is for another company (${company.slug})`;
     return result;
   }
 
@@ -106,20 +110,22 @@ export async function fetchJoinBoard(board: string, ctx: AdapterContext): Promis
 }
 
 /**
- * Whose page this is and the first job it links; `first` is null when the company has no open job.
+ * Whose page this is and the first of its own jobs it links; `first` is null when the company has no open job.
  * An error as text when the page is not laid out as known, since that must not pass for an empty board.
  */
 function jobsListed(html: string): { slug: string; first: string | null } | string {
   const slug = /"url":\s*"https:\/\/join\.com\/companies\/([^"\/]+)"/.exec(html)?.[1];
   if (slug === undefined) return "company page names no company";
-  if (!html.includes('data-island="company.tabsAndJobs"')) return "company page has no job list";
-  const first = /href="[^"]*\/companies\/[^"\/]+\/(\d+-[^"\/?#]+)"/.exec(html)?.[1] ?? null;
+  const list = html.indexOf('data-island="company.tabsAndJobs"');
+  if (list < 0) return "company page has no job list";
+  const links = html.slice(list).matchAll(/href="[^"]*\/companies\/([^"\/]+)\/(\d+-[^"\/?#]+)"/g);
+  const first = links.find((link) => link[1]!.toLowerCase() === slug.toLowerCase())?.[2] ?? null;
   if (first === null && html.includes("PaginationSummary")) return "company page links none of the jobs it counts";
   return { slug, first };
 }
 
 /** The company a job's page is for, from the data the page embeds. */
-function companyOf(html: string): { id: number; name: string | null } | null {
+function companyOf(html: string): { id: number; slug: string; name: string | null } | null {
   const json = /<script[^>]*\bid="island-page-data"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1];
   if (json === undefined) return null;
   let at: unknown;
@@ -129,7 +135,8 @@ function companyOf(html: string): { id: number; name: string | null } | null {
     return null;
   }
   for (const key of ["pageData", "job", "company"]) at = isRecord(at) ? at[key] : undefined;
-  return isRecord(at) && typeof at["id"] === "number" ? { id: at["id"], name: text(at["name"]) } : null;
+  const slug = isRecord(at) ? text(at["domain"]) : null;
+  return isRecord(at) && typeof at["id"] === "number" && slug !== null ? { id: at["id"], slug, name: text(at["name"]) } : null;
 }
 
 function graphqlError(body: unknown): string {
