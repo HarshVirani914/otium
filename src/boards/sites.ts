@@ -114,7 +114,7 @@ export function pageKind(site: Site, url: string): "search" | "view" {
   const u = new URL(url);
   const path = u.pathname;
   if (/(^|\/)jobs\/search/i.test(path)) return "search";
-  if (site === "stepstone" && /\/jobs\/[^/]+\/in-/i.test(path)) return "search";
+  if (site === "stepstone" && /\/jobs\/[^/]+(\/in-[^/]*)?\/?$/i.test(path)) return "search";
   if (site === "indeed" && (/(^|\/)jobs\/?$/i.test(path) || (/\/jobs\/?$/i.test(path) && u.searchParams.has("q")))) return "search";
   return "view";
 }

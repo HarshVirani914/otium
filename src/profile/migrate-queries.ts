@@ -35,14 +35,14 @@ export function migrateQueries(db: DatabaseSync, now: Date = new Date()): void {
     for (const q of queries) asked.add(q);
     return { ...s, queries };
   });
-  const sites = edited ? SITES.filter((site) => edited.some((s) => s.site === site)) : portal.length > 0 ? [...SITES] : [];
+  // Only what was really read stays on: a portal was read when a search was on for it, whatever list named it.
+  const sites = edited ? SITES.filter((site) => edited.some((s) => s.site === site)) : portal.length > 0 ? (stored(SITES_KEY) ?? SITES) : [];
   const left = old.filter((q) => !asked.has(q));
   const at = now.toISOString();
   db.exec("BEGIN IMMEDIATE");
   try {
     db.prepare("INSERT INTO core_profile (version, data, who, at) VALUES (?, ?, 'migration', ?)").run(row.version + 1, JSON.stringify({ ...profile, searches }), at);
-    // The portals were on unless named; now they are off unless named.
-    if (sites.length > 0) db.prepare("INSERT INTO settings (key, value, updated_at, updated_by) VALUES (?, ?, ?, 'migration') ON CONFLICT (key) DO NOTHING").run(SITES_KEY, JSON.stringify(sites), at);
+    db.prepare("INSERT INTO settings (key, value, updated_at, updated_by) VALUES (?, ?, ?, 'migration') ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by").run(SITES_KEY, JSON.stringify(sites), at);
     appendEvent(db, { subject: { kind: "fact", id: "profile" }, kind: "queries_migrated", who: "migration", reason: "The keyword settings moved into the queries of the saved searches.", change: { from: null, to: `${asked.size} queries${left.length > 0 ? `; left out: ${left.join(", ")}` : ""}` }, at });
     db.exec("COMMIT");
   } catch (error) {

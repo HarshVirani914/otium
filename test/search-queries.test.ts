@@ -10,12 +10,13 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 
-import { searchUrl } from "../src/boards/sites.ts";
+import { pageKind, searchUrl } from "../src/boards/sites.ts";
 import { openCoreDatabase } from "../src/core/db.ts";
 import { loadSearch } from "../src/discovery/search.ts";
 import { profileShape } from "../src/profile/profile.ts";
 import { keptProfile } from "../src/profile/store.ts";
 import { DEFINITIONS } from "../src/settings/definitions.ts";
+import { SITES } from "../src/pacing/config.ts";
 import { Settings } from "../src/settings/store.ts";
 import { startCore } from "./core-kit.ts";
 import { fixtureProfile } from "./fixture-boards.ts";
@@ -71,6 +72,12 @@ test("LinkedIn is asked for the levels a search names, and never limited to begi
 
 test("no place is left out of the address, not sent empty", () => {
   for (const site of ["linkedin", "xing", "stepstone", "indeed"] as const) assert.doesNotMatch(searchUrl(site, { query: "KI", location: "", postedWithinDays: 7, jobTypes: [], levels: [] }), /location=|[?&]l=|\/in-/, site);
+});
+
+test("every search address counts as a search, with a place or without one", () => {
+  for (const site of SITES) {
+    for (const location of ["Deutschland", ""]) assert.equal(pageKind(site, searchUrl(site, { query: "KI", location, postedWithinDays: 7, jobTypes: [], levels: [] })), "search", `${site} ${location}`);
+  }
 });
 
 test("no setting says what to look for", () => {
@@ -143,4 +150,14 @@ test("a search no earlier keyword fits asks for its first title words, and porta
 test("portal searches the user edited are moved with the portals they were on for", (t) => {
   const { queries, sites } = opened(earlier(t, [BASE], { "search.job_boards.searches": [{ site: "xing", keywords: "Data Engineer", location: "Berlin", on: true }, { site: "linkedin", keywords: "Baker", location: "Berlin", on: false }] }));
   assert.deepEqual([queries, sites], [[["Data Engineer"]], ["xing"]]);
+});
+
+test("a portal that was named but not read is not switched on by the move", (t) => {
+  const all = ["linkedin", "xing", "stepstone", "indeed"];
+  const search = (site: string, on: boolean) => ({ site, keywords: "Data Engineer", location: "Berlin", on });
+  const sites = (rows: Record<string, unknown>) => opened(earlier(t, [BASE], { "search.job_boards.sites": all, ...rows })).sites;
+  assert.deepEqual(sites({ "search.job_boards.searches": [search("xing", true), search("linkedin", false)] }), ["xing"]);
+  assert.deepEqual(sites({ "search.job_boards.searches": [search("xing", false)] }), [], "every search was off");
+  assert.deepEqual(sites({}), [], "no keyword, so none was read");
+  assert.deepEqual(opened(earlier(t, [BASE], { "search.job_boards.sites": ["xing"], "search.job_boards.keywords": ["KI"] })).sites, ["xing"], "the user's own list stays");
 });
