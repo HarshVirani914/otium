@@ -14,5 +14,5 @@ export interface Board {
 }
 
 export function boardSource({ system, board, company }: Board): Source {
-  return { system, board, origin: "read", read: async (context) => withCompany(await fetchBoard(system, board, context), company) };
+  return { system, board, read: async (context) => withCompany(await fetchBoard(system, board, context), company) };
 }

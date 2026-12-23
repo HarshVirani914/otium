@@ -350,7 +350,7 @@ export const COMMANDS: readonly Command[] = [
     destructive: true,
     idempotent: true,
     title: "Remove a company board",
-    description: "Take a company board off the list; one that Otium added stays off. A board only the collected set has cannot be removed; switch it off instead.",
+    description: "Take a company board off the list; one that Otium added stays off.",
     givenBy: "user",
     input: z.strictObject({ source: z.string().describe("The source, as list_sources names it."), reason }),
     output: z.strictObject({ removed: z.string() }),

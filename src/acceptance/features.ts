@@ -20,11 +20,6 @@ export const FEATURES: Feature[] = [
     criteria: [],
     notCovered: { reason: "the user's own boards are added by hand; a night reads boards, it adds none", test: "test/core-own-boards.test.ts" },
   },
-  {
-    section: "Scheduled collection",
-    criteria: [],
-    notCovered: { reason: "a launchd schedule collecting between nights; the night is one run", test: "test/collection.test.ts" },
-  },
   { section: "Tailoring", criteria: ["tailoring-built"] },
   { section: "Overnight gate", criteria: ["posting-*"] },
   { section: "Document staging", criteria: ["uploads-in-order"] },

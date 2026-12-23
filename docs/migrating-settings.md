@@ -38,8 +38,6 @@ reason is [ADR 0002](adr/0002-settings-in-the-user-database.md); the settings ar
   need `otium stop`, then `otium start`.
 - **The acceptance run and the tests** still start from YAML fixtures: they are imported at the first start of
   their own, empty data directory.
-- **Collection** (the scheduled GitHub run that reads the public boards) still reads the repository's
-  `search.yml` and `companies.yml`: those are the collection's own configuration, not yours.
 
 ## Going back
 

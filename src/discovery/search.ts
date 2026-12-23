@@ -7,11 +7,11 @@ import { z } from "zod";
 
 import { searchBoard } from "./bundesagentur.ts";
 import { namesOf, remoteRegionsOf } from "../jobs/countries.ts";
-import { DEFAULT_LIMITS, type HostLimits } from "./limiter.ts";
 import { SOURCES } from "../jobs/posting.ts";
 import { DEFAULT_FRESHNESS_DAYS, queriesOf, type Query } from "./queries.ts";
 import { SITES, type Site } from "../pacing/config.ts";
 import type { Profile, SavedSearch } from "../profile/profile.ts";
+import { DEFAULT_LIMITS, type HostLimits } from "../settings/host-limits.ts";
 import { readDocument, type SettingsReader } from "../settings/source.ts";
 import { errorMessage } from "../util/error.ts";
 import { GERMAN_LEVELS, type GermanLevel } from "../jobs/terms.ts";

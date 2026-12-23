@@ -6,7 +6,6 @@
 
 import type { DatabaseSync } from "node:sqlite";
 
-import { loadCollection } from "../collect/set.ts";
 import { apisFromEnv, boardHost } from "../discovery/adapters.ts";
 import { foundDetail } from "../search/job-list.ts";
 import { takeRead } from "../search/reading.ts";
@@ -17,7 +16,7 @@ import { HostLimiter } from "../discovery/limiter.ts";
 import { type Logistics } from "../profile/logistics.ts";
 import { fetchInParallel } from "../discovery/parallel.ts";
 import type { AdapterContext } from "../discovery/posting.ts";
-import type { Posting } from "../jobs/posting.ts";
+import type { NormalisedPosting, Posting } from "../jobs/posting.ts";
 import { rankJobs } from "../discovery/rank.ts";
 import { scorePosting, type ScoreBreakdown } from "../discovery/scoring.ts";
 import { applyingFor, logisticsOf, skillsOf } from "../profile/facts.ts";
@@ -39,7 +38,7 @@ import { portalSites } from "./portal-searches.ts";
 import { kindOf, quotas } from "./shares.ts";
 import { isRead, recordRead } from "./source-state.ts";
 import { sourceKey } from "./sources/list.ts";
-import type { Source, SourcedPosting } from "./sources/source.ts";
+import type { Source } from "./sources/source.ts";
 import * as store from "./sourcing-store.ts";
 import { addSourced, advance } from "./stages.ts";
 import { syncTask } from "./tasks.ts";
@@ -105,8 +104,7 @@ function prepare(db: DatabaseSync, places: SourcingPlaces, runId: string, now: (
     const env = environmentOf(places, settings);
     const profile = readProfile(places.dataDir);
     const search = loadSearch(settings, applyingFor(profile));
-    const { set, status } = loadCollection(places.collectedPath, now());
-    const sources = sourcesOf(db, settings, search, set);
+    const sources = sourcesOf(db, settings, search);
     const leftOut = new Set(latestRun(db)?.leftOut ?? []);
     const portals = portalSites(search);
     const stops = portalStops(places, settings, portals, now());
@@ -116,7 +114,6 @@ function prepare(db: DatabaseSync, places: SourcingPlaces, runId: string, now: (
       logistics: logisticsOf(profile),
       skills: skillsOf(profile),
       apis: apisFromEnv(env),
-      collection: status,
       sources,
     };
   } finally {
@@ -141,7 +138,7 @@ export async function sourceRun(db: DatabaseSync, places: SourcingPlaces, runId:
     const quota = quotas(ready.search.batchSize, ready.search.shares, kinds);
     const pass: Pass = { db, runId, now, search: ready.search, logistics: ready.logistics, skills: ready.skills, quota };
     transaction(db, () => {
-      store.beginSourcing(db, runId, read.size + unread.length + portals.length, ready.collection, quota, now().toISOString());
+      store.beginSourcing(db, runId, read.size + unread.length + portals.length, quota, now().toISOString());
       queueReads(change(pass, "sourcing began"), runId, portals);
     });
     const context = readContext(ready.search, new HostLimiter(ready.search.limits), ready.apis, now(), (id) => store.storedPosting(db, id) ?? foundDetail(db, id));
@@ -175,7 +172,7 @@ async function readSources(pass: Pass, sources: Source[], context: AdapterContex
   const fetched = fetchInParallel(
     sources,
     search.parallelBoards,
-    (s) => (s.origin === "collected" ? "collected" : boardHost(s.system, s.board, context.apis)),
+    (s) => boardHost(s.system, s.board, context.apis),
     // Null: not read, because its kind's budget is spent.
     async (s) => (spent(pass, kindOf(s.system)) ? null : s.read(context).catch((error: unknown) => ({ board: s.board, postings: [], rejected: [], error: errorMessage(error) }))),
   );
@@ -242,16 +239,16 @@ const repeats = (job: LedgerJob): string => `ledger: this role is already ${job.
 const asRole = (p: Posting): Name => ({ company: p.company, role: p.title, url: p.applyUrl });
 
 /** Decides what becomes of each posting of one source: merged, known, filtered, or scored and perhaps selected early. */
-function takeIn(pass: Pass, postings: SourcedPosting[]): void {
+function takeIn(pass: Pass, postings: NormalisedPosting[]): void {
   const { db, runId, search, logistics, skills } = pass;
   const at = pass.now();
   let known = ledgerMatcher(db);
-  for (const { firstSeen, lastSeen, ...read } of postings) {
+  for (const read of postings) {
     if (store.hasPosting(db, runId, read.id)) continue;
     const posting: Posting = {
-      ...(read as Omit<Posting, "firstSeen" | "lastSeen" | "mergeKey" | "canonicalId" | "removedAt">),
-      firstSeen: firstSeen ?? store.storedPosting(db, read.id)?.firstSeen ?? at.toISOString(),
-      lastSeen: lastSeen ?? at.toISOString(),
+      ...read,
+      firstSeen: store.storedPosting(db, read.id)?.firstSeen ?? at.toISOString(),
+      lastSeen: at.toISOString(),
       mergeKey: mergeKey(read),
       canonicalId: null,
       removedAt: null,
@@ -300,7 +297,7 @@ function enter(pass: Pick<Pass, "db" | "runId" | "now">, posting: Posting, break
 }
 
 /** Takes in the postings an agent read on a portal, as those of any source; call it inside a transaction while the run sources. */
-export function takeInPortal(c: Change, runId: string, user: Pick<Pass, "search" | "logistics" | "skills">, postings: SourcedPosting[]): void {
+export function takeInPortal(c: Change, runId: string, user: Pick<Pass, "search" | "logistics" | "skills">, postings: NormalisedPosting[]): void {
   const { search, logistics, skills } = user;
   takeIn({ db: c.db, runId, now: () => new Date(c.at), search, logistics, skills, quota: store.quotaOf(c.db, runId) }, postings);
 }

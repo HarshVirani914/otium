@@ -91,8 +91,6 @@ export interface Kit {
   data: string;
   /** Where `otium login` would store the portals' sessions. */
   sessions: string;
-  /** Where the collected set is looked for. */
-  collected: string;
   pipeline: PipelineHarness;
 }
 
@@ -134,7 +132,6 @@ export async function startCore(t: TestContext, options: Options = {}): Promise<
     AUTOPILOT_SEARCH: search,
     // Not the checkout's companies.yml, whose boards would be read.
     AUTOPILOT_COMPANIES: join(pipeline.dir, "companies.yml"),
-    AUTOPILOT_COLLECTED: join(pipeline.dir, "collected.json.gz"),
     AUTOPILOT_CORE_TICK_MS: "50",
     AUTOPILOT_STAGING: join(pipeline.dir, "staging"),
     ...NO_BOARDS,
@@ -198,7 +195,7 @@ export async function startCore(t: TestContext, options: Options = {}): Promise<
       return res.code === 0 ? { refused: null, data: JSON.parse(res.stdout) } : { refused: res.stderr.trim().split("\n\n")[0] ?? "", data: {} };
     },
   };
-  return { mcp, http, cli, all: [mcp, http, cli], data, sessions, collected: env.AUTOPILOT_COLLECTED, pipeline };
+  return { mcp, http, cli, all: [mcp, http, cli], data, sessions, pipeline };
 }
 
 /**

@@ -11,7 +11,6 @@ import { test, type TestContext } from "node:test";
 
 import { openCoreDatabase } from "../src/core/db.ts";
 import { makeOldCards } from "./old-cards.ts";
-import { guardFromProfile } from "../src/collect/guard.ts";
 import { applicationDetailsOf, logisticsOf, skillsOf } from "../src/profile/facts.ts";
 import { profileShape } from "../src/profile/profile.ts";
 import { keptProfile } from "../src/profile/store.ts";
@@ -124,7 +123,6 @@ test("the readers take their values from the profile alone", (t) => {
   assert.equal(d["job"].job_title, "Working Student Software Development");
   assert.equal(d["logistics"].weekly_hours_semester, 20);
   assert.equal(d["notice"].days, 14);
-  assert.equal(guardFromProfile(p, "k".repeat(32)).hmacSha256.length >= 2, true, "the guard names the email and the name");
 });
 
 test("a profile without logistics or skills is refused with the field named", () => {

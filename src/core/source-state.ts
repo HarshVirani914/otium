@@ -27,7 +27,7 @@ export const sourceStateShape = z.strictObject({
   key: z.string(),
   system: z.enum([...SOURCES, ...SITES]),
   board: z.string(),
-  kind: z.enum(["portal", "company_board", "agency_search", "collected"]),
+  kind: z.enum(["portal", "company_board", "agency_search"]),
   state: z.enum(["on", "off", "paused"]),
   /** Why it is paused. */
   why: z.string().nullable(),
@@ -68,7 +68,7 @@ export const entryOf = (source: Source): SourceEntry => ({
   key: sourceKey(source),
   system: source.system,
   board: source.board,
-  kind: source.system === "bundesagentur" ? "agency_search" : source.origin === "collected" ? "collected" : "company_board",
+  kind: source.system === "bundesagentur" ? "agency_search" : "company_board",
 });
 
 export const portalEntry = (site: Site): SourceEntry => ({ key: site, system: site, board: site, kind: "portal" });

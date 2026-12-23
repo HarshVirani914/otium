@@ -6,7 +6,7 @@ Everything runs as plain processes on the Mac, started by the launcher, all on
 127.0.0.1 only; there is no Docker:
 
 ```bash
-scripts/otium.sh up        # collected set, start the processes, keep the Mac awake while a run runs
+scripts/otium.sh up        # start the processes, keep the Mac awake while a run runs
 scripts/otium.sh run live  # start tonight's run through Hermes (or `run dry`)
 scripts/otium.sh status    # which processes run
 scripts/otium.sh stop      # stop the run now (as the review UI's Stop button)
@@ -47,7 +47,7 @@ power only, and does not stop the sleep that closing the lid causes.
 With `scripts/otium.sh on-demand install` there is nothing to start by hand: launchd
 holds the ports Hermes and the browser use (8930, 8932, 4100, 6090, on 127.0.0.1), and
 the first connection to one (a Hermes.app chat in the otium profile, the review UI,
-a notification's link) starts the stack (`up --on-demand`, no collection fetch) in a few
+a notification's link) starts the stack (`up --on-demand`) in a few
 seconds; launchd runs `scripts/on-demand-relay.sh` once per connection, which starts the
 stack when it is down, one start at a time, and relays the bytes with `nc` to the
 service, which then listens 10000 ports higher. The stack stops itself (`down`) once no
@@ -65,14 +65,6 @@ UI polls only while its tab is in view, so a tab left open does not keep it up.
 - `scripts/otium.sh down` stops the stack until the next connection;
   `scripts/otium.sh on-demand uninstall` removes the launchd jobs and the token, and
   `up` works as before.
-
-Before starting the processes, `up` fetches the newest collected set (dispatching a
-collection first when the newest is 3 or more hours old) and reads the sources it skipped
-or could not read on the Mac (`npm run collect -- complete`); when the set is missing or
-more than 12 hours old (`npm run collect -- fresh FILE`), it reads every public board on
-the Mac with the same adapters (`npm run collect -- collect`) instead. The set the Mac had
-before is kept as `runs/collected/previous.json.gz` for first-seen times and reusable
-details.
 
 The agent's Chrome does not take the focus from what the user is doing (#106,
 `AUTOPILOT_KEEP_FOCUS=1`, set by the launcher): around each agent browser call the browser

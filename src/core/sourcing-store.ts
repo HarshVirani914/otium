@@ -23,8 +23,6 @@ export type Outcome = (typeof OUTCOMES)[number];
 
 export const sourcingShape = z.strictObject({
   state: z.enum(STATES),
-  /** Whether the collected set was fresh enough to use: fresh, missing, invalid or stale. */
-  collection: z.string().nullable(),
   sources: z.number(),
   read: z.number(),
   errors: z.array(z.strictObject({ system: z.string(), board: z.string(), error: z.string() })),
@@ -66,12 +64,12 @@ export function sourcingState(db: DatabaseSync, runId: string): SourcingState | 
 }
 
 /** Records that a run's sourcing is under way; a resumed one keeps what it did. Earlier runs keep only the postings of their batches, except the last, whose details the new run reuses. */
-export function beginSourcing(db: DatabaseSync, runId: string, sources: number, collection: string | null, quota: ReadonlyMap<ShareKind, number>, at: string): void {
+export function beginSourcing(db: DatabaseSync, runId: string, sources: number, quota: ReadonlyMap<ShareKind, number>, at: string): void {
   db.prepare("DELETE FROM core_postings WHERE run < ? AND outcome <> 'selected'").run(numberOf(runId) - 1);
   db.prepare(
-    `INSERT INTO core_sourcing (run, state, sources, collection, quota, started_at) VALUES (?, 'sourcing', ?, ?, ?, ?)
-     ON CONFLICT (run) DO UPDATE SET sources = excluded.sources, collection = excluded.collection, quota = excluded.quota`,
-  ).run(numberOf(runId), sources, collection, JSON.stringify([...quota]), at);
+    `INSERT INTO core_sourcing (run, state, sources, quota, started_at) VALUES (?, 'sourcing', ?, ?, ?)
+     ON CONFLICT (run) DO UPDATE SET sources = excluded.sources, quota = excluded.quota`,
+  ).run(numberOf(runId), sources, JSON.stringify([...quota]), at);
 }
 
 /** The slots each kind of source has in a run's batch. */
@@ -215,7 +213,6 @@ export function sourcingOf(db: DatabaseSync, runId: string): Sourcing | null {
   const count = (sql: string): number => Number((db.prepare(sql).get(run) as { n: number }).n);
   return sourcingShape.parse({
     state: row["state"],
-    collection: row["collection"],
     sources: row["sources"],
     read: count("SELECT COUNT(*) AS n FROM core_sources_read WHERE run = ?"),
     errors: db.prepare("SELECT system, board, error FROM core_sources_read WHERE run = ? AND error IS NOT NULL ORDER BY rowid").all(run).map((e) => ({ ...e })),

@@ -14,7 +14,7 @@ type Part = "search" | "tailor" | "apply" | "shared" | "autopilot" | "app";
 
 /** Where each folder or file belongs; the longest path that matches decides. */
 const PARTS: Record<Part, string[]> = {
-  search: ["discovery", "search", "collect", "core/sources", "core/portal-searches.ts", "core/search-of.ts", "core/shares.ts", "core/source-state.ts", "core/own-boards.ts"],
+  search: ["discovery", "search", "core/sources", "core/portal-searches.ts", "core/search-of.ts", "core/shares.ts", "core/source-state.ts", "core/own-boards.ts"],
   tailor: ["tailoring", "cv", "basecv", "core/letter.ts", "core/research.ts"],
   apply: ["accounts/site.ts", "applying", "answers", "replies", "core/answers.ts", "core/answer-commands.ts", "core/attempts.ts", "core/easy-apply.ts", "core/routes.ts", "core/system.ts"],
   shared: [
@@ -39,11 +39,6 @@ const ALLOWED: Record<Part, Part[]> = {
 
 /** Breaks that a later issue ends: "file -> imported file", by issue. */
 const KNOWN: Record<string, string[]> = {
-  "#405 Search reads by itself, and its settings check themselves": [
-    "settings/definitions.ts -> discovery/limiter.ts",
-    "settings/store.ts -> discovery/registry.ts",
-    "settings/store.ts -> discovery/search.ts",
-  ],
   "#406 Tailor keeps its own documents": ["core/letter.ts -> core/work/tailor.ts"],
   "#407 Apply keeps its own applications": ["core/easy-apply.ts -> core/runs.ts", "core/ledger.ts -> core/attempts.ts", "settings/definitions.ts -> answers/personal.ts"],
   "#408 A command is handed only what its module has": [
@@ -51,6 +46,9 @@ const KNOWN: Record<string, string[]> = {
     "core/command.ts -> core/model-watch.ts",
     "core/command.ts -> core/replies.ts",
     "core/command.ts -> core/sourcing.ts",
+    // The settings check a value with the module that reads it.
+    "settings/store.ts -> discovery/registry.ts",
+    "settings/store.ts -> discovery/search.ts",
   ],
 };
 

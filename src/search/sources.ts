@@ -4,10 +4,9 @@
 
 import type { DatabaseSync } from "node:sqlite";
 
-import { loadCollection } from "../collect/set.ts";
 import { searchOf } from "../core/search-of.ts";
 import { portalSites } from "../core/portal-searches.ts";
-import { runSources, sourceKey } from "../core/sources/list.ts";
+import { listSources, sourceKey } from "../core/sources/list.ts";
 import type { Source } from "../core/sources/source.ts";
 import { titlePasses } from "../discovery/filters.ts";
 import type { HostLimiter } from "../discovery/limiter.ts";
@@ -25,8 +24,6 @@ export interface SearchPlaces {
   dataDir: string;
   env: Record<string, string | undefined>;
   stateDb: string;
-  /** Where the collected set of the scheduled collection is downloaded to. */
-  collectedPath: string;
 }
 
 export interface Stop {
@@ -50,9 +47,9 @@ export interface Configured {
   foundBy: Map<string, string>;
 }
 
-/** The sources to read under this search, with what the collected set gives, if any. */
-export function sourcesOf(db: DatabaseSync, settings: SettingsReader, search: SearchConfig, collected: Parameters<typeof runSources>[2] = null): Source[] {
-  return runSources(search, [...loadManual(settings).entries, ...foundBoards(db)], collected);
+/** The sources to read under this search. */
+export function sourcesOf(db: DatabaseSync, settings: SettingsReader, search: SearchConfig): Source[] {
+  return listSources(search, [...loadManual(settings).entries, ...foundBoards(db)]);
 }
 
 /** Why each stopped portal is stopped: a block an agent reported holds it for a day. */
@@ -82,7 +79,7 @@ export function configuredSources(db: DatabaseSync, places: SearchPlaces, now: D
     const own = [...search.sources.filter((s) => isBoardSystem(s.system)), ...loadManual(settings).entries];
     return {
       search,
-      sources: sourcesOf(db, settings, search, loadCollection(places.collectedPath, now).set),
+      sources: sourcesOf(db, settings, search),
       portals,
       stops: portalStops(places, settings, portals, now),
       removable: new Set([...own, ...found].map(sourceKey)),

@@ -1,6 +1,6 @@
 // Batch shares and budgets: each kind of source fills its share of the batch with its best
-// fresh jobs, a short kind passes its slots on, and a budget stops a kind. The postings come
-// from a collected set, so that nothing is fetched except where a test holds a read open.
+// fresh jobs, a short kind passes its slots on, and a budget stops a kind. The postings are made
+// up by the test and served by a fixture server for each kind.
 
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
@@ -9,11 +9,7 @@ import { readFileSync } from "node:fs";
 
 import { parse, stringify } from "yaml";
 
-import { writeCollectedSet, type CollectedBoard } from "../src/collect/set.ts";
-import { normalised } from "../src/discovery/posting.ts";
-import type { Source } from "../src/jobs/posting.ts";
 import { startCore, type Kit, type Surface } from "./core-kit.ts";
-import { setSetting } from "./core-apply-kit.ts";
 import { NOW, PROFILE, SEARCH } from "./fixture-boards.ts";
 import { FixtureServer } from "./fixture-server.ts";
 
@@ -37,20 +33,46 @@ const sourced = (surface: Surface): Promise<Record<string, any>> =>
     return status["sourcing"] && status["sourcing"].state !== "sourcing" ? status["sourcing"] : undefined;
   });
 
-/** A board of the collected set with this many postings that pass every filter. */
-function board(system: Source, name: string, count: number): CollectedBoard {
-  const postings = Array.from({ length: count }, (_, i) => {
-    const fields = { company: `${name} Company ${i}`, title: `AI Engineer ${name} ${i}`, location: "Munich, Germany", description: "Python" };
-    return { ...normalised(system, `${name}-${i}`, name, fields, NOW, `https://example.com/${name}/${i}`), firstSeen: NOW, lastSeen: NOW };
-  });
-  return { system, board: name, company: null, error: null, rejected: [], postings };
+interface Made {
+  system: "greenhouse" | "bundesagentur";
+  board: string;
 }
 
-async function core(t: TestContext, changes: Record<string, unknown>, boards: CollectedBoard[], env: Record<string, string> = {}, seed?: (data: string) => void): Promise<Kit> {
-  const search = stringify({ ...(parse(readFileSync(SEARCH, "utf8")) as Record<string, unknown>), sources: [], ...changes });
-  const kit = await startCore(t, { env: { AUTOPILOT_PROFILE: PROFILE, AUTOPILOT_NOW: NOW, ...env }, search, ...(seed ? { seed } : {}) });
-  writeCollectedSet(kit.collected, { version: 1, collectedAt: NOW, boards, discovered: [] });
-  return kit;
+/** A board, or an agency search, with this many postings that pass every filter. */
+function board(system: Made["system"], name: string, count: number): Made {
+  const each = <T>(make: (i: number) => T): T[] => Array.from({ length: count }, (_, i) => make(i));
+  if (system === "greenhouse") {
+    const jobs = each((i) => ({
+      id: `${name}-${i}`,
+      title: `AI Engineer ${name} ${i}`,
+      company_name: `${name} Company ${i}`,
+      location: { name: "Munich, Germany" },
+      absolute_url: `https://example.com/${name}/${i}`,
+      content: "Python",
+      first_published: NOW,
+    }));
+    FixtureServer.make("greenhouse", name, { jobs, meta: { total: count } });
+  } else {
+    const at = [{ adresse: { ort: "München", region: "BAYERN", land: "DEUTSCHLAND" } }];
+    FixtureServer.make("bundesagentur", name, {
+      v6: each((i) => ({ referenznummer: `${name}-${i}`, stellenangebotsTitel: `AI Engineer ${name} ${i}`, firma: `${name} Company ${i}`, stellenlokationen: at, datumErsteVeroeffentlichung: NOW.slice(0, 10) })),
+    });
+  }
+  return { system, board: name };
+}
+
+async function core(t: TestContext, changes: Record<string, unknown>, boards: Made[]): Promise<Kit & { agency: FixtureServer }> {
+  const [greenhouse, agency] = [new FixtureServer(), new FixtureServer()];
+  const env = { AUTOPILOT_GREENHOUSE_API: `${await greenhouse.start()}/v1`, AUTOPILOT_BUNDESAGENTUR_API: await agency.start() };
+  t.after(async () => {
+    for (const s of [greenhouse, agency]) {
+      s.reset();
+      await s.stop();
+    }
+  });
+  const fast = { requests_per_second: 100, max_attempts: 1 };
+  const search = stringify({ ...(parse(readFileSync(SEARCH, "utf8")) as Record<string, unknown>), rate_limit: fast, sources: boards, ...changes });
+  return { ...(await startCore(t, { env: { AUTOPILOT_PROFILE: PROFILE, AUTOPILOT_NOW: NOW, ...env }, search })), agency };
 }
 
 /** How many of the batch each kind of source gave. */
@@ -86,14 +108,8 @@ test("a kind stops at its budget", async (t) => {
 });
 
 test("early selection keeps within a kind's share while another kind is still being read", async (t) => {
-  const agency = new FixtureServer();
-  const base = await agency.start();
-  t.after(async () => {
-    agency.reset();
-    await agency.stop();
-  });
+  const { mcp, agency } = await core(t, { batch_size: 4, early_select_score: 0.1, shares: { company_boards: 50, agency: 50 } }, [board("greenhouse", "acme", 6), board("bundesagentur", "python", 6)]);
   const release = agency.hold();
-  const { mcp } = await core(t, { batch_size: 4, early_select_score: 0.1, shares: { company_boards: 50, agency: 50 } }, [board("greenhouse", "acme", 6)], { AUTOPILOT_BUNDESAGENTUR_API: base }, (data) => setSetting(data, "search.bundesagentur.on", true));
   await done(mcp, "start_run", { dry_run: true });
   await until("the company boards to be taken in", async () => ((await done(mcp, "get_status"))["sourcing"]?.read === 1 ? true : undefined));
   assert.deepEqual(await batch(mcp), { company: 2, agency: 0 });

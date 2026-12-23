@@ -96,6 +96,11 @@ export class FixtureServer {
     this.#files.set(board, file);
   }
 
+  /** Serves `doc` as {dir}/{name}.json, to every fixture server of this test file, until it ends. */
+  static make(dir: string, name: string, doc: unknown): void {
+    made.set(`${dir}/${name}`, doc);
+  }
+
   /** The next requests for `board` get these responses, one each, before the file; "file" serves the file. */
   script(board: string, ...responses: (ScriptedResponse | "file")[]): void {
     this.#scripts.set(board, [...(this.#scripts.get(board) ?? []), ...responses]);
@@ -367,7 +372,10 @@ function greenhouse(file: string, board: string, page: number): unknown {
   return null;
 }
 
+const made = new Map<string, unknown>();
+
 function load(dir: string, file: string): unknown {
+  if (made.has(`${dir}/${file}`)) return made.get(`${dir}/${file}`);
   const url = new URL(`${dir}/${file}.json`, FIXTURES);
   return existsSync(url) ? JSON.parse(readFileSync(url, "utf8")) : null;
 }

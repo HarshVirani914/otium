@@ -24,6 +24,7 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ### Removed
 
+- **The scheduled GitHub collection.** Otium reads every job source on your own machine, so the Collect workflow, `npm run collect`, the fetch before each start with its `--no-fetch`, `AUTOPILOT_COLLECTED` and the leak check with its Keychain and Actions key are gone. Starting Otium no longer waits for a collection. If you set them up, you can delete the Keychain entry `otium.collection-guard`, the Actions secret `COLLECTION_GUARD_KEY` and the folder `runs/collected`.
 - **Per-job approval.** Otium applies fully automatically: the gate's switches (`pipeline.approval.*`, the watch list), `approve_job`, `edit_letter` and the dashboard's Approve and letter editor are gone. A job whose checks pass is staged whatever its match band or application system; one whose checks fail waits in Needs you with every reason and is never sent as it is, so Hand back is refused for it: apply yourself and drop it, or skip it. A fit check that would skip ends the job. Values you set for the removed settings are kept but ignored. The `Queued` ledger status is gone: an entry that had it takes the status its stage says, `Drafting` when it has none.
 
 ### Fixed

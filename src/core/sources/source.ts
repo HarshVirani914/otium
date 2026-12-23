@@ -5,7 +5,7 @@
 import { z } from "zod";
 
 import type { AdapterContext, BoardResult } from "../../discovery/posting.ts";
-import { SOURCES, type NormalisedPosting } from "../../jobs/posting.ts";
+import { SOURCES } from "../../jobs/posting.ts";
 
 const postingShape = z.strictObject({
   id: z.string().min(1),
@@ -20,13 +20,7 @@ const postingShape = z.strictObject({
   applyUrl: z.string(),
   contentHash: z.string(),
   detailReadAt: z.string().optional(),
-  /** Given by a source that saw the posting before this read. */
-  firstSeen: z.string().optional(),
-  lastSeen: z.string().optional(),
 });
-/** A posting as a source gives it. */
-export type SourcedPosting = NormalisedPosting & { firstSeen?: string; lastSeen?: string };
-
 export const sourceReadShape = z.strictObject({
   board: z.string(),
   postings: z.array(postingShape),
@@ -36,13 +30,11 @@ export const sourceReadShape = z.strictObject({
   error: z.string().nullable(),
 });
 /** What a read of a source gives; sourceReadShape is what every implementation is held to. */
-export type SourceRead = Omit<BoardResult, "postings"> & { postings: SourcedPosting[] };
+export type SourceRead = BoardResult;
 
 export interface Source {
   system: (typeof SOURCES)[number];
   board: string;
-  /** `collected`: taken from the collected set, with nothing fetched. */
-  origin: "collected" | "read";
   /** Reads the source. A source that cannot be read answers with an error, not a throw. */
   read(context: AdapterContext): Promise<SourceRead>;
 }

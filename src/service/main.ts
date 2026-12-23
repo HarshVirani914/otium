@@ -101,7 +101,6 @@ core = openCore(data.dataDir, now, {
   stateDb: statePath,
   env: { ...env, AUTOPILOT_PIPELINE_TOKEN: pipelineToken },
   boardSessions: env["AUTOPILOT_BOARD_SESSIONS"],
-  collected: env["AUTOPILOT_COLLECTED"],
   browser: browser ?? undefined,
   vault,
   mail: { source: mail.source, senders: mailSenders(env) },

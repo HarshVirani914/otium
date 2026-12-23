@@ -80,8 +80,6 @@ export interface CoreOptions {
   env?: Record<string, string | undefined>;
   /** Where `otium login` stores the portals' sessions. */
   boardSessions?: string;
-  /** The collected set a run takes boards from. */
-  collected?: string;
   /** The agent's browser session, which the proof of a submission is read from; only the service that proxies it has one. */
   browser?: PageBrowser | undefined;
   /** The mailbox replies are read from; only the service that has its password gives one. */
@@ -115,7 +113,6 @@ export function openCore(dataDir: string, now: () => Date = () => new Date(), op
     stateDb: options.stateDb ?? "runs/state.db",
     env: options.env ?? process.env,
     sessionsPath: options.boardSessions ?? "runs/board-sessions.json",
-    collectedPath: options.collected ?? "runs/collected/collected.json.gz",
     browser: options.browser,
     mail: options.mail,
     accounts: options.vault ? { vault: options.vault, mail: options.mail } : undefined,

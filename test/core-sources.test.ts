@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 
 import { boardSource } from "../src/core/sources/board.ts";
-import { collectedSource } from "../src/core/sources/collected.ts";
 import { sourceReadShape, type Source } from "../src/core/sources/source.ts";
 import { DEFAULT_APIS } from "../src/discovery/adapters.ts";
 import { HostLimiter } from "../src/discovery/limiter.ts";
@@ -94,24 +93,4 @@ describe("every board source meets the contract", () => {
 test("the company the settings name for a board replaces the one the source gives", async () => {
   const read = await boardSource({ system: "lever", board: "acme", company: "Acme GmbH" }).read(context());
   assert.deepEqual([...new Set(read.postings.map((p) => p.company))], ["Acme GmbH"]);
-});
-
-describe("a board of the collected set meets the contract", () => {
-  for (const system of ["greenhouse", "bundesagentur"] as const) {
-    test(system, async () => {
-      const live = await boardSource({ system, board: BOARDS[system] }).read(context());
-      server.requests.length = 0;
-      const source = collectedSource({
-        system,
-        board: BOARDS[system],
-        company: null,
-        error: null,
-        rejected: [],
-        postings: live.postings.map((p) => ({ ...p, firstSeen: "2026-11-01T00:00:00.000Z", lastSeen: NOW })),
-      });
-      await meetsTheContract(source);
-      assert.deepEqual(server.requests, [], "nothing is fetched");
-      assert.equal((await source.read(context())).postings[0]?.firstSeen, "2026-11-01T00:00:00.000Z");
-    });
-  }
 });

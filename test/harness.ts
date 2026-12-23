@@ -47,11 +47,8 @@ export class PipelineHarness {
   }
 
   async start(): Promise<void> {
-    // The collected set defaults into the test's own folder, so a set downloaded into
-    // runs/ of the checkout never reaches a test.
     // The pipeline config defaults to the shipped caps and pacing.
     const env: Record<string, string> = {
-      AUTOPILOT_COLLECTED: join(this.dir, "collected.json.gz"),
       // The settings are kept in the data directory, so each server gets one of its own.
       AUTOPILOT_DATA: join(this.dir, "data"),
       // The first start imports autopilot.env from the checkout; a test must not import this Mac's own.
