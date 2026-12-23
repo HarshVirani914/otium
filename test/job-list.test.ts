@@ -173,6 +173,70 @@ test("each filter keeps what fits, sets apart what is not stated, and says what 
   assert.deepEqual(by.options.kinds, [{ value: "full-time", n: 2 }]);
 });
 
+test("a search saved from the filters only shows, asks the sources for its text, and opens on the same jobs", async (t) => {
+  const { read, find, http } = await list(t);
+  read({
+    postings: [
+      posting("1", { title: "Senior Baker", location: "Munich (Hybrid)", description: "German C1 required. Python." }),
+      posting("2", { title: "Junior Baker", company: "Beta AG", location: "München", description: "Python" }),
+      posting("3", { title: "Baker", location: "Munich", description: "Python" }),
+      posting("4", { title: "Senior Baker", company: "Gamma", location: "Hamburg", description: "Python" }),
+    ],
+  });
+  const filters = { text: "python baker", place: "München", levels: ["senior"], include_unknown: ["levels"] };
+  const before = titles(await find(filters)).sort();
+  assert.deepEqual(before, ["Baker", "Senior Baker"]);
+
+  const saved = await http.give("save_search", { name: "Bakeries", filters });
+  assert.equal(saved.refused, null);
+  const { id } = saved.data as any;
+  assert.deepEqual(titles(await find({ search: id })).sort(), before, "opened by its id");
+  assert.deepEqual(titles(await find({ search: id, levels: ["senior"] })), ["Senior Baker"], "and filtered further");
+
+  const { version, profile } = (await http.give("get_profile", {})).data as any;
+  const search = profile.searches.find((s: any) => s.id === id);
+  assert.deepEqual([search.name, search.enabled, search.mode, search.queries, search.places, search.filters], ["Bakeries", true, "show", ["python baker"], ["München"], filters]);
+
+  const left = (await find({ text: "junior" })).jobs[0];
+  const { fits } = (await http.give("get_found_job", { id: left.id })).data as any;
+  assert.deepEqual(fits.find((f: any) => f.search === id), { search: id, reason: "levels: left out by this filter" });
+
+  const applying = profile.searches.map((s: any) => (s.id === id ? { ...s, mode: "show-and-apply" } : s));
+  assert.match((await http.give("save_profile", { profile: { ...profile, searches: applying }, based_on: version })).refused ?? "", /"Bakeries".*only shows/);
+  assert.match((await http.give("save_search", { name: "bakeries ", filters })).refused ?? "", /already.*"Bakeries"/);
+  assert.match((await http.give("save_search", { name: "All", filters: {} })).refused ?? "", /filter/);
+});
+
+test("a search can be saved with no profile, no text and no run", async (t) => {
+  const kit = await startCore(t, { env: { AUTOPILOT_NOW: NOW }, facts: false });
+  assert.equal((await kit.http.give("search_jobs", {})).refused, null);
+  const saved = await kit.http.give("save_search", { name: "Remote", filters: { work_modes: ["remote"] } });
+  assert.equal(saved.refused, null);
+  const found = await kit.http.give("search_jobs", { search: (saved.data as any).id });
+  assert.deepEqual([found.refused, (found.data as any).total], [null, 0]);
+});
+
+test("a saved search finds its jobs before anything is said about availability", async (t) => {
+  const kit = await startCore(t, { env: { AUTOPILOT_NOW: NOW }, facts: false });
+  const search = { id: "", name: "AI", queries: ["AI Engineer"], keywords: ["AI Engineer"], country: "Germany" };
+  const saved = (await kit.http.give("save_profile", { profile: { searches: [search], availability: { enrolled: true } }, based_on: 0 })).data as any;
+  const db = openCoreDatabase(kit.data);
+  transaction(db, () => takeFound(db, { complete: null, postings: [posting("1", { description: "Start: 1 January 2027" }), posting("2", { title: "Baker" })] }, NOW));
+  db.close();
+  const found = await kit.http.give("search_jobs", { search: saved.profile.searches[0].id });
+  assert.equal(found.refused, null);
+  assert.deepEqual(titles(found.data), ["AI Engineer"]);
+});
+
+test("a search added on the Profile page gets an id of its own to be opened by", async (t) => {
+  const { http } = await list(t);
+  const { version, profile } = (await http.give("get_profile", {})).data as any;
+  const added = profile.searches.map((s: any) => ({ ...s, id: "", name: "Same name" }));
+  const saved = (await http.give("save_profile", { profile: { ...profile, searches: added }, based_on: version })).data as any;
+  const ids = saved.profile.searches.map((s: any) => s.id);
+  assert.deepEqual([ids.length > 1, ids.includes(""), new Set(ids).size], [true, false, ids.length]);
+});
+
 test("a hidden job is out of the list until it is asked for or shown again, also when read again", async (t) => {
   const { read, find, http } = await list(t);
   read({ postings: [posting("1")], complete: BOARD });

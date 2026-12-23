@@ -9,34 +9,14 @@ import { APPLIED_STATUSES, TRACKER_STATUSES } from "../core/statuses.ts";
 import { ledgerJobs, ledgerMatcher } from "../core/ledger.ts";
 import { DEFAULT_FRESHNESS_DAYS } from "../discovery/queries.ts";
 import { normaliseCity, normaliseCompany, plain } from "../jobs/dedupe.ts";
-import { SOURCES } from "../jobs/posting.ts";
-import { GERMAN_LEVELS } from "../jobs/terms.ts";
-import { SITES } from "../pacing/config.ts";
-import { JOB_TYPES, LEVELS, type SavedSearch } from "../profile/profile.ts";
-import { CURRENCIES, LANGUAGES, PAY_PERIODS, WORK_MODES, type Salary } from "./facts.ts";
+import { CURRENCIES, GERMAN_LEVELS, LANGUAGES, PAY_PERIODS, WORK_MODES } from "../jobs/terms.ts";
+import { FOUND_IN, jobFiltersShape, JOB_TYPES, LEVELS, OPEN_FACTS, type JobFilters, type SavedSearch } from "../profile/profile.ts";
+import type { Salary } from "./facts.ts";
 import type { Fit } from "./fits.ts";
 
-const FOUND_IN = [...SOURCES, ...SITES] as const;
-/** The filters on a fact a posting may leave out. */
-const OPEN_FACTS = ["levels", "work_modes", "languages", "german_max", "salary"] as const;
-const some = <T extends string>(values: readonly [T, ...T[]] | readonly T[]) => z.array(z.enum(values as [T, ...T[]])).min(1).optional();
-
-export const findShape = z.strictObject({
-  text: z.string().trim().min(1).max(200).optional().describe("Words that all appear in the title, the company, the place or the text; the start of a word is enough."),
+export const findShape = jobFiltersShape.extend({
   search: z.string().optional().describe("The id of a saved search the job fits."),
-  sources: some(FOUND_IN),
-  company: z.string().trim().min(1).max(200).optional(),
-  place: z.string().trim().min(1).max(200).optional(),
-  work_modes: some(WORK_MODES),
-  kinds: some(JOB_TYPES),
-  levels: some(LEVELS),
-  posted_within_days: z.number().int().min(1).max(365).optional(),
-  languages: some(LANGUAGES),
-  german_max: z.enum(GERMAN_LEVELS).optional().describe("The most German the job may ask for."),
-  salary: z.strictObject({ from: z.number().positive(), period: z.enum(PAY_PERIODS), currency: z.enum(CURRENCIES).default("EUR") }).optional().describe("The least it pays; a job stating another period or currency counts as not stated."),
-  applied: z.boolean().optional(),
   hidden: z.boolean().default(false).describe("Shows the hidden jobs instead."),
-  include_unknown: z.array(z.enum(OPEN_FACTS)).optional().describe("Filters whose fact a job may leave unstated."),
   page: z.number().int().min(1).default(1),
   size: z.number().int().min(1).max(100).default(50),
 });
@@ -162,10 +142,14 @@ export function findJobs(db: DatabaseSync, find: Find, places: { searches: Saved
   };
 }
 
-function testsOf(db: DatabaseSync, find: Find, searches: SavedSearch[], sources: Map<number, string[]>, applications: (r: Slim) => Card["application"], now: Date): [Filter, Test][] {
+/** What the filters are answered with beside the job itself. */
+type Places = [searches: SavedSearch[], sources: Map<number, string[]>, applications: (r: Slim) => Card["application"], now: Date];
+
+function testsOf(db: DatabaseSync, find: JobFilters & { search?: string | undefined }, ...places: Places): [Filter, Test][] {
+  const [, sources, applications, now] = places;
   const stated = <T>(value: T | null, passes: (v: T) => boolean): boolean | null => (value === null ? null : passes(value));
   const tests: [Filter, Test | false][] = [
-    ["search", find.search !== undefined && inSearch(find.search, searches, now)],
+    ["search", find.search !== undefined && inSearch(db, find.search, places)],
     ["kinds", find.kinds !== undefined && ((r) => find.kinds!.includes(r.kind))],
     ["posted_within_days", find.posted_within_days !== undefined && since(daysAgo(now, find.posted_within_days))],
     ["sources", find.sources !== undefined && ((r) => (sources.get(r.number) ?? []).some((s) => (find.sources as string[]).includes(s)))],
@@ -184,9 +168,27 @@ function testsOf(db: DatabaseSync, find: Find, searches: SavedSearch[], sources:
 
 const since = (from: string): Test => (r) => r.dated >= from;
 
-function inSearch(id: string, searches: SavedSearch[], now: Date): Test {
+/** The filter that takes a job from a search saved with filters, or null when it is one of its jobs. */
+function takenBy(db: DatabaseSync, filters: JobFilters, places: Places): (r: Slim) => { filter: Filter; stated: boolean } | null {
+  const tests = testsOf(db, filters, ...places);
+  const lenient = new Set<Filter>(filters.include_unknown ?? []);
+  return (r) => {
+    for (const [filter, passes] of tests) {
+      const answer = passes(r);
+      if (answer === false || (answer === null && !lenient.has(filter))) return { filter, stated: answer !== null };
+    }
+    return null;
+  };
+}
+
+function inSearch(db: DatabaseSync, id: string, places: Places): Test {
+  const [searches, , , now] = places;
   const search = searches.find((s) => s.id === id);
   if (!search) return () => false;
+  if (search.filters) {
+    const taken = takenBy(db, search.filters, places);
+    return (r) => taken(r) === null;
+  }
   const from = daysAgo(now, search.postedWithinDays ?? DEFAULT_FRESHNESS_DAYS);
   return (r) => r.dated >= from && r.fits !== null && (JSON.parse(r.fits) as Fit[]).some((f) => f.search === id && f.reason === null);
 }
@@ -284,11 +286,18 @@ function linksOf(db: DatabaseSync, number: number): Card["links"] {
 }
 
 /** One job of the list, also one that left it, with its text and how it fits each saved search; null when there is none. */
-export function foundJob(db: DatabaseSync, id: string): { job: Card; text: string; open: boolean; fits: Fit[] } | null {
+export function foundJob(db: DatabaseSync, id: string, searches: SavedSearch[], now: Date): { job: Card; text: string; open: boolean; fits: Fit[] } | null {
   const number = numberOf(id);
   const row = number === null ? undefined : rowOf(db, number);
   if (!row) return null;
   const { body } = db.prepare("SELECT body FROM found_text WHERE rowid = ?").get(row.number) as { body: string };
-  const job = cardOf(db, row, applicationsOf(db));
-  return { job, text: body, open: row.closed === 0 && job.links.length > 0, fits: row.fits === null ? [] : (JSON.parse(row.fits) as Fit[]) };
+  const applications = applicationsOf(db);
+  const job = cardOf(db, row, applications);
+  const places: Places = [searches, sourcesOf(db), applications, now];
+  const filtered = searches.flatMap(({ id: search, enabled, filters }): Fit[] => {
+    if (!enabled || !filters) return [];
+    const taken = takenBy(db, filters, places)(row);
+    return [{ search, reason: taken && `${taken.filter.replaceAll("_", " ")}: ${taken.stated ? "left out by this filter" : "the posting does not state it"}` }];
+  });
+  return { job, text: body, open: row.closed === 0 && job.links.length > 0, fits: [...(row.fits === null ? [] : (JSON.parse(row.fits) as Fit[])), ...filtered] };
 }

@@ -16,11 +16,11 @@ const hint = "text-[13px] text-muted-foreground"
 
 type Common = { name: string; hint?: string; className?: string }
 
-export function TextField({ name, value, onChange, placeholder, type, hint: help, className }: Common & { value: string; onChange: (v: string) => void; placeholder?: string; type?: string }) {
+export function TextField({ name, value, onChange, placeholder, type, field, hint: help, className }: Common & { value: string; onChange: (v: string) => void; placeholder?: string; type?: string; /** Its name in a form that is submitted. */ field?: string }) {
   return (
     <Field className={cn("flex min-w-0 flex-col gap-1", className)}>
       <FieldLabel className={label}>{name}</FieldLabel>
-      <Input className={cn(control, "h-8")} type={type} value={value} placeholder={placeholder} onValueChange={(v) => onChange(v)} />
+      <Input className={cn(control, "h-8")} type={type} name={field} value={value} placeholder={placeholder} onValueChange={(v) => onChange(v)} />
       {help ? <FieldDescription className={hint}>{help}</FieldDescription> : null}
     </Field>
   )

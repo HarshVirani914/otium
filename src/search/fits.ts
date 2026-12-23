@@ -1,4 +1,5 @@
-// Which saved searches each job of the list fits, and why it does not fit the others. Owns keeping
+// Which saved searches each job of the list fits, and why it does not fit the others; one saved from
+// the list's own filters is not matched here, since find.ts asks its filters. Owns keeping
 // that up to date: a job is matched when it is new or changed, and every job again when a search
 // or something of the profile it is matched by changes. How old a job may be for a search is asked
 // when the list is read, since that changes by itself.
@@ -9,7 +10,7 @@ import { transaction } from "../core/db.ts";
 import { rejectionReason } from "../discovery/filters.ts";
 import { loadSearch } from "../discovery/search.ts";
 import type { Posting } from "../jobs/posting.ts";
-import { logisticsOf } from "../profile/facts.ts";
+import { answeredLogisticsOf } from "../profile/facts.ts";
 import type { Profile } from "../profile/profile.ts";
 import type { SettingsReader } from "../settings/source.ts";
 import { sha256Hex } from "../util/hash.ts";
@@ -26,8 +27,8 @@ const ANY_AGE = 1_000_000;
 
 /** Matches the jobs that need it against the enabled saved searches; does nothing when all are matched. */
 export function matchFound(db: DatabaseSync, settings: SettingsReader, profile: Profile, now: Date): void {
-  const logistics = logisticsOf(profile);
-  const searches = profile.searches.filter((s) => s.enabled).map((s) => ({ id: s.id, config: loadSearch(settings, { ...profile, searches: [{ ...s, name: s.id, postedWithinDays: ANY_AGE as never }] }) }));
+  const logistics = answeredLogisticsOf(profile);
+  const searches = profile.searches.filter((s) => s.enabled && !s.filters).map((s) => ({ id: s.id, config: loadSearch(settings, { ...profile, searches: [{ ...s, name: s.id, postedWithinDays: ANY_AGE as never }] }) }));
   const by = sha256Hex(JSON.stringify([searches.map(({ id, config }) => [id, config.saved, config.dealbreakers, config.germanMaxLevel]), logistics]));
   const stale = db.prepare("SELECT 1 FROM found_jobs WHERE matched IS NOT ? LIMIT 1");
   if (!stale.get(by)) return;

@@ -4,13 +4,7 @@
 
 import { levelOf, type Level } from "../discovery/filters.ts";
 import { germanRequirement } from "../discovery/german.ts";
-import { roleType, type GermanLevel, type RoleType } from "../jobs/terms.ts";
-
-export const WORK_MODES = ["remote", "hybrid", "onsite"] as const;
-export const LANGUAGES = ["de", "en"] as const;
-export const PAY_PERIODS = ["year", "month", "hour"] as const;
-
-export const CURRENCIES = ["EUR", "USD", "GBP", "CHF"] as const;
+import { roleType, type CURRENCIES, type GermanLevel, type LANGUAGES, type PAY_PERIODS, type RoleType, type WORK_MODES } from "../jobs/terms.ts";
 
 export interface Salary {
   from: number;

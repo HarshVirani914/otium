@@ -96,6 +96,7 @@ const USER_REFUSALS: [command: string, input: Record<string, unknown>][] = [
   ["get_schedule", { verbose: true }],
   ["show_tab", { job_id: "job-9" }],
   ["hide_found_job", { id: "found-999", hidden: true }],
+  ["save_search", { name: "Parity", filters: {} }],
   ["start_agent", { harness: "nobody" }],
   ["set_schedule", { harness: "nobody", days: ["mon"], time: "22:30" }],
   ["remove_schedule", { verbose: true }],

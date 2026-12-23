@@ -1,5 +1,5 @@
-// The commands of the job list: finding jobs in it, one job with its text, hiding one, and asking for a read now. They need
-// a profile only for the saved searches, and no run, model, agent or CV.
+// The commands of the job list: finding jobs in it, keeping its filters as a saved search, one job with its text, hiding
+// one, and asking for a read now. They need a profile only for the saved searches, and no run, model, agent or CV.
 
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
@@ -10,8 +10,8 @@ import { askFor, entryOf, sourceState } from "../core/source-state.ts";
 import { loadSearch } from "../discovery/search.ts";
 import { loadPipelineConfig, type Site } from "../pacing/config.ts";
 import { SiteLimits } from "../pacing/limits.ts";
-import type { SavedSearch } from "../profile/profile.ts";
-import { keptProfile } from "../profile/store.ts";
+import { jobFiltersShape, profileShape, savedSearchShape, type SavedSearch } from "../profile/profile.ts";
+import { keptProfile, saveProfile } from "../profile/store.ts";
 import { Settings } from "../settings/store.ts";
 import { cardShape, findJobs, findShape, foundJob, foundShape, numberOf } from "./find.ts";
 import { matchFound } from "./fits.ts";
@@ -70,10 +70,40 @@ export const JOB_LIST_COMMANDS: readonly Command[] = [
     input: z.strictObject({ id: foundId }),
     output: z.strictObject({ job: cardShape, text: z.string(), open: z.boolean(), fits: z.array(z.strictObject({ search: z.string(), reason: z.string().nullable() })) }),
     handle: (db, input, places, now) => {
-      ready(db, places, now);
-      const found = foundJob(db, input.id);
+      const found = foundJob(db, input.id, ready(db, places, now).searches, now);
       if (!found) throw new Refusal(`There is no job ${input.id} in the list.`);
       return found;
+    },
+  }),
+  changing({
+    name: "save_search",
+    destructive: false,
+    idempotent: false,
+    title: "Save a search",
+    description: "Keep filters of search_jobs as a saved search, which then shows the jobs they leave. Its text is also what the sources are asked for. It never applies to a job.",
+    givenBy: "user",
+    input: z.strictObject({ name: savedSearchShape.shape.name, filters: jobFiltersShape }),
+    output: z.strictObject({ id: z.string() }),
+    handle: (change, { name, filters }) => {
+      if (Object.keys(filters).every((f) => f === "include_unknown")) throw new Refusal("There is nothing to save: choose a filter or type what to look for first.");
+      const kept = keptProfile(change.db);
+      const profile = kept?.profile ?? profileShape.parse({});
+      const same = profile.searches.find((s) => s.name.toLowerCase() === name.toLowerCase());
+      if (same) throw new Refusal(`There is already a search called "${same.name}". Give this one another name.`);
+      const search = savedSearchShape.parse({
+        name,
+        filters,
+        queries: filters.text ? [filters.text.slice(0, 100)] : [],
+        places: filters.place ? [filters.place] : [],
+        // The sources of one country are asked only for searches in it.
+        country: profile.searches.find((s) => s.country !== "")?.country ?? profile.forms.country,
+        jobTypes: filters.kinds ?? [],
+        levels: filters.levels ?? [],
+        workplace: filters.work_modes ?? [],
+        postedWithinDays: filters.posted_within_days ?? null,
+      });
+      saveProfile(change, { ...profile, searches: [...profile.searches, search] }, kept?.version ?? 0);
+      return { id: keptProfile(change.db)!.profile.searches.at(-1)!.id };
     },
   }),
   changing({

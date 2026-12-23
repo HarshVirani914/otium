@@ -14,6 +14,12 @@ export const JD_ENUMS = {
 export const GERMAN_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2", "native"] as const;
 export type GermanLevel = (typeof GERMAN_LEVELS)[number];
 
+/** How a posting's work mode, language and pay are named in the job list. */
+export const WORK_MODES = ["remote", "hybrid", "onsite"] as const;
+export const LANGUAGES = ["de", "en"] as const;
+export const PAY_PERIODS = ["year", "month", "hour"] as const;
+export const CURRENCIES = ["EUR", "USD", "GBP", "CHF"] as const;
+
 /** The kind of employment, as the saved searches name it. */
 export type RoleType = "working-student" | "internship" | "part-time" | "full-time" | "contract";
 

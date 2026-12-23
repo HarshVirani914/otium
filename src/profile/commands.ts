@@ -40,7 +40,10 @@ export const PROFILE_COMMANDS: readonly Command[] = [
     givenBy: "user",
     input: z.strictObject({ profile: profileShape, based_on: z.number().int().min(0).describe("The version the profile was edited from; 0 for the first.") }),
     output: profileAnswer,
-    handle: (change, input) => ({ version: saveProfile(change, input.profile, input.based_on), profile: input.profile }),
+    handle: (change, input) => {
+      const version = saveProfile(change, input.profile, input.based_on);
+      return { version, profile: keptProfile(change.db)!.profile };
+    },
   }),
   changing({
     name: "import_profile",
@@ -63,7 +66,7 @@ export const PROFILE_COMMANDS: readonly Command[] = [
         throw new Refusal(`${PROFILE_FILE} is not a profile: ${errorMessage(error)}`);
       }
       const version = saveProfile(change, profile, 0);
-      return { version, profile };
+      return { version, profile: keptProfile(change.db)!.profile };
     },
   }),
   changing({

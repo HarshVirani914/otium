@@ -1,10 +1,11 @@
 // The dashboard's pages, and the views inside Profile and Settings. The address's hash names
 // both, so a link or a reload keeps the place; earlier addresses still lead somewhere sensible.
 
-export type Route = { id: string; view: "today" | "needs-you" | "applications" | "profile" | "settings"; tab?: string; label: string }
+export type Route = { id: string; view: "today" | "jobs" | "needs-you" | "applications" | "profile" | "settings"; tab?: string; label: string }
 
 export const ROUTES: Route[] = [
   { id: "today", view: "today", label: "Today" },
+  { id: "jobs", view: "jobs", label: "Jobs" },
   { id: "needs-you", view: "needs-you", label: "Needs you" },
   { id: "applications", view: "applications", label: "Applications" },
   { id: "profile", view: "profile", label: "Profile" },
@@ -38,6 +39,8 @@ const PROFILE_ALIASES: Record<string, string> = { profile: "about", "base-cvs": 
 /** The route a hash names; an unknown or empty hash opens Today. */
 export function routeFromHash(hash: string): Route {
   const id = hash.replace(/^#\/?/, "")
+  // The Jobs page keeps its filters behind its name.
+  if (id.startsWith("jobs?")) return ROUTES.find((r) => r.id === "jobs")!
   if (id.startsWith("job=")) return ROUTES.find((r) => r.id === "needs-you")!
   const profile = PROFILE_ALIASES[id]
   if (profile) return { ...ROUTES.find((r) => r.id === "profile")!, tab: profile }
