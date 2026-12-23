@@ -10,7 +10,8 @@ import { readFileSync } from "node:fs";
 import { parse, stringify } from "yaml";
 
 import { writeCollectedSet, type CollectedBoard } from "../src/collect/set.ts";
-import { normalised, type Source } from "../src/discovery/posting.ts";
+import { normalised } from "../src/discovery/posting.ts";
+import type { Source } from "../src/jobs/posting.ts";
 import { startCore, type Kit, type Surface } from "./core-kit.ts";
 import { setSetting } from "./core-apply-kit.ts";
 import { NOW, PROFILE, SEARCH } from "./fixture-boards.ts";

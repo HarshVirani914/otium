@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { hardFilterReason } from "../src/discovery/filters.ts";
 import { scorePosting } from "../src/discovery/scoring.ts";
 import { loadSearch } from "../src/discovery/search.ts";
-import type { Posting } from "../src/discovery/posting.ts";
+import type { Posting } from "../src/jobs/posting.ts";
 import { logisticsOf, skillsOf } from "../src/profile/facts.ts";
 import { profileShape, type Profile } from "../src/profile/profile.ts";
 import { fixtureProfile, NOW, SEARCH } from "./fixture-boards.ts";

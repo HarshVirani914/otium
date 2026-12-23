@@ -4,7 +4,7 @@
 // is the run's night, and the contact person comes from the posting or the letter
 // opens with a generic greeting.
 
-import { earliestStart, type Logistics } from "../discovery/logistics.ts";
+import { earliestStart, type Logistics } from "../profile/logistics.ts";
 
 export interface Contact {
   name: string;

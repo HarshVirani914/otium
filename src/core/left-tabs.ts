@@ -6,11 +6,9 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import { isLoopback } from "../boards/guard.ts";
-import { attemptOf, keepAttempt, type LeftTab } from "./attempts.ts";
-
-export interface HeldTab extends LeftTab {
-  job: string;
-}
+import { attemptOf, keepAttempt } from "./attempts.ts";
+import type { HeldTab, LeftTab } from "./change.ts";
+import { samePage } from "../boards/tabs.ts";
 
 /** The stages whose parked jobs keep their tab: the application itself, and the route page a form could not be recorded on. */
 export const LEFT_TAB_STAGES: readonly string[] = ["applying", "checked_open"];
@@ -31,12 +29,6 @@ export function heldTabs(db: DatabaseSync): HeldTab[] {
     const tab = attemptOf(db, job).leftTab;
     return tab ? [{ job, ...tab }] : [];
   });
-}
-
-/** The same page, ignoring the part after #. */
-export function samePage(a: string, b: string): boolean {
-  const bare = (u: string): string => u.split("#")[0] as string;
-  return bare(a) === bare(b);
 }
 
 /**

@@ -7,8 +7,9 @@ import { join } from "node:path";
 
 import { stringify } from "yaml";
 
-import type { Posting } from "../discovery/posting.ts";
+import type { Posting } from "../jobs/posting.ts";
 import type { Contact, Intake } from "./intake.ts";
+import { JD_ENUMS } from "../jobs/terms.ts";
 
 /** The tailoring skill keeps folder names under 40 characters. */
 const MAX_FOLDER = 39;
@@ -22,15 +23,6 @@ const DROPPED_WORDS = new Set([
 
 /** Gender markers in German job titles: (m/w/d), w/m/x, (all genders) and similar. */
 const GENDER = /\((?:[mwfdx]\s*\/\s*){1,3}[mwfdx]\)|\b(?:[mwfdx]\s*\/\s*){2,3}[mwfdx]\b|\((?:all genders?|alle geschlechter|gn\*?)\)|\*innen\b|:innen\b/gi;
-
-export const JD_ENUMS = {
-  workMode: ["on-site", "hybrid", "remote", "unknown"],
-  roleType: ["werkstudent", "internship", "thesis", "full-time", "part-time", "freelance", "unknown"],
-  german: ["none", "A2", "B1", "B2", "C1", "C2", "fluent", "native", "unknown"],
-  english: ["none", "B1", "B2", "C1", "C2", "fluent", "native", "unknown"],
-  language: ["en", "de"],
-  internshipKind: ["mandatory", "voluntary", "either", "unknown"],
-} as const;
 
 /** What the agent reads from the posting (see the tailoring skill's job-posting reference). */
 export interface ParsedPosting {

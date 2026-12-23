@@ -102,3 +102,16 @@ export function normaliseCity(location: string): string {
 export function mergeKey(p: { company: string; title: string; location: string }): string {
   return [normaliseCompany(p.company), [...titleWords(p.title)].sort().join(" "), normaliseCity(p.location)].join("|");
 }
+
+const LEGAL_WORDS = /\b(gmbh|mbh|ag|se|kg|ug|inc|ltd|llc|co|corp|plc|bv|sarl|sa|srl|oy|ab)\b/g;
+
+/** A company's name reduced to what appears in a domain or a mail: lower case letters and digits, no legal form. */
+export function nameCore(name: string): string {
+  return name
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/&/g, " ")
+    .replace(LEGAL_WORDS, " ")
+    .replace(/[^a-z0-9]+/g, "");
+}

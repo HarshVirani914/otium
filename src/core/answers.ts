@@ -11,7 +11,7 @@ import { AnswersError, checkAnswers, loadAnswers, lookupAnswer, type AnswerEntry
 import { errorMessage } from "../util/error.ts";
 import { appendEvent } from "./events.ts";
 import { Refusal } from "./refusal.ts";
-import type { Change } from "./runs.ts";
+import type { Change } from "./change.ts";
 
 /** The entries, oldest first. */
 export function answersOf(db: DatabaseSync): AnswerEntry[] {

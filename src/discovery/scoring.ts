@@ -5,10 +5,11 @@
 
 
 
-import { ageDays, levelOf, roleType, type RoleType } from "./filters.ts";
+import { ageDays, levelOf } from "./filters.ts";
+import { roleType, type RoleType } from "../jobs/terms.ts";
 import { germanRequirement, type GermanRequirement } from "./german.ts";
-import type { Logistics } from "./logistics.ts";
-import type { Posting } from "./posting.ts";
+import type { Logistics } from "../profile/logistics.ts";
+import type { Posting } from "../jobs/posting.ts";
 import type { SearchConfig } from "./search.ts";
 
 export interface ScoreBreakdown {
@@ -18,14 +19,6 @@ export interface ScoreBreakdown {
   freshness: { score: number; weight: number; ageDays: number };
   angle: { score: number; weight: number; angle: string | null; keywords: string[] };
   german: GermanRequirement;
-}
-
-export class ProfileSkillsError extends Error {}
-
-/** The names a skill goes by, lowercased: as written and without its detail ("AWS (S3, …)" -> "aws"). */
-export function skillForms(entry: string): string[] {
-  const short = entry.replace(/\s*\(.*\)$/, "").replace(/\s+\d.*$/, "").trim().toLowerCase();
-  return short.length > 1 ? [entry.toLowerCase(), short] : [entry.toLowerCase()];
 }
 
 /** Scores a posting that passed the hard filters; the breakdown keeps each part with its weight. */

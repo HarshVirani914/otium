@@ -8,7 +8,8 @@
 // The description is each <jobDescription> section under its heading. An account
 // Personio does not know answers 404 with an HTML page.
 
-import { accountBase, boardError, normalised, type AdapterContext, type BoardResult, type NormalisedPosting } from "./posting.ts";
+import { accountBase, boardError, normalised, type AdapterContext, type BoardResult } from "./posting.ts";
+import type { NormalisedPosting } from "../jobs/posting.ts";
 import { htmlToText, isoDate, joined } from "./text.ts";
 import { childText, childrenOf, parseXml, type XmlElement } from "./xml.ts";
 

@@ -10,7 +10,8 @@
 // section under its heading and the closing text: `descriptionPlain` leaves the
 // lists out, which is where requirements such as German usually sit.
 
-import { boardError, normalised, type AdapterContext, type BoardResult, type NormalisedPosting } from "./posting.ts";
+import { boardError, normalised, type AdapterContext, type BoardResult } from "./posting.ts";
+import type { NormalisedPosting } from "../jobs/posting.ts";
 import { htmlToText, idOf, isoDate, preview, text, withWorkMode } from "./text.ts";
 import { isRecord } from "../util/record.ts";
 

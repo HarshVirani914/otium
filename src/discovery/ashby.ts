@@ -7,7 +7,8 @@
 // hosted board's embed view when the API answers 404; that fallback is not ported, so
 // a board whose API is off reads as not found.
 
-import { boardError, normalised, type AdapterContext, type BoardResult, type NormalisedPosting } from "./posting.ts";
+import { boardError, normalised, type AdapterContext, type BoardResult } from "./posting.ts";
+import type { NormalisedPosting } from "../jobs/posting.ts";
 import { htmlToText, idOf, isoDate, preview, text, withWorkMode } from "./text.ts";
 import { isRecord } from "../util/record.ts";
 

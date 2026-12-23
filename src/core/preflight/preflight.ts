@@ -14,6 +14,7 @@ import { portal } from "./portals.ts";
 import { loadSearch } from "../../discovery/search.ts";
 import { profile } from "./profile.ts";
 import { tracker } from "./tracker.ts";
+import { environmentOf } from "../../settings/environment.ts";
 
 const REQUIRED: readonly Check[] = [profile, tracker, model, pipelineToken];
 
@@ -30,13 +31,6 @@ export interface PreflightPlaces {
   dataDir: string;
   env: Record<string, string | undefined>;
   sessionsPath: string;
-}
-
-/** The environment as a run sees it: the stored settings, and over them whatever the process sets. */
-export function environmentOf(places: PreflightPlaces, settings: Settings): Record<string, string | undefined> {
-  const env: Record<string, string | undefined> = { ...settings.env() };
-  for (const [key, value] of Object.entries(places.env)) if (value) env[key] = value;
-  return env;
 }
 
 function runCheck(check: Check, context: CheckContext): Preflight["checks"][number] {

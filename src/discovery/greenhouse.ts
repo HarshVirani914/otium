@@ -6,7 +6,8 @@
 // follows `page` while the board reports more jobs than it has received, and stops
 // as soon as a page brings nothing new, so a board that starts paging is covered.
 
-import { boardError, normalised, type AdapterContext, type BoardResult, type NormalisedPosting } from "./posting.ts";
+import { boardError, normalised, type AdapterContext, type BoardResult } from "./posting.ts";
+import type { NormalisedPosting } from "../jobs/posting.ts";
 import { htmlToText, idOf, isoDate, preview, text } from "./text.ts";
 import { isRecord } from "../util/record.ts";
 

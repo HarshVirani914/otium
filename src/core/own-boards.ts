@@ -10,7 +10,7 @@ import { BOARD_SYSTEMS, boardFromUrl, canonicalBoard, isBoardSystem, type BoardS
 import { searchOf } from "./search-of.ts";
 import { Settings } from "../settings/store.ts";
 import { errorMessage } from "../util/error.ts";
-import { environmentOf } from "./preflight/preflight.ts";
+import { environmentOf } from "../settings/environment.ts";
 import { Refusal } from "./refusal.ts";
 import { boardSource } from "./sources/board.ts";
 import { sourceKey } from "./sources/list.ts";

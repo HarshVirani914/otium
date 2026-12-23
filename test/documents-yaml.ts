@@ -7,7 +7,7 @@ import { parse } from "yaml";
 import { z } from "zod";
 
 import { DocumentsError, type DocumentsConfig, type PerLanguage } from "../src/documents/config.ts";
-import { JD_ENUMS } from "../src/tailoring/application.ts";
+import { JD_ENUMS } from "../src/jobs/terms.ts";
 import { errorMessage } from "../src/util/error.ts";
 
 /** One value, or one per language. */

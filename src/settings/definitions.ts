@@ -8,7 +8,7 @@ import { CUSTOM_HARNESS, judgeProblem, MODEL_OPTIONS, modelProblem, PROVIDER_CHO
 import { fieldNamed, PERSONAL_FIELDS } from "../answers/personal.ts";
 import { SITES } from "../boards/sites.ts";
 import { DEFAULT_LIMITS } from "../discovery/limiter.ts";
-import { GERMAN_LEVELS } from "../discovery/search.ts";
+import { GERMAN_LEVELS } from "../jobs/terms.ts";
 import { DEFAULT_PIPELINE_CONFIG } from "../pacing/config.ts";
 import { AGENT_KINDS } from "../review/agents.ts";
 import type { DocumentName } from "./source.ts";

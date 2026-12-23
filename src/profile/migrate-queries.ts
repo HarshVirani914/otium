@@ -6,7 +6,7 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import { appendEvent } from "../core/events.ts";
-import { roleType } from "../discovery/filters.ts";
+import { roleType } from "../jobs/terms.ts";
 import { SITES } from "../pacing/config.ts";
 import { MOST_QUERIES, type SavedSearch } from "./profile.ts";
 

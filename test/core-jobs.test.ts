@@ -11,7 +11,7 @@ import { test, type TestContext } from "node:test";
 import { openCore, type Core } from "../src/core/core.ts";
 import { openCoreDatabase, transaction } from "../src/core/db.ts";
 import { addSourced, advance, park, STAGES, type Stage } from "../src/core/stages.ts";
-import type { Change } from "../src/core/runs.ts";
+import type { Change } from "../src/core/change.ts";
 import { startCore } from "./core-kit.ts";
 
 const NOW = "2026-11-15T20:00:00.000Z";

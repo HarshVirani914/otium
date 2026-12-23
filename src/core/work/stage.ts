@@ -3,12 +3,12 @@
 // own, listed in list.ts and held to test/core-work.test.ts. Tasks, leases and job moves are not
 // an implementation's business.
 
-import type { Posting } from "../../discovery/posting.ts";
+import type { Posting } from "../../jobs/posting.ts";
 import type { DatabaseSync } from "node:sqlite";
 import type { z } from "zod";
 
 import type { Command, Hints, Places } from "../command.ts";
-import type { Change } from "../runs.ts";
+import type { Change } from "../change.ts";
 import type { Stage } from "../stages.ts";
 import type { Task } from "../tasks.ts";
 

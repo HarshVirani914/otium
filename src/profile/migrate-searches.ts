@@ -6,7 +6,7 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import { appendEvent } from "../core/events.ts";
-import { namesOf } from "../discovery/countries.ts";
+import { namesOf } from "../jobs/countries.ts";
 import { profileShape, savedSearchShape } from "./profile.ts";
 import { keptProfile } from "./store.ts";
 

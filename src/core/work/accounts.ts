@@ -10,7 +10,7 @@ import { ApplyingError } from "../../applying/runbook.ts";
 import type { Command, Hints } from "../command.ts";
 import { accountUses, recordAccountStep } from "../job-accounts.ts";
 import { Refusal } from "../refusal.ts";
-import type { Change } from "../runs.ts";
+import type { Change } from "../change.ts";
 import type { Task } from "../tasks.ts";
 import type { Toolkit } from "./stage.ts";
 

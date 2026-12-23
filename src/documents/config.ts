@@ -2,7 +2,7 @@
 // name, for which language and role types, and the order of the merged Anlagen PDF. The core
 // derives it from the document settings it keeps; no file is read here.
 
-import { JD_ENUMS } from "../tailoring/application.ts";
+import { JD_ENUMS } from "../jobs/terms.ts";
 
 /** The role types a document can be limited to. */
 export const ROLE_TYPES: readonly string[] = JD_ENUMS.roleType;

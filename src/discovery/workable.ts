@@ -13,7 +13,8 @@
 // which the limiter turns into a stop for the host, so the list of Workable boards
 // should stay short.
 
-import { boardError, normalised, type AdapterContext, type BoardResult, type NormalisedPosting } from "./posting.ts";
+import { boardError, normalised, type AdapterContext, type BoardResult } from "./posting.ts";
+import type { NormalisedPosting } from "../jobs/posting.ts";
 import { htmlToText, idOf, isoDate, joined, preview, text, withWorkMode } from "./text.ts";
 import { isRecord } from "../util/record.ts";
 

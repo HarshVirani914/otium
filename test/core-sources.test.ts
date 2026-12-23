@@ -10,7 +10,8 @@ import { collectedSource } from "../src/core/sources/collected.ts";
 import { sourceReadShape, type Source } from "../src/core/sources/source.ts";
 import { DEFAULT_APIS } from "../src/discovery/adapters.ts";
 import { HostLimiter } from "../src/discovery/limiter.ts";
-import type { AdapterContext, SourceApis, Source as System } from "../src/discovery/posting.ts";
+import type { AdapterContext, SourceApis } from "../src/discovery/posting.ts";
+import type { Source as System } from "../src/jobs/posting.ts";
 import { NOW, SYSTEMS } from "./fixture-boards.ts";
 import { FixtureServer } from "./fixture-server.ts";
 

@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import { parse } from "yaml";
 
-import { normaliseCompany, sameRole } from "../discovery/dedupe.ts";
+import { normaliseCompany, sameRole } from "../jobs/dedupe.ts";
 import { sameCompany } from "./ledger.ts";
 
 export interface FolderFailure {

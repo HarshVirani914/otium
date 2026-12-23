@@ -111,3 +111,9 @@ export function parseResult(text: string): unknown {
     return raw;
   }
 }
+
+/** The same page, ignoring the part after #. */
+export function samePage(a: string, b: string): boolean {
+  const bare = (u: string): string => u.split("#")[0] as string;
+  return bare(a) === bare(b);
+}

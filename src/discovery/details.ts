@@ -4,7 +4,8 @@
 // again, which keeps a nightly run to a few requests per unchanged board.
 
 import type { HostLimiter, JsonRequest } from "./limiter.ts";
-import type { AdapterContext, NormalisedPosting } from "./posting.ts";
+import type { AdapterContext } from "./posting.ts";
+import type { NormalisedPosting } from "../jobs/posting.ts";
 
 export interface Details<T> {
   /** Each item with its detail body, or null when the source has no detail for it (404). */

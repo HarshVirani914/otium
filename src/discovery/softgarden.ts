@@ -8,7 +8,8 @@
 // out. A posting past its validThrough date is closed and left out. An account
 // softgarden does not know answers 400 ("No such client for domain").
 
-import { accountBase, boardError, normalised, type AdapterContext, type BoardResult, type NormalisedPosting } from "./posting.ts";
+import { accountBase, boardError, normalised, type AdapterContext, type BoardResult } from "./posting.ts";
+import type { NormalisedPosting } from "../jobs/posting.ts";
 import { htmlToText, idOf, isPast, isoDate, joined, preview, text, withWorkMode } from "./text.ts";
 import { isRecord } from "../util/record.ts";
 

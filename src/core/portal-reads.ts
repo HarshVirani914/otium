@@ -7,7 +7,8 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Site } from "../pacing/config.ts";
 import { appendEvent } from "./events.ts";
 import { Refusal } from "./refusal.ts";
-import { latestRun, type Change } from "./runs.ts";
+import { latestRun } from "./runs.ts";
+import type { Change } from "./change.ts";
 
 const LEASE_MS = 30 * 60_000;
 

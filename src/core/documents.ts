@@ -16,7 +16,7 @@ import { errorMessage } from "../util/error.ts";
 import { completeOrder, defaultSettings, fileSettingShape, parseSettings, ROLE_TYPES, toRules, type DocumentSettings } from "./document-settings.ts";
 import { appendEvent } from "./events.ts";
 import { Refusal } from "./refusal.ts";
-import type { Change } from "./runs.ts";
+import type { Change } from "./change.ts";
 
 /** An uploaded document may be this large; portals refuse far smaller ones. */
 const MOST_MB = 10;

@@ -21,7 +21,7 @@ import { routeOf } from "./routes.ts";
 import { advance, handBackJob, retryAgain, unconfirmedToUser } from "./stages.ts";
 import { checkContext } from "./causes.ts";
 import { Refusal } from "./refusal.ts";
-import type { Change } from "./runs.ts";
+import type { Change } from "./change.ts";
 import type { SourcingPlaces } from "./sourcing.ts";
 import { systemOf } from "./system.ts";
 

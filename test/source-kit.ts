@@ -11,7 +11,7 @@ import { apisFromEnv, boardHost } from "../src/discovery/adapters.ts";
 import { HostLimiter } from "../src/discovery/limiter.ts";
 import { logisticsOf } from "../src/profile/facts.ts";
 import { fetchInParallel } from "../src/discovery/parallel.ts";
-import type { Posting } from "../src/discovery/posting.ts";
+import type { Posting } from "../src/jobs/posting.ts";
 import { loadSearch, type SearchConfig } from "../src/discovery/search.ts";
 import { API_ENV, fixtureProfile, idIn, NOW, SEARCH, SYSTEMS, type System } from "./fixture-boards.ts";
 import { FixtureServer } from "./fixture-server.ts";

@@ -12,8 +12,8 @@ import { Settings } from "../settings/store.ts";
 import type { Places } from "./command.ts";
 import { transaction } from "./db.ts";
 import { appendEvent } from "./events.ts";
-import { environmentOf } from "./preflight/preflight.ts";
-import type { Change } from "./runs.ts";
+import { environmentOf } from "../settings/environment.ts";
+import type { Change } from "./change.ts";
 
 const KINDS = ["step-artefact", "staging", "agent-log", "failed-draft", "unselected-job"] as const;
 type Kind = (typeof KINDS)[number];

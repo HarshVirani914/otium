@@ -5,10 +5,10 @@
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
-import { SOURCES } from "../discovery/posting.ts";
+import { SOURCES } from "../jobs/posting.ts";
 import { SITES, type Site } from "../pacing/config.ts";
 import { appendEvent } from "./events.ts";
-import type { Change } from "./runs.ts";
+import type { Change } from "./change.ts";
 import { sourceKey } from "./sources/list.ts";
 import type { Source } from "./sources/source.ts";
 

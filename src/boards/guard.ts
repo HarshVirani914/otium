@@ -24,7 +24,7 @@ import { realpathSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 import type { Page, PageElement } from "../accounts/page.ts";
-import { COMPANY_LINK_LABEL, EASY_APPLY_LABEL, LOGIN_URL } from "../applying/labels.ts";
+import { COMPANY_LINK_LABEL, EASY_APPLY_LABEL, LOGIN_URL } from "./labels.ts";
 import { loadPipelineConfig } from "../pacing/config.ts";
 import type { SiteLimits } from "../pacing/limits.ts";
 import { pageKind, siteOfUrl, type Site, type SiteOrigins } from "./sites.ts";

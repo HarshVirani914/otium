@@ -2,7 +2,7 @@
 // that they go on where they stopped and sourcing fills only the free slots. Owns that step.
 
 import { appendEvent } from "./events.ts";
-import type { Change } from "./runs.ts";
+import type { Change } from "./change.ts";
 import { syncTask } from "./tasks.ts";
 
 /** Puts every job that is neither applied, unconfirmed (it may have been sent), closed nor skipped into the batch of `runId`. */

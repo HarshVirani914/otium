@@ -7,7 +7,8 @@ import type { DatabaseSync } from "node:sqlite";
 
 import { causeOf, MODEL_WAIT } from "./causes.ts";
 import type { CheckContext } from "./preflight/check.ts";
-import { latestRun, type Change } from "./runs.ts";
+import { latestRun } from "./runs.ts";
+import type { Change } from "./change.ts";
 import { parkFailed, park } from "./stages.ts";
 
 /** How long after each failure of a stage it is tried again; one more failure and it is left parked. */

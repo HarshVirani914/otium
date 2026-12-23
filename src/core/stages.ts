@@ -8,11 +8,12 @@ import { z } from "zod";
 
 import type { TrackerStatus } from "./statuses.ts";
 import { LEFT_TAB_STAGES, recordLeftTab } from "./left-tabs.ts";
-import { answerShape, attemptOf, leftTabShape, proofShape } from "./attempts.ts";
+import { answerShape, attemptOf, proofShape } from "./attempts.ts";
+import { leftTabShape } from "./change.ts";
 import { eventShape, eventsOf, appendEvent } from "./events.ts";
 import { addFromSource, jobShape, ledgerJob, setChannel, setStatus, type Name } from "./ledger.ts";
 import { Refusal } from "./refusal.ts";
-import type { Change } from "./runs.ts";
+import type { Change } from "./change.ts";
 import { syncTask } from "./tasks.ts";
 
 /** The stages in order; a job's state is the last one it reached. */

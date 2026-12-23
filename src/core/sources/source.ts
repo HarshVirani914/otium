@@ -4,7 +4,8 @@
 
 import { z } from "zod";
 
-import { SOURCES, type AdapterContext, type BoardResult, type NormalisedPosting } from "../../discovery/posting.ts";
+import type { AdapterContext, BoardResult } from "../../discovery/posting.ts";
+import { SOURCES, type NormalisedPosting } from "../../jobs/posting.ts";
 
 const postingShape = z.strictObject({
   id: z.string().min(1),

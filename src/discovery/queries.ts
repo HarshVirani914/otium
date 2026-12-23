@@ -2,7 +2,7 @@
 // that list and where a query looks; the title words, exclusions and places of a search then
 // filter what comes back. It asks nothing itself.
 
-import { localNameOf, namesOf } from "./countries.ts";
+import { localNameOf, namesOf } from "../jobs/countries.ts";
 import type { SavedSearch } from "../profile/profile.ts";
 
 /** The days a posting counts as fresh for a search that does not say. */

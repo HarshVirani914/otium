@@ -28,7 +28,7 @@ import { parseArgs } from "node:util";
 import { gunzipSync } from "node:zlib";
 
 import { apisFromEnv, clockFromEnv } from "../discovery/adapters.ts";
-import { SOURCES, type Source } from "../discovery/posting.ts";
+import { SOURCES, type Source } from "../jobs/posting.ts";
 import { collect, complete } from "./collect.ts";
 import { openSettings } from "../settings/open.ts";
 import { readProfile } from "../profile/store.ts";

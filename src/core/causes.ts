@@ -5,7 +5,8 @@
 import { userPaths } from "../config/data-dir.ts";
 import { Settings } from "../settings/store.ts";
 import type { Check, CheckContext } from "./preflight/check.ts";
-import { environmentOf, type PreflightPlaces } from "./preflight/preflight.ts";
+import type { PreflightPlaces } from "./preflight/preflight.ts";
+import { environmentOf } from "../settings/environment.ts";
 import { profile } from "./preflight/profile.ts";
 
 const CAUSES: readonly Check[] = [profile];

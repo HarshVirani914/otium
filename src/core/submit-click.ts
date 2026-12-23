@@ -7,7 +7,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 
-import { SENDS_LABEL, SENDS_OTHER } from "../applying/labels.ts";
+import { SENDS_LABEL, SENDS_OTHER } from "../boards/labels.ts";
 import { attemptOf, keepAttempt } from "./attempts.ts";
 import { appendEvent } from "./events.ts";
 

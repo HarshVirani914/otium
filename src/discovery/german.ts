@@ -9,7 +9,7 @@
 // wins. Confidence says how clearly the wording names a level: a CEFR code is clear,
 // "sehr gute Deutschkenntnisse" (B2 or C1 in practice) is not.
 
-import { GERMAN_LEVELS, type GermanLevel } from "./search.ts";
+import { GERMAN_LEVELS, type GermanLevel } from "../jobs/terms.ts";
 
 export interface GermanRequirement {
   /** null when the posting names no German level. */

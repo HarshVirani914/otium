@@ -5,7 +5,7 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import { SITES, type Site } from "../pacing/config.ts";
-import type { Posting } from "../discovery/posting.ts";
+import type { Posting } from "../jobs/posting.ts";
 import { systemOf } from "./system.ts";
 
 const LISTED: readonly string[] = [...SITES, "bundesagentur"];
