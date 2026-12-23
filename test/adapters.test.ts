@@ -358,11 +358,11 @@ describe("Recruitee adapter", () => {
 });
 
 describe("Join adapter", () => {
-  test("resolves the company id from its page, then normalises the jobs that are online", async () => {
+  test("takes the company id from the page of the first job listed, then normalises the jobs that are online", async () => {
     const [acme] = await discoverIn("join", "acme");
     assert.deepEqual([acme?.found, acme?.error], [3, null]);
     assert.deepEqual(acme?.rejected, [{ entry: "15000005", reason: "missing title" }]);
-    assert.deepEqual(kit.servers.join.requests, ["/companies/acme", "/candidate-api/graphql"]);
+    assert.deepEqual(kit.servers.join.requests, ["/companies/acme", "/companies/acme/16900001-working-student-ai-engineering", "/candidate-api/graphql"]);
 
     assert.deepEqual(shape(await kit.job("15000001", "join")), {
       title: "Working Student AI Engineering (m/f/d)",
@@ -377,11 +377,13 @@ describe("Join adapter", () => {
     assert.equal((await kit.jobs()).has(idIn("join", "15000004")), false, "an archived job is not a job");
   });
 
-  test("resolves the company id from a page that embeds it as initial state", async () => {
-    // join.com serves two page versions; this one keeps the company under initialState.
-    const [stateful] = await discoverIn("join", "stateful");
-    assert.deepEqual([stateful?.found, stateful?.error], [1, null]);
-    assert.equal((await kit.job("15200001", "join")).company, "Stateful GmbH");
+  test("a company without open jobs has none, and a page whose layout is unknown is an error", async () => {
+    // Taken for an empty board, a changed page would take every job of the company off the list.
+    const [empty] = await discoverIn("join", "empty");
+    assert.deepEqual([empty?.found, empty?.error], [0, null]);
+    assert.deepEqual(kit.servers.join.requests, ["/companies/empty"]);
+    const [changed] = await discoverIn("join", "changed");
+    assert.deepEqual([changed?.found, changed?.error], [0, "company page has no job list"]);
   });
 
   test("asks for 100 jobs a page until the page count is reached", async () => {
@@ -401,6 +403,17 @@ describe("Join adapter", () => {
     const [placeholder] = await discoverIn("join", "placeholder");
     assert.deepEqual([placeholder?.found, placeholder?.error], [0, "company page is for another company (greenteg)"]);
     assert.deepEqual(kit.servers.join.requests, ["/companies/placeholder"]);
+  });
+
+  test("a job page of another company does not lend the board its id, and a link to another company's job is not followed", async () => {
+    // The id decides whose jobs are listed, so it must come from the company asked for.
+    const [stranger] = await discoverIn("join", "other-tenant");
+    assert.deepEqual([stranger?.found, stranger?.error], [0, "job page is for another company (stranger)"]);
+    assert.ok(!kit.servers.join.requests.includes("/candidate-api/graphql"));
+    kit.servers.join.requests.length = 0;
+    const [linking] = await discoverIn("join", "foreign-link");
+    assert.deepEqual([linking?.found, linking?.error], [1, null]);
+    assert.equal(kit.servers.join.requests[1], "/companies/foreign-link/17000003-ai-engineer");
   });
 });
 

@@ -250,30 +250,29 @@ test("while a run reads the sources itself, the background waits", async (t) => 
   assert.equal(boardReads(s.greenhouse, "scored"), 1);
 });
 
-test("an employer with a fitting job has its board added, with the reason, until the user removes it", async (t) => {
+test("an employer with a fitting job has the board the shipped company lists give for it added, with the reason, until the user removes it", async (t) => {
   const s = await search(t, { agency: true });
   await s.read();
-  const grown = await s.source("greenhouse:scored");
-  assert.equal(grown.foundBy, '"AI Engineer Agenten" at Scored GmbH fits your search "AI engineer"');
+  const grown = await s.source("greenhouse:acme");
+  assert.equal(grown.foundBy, '"Machine Learning Engineer Agenten" at ACME Corp fits your search "AI engineer"');
   assert.deepEqual([grown.kind, grown.state, grown.removable], ["company_board", "on", true]);
-  assert.equal(boardReads(s.greenhouse, "scored"), 1, "it is read like any board");
-  assert.equal(await s.source("greenhouse:lingo"), undefined, "a job that fits no search adds nothing");
+  assert.equal(boardReads(s.greenhouse, "acme"), 1, "it is read like any board");
+  assert.equal(await s.source("lever:https://jobs.eu.lever.co/euco"), undefined, "the lists are not read as a whole");
 
-  await s.give("remove_board", { source: "greenhouse:scored" });
-  assert.equal(await s.source("greenhouse:scored"), undefined);
+  await s.give("remove_board", { source: "greenhouse:acme" });
+  assert.equal(await s.source("greenhouse:acme"), undefined);
   s.pass(3 * HOUR);
   await s.read();
-  assert.equal(await s.source("greenhouse:scored"), undefined, "a removed company does not come back by itself");
-  await s.give("add_board", { url: "https://boards.greenhouse.io/scored" });
-  assert.equal((await s.source("greenhouse:scored")).foundBy, null, "the user added it");
+  assert.equal(await s.source("greenhouse:acme"), undefined, "a removed company does not come back by itself");
+  await s.give("add_board", { url: "https://boards.greenhouse.io/acme" });
+  assert.equal((await s.source("greenhouse:acme")).foundBy, null, "the user added it");
 });
 
-test("an employer known by name in the company lists that ship with Otium has its board read too", async (t) => {
+test("a board an advert links to is not taken for the employer's own", async (t) => {
   const s = await search(t, { agency: true });
   await s.read();
-  assert.equal((await s.source("greenhouse:acme")).foundBy, '"Machine Learning Engineer Agenten" at ACME Corp fits your search "AI engineer"');
-  assert.equal(boardReads(s.greenhouse, "acme"), 1);
-  assert.equal(await s.source("lever:https://jobs.eu.lever.co/euco"), undefined, "the lists are not read as a whole");
+  assert.equal(await s.source("greenhouse:scored"), undefined, "anyone can put a link and a name in an advert");
+  assert.equal(boardReads(s.greenhouse, "scored"), 0);
 });
 
 test("the company list stops growing at its limit", async (t) => {

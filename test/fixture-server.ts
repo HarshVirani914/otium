@@ -47,8 +47,9 @@ export interface RecordedRequest {
  * - softgarden: GET /tenant/{board}/jobs.feed.json serves softgarden/{board}.json.
  * - d.vinci: GET /tenant/{board}/jobPublication/list.json serves dvinci/{board}.json.
  * - Workable: GET /api/v1/widget/accounts/{board} serves workable/{board}.json.
- * - Join: GET /companies/{board} serves an HTML company page that embeds `company`
- *   of join/{board}.json the way the live page does; POST /candidate-api/graphql
+ * - Join: GET /companies/{board} serves an HTML company page that links the first five
+ *   `items` of join/{board}.json, and GET /companies/{board}/{idParam} a job's page that
+ *   embeds `company`, the way the live pages do; POST /candidate-api/graphql
  *   serves the page of `items` asked for, from the file whose company has the
  *   requested companyId.
  * - Bundesagentur: GET /pc/v6/jobs and GET /pc/v4/app/jobs serve the page asked for
@@ -241,6 +242,15 @@ export class FixtureServer {
         },
       };
     }
+    if ((m = /^\/companies\/([^/]+)\/[^/]+$/.exec(path))) {
+      return {
+        board: decodeURIComponent(m[1] as string),
+        answer: (file) => {
+          const doc = load("join", file) as JoinFixture | null;
+          return doc ? new Raw("text/html; charset=utf-8", joinJobPage(doc)) : null;
+        },
+      };
+    }
     if (path === "/candidate-api/graphql" && method === "POST") {
       return {
         board: joinBoard(body) ?? "unknown-company",
@@ -308,9 +318,13 @@ class Raw {
 }
 
 interface JoinFixture {
-  /** Which of the two page-data shapes the live site serves the page embeds; default "pageData". */
-  pageShape?: "pageData" | "initialState";
+  /** True for a page of a layout nobody has seen yet. */
+  unknownLayout?: boolean;
   company: { id: number; name: string; domain: string };
+  /** The company a job's page is for, when it is not the board's. */
+  jobPageCompany?: { id: number; name: string; domain: string };
+  /** A link to another company's job, shown before the board's own jobs. */
+  linkedFirst?: string;
   items: unknown[];
 }
 
@@ -328,11 +342,20 @@ function joinBoard(body: string): string | null {
   return null;
 }
 
-/** The company page, with the Next.js page data the live page embeds (first five jobs only). */
-function joinPage(doc: JoinFixture): string {
-  const state = { job: null, jobs: { items: doc.items.slice(0, 5) }, company: doc.company };
-  const data = { props: { pageProps: { locale: "en-us", [doc.pageShape ?? "pageData"]: state } } };
-  return `<!DOCTYPE html><html lang="en"><head><title>Jobs at ${doc.company.name} | JOIN</title></head><body><div id="__next"></div><script id="__NEXT_DATA__" type="application/json">${JSON.stringify(data)}</script></body></html>`;
+/** The company page: its first five jobs as links, and the company's id nowhere. */
+function joinPage({ company, items, unknownLayout, linkedFirst }: JoinFixture): string {
+  const url = `https://join.com/companies/${company.domain}`;
+  const links = items.slice(0, 5).map((item) => `<a locale="en-us" href="${url}/${(item as { idParam?: string } | null)?.idParam ?? "0-untitled"}">Job</a>`);
+  const summary = items.length > 0 ? `<div data-testid="PaginationSummary"><p>1-${links.length} of ${items.length} results</p></div>` : "<p>We don&#x27;t have any open positions at the moment</p>";
+  const jobs = unknownLayout ? "" : `<div data-island="company.tabsAndJobs" data-island-id="i1">${links.join("")}${summary}</div>`;
+  const about = JSON.stringify({ "@context": "https://schema.org", "@type": "Organization", name: company.name, url });
+  return `<!DOCTYPE html><html lang="en"><head><title>Jobs at ${company.name} | JOIN</title><script type="application/ld+json" id="organization" nonce="x">${about}</script></head><body>${linkedFirst ? `<a href="${linkedFirst}">Similar job</a>` : ""}${jobs}<script type="application/json" data-island-props="i1">{}</script></body></html>`;
+}
+
+/** A job's page, whose data names the company. */
+function joinJobPage({ company: board, jobPageCompany }: JoinFixture): string {
+  const company = jobPageCompany ?? board;
+  return `<!DOCTYPE html><html lang="en"><body><script type="application/json" id="island-page-data">${JSON.stringify({ pageData: { job: { companyId: company.id, company } } })}</script></body></html>`;
 }
 
 function greenhouse(file: string, board: string, page: number): unknown {

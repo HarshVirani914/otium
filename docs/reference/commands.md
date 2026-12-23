@@ -362,9 +362,9 @@ are free or its stop ends.
 
 **The company list grows by itself.** When a job from the Bundesagentur or a portal fits a saved
 search, the employer's own board is read from then on, up to `search.reading.most_found` boards. It
-is the board the job links to or, by the employer's name, one from the company lists in
-`registry/seeds`, which are never read as a whole. A name can match another company's board: its
-jobs are filtered like any others. `list_sources` names the job that brought a board in (`foundBy`),
+is looked up by the employer's name in the company lists in `registry/seeds`, which are never read
+as a whole; a board an advert links to is not trusted to be the employer's. A name can match
+another company's board: its jobs are filtered like any others. `list_sources` names the job that brought a board in (`foundBy`),
 and one you remove does not come back by itself.
 
 ### Source switches and health

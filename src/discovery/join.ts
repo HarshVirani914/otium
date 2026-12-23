@@ -1,14 +1,13 @@
 // Join adapter: reads a company's public jobs on join.com and normalises them.
 //
-// Two requests, neither needing a login. GET {api}/companies/{slug} is the company's
-// public page; the Next.js page data it embeds names the company's numeric id (and
-// its first five jobs only), under `pageData` or `initialState` depending on which
-// version of the page join.com serves. POST {api}/candidate-api/graphql with the publicJobs
-// query, the one the page itself pages with, then lists the jobs 100 at a time with
-// their descriptions. join.com has served another tenant's page for a slug it does
-// not know yet, so the page's company must carry the slug asked for. A job that is
+// Three requests, none needing a login. GET {api}/companies/{slug} is the company's public
+// page, which links its first five jobs but does not say the company's numeric id; the page
+// of any job, GET {api}/companies/{slug}/{idParam}, does, in the data it embeds. POST
+// {api}/candidate-api/graphql with the publicJobs query then lists the jobs 100 at a time
+// with their descriptions. join.com has served another tenant's page for a slug it does
+// not know yet, so the company of both pages must carry the slug asked for. A job that is
 // not online, or has a closing date, is closed and left out; a page can hold null
-// entries, which are skipped. A job's page is {api}/companies/{slug}/{idParam}.
+// entries, which are skipped.
 // The request pattern follows the Join scraper in kalil0321/ats-scrapers (MIT).
 
 import { boardError, normalised, type AdapterContext, type BoardResult } from "./posting.ts";
@@ -39,13 +38,28 @@ export async function fetchJoinBoard(board: string, ctx: AdapterContext): Promis
     result.error = boardError(page);
     return result;
   }
-  const company = companyOf(page.body);
-  if (company === null) {
-    result.error = "company page names no company id";
+  const listed = jobsListed(page.body);
+  if (typeof listed === "string") {
+    result.error = listed;
     return result;
   }
-  if (company.domain !== null && company.domain.toLowerCase() !== slug) {
-    result.error = `company page is for another company (${company.domain})`;
+  if (listed.slug.toLowerCase() !== slug) {
+    result.error = `company page is for another company (${listed.slug})`;
+    return result;
+  }
+  if (listed.first === null) return result;
+  const job = await ctx.limiter.text(`${ctx.apis.join}/companies/${encodeURIComponent(slug)}/${encodeURIComponent(listed.first)}`, "html");
+  if (!job.ok) {
+    result.error = `job page: ${boardError(job)}`;
+    return result;
+  }
+  const company = companyOf(job.body);
+  if (company === null) {
+    result.error = "job page names no company";
+    return result;
+  }
+  if (company.slug.toLowerCase() !== slug) {
+    result.error = `job page is for another company (${company.slug})`;
     return result;
   }
 
@@ -95,27 +109,34 @@ export async function fetchJoinBoard(board: string, ctx: AdapterContext): Promis
   return result;
 }
 
-/** The company the page is for, from the Next.js page data it embeds. */
-function companyOf(html: string): { id: number; name: string | null; domain: string | null } | null {
-  const json = /<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1];
+/**
+ * Whose page this is and the first of its own jobs it links; `first` is null when the company has no open job.
+ * An error as text when the page is not laid out as known, since that must not pass for an empty board.
+ */
+function jobsListed(html: string): { slug: string; first: string | null } | string {
+  const slug = /"url":\s*"https:\/\/join\.com\/companies\/([^"\/]+)"/.exec(html)?.[1];
+  if (slug === undefined) return "company page names no company";
+  const list = html.indexOf('data-island="company.tabsAndJobs"');
+  if (list < 0) return "company page has no job list";
+  const links = html.slice(list).matchAll(/href="[^"]*\/companies\/([^"\/]+)\/(\d+-[^"\/?#]+)"/g);
+  const first = links.find((link) => link[1]!.toLowerCase() === slug.toLowerCase())?.[2] ?? null;
+  if (first === null && html.includes("PaginationSummary")) return "company page links none of the jobs it counts";
+  return { slug, first };
+}
+
+/** The company a job's page is for, from the data the page embeds. */
+function companyOf(html: string): { id: number; slug: string; name: string | null } | null {
+  const json = /<script[^>]*\bid="island-page-data"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1];
   if (json === undefined) return null;
-  let data: unknown;
+  let at: unknown;
   try {
-    data = JSON.parse(json);
+    at = JSON.parse(json);
   } catch {
     return null;
   }
-  let props: unknown = data;
-  for (const key of ["props", "pageProps"]) props = isRecord(props) ? props[key] : undefined;
-  if (!isRecord(props)) return null;
-  // join.com serves two versions of the page, which keep the company in different places.
-  for (const key of ["pageData", "initialState"]) {
-    const company = isRecord(props[key]) ? props[key]["company"] : undefined;
-    if (isRecord(company) && typeof company["id"] === "number") {
-      return { id: company["id"], name: text(company["name"]), domain: text(company["domain"]) };
-    }
-  }
-  return null;
+  for (const key of ["pageData", "job", "company"]) at = isRecord(at) ? at[key] : undefined;
+  const slug = isRecord(at) ? text(at["domain"]) : null;
+  return isRecord(at) && typeof at["id"] === "number" && slug !== null ? { id: at["id"], slug, name: text(at["name"]) } : null;
 }
 
 function graphqlError(body: unknown): string {
