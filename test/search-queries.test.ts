@@ -55,6 +55,7 @@ test("the Bundesagentur is asked for the queries of searches in Germany, unless 
   const searches = [BASE, { ...BASE, id: "b", queries: ["Werkstudent KI"], places: ["Hof"], remote: false }, { ...BASE, id: "c", queries: ["Baker"], country: "Austria" }];
   assert.deepEqual(loaded(searches).bundesagenturSearches, ["AI Engineer", "Werkstudent KI @ Hof"]);
   assert.deepEqual(loaded(searches, { "search.bundesagentur.radius_km": 50 }).bundesagenturSearches, ["AI Engineer", "Werkstudent KI @ Hof +50km"]);
+  assert.deepEqual(loaded([{ ...BASE, queries: ["C++ @ Edge"] }]).bundesagenturSearches, ["C Edge"], "+ and @ separate the parts of its searches");
   assert.deepEqual(loaded(searches, { "search.bundesagentur.on": false }).bundesagenturSearches, []);
 });
 
@@ -135,7 +136,7 @@ test("the earlier keywords become the queries of the search whose kind of job th
 
 test("a search no earlier keyword fits asks for its first title words, and portals never used stay off", (t) => {
   const { queries, sites } = opened(earlier(t, [{ ...BASE, keywords: ["C++ Engineer", "ML", "LLM", "NLP", "RAG", "KI"] }], {}));
-  assert.deepEqual(queries, [["C Engineer", "ML", "LLM", "NLP", "RAG"]]);
+  assert.deepEqual(queries, [["C++ Engineer", "ML", "LLM", "NLP", "RAG"]]);
   assert.deepEqual(sites, []);
 });
 

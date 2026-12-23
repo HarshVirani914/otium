@@ -9,6 +9,8 @@ import { searchBoard } from "./bundesagentur.ts";
 import { namesOf, remoteRegionsOf } from "./countries.ts";
 import { DEFAULT_LIMITS, type HostLimits } from "./limiter.ts";
 import { SOURCES } from "./posting.ts";
+import { DEFAULT_FRESHNESS_DAYS, queriesOf, type Query } from "./queries.ts";
+import { SITES, type Site } from "../pacing/config.ts";
 import type { Profile, SavedSearch } from "../profile/profile.ts";
 import { readDocument, type SettingsReader } from "../settings/source.ts";
 import { errorMessage } from "../util/error.ts";
@@ -33,14 +35,12 @@ const schema = z.object({
   sources: z.array(z.object({ system: z.enum(SOURCES), board: z.string().min(1), company: z.string().min(1).optional() })),
   bundesagentur: z
     .object({
-      // "@" and "+" separate the parts of a search written as its board.
-      keywords: z.array(z.string().min(1).regex(/^[^@+]+$/, "must not contain @ or +")),
-      places: z.array(z.string().min(1).regex(/^[^@+]+$/, "must not contain @ or +")).default([]),
+      on: z.boolean().default(true),
       radius_km: z.number().int().min(0).max(200).optional(),
-      germany_wide: z.boolean().default(false),
       max_pages: z.number().int().min(1).default(2),
     })
-    .optional(),
+    .prefault({}),
+  job_boards: z.object({ sites: z.array(z.enum(SITES)).default([]) }).prefault({}),
   dealbreakers: z
     .object({
       work_permit: z.boolean().default(true),
@@ -90,9 +90,6 @@ const schema = z.object({
 
 type Raw = z.infer<typeof schema>;
 
-/** The days a posting counts as fresh for a search that does not say. */
-export const DEFAULT_FRESHNESS_DAYS = 30;
-
 export interface SearchConfig {
   /** The enabled saved searches; empty only for a reader that needs no search (shares, limits). */
   saved: SavedSearch[];
@@ -104,10 +101,11 @@ export interface SearchConfig {
   freshnessDays: number;
   germanMaxLevel: GermanLevel;
   sources: Raw["sources"];
-  /**
-   * The Bundesagentur searches, written as boards: each keyword in each place within
-   * the radius, and each keyword across Germany when germany_wide is set.
-   */
+  /** What every source that takes a search is asked for. */
+  queries: Query[];
+  /** The job portals an agent reads in the logged-in browser. */
+  portals: Site[];
+  /** The queries for Germany written as Bundesagentur boards; none while it is switched off. */
   bundesagenturSearches: string[];
   /** Result pages read per Bundesagentur search at most. */
   bundesagenturMaxPages: number;
@@ -178,15 +176,18 @@ export function parseSearch(doc: unknown, where: string, profile?: Profile): Sea
   const s = parsed.data;
   const saved = profile ? profile.searches.filter((search) => search.enabled) : [];
   if (profile && saved.length === 0) throw new SearchConfigError("The profile has no enabled saved search. Add one on the Profile page: what to look for, where, and which kinds of job.");
+  const queries = queriesOf(saved);
   return {
     saved,
+    queries,
+    portals: [...new Set(s.job_boards.sites)],
     insidePlaces: [...new Set(saved.flatMap((x) => [...x.places, ...namesOf(x.country)]))],
     remoteOpenTo: [...new Set(saved.flatMap((x) => (x.remote ? remoteRegionsOf(x.country) : [])))],
     freshnessDays: saved.length > 0 ? Math.max(...saved.map((x) => x.postedWithinDays ?? DEFAULT_FRESHNESS_DAYS)) : DEFAULT_FRESHNESS_DAYS,
     germanMaxLevel: s.german.max_level,
     sources: s.sources,
-    bundesagenturSearches: bundesagenturSearches(s.bundesagentur),
-    bundesagenturMaxPages: s.bundesagentur?.max_pages ?? 2,
+    bundesagenturSearches: s.bundesagentur.on ? agencyBoards(queries, s.bundesagentur.radius_km ?? null) : [],
+    bundesagenturMaxPages: s.bundesagentur.max_pages,
     dealbreakers: { workPermit: s.dealbreakers.work_permit, location: s.dealbreakers.location, german: s.dealbreakers.german, maxHours: s.dealbreakers.max_hours ?? null },
     match: { applyFrom: s.match.apply_from, askFrom: s.match.ask_from, gapTolerance: s.match.gap_tolerance },
     weights: s.scoring.weights,
@@ -217,11 +218,9 @@ export function parseSearch(doc: unknown, where: string, profile?: Profile): Sea
   };
 }
 
-function bundesagenturSearches(config: Raw["bundesagentur"]): string[] {
-  if (config === undefined) return [];
-  const searches = config.keywords.flatMap((keywords) => [
-    ...config.places.map((place) => searchBoard(keywords.trim(), place.trim(), config.radius_km ?? null)),
-    ...(config.germany_wide ? [keywords.trim()] : []),
-  ]);
-  return [...new Set(searches)];
+function agencyBoards(queries: Query[], radiusKm: number | null): string[] {
+  // "@" and "+" separate the parts of a search written as its board.
+  const plain = (text: string): string => text.replace(/[@+]+/g, " ").replace(/\s+/g, " ").trim();
+  const german = queries.filter((q) => namesOf(q.country).includes("Germany"));
+  return [...new Set(german.map((q) => searchBoard(plain(q.query), q.countryWide ? null : plain(q.location), radiusKm)))];
 }

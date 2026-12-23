@@ -150,6 +150,7 @@
       "id": "ai-engineer",
       "name": "AI engineer",
       "enabled": true,
+      "queries": ["AI Engineer", "Machine Learning Engineer"],
       "keywords": [
         "AI",
         "ML",
@@ -186,6 +187,7 @@
       "id": "working-student",
       "name": "Working student",
       "enabled": true,
+      "queries": ["Werkstudent KI", "Working Student AI"],
       "keywords": [
         "AI",
         "ML",

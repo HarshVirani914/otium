@@ -1,5 +1,4 @@
-// The scheduled collection: reads the public sources (ATS boards and Bundesagentur
-// searches) headless, with no profile, tracker, login or job board, and builds the
+// The scheduled collection: reads the public company boards headless, with no profile, tracker, login or job board, and builds the
 // collected set the nightly run merges. It reads only; it never writes the tracker.
 
 import { boardHost, fetchBoard } from "../discovery/adapters.ts";
@@ -38,7 +37,8 @@ export function skippedError(system: Source): string {
 
 /**
  * Reads, in this order: the boards in search.yml, the boards in companies.yml, the
- * boards earlier collections discovered, then the Bundesagentur searches. `previous`
+ * boards earlier collections discovered. What the Bundesagentur is asked for is in the
+ * profile, which this never sees, so a run asks it. `previous`
  * is the last collected set: postings keep their first-seen time from it, and
  * SmartRecruiters and Workday details younger than details_max_age_days are reused.
  */
@@ -59,7 +59,6 @@ export async function collect(config: CollectConfig, previous: CollectedSet | nu
   // Boards listed by hand are never recorded as discovered.
   const configured = new Set(seen);
   for (const e of previous?.discovered ?? []) add(e);
-  for (const board of search.bundesagenturSearches) add({ system: "bundesagentur", board, company: null });
 
   const skip = new Set(config.skip ?? []);
   const read = await readSources(

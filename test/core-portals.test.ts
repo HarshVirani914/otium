@@ -35,7 +35,7 @@ const sourced = (surface: Surface): Promise<Record<string, any>> =>
 
 /** A core whose settings search these portals, each seen logged in. */
 async function core(t: TestContext, sites: string[], loggedIn: string[] = sites) {
-  const search = stringify({ ...(parse(readFileSync(SEARCH, "utf8")) as Record<string, unknown>), sources: [], job_boards: { sites, keywords: ["AI Engineer"], location: "Deutschland" } });
+  const search = stringify({ ...(parse(readFileSync(SEARCH, "utf8")) as Record<string, unknown>), sources: [], job_boards: { sites } });
   const kit = await startCore(t, { env: { AUTOPILOT_PROFILE: PROFILE }, search });
   writeFileSync(kit.sessions, JSON.stringify(Object.fromEntries(loggedIn.map((site) => [site, { status: "logged-in", checkedAt: new Date().toISOString() }]))));
   return kit;
@@ -50,7 +50,7 @@ test("an agent reads a portal, and its postings are checked, filtered, scored an
   assert.deepEqual(started["run"].leftOut, ["xing"]);
 
   const task = await until("a portal to read", async () => (await done(mcp, "next_task"))["task"] ?? undefined);
-  assert.deepEqual([task.kind, task.site, task.searches.map((s: any) => s.keywords)], ["read_portal", "linkedin", ["AI Engineer"]]);
+  assert.deepEqual([task.kind, task.site, task.searches.map((s: any) => s.keywords)], ["read_portal", "linkedin", ["AI Engineer", "Machine Learning Engineer", "Werkstudent KI", "Working Student AI"]]);
   assert.match(task.searches[0].url, /^https:\/\/www\.linkedin\.com\/jobs\/search\/\?keywords=AI\+Engineer/);
   assert.equal((await done(mcp, "next_task"))["task"].id, task.id, "asking again returns the task held");
   assert.ok(task.wanted > 0 && task.skills.length > 0, "the task says how many jobs are wanted and what to search for");
@@ -111,24 +111,4 @@ test("a login wall pauses only the portal that showed it", async (t) => {
   assert.equal(next.site, second.site, "the stopped portal is not read");
   await done(mcp, "report_portal", { task_id: next.id, outcome: "done" });
   assert.equal((await sourced(mcp)).state, "done");
-});
-
-test("the user adds, switches off and removes saved searches", async (t) => {
-  const { mcp, http } = await core(t, ["linkedin"]);
-  const searches = async () => (await done(mcp, "list_searches"))["searches"].map((s: any) => [s.site, s.keywords, s.location, s.on]);
-  assert.deepEqual(await searches(), [["linkedin", "AI Engineer", "Deutschland", true]]);
-
-  const added = (await done(http, "add_search", { site: "linkedin", keywords: "Data Engineer", location: "Berlin" }))["search"];
-  assert.equal((await http.give("add_search", { site: "linkedin", keywords: "Data Engineer", location: "Berlin" })).refused, "That search is already saved.");
-  await done(http, "set_search", { search: (await done(mcp, "list_searches"))["searches"][0].id, on: false });
-  assert.deepEqual(await searches(), [["linkedin", "AI Engineer", "Deutschland", false], ["linkedin", "Data Engineer", "Berlin", true]]);
-
-  await done(mcp, "start_run", { dry_run: true });
-  const task = await until("a portal to read", async () => (await done(mcp, "next_task"))["task"] ?? undefined);
-  assert.deepEqual(task.searches.map((s: any) => s.keywords), ["Data Engineer"]);
-
-  await done(http, "remove_search", { search: added.id });
-  assert.deepEqual(await searches(), [["linkedin", "AI Engineer", "Deutschland", false]]);
-  assert.equal((await http.give("remove_search", { search: added.id })).refused, `There is no search ${added.id}.`);
-  assert.equal((await mcp.give("add_search", { site: "linkedin", keywords: "x" })).refused, "add_search is not yours to give.");
 });

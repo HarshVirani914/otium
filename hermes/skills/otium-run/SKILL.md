@@ -72,12 +72,8 @@ browser, signed in as the user. Read at human speed, one tab for the portal.
 4. Read every search of the task before you report; the run wants `wanted` jobs to choose from,
    and a better one may be on the next page. Open a posting when its title could fit the task's
    `skills`, also when its wording differs ("Data", "Python", "Automation", "Full Stack").
-5. When `record_portal_postings` shows `found` below `wanted` and `portalsLeft` 0, search this
-   portal with other role titles that fit the `skills`: at most five more searches, each a
-   search address of the task with only the keywords changed (keep its filters), opened after
-   `open_portal_page` with action search. Keep to the kinds of job and levels the task's
-   searches ask for.
-6. `report_portal` done. A login wall, a security check, a CAPTCHA, a verification prompt or
+   Search only what the task names.
+5. `report_portal` done. A login wall, a security check, a CAPTCHA, a verification prompt or
    an unusual-activity notice is `report_portal` blocked, with what blocked you. Never log
    in, never solve a check.
 

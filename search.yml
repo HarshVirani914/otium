@@ -607,46 +607,12 @@ sources:
   # - { system: dvinci, board: generali-gruppe }  # Generali Deutschland
   # - { system: dvinci, board: cadenas }  # CADENAS
 
-# --- Bundesagentur searches -----------------------------------------------------------
-# The Bundesagentur für Arbeit's Jobsuche is the widest source for German SMEs and
-# small startups, which rarely have a board we could name in advance. run_discovery
-# runs every keyword in every place within radius_km, and, with germany_wide, every
-# keyword across all of Germany (any work mode: the location and on-site filters
-# decide), after the boards above. Each search asks for jobs and internships
-# published within freshness_days and reads at most max_pages pages of 100 results;
-# a search with more results reports itself incomplete. Details are read only for
-# titles that pass the titles and exclusions above. The API is unofficial: a search
-# that fails is reported with its error and the run goes on. A keyword must not
-# contain "@" or "+".
+# --- Bundesagentur and job portals ----------------------------------------------------
+# What they are asked for is the queries of the saved searches in the profile.
 bundesagentur:
-  keywords:
-    - Werkstudent KI
-    - Werkstudent Machine Learning
-    - Werkstudent Softwareentwicklung
-    - Praktikum KI
-  places: [Hof, Nürnberg, München]
   radius_km: 100
-  germany_wide: true
-  # 3: the Germany-wide "Werkstudent KI" and "Praktikum KI" searches had about 270
-  # results in November 2026, and 2 pages left the rest unread.
+  # Results are read newest first, 100 a page.
   max_pages: 3
-
-# --- Job boards (logged-in browser) --------------------------------------------------
-# Read by the browser agent in the logged-in Chrome, never by run_discovery or the
-# scheduled collection: get_board_searches hands it these searches on each board, one
-# tab per board, at human speed (use_site before every page, pacing in pipeline.yml),
-# and record_board_postings stores what it read. A LinkedIn posting that links to the
-# company's own page is applied to there, and one without through Easy Apply (#71).
-# The caps per night are in pipeline.yml. Leave a board out of sites to skip it.
-job_boards:
-  sites: [linkedin, xing, stepstone, indeed]
-  keywords:
-    - Werkstudent KI
-    - Werkstudent Machine Learning
-    - Working Student AI
-    - Junior AI Engineer
-  location: Deutschland
-  posted_within_days: 7
 
 # --- Scoring -------------------------------------------------------------------------
 scoring:

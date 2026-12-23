@@ -1,6 +1,7 @@
 // Init step "search": what the user is looking for (kinds of work, titles, places,
 // salary) saved as a saved search and salaries of the profile. Does not run discovery.
 
+import { MOST_QUERIES } from "../../profile/profile.ts";
 import { ProfileDraft } from "../profilefile.ts";
 import { type Wizard } from "./shared.ts";
 import { region, money } from "./region.ts";
@@ -65,7 +66,7 @@ export async function stepSearch(w: Wizard): Promise<void> {
     const rest = profile.profile.searches.filter((x) => x.id !== "setup");
     profile.profile.searches = [
       ...rest,
-      { id: "setup", name: "My search", enabled: true, keywords: [...en, ...de], excluded: own?.excluded ?? [], places: own?.places ?? [profile.str("about.city")].filter(Boolean), country, remote: true, workplace: [], jobTypes: types, levels: own?.levels ?? [], postedWithinDays: own?.postedWithinDays ?? null },
+      { id: "setup", name: "My search", enabled: true, queries: [...en, ...de].slice(0, MOST_QUERIES), keywords: [...en, ...de], excluded: own?.excluded ?? [], places: own?.places ?? [profile.str("about.city")].filter(Boolean), country, remote: true, workplace: [], jobTypes: types, levels: own?.levels ?? [], postedWithinDays: own?.postedWithinDays ?? null },
     ];
     profile.save();
   }

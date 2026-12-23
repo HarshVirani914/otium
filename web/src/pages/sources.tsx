@@ -7,7 +7,6 @@ import { TrashIcon } from "lucide-react"
 
 import { AddBoard } from "@/core/add-board"
 import { core, type SourceState } from "@/core/api"
-import { Searches } from "@/core/searches"
 import { Shares } from "@/core/shares"
 import { Split } from "@/core/split"
 import { stageWords } from "@/core/words"
@@ -63,7 +62,7 @@ export function SourcesPage() {
           </h2>
           <div className="flex gap-2">
             <Button onClick={() => setPanel("company")}>Add a company</Button>
-            <Button onClick={() => setPanel("searches")}>Job board searches</Button>
+            <Button onClick={() => setPanel("searches")}>Portals and boards</Button>
           </div>
         </div>
         <div className="border-b">
@@ -123,14 +122,9 @@ export function SourcesPage() {
       <Fold title="Exact shares and limits">
         <Shares />
       </Fold>
-      <Panel open={panel !== null} onClose={() => setPanel(null)} title={panel === "company" ? "Add a company" : "Job board searches"} about={panel === "company" ? "Paste the address of its job board" : "What is searched for on each portal"}>
+      <Panel open={panel !== null} onClose={() => setPanel(null)} title={panel === "company" ? "Add a company" : "Portals and boards"} about={panel === "company" ? "Paste the address of its job board" : "Which portals are read. What they are asked for is your searches, on the Profile page"}>
         {panel === "company" ? <AddBoard onAdded={list.refresh} /> : null}
-        {panel === "searches" ? (
-          <>
-            <Searches />
-            <TopicsForm topics={["Job boards", "Company boards"]} />
-          </>
-        ) : null}
+        {panel === "searches" ? <TopicsForm topics={["Job boards", "Company boards"]} /> : null}
       </Panel>
     </div>
   )

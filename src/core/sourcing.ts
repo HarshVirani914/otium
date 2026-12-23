@@ -101,12 +101,12 @@ const sourcesOf = (places: SourcingPlaces, settings: Settings, search: SearchCon
 };
 
 /** Why each stopped portal is stopped: a block an agent reported holds it for a day. */
-function portalStops(places: SourcingPlaces, settings: Settings, now: Date): Map<Site, string> {
+function portalStops(places: SourcingPlaces, settings: Settings, portals: Site[], now: Date): Map<Site, string> {
   const limits = new SiteLimits(places.stateDb, () => now);
   try {
     const config = loadPipelineConfig(settings);
     return new Map(
-      portalSites(settings).flatMap((site) => {
+      portals.flatMap((site) => {
         const stop = limits.view(config, site).stopped;
         return stop ? [[site, `stopped for 24 hours: ${stop.kind}, ${stop.detail}`] as const] : [];
       }),
@@ -120,7 +120,7 @@ export interface Configured {
   search: SearchConfig;
   /** The sources the pipeline reads itself. */
   sources: Source[];
-  /** The portals with a saved search, which an agent reads. */
+  /** The portals an agent reads. */
   portals: Site[];
   stops: Map<Site, string>;
 }
@@ -131,7 +131,8 @@ export function configuredSources(places: SourcingPlaces, now: Date): Configured
   try {
     // Shown before a profile exists too, so a missing profile or search here is not an error.
     const search = searchOf(settings, places.dataDir);
-    return { search, sources: sourcesOf(places, settings, search, now).sources, portals: portalSites(settings), stops: portalStops(places, settings, now) };
+    const portals = portalSites(search);
+    return { search, sources: sourcesOf(places, settings, search, now).sources, portals, stops: portalStops(places, settings, portals, now) };
   } finally {
     settings.close();
   }
@@ -153,9 +154,10 @@ function prepare(db: DatabaseSync, places: SourcingPlaces, runId: string, now: (
     const search = loadSearch(settings, profile);
     const { sources, status } = sourcesOf(places, settings, search, now());
     const leftOut = new Set(latestRun(db)?.leftOut ?? []);
-    const stops = portalStops(places, settings, now());
+    const portals = portalSites(search);
+    const stops = portalStops(places, settings, portals, now());
     return {
-      portals: portalSites(settings).filter((site) => !leftOut.has(site) && !stops.has(site)),
+      portals: portals.filter((site) => !leftOut.has(site) && !stops.has(site)),
       search,
       logistics: logisticsOf(profile),
       skills: skillsOf(profile),

@@ -12,6 +12,7 @@ import { parse, stringify } from "yaml";
 import { writeCollectedSet, type CollectedBoard } from "../src/collect/set.ts";
 import { normalised, type Source } from "../src/discovery/posting.ts";
 import { startCore, type Kit, type Surface } from "./core-kit.ts";
+import { setSetting } from "./core-apply-kit.ts";
 import { NOW, PROFILE, SEARCH } from "./fixture-boards.ts";
 import { FixtureServer } from "./fixture-server.ts";
 
@@ -44,9 +45,9 @@ function board(system: Source, name: string, count: number): CollectedBoard {
   return { system, board: name, company: null, error: null, rejected: [], postings };
 }
 
-async function core(t: TestContext, changes: Record<string, unknown>, boards: CollectedBoard[], env: Record<string, string> = {}): Promise<Kit> {
+async function core(t: TestContext, changes: Record<string, unknown>, boards: CollectedBoard[], env: Record<string, string> = {}, seed?: (data: string) => void): Promise<Kit> {
   const search = stringify({ ...(parse(readFileSync(SEARCH, "utf8")) as Record<string, unknown>), sources: [], ...changes });
-  const kit = await startCore(t, { env: { AUTOPILOT_PROFILE: PROFILE, AUTOPILOT_NOW: NOW, ...env }, search });
+  const kit = await startCore(t, { env: { AUTOPILOT_PROFILE: PROFILE, AUTOPILOT_NOW: NOW, ...env }, search, ...(seed ? { seed } : {}) });
   writeCollectedSet(kit.collected, { version: 1, collectedAt: NOW, boards, discovered: [] });
   return kit;
 }
@@ -91,7 +92,7 @@ test("early selection keeps within a kind's share while another kind is still be
     await agency.stop();
   });
   const release = agency.hold();
-  const { mcp } = await core(t, { batch_size: 4, early_select_score: 0.1, shares: { company_boards: 50, agency: 50 }, bundesagentur: { keywords: ["python"], germany_wide: true } }, [board("greenhouse", "acme", 6)], { AUTOPILOT_BUNDESAGENTUR_API: base });
+  const { mcp } = await core(t, { batch_size: 4, early_select_score: 0.1, shares: { company_boards: 50, agency: 50 } }, [board("greenhouse", "acme", 6)], { AUTOPILOT_BUNDESAGENTUR_API: base }, (data) => setSetting(data, "search.bundesagentur.on", true));
   await done(mcp, "start_run", { dry_run: true });
   await until("the company boards to be taken in", async () => ((await done(mcp, "get_status"))["sourcing"]?.read === 1 ? true : undefined));
   assert.deepEqual(await batch(mcp), { company: 2, agency: 0 });

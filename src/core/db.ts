@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import { migrateProfile } from "../profile/migrate.ts";
+import { migrateQueries } from "../profile/migrate-queries.ts";
 import { migrateSearches } from "../profile/migrate-searches.ts";
 import { errorMessage } from "../util/error.ts";
 import { carryOldRules } from "./document-settings.ts";
@@ -379,6 +380,7 @@ export function openCoreDatabase(dataDir: string): DatabaseSync {
   // After the transaction: the backup it takes cannot be made inside one.
   migrateProfile(db, dataDir);
   migrateSearches(db);
+  migrateQueries(db);
   // After the profile move, which reads the stories.
   transaction(db, () => retireStories(db, dataDir));
   return db;

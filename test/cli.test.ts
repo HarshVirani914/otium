@@ -423,7 +423,7 @@ test("autopilot.env keeps its comments: a key is replaced, a commented one is fi
 test("doctor lists each job board with what the login preflight last found", async () => {
   const { root, home } = scratchRepo();
   const mac = fakeMac(home);
-  writeFileSync(join(root, "search.yml"), "job_boards:\n  sites: [linkedin, xing, stepstone]\n  keywords: [KI]\n");
+  writeFileSync(join(root, "search.yml"), "job_boards:\n  sites: [linkedin, xing, stepstone]\n");
   mkdirSync(join(root, "user"), { recursive: true });
   mkdirSync(join(root, "runs"), { recursive: true });
   const now = Date.now();

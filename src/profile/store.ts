@@ -22,10 +22,12 @@ export function keptProfile(db: DatabaseSync): Kept | null {
   return row ? { version: row.version, at: row.at, profile: profileShape.parse(JSON.parse(row.data)) } : null;
 }
 
-/** Saves a new version; refused when `basedOn` is not the newest (0 before the first), so no edit overwrites another unseen. */
+/** Saves a new version; refused when `basedOn` is not the newest (0 before the first), so no edit overwrites another unseen, and when an enabled search has no query. */
 export function saveProfile(c: Change, profile: Profile, basedOn: number): number {
   const newest = keptProfile(c.db)?.version ?? 0;
   if (basedOn !== newest) throw new Refusal("The profile changed since you opened it. Load it again, then save.");
+  const silent = profile.searches.find((s) => s.enabled && s.queries.length === 0);
+  if (silent) throw new Refusal(`The search "${silent.name}" asks for nothing. Add at least one query, such as a job title, or switch it off.`);
   const version = newest + 1;
   c.db.prepare("INSERT INTO core_profile (version, data, who, at) VALUES (?, ?, ?, ?)").run(version, JSON.stringify(profileShape.parse(profile)), c.who, c.at);
   appendEvent(c.db, { subject: { kind: "fact", id: "profile" }, kind: "profile_saved", who: c.who, reason: c.reason, change: { from: newest ? `version ${newest}` : null, to: `version ${version}` }, at: c.at });

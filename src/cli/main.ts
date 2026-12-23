@@ -8,7 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { formatChecks, runChecks } from "./checks.ts";
-import { loadBoards } from "../boards/config.ts";
+import { loadSearch } from "../discovery/search.ts";
 import { SITES, type Site } from "../boards/sites.ts";
 import { installCvSkills, removeCvSkills, SKILLS_HOMES, skillsFolder, type SkillsHome } from "../agents/cv-skills.ts";
 import { runCoreCli } from "../core/cli.ts";
@@ -115,13 +115,13 @@ async function login(ctx: Context, args: string[]): Promise<number> {
   let sites = named as Site[];
   if (sites.length === 0) {
     try {
-      sites = loadBoards(openSettings(ctx.env, ctx.root)).sites;
+      sites = loadSearch(openSettings(ctx.env, ctx.root)).portals;
     } catch {
       sites = [...SITES];
     }
   }
   if (sites.length === 0) {
-    process.stdout.write("search.yml reads no job board (job_boards.sites), so there is nothing to sign in to.\n");
+    process.stdout.write("No job portal is switched on (otium settings set search.job_boards.sites linkedin, ...), so there is nothing to sign in to. Name one to sign in to it anyway.\n");
     return 0;
   }
   const profile = ctx.env["AUTOPILOT_BROWSER_PROFILE"] ?? join(ctx.root, "runs", "browser-profile");

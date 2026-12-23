@@ -18,7 +18,6 @@ import { PacingError, SiteLimits, type SiteView } from "../pacing/limits.ts";
 import { Settings } from "../settings/store.ts";
 import { changing, type Command, type Hints, type Places } from "./command.ts";
 import { ledgerMatcher } from "./ledger.ts";
-import { savedSearches, type SavedSearch } from "./portal-searches.ts";
 import { closeRead, heldRead, queuedReads, type PortalRead } from "./portal-reads.ts";
 import { environmentOf } from "./preflight/preflight.ts";
 import { Refusal } from "./refusal.ts";
@@ -33,7 +32,6 @@ export interface PortalPlaces {
   search: SearchConfig;
   logistics: Logistics;
   skills: string[];
-  searches: SavedSearch[];
   pacing: PipelineConfig;
   origins: Partial<Record<string, string>>;
   stateDb: string;
@@ -49,7 +47,6 @@ export function portalPlaces(places: Places): PortalPlaces {
       search: searchOf(settings, places.dataDir),
       logistics: logisticsOf(profile),
       skills: skillsOf(profile),
-      searches: savedSearches(settings),
       pacing: loadPipelineConfig(settings),
       origins: applyOrigins(env),
       stateDb: places.stateDb,
@@ -76,11 +73,11 @@ export const readHandedShape = z.strictObject({
   kind: z.literal("read_portal"),
   site: z.enum(SITES),
   expiresAt: z.string(),
-  /** The search results pages to read, one for each saved search switched on. */
+  /** The search results pages to read, one for each query of the saved searches. */
   searches: z.array(z.strictObject({ keywords: z.string(), location: z.string(), url: z.string() })),
   /** How many jobs the run is after. */
   wanted: z.number(),
-  /** What the user can do, to choose further search terms from. */
+  /** What the user can do, to tell which titles are worth opening. */
   skills: z.array(z.string()),
 });
 
@@ -89,15 +86,12 @@ export const READ_HOW =
 
 /** A portal read as it is handed to the agent. */
 export function handRead(read: PortalRead, user: PortalPlaces): z.infer<typeof readHandedShape> {
-  const days = loadDays(user);
-  const searches = user.searches
-    .filter((s) => s.site === read.site && s.on)
-    .map(({ keywords, location }) => ({ keywords, location, url: searchUrl(read.site, { keywords, location, postedWithinDays: days }, user.origins) }));
+  const searches = user.search.queries.map((q) => ({ keywords: q.query, location: q.location, url: searchUrl(read.site, { ...q, postedWithinDays: Math.min(MOST_DAYS, q.postedWithinDays) }, user.origins) }));
   return { id: read.id, kind: "read_portal", site: read.site, expiresAt: read.expiresAt, searches, wanted: user.search.batchSize, skills: user.skills };
 }
 
-/** Portals are asked for postings no older than a run keeps, and at most a month. */
-const loadDays = (user: PortalPlaces): number => Math.min(30, user.search.freshnessDays);
+/** Portals are asked for postings at most a month old. */
+const MOST_DAYS = 30;
 
 const taskId = z.string().describe("The portal task, for example read-3.");
 const onRead = { task_id: taskId, worker: z.string().regex(/^[A-Za-z0-9._-]{1,40}$/).optional() };

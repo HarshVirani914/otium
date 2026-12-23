@@ -65,7 +65,8 @@ export function makeReady(data: string, documents = true, profile?: string, fact
   // The judge and the mail reader run where the writer does, so no test needs LISA to be up.
   const roles = Settings.open(data);
   try {
-    roles.apply({ set: { "models.judge": "claude", "models.mail": "claude" } }, "cli");
+    // The Bundesagentur is on by default, and no test may ask the live service.
+    roles.apply({ set: { "models.judge": "claude", "models.mail": "claude", "search.bundesagentur.on": false } }, "cli");
   } finally {
     roles.close();
   }
@@ -125,7 +126,7 @@ export async function startCore(t: TestContext, options: Options = {}): Promise<
   t.after(() => model.stop());
   const sessions = join(pipeline.dir, "board-sessions.json");
   const search = join(pipeline.dir, "search.yml");
-  writeFileSync(search, options.search ?? "job_boards:\n  sites: [linkedin, xing]\n  keywords: [AI Engineer]\n");
+  writeFileSync(search, options.search ?? "job_boards:\n  sites: [linkedin, xing]\nbundesagentur:\n  on: false\n");
   const env = {
     AUTOPILOT_DATA: data,
     AUTOPILOT_ENV_FILE: join(pipeline.dir, "autopilot.env"),

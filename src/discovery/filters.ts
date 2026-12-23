@@ -15,7 +15,8 @@ import { exceedsLevel, germanRequirement } from "./german.ts";
 import { earliestStart, startOfDay, type Logistics } from "./logistics.ts";
 import { placesIn } from "./places.ts";
 import type { NormalisedPosting, Posting } from "./posting.ts";
-import { DEFAULT_FRESHNESS_DAYS, type SearchConfig } from "./search.ts";
+import { DEFAULT_FRESHNESS_DAYS } from "./queries.ts";
+import type { SearchConfig } from "./search.ts";
 import type { SavedSearch } from "../profile/profile.ts";
 
 export type WorkMode = "remote" | "hybrid" | "onsite";
@@ -246,7 +247,7 @@ function expandPlace(place: string): string[] {
 // --- role type ------------------------------------------------------------------
 
 /** Read from the title only: descriptions mention student programmes in boilerplate. */
-export function roleType(p: NormalisedPosting): RoleType {
+export function roleType(p: Pick<NormalisedPosting, "title">): RoleType {
   if (/\b(contract|contractor|freelance)\b/i.test(p.title)) return "contract";
   if (/werkstudent|working student|studentische|student assistant|student job/i.test(p.title)) return "working-student";
   if (/\bintern(ship)?\b|praktik/i.test(p.title)) return "internship";

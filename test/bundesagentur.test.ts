@@ -7,10 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, before, describe, test, type TestContext } from "node:test";
 
-import { Settings } from "../src/settings/store.ts";
 import { runSources } from "../src/core/sources/list.ts";
 import { loadSearch } from "../src/discovery/search.ts";
-import { SEARCH } from "./fixture-boards.ts";
+import { fixtureProfile, SEARCH } from "./fixture-boards.ts";
 import { SourceKit, type BoardView } from "./source-kit.ts";
 import { yamlSettings } from "./yaml-settings.ts";
 
@@ -28,12 +27,12 @@ async function search(...boards: string[]): Promise<BoardView[]> {
   return kit.discoverFrom(...boards.map((board) => ({ system: "bundesagentur" as const, board })));
 }
 
-/** A copy of the test search.yml with `extra` appended, removed after the test. */
+/** A copy of the test search.yml with `extra` as its bundesagentur part, removed after the test. */
 function searchWith(t: TestContext, extra: string): string {
   const dir = mkdtempSync(join(tmpdir(), "autopilot-search-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const path = join(dir, "search.yml");
-  writeFileSync(path, `${readFileSync(SEARCH, "utf8")}\n${extra}`);
+  writeFileSync(path, readFileSync(SEARCH, "utf8").replace("bundesagentur:\n  on: false\n", extra));
   return path;
 }
 
@@ -140,13 +139,12 @@ describe("Bundesagentur search", () => {
   });
 });
 
-describe("Bundesagentur searches in search.yml", () => {
-  test("a run reads each keyword in each place and across Germany after the board sources", async (t) => {
-    const path = searchWith(
-      t,
-      "bundesagentur:\n  keywords: [Werkstudent KI]\n  places: [Nürnberg, Hof]\n  radius_km: 100\n  germany_wide: true\n  max_pages: 1\n",
-    );
-    const sources = runSources(loadSearch(yamlSettings(path)), [], null);
+describe("Bundesagentur searches of the saved searches", () => {
+  test("a run reads each query after the board sources", async (t) => {
+    const path = searchWith(t, "bundesagentur:\n  radius_km: 100\n  max_pages: 1\n");
+    const own = { ...fixtureProfile().searches[0]!, remote: false };
+    const profile = { ...fixtureProfile(), searches: [{ ...own, id: "a", queries: ["Werkstudent KI"], places: ["Nürnberg", "Hof"] }, { ...own, id: "b", queries: ["Werkstudent KI"], places: [] }] };
+    const sources = runSources(loadSearch(yamlSettings(path), profile), [], null);
     assert.deepEqual(
       sources.map((s) => [s.system, s.board]),
       [
@@ -164,11 +162,4 @@ describe("Bundesagentur searches in search.yml", () => {
     }
     assert.equal(requests().filter((r) => r.startsWith("/pc/v6/")).length, 3);
   });
-
-  test("a search keyword with @ is refused when it is saved", () => {
-    const settings = Settings.memory();
-    assert.throws(() => settings.set("search.bundesagentur.keywords", ["KI @ Hof"], "test"), /search\.bundesagentur\.keywords: 0: must not contain @ or \+/);
-    assert.deepEqual(settings.get("search.bundesagentur.keywords"), []);
-  });
-
 });

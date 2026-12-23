@@ -46,9 +46,7 @@ comes to need you and a submitted application are said above the prompt.
 | `preview_board` (yours only) | `url` | Recognises the application system behind an address and reads the board once; saves nothing |
 | `add_board` (yours only) | `url`, `company` | Lists the board so that runs read it; refused when already listed |
 | `remove_board` (yours only) | `source` | Takes a listed board out of the settings |
-| `list_searches` | | The searches saved per job portal |
-| `add_search` (yours only) | `site`, `keywords`, `location` | Saves a search on a portal |
-| `set_search`, `remove_search` (yours only) | `search`, `on` | Switches or removes a saved search |
+| `list_searches` | | What the sources are asked: the queries of your saved searches, and how many of each portal's daily searches one reading takes. You edit the searches in the profile |
 | `open_portal_page` (agents) | `task_id`, `action` | Counts a portal page against its caps and pacing before it is opened |
 | `check_portal_listings` (agents) | `task_id`, `cards` | Which of a results page's job pages are worth opening |
 | `record_portal_postings` (agents) | `task_id`, `postings` | Takes in postings read on a portal as any source's |

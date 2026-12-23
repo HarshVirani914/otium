@@ -52,11 +52,11 @@ function tempDir(t: TestContext): string {
   return dir;
 }
 
-/** The test search config plus a Bundesagentur search whose postings name other boards. */
-function searchWithLinks(dir: string): string {
-  const path = join(dir, "search.yml");
-  writeFileSync(path, `${readFileSync(SEARCH, "utf8")}\nbundesagentur:\n  keywords: [Links]\n  germany_wide: true\n`);
-  return path;
+/** The boards an earlier collection discovered, put into the set it left. */
+function discoveredBefore(path: string): void {
+  const WORKDAY = "https://acme.wd3.myworkdayjobs.com/External";
+  const boards = [["greenhouse", "embedco"], ["recruitee", "mittelstand"], ["personio", "acme"], ["workday", WORKDAY]] as const;
+  writeSet(path, { ...readSet(path), discovered: boards.map(([system, name]) => ({ system, board: name, company: null })) });
 }
 
 async function cli(args: string[], env: Record<string, string> = {}): Promise<{ code: number; stdout: string; stderr: string }> {
@@ -96,9 +96,9 @@ function board(set: CollectedSet, system: string, name: string): CollectedSet["b
 }
 
 describe("collection", () => {
-  test("reads search.yml's boards and searches into a compressed set of normalised postings", async (t) => {
+  test("reads search.yml's boards into a compressed set of normalised postings", async (t) => {
     const dir = tempDir(t);
-    const set = await collect(join(dir, "set.json.gz"), "2026-11-15T14:00:00.000Z", { AUTOPILOT_SEARCH: searchWithLinks(dir) });
+    const set = await collect(join(dir, "set.json.gz"), "2026-11-15T14:00:00.000Z");
 
     assert.equal(set.version, 1);
     assert.equal(set.collectedAt, "2026-11-15T14:00:00.000Z");
@@ -106,7 +106,6 @@ describe("collection", () => {
       set.boards.map((b) => [b.system, b.board, b.error]),
       [
         ["greenhouse", "acme", null],
-        ["bundesagentur", "Links", null],
       ],
     );
     const acme = board(set, "greenhouse", "acme");
@@ -118,31 +117,14 @@ describe("collection", () => {
       ["applyUrl", "board", "company", "contentHash", "description", "firstSeen", "id", "lastSeen", "location", "postedAt", "source", "sourceId", "title"],
     );
     for (const p of acme.postings) assert.deepEqual([p.firstSeen, p.lastSeen], [set.collectedAt, set.collectedAt]);
-
-    // Boards the Bundesagentur postings' apply URLs name, except the one search.yml already reads.
-    assert.deepEqual(
-      set.discovered.map((d) => `${d.system} ${d.board}`),
-      [
-        "greenhouse embedco",
-        "lever https://jobs.eu.lever.co/euco",
-        "ashby Hamming AI",
-        "smartrecruiters AcmeGmbH",
-        "workday https://acme.wd3.myworkdayjobs.com/External",
-        "personio acme",
-        "recruitee mittelstand",
-        "join acme",
-        "workable acme",
-        "softgarden acme",
-        "dvinci acme",
-      ],
-    );
   });
 
   test("the next collection keeps first seen, reads the discovered boards and drops those not found", async (t) => {
     const dir = tempDir(t);
-    const env = { AUTOPILOT_SEARCH: searchWithLinks(dir) };
+    const env = {};
     const first = join(dir, "first.json.gz");
     await collect(first, "2026-11-15T08:00:00.000Z", env);
+    discoveredBefore(first);
     const second = await collect(join(dir, "second.json.gz"), "2026-11-15T14:00:00.000Z", env, first);
 
     for (const p of board(second, "greenhouse", "acme").postings) {
@@ -160,13 +142,14 @@ describe("collection", () => {
 
   test("a skipped system is listed as not read, and complete reads what the set lacks", async (t) => {
     const dir = tempDir(t);
-    const env = { AUTOPILOT_SEARCH: searchWithLinks(dir) };
+    const env = {};
     const WORKDAY = "https://acme.wd3.myworkdayjobs.com/External";
     const first = join(dir, "first.json.gz");
     const second = join(dir, "second.json.gz");
     const ci = join(dir, "ci.json.gz");
-    // The first collection discovers the Workday board, the second reads it.
+    // An earlier collection discovered the Workday board, the second reads it.
     await collect(first, "2026-11-15T02:00:00.000Z", env);
+    discoveredBefore(first);
     const read = board(await collect(second, "2026-11-15T08:00:00.000Z", env, first), "workday", WORKDAY);
     assert.equal(read.error, null);
     assert.ok(read.postings.length > 0);
@@ -284,7 +267,7 @@ describe("leak check", () => {
   test("passes a collected set", async (t) => {
     const dir = tempDir(t);
     const path = join(dir, "set.json.gz");
-    await collect(path, NOW, { AUTOPILOT_SEARCH: searchWithLinks(dir) });
+    await collect(path, NOW);
     const res = await check(path, await guard(dir));
     assert.equal(res.code, 0, res.stderr);
   });

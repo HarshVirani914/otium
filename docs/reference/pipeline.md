@@ -39,10 +39,10 @@ softgarden's and d.vinci's public lists were confirmed on 2026-11-15 (issue #9).
 
 The Bundesagentur Jobsuche API is unofficial: it is read with the public client id
 (`X-API-Key: jobboerse-jobsuche`), at low volume, and a search that fails is reported
-with its error without failing the run. Its searches come from the `bundesagentur`
-settings (`search.bundesagentur.*`): each keyword in each place within `radius_km`, and each keyword
-across Germany with `germany_wide`, for jobs and internships published within
-`freshness_days`, at most `max_pages` pages each. When the v6 search fails, the v4
+with its error without failing the run. It is asked for the queries of
+the enabled saved searches in Germany, for jobs and internships published within the widest of
+their windows, at most `search.bundesagentur.max_pages` pages each: across Germany, or in each
+place within `radius_km` when a search has at most three places and takes no remote roles. When the v6 search fails, the v4
 search is used for it and for the rest of the run's searches. A detail is read only
 for a title that passes the search titles and exclusions, and is reused like a
 SmartRecruiters or Workday detail. A posting that allows home office is marked
@@ -150,7 +150,7 @@ The [Collect workflow](../../.github/workflows/collect.yml) reads the public sou
 times a day (02:43, 08:43, 14:43 and 17:43 UTC; GitHub starts scheduled runs late or
 drops them, so the night run does not rely on these) and on dispatch in GitHub Actions:
 the search settings' boards, the companies added by hand, the boards earlier collections
-discovered from apply URLs, and the Bundesagentur searches. It skips Workday
+discovered from apply URLs. The Bundesagentur is asked by each run, since the queries are in the profile. It skips Workday
 (`--skip workday`): every Workday host answers GitHub's runners with a Cloudflare bot
 wall, so those boards are listed as skipped and read on the Mac instead. It uses no secrets, no logins, no job boards and none of
 The user's files, and does no filtering or scoring. It writes the normalised postings,
@@ -880,10 +880,9 @@ stop holds. `get_site_limits` shows each board's counts, stop and next allowed t
 ### Job-board discovery
 
 LinkedIn, XING, StepStone and Indeed are read by the browser agent in the logged-in
-Chrome, never by `run_discovery` or the scheduled collection. `search.job_boards.*` in
-the settings names the boards and the searches; `get_board_searches` turns
-them into each board's search pages (`AUTOPILOT_{SITE}_BOARDS` replaces a board's origin,
-for the mock site) with the board's budget for the last 24 hours. The agent reads each board in
+Chrome, never by `run_discovery` or the scheduled collection. `search.job_boards.sites`
+names the portals; the queries of the saved searches become each portal's search pages
+(`AUTOPILOT_{SITE}_BOARDS` replaces a board's origin, for the mock site). The agent reads each board in
 one tab of its own, calls `use_site` before every page it opens there (search and job
 pages: on LinkedIn they count against its 40 views), and hands the job pages to
 `record_board_postings`. Those postings go through the same merge, tracker check, hard
