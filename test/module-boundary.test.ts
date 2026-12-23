@@ -39,11 +39,6 @@ const ALLOWED: Record<Part, Part[]> = {
 
 /** Breaks that a later issue ends: "file -> imported file", by issue. */
 const KNOWN: Record<string, string[]> = {
-  "#405 Search reads by itself, and its settings check themselves": [
-    "settings/definitions.ts -> discovery/limiter.ts",
-    "settings/store.ts -> discovery/registry.ts",
-    "settings/store.ts -> discovery/search.ts",
-  ],
   "#406 Tailor keeps its own documents": ["core/letter.ts -> core/work/tailor.ts"],
   "#407 Apply keeps its own applications": ["core/easy-apply.ts -> core/runs.ts", "core/ledger.ts -> core/attempts.ts", "settings/definitions.ts -> answers/personal.ts"],
   "#408 A command is handed only what its module has": [
@@ -51,6 +46,9 @@ const KNOWN: Record<string, string[]> = {
     "core/command.ts -> core/model-watch.ts",
     "core/command.ts -> core/replies.ts",
     "core/command.ts -> core/sourcing.ts",
+    // The settings check a value with the module that reads it.
+    "settings/store.ts -> discovery/registry.ts",
+    "settings/store.ts -> discovery/search.ts",
   ],
 };
 

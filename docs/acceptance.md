@@ -67,7 +67,7 @@ Logs are in `runs/services/acceptance-*.log`.
 | --- | --- | --- |
 | State, Chrome profile, Hermes profile | `runs/`, `runs/browser-profile`, `otium` | `runs/acceptance/`, fresh each run, `otium-acceptance` |
 | Ports | 8930 to 8932, 4100, 6090 | 8940 to 8942, 4110, 6091 |
-| Discovery | collected set, search.yml sources, registry | the mock site's Greenhouse, Workday and Personio APIs only (no collected set, no registry companies, no Bundesagentur) |
+| Discovery | search.yml sources, registry | the mock site's Greenhouse, Workday and Personio APIs only (no registry companies, no Bundesagentur) |
 | Apply URLs and boards | real hosts | `AUTOPILOT_{SYSTEM}_BOARDS` and `AUTOPILOT_{SITE}_BOARDS` on `http://127.0.0.1:4319` |
 | Mail | Mailflare, `jobs@example.com` | the fake Mailflare (`127.0.0.1:4320`) over the mock site's mailbox, `autopilot@mailflare.mock`, a fixed key that is not a secret |
 | User data | the user's data directory | a fresh copy of `examples/user-data` in `runs/acceptance/data/` |

@@ -7,7 +7,7 @@ export interface SourceState {
   key: string
   system: string
   board: string
-  kind: "portal" | "company_board" | "agency_search" | "collected"
+  kind: "portal" | "company_board" | "agency_search"
   state: "on" | "off" | "paused"
   why: string | null
   lastReadAt: string | null
@@ -98,7 +98,6 @@ export interface Board {
 
 export interface Sourcing {
   state: string
-  collection: string | null
   sources: number
   read: number
   errors: { system: string; board: string; error: string }[]

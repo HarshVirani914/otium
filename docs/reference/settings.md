@@ -304,7 +304,6 @@ Settings that the sections above do not cover. Defaults are in the code that rea
 - `AUTOPILOT_KEEP_FOCUS=1` (set by the launcher on the Mac): gives the focus back to the app the user was in whenever an agent browser call brought Chrome to the front.
 - `AUTOPILOT_TAILOR_GONE_SECONDS` (default `180`): how long selected jobs may wait with nothing drafting before the tailors are taken to be gone.
 - `AUTOPILOT_LONG_POLL_SECONDS` (default `45`; `0` answers at once): how long `next_job` and `next_application` hold an empty answer before returning it.
-- `AUTOPILOT_GUARD_KEY`: no default. The key of the collection leak check (src/collect/guard.ts). At least 32 characters; in GitHub Actions it is the secret `COLLECTION_GUARD_KEY`, given only to the leak check step. `collect check` and `collect guard` hash personal terms with it and fail without it.
 - `PLAYWRIGHT_MCP_URL`: required, no default. Playwright MCP as the pipeline's browser proxy serves it. Refused unless it is `AUTOPILOT_BROWSER_PROXY`, and refused over HTTP unless it is on the pipeline's host.
 - `AUTOPILOT_MODEL_URL`: the model base URL in full; used instead of `AUTOPILOT_MODEL_PROXY`.
 - `AUTOPILOT_PIPELINE_MCP_URL`: the pipeline server over HTTP, with the bearer token in `AUTOPILOT_PIPELINE_TOKEN`, which must then be set (the launcher's way). The installer refuses without it.

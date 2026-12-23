@@ -54,7 +54,7 @@ Setup
                        (--check: only look, wait for nobody). Run it before a night.
 
 Every day
-  start [--no-fetch]   start the services (agent tools, browser, dashboard)
+  start                start the services (agent tools, browser, dashboard)
   run dry|live         start a run now (dry stops before every Submit)
   run stop             stop the running run now
   set_schedule --harness NAME --days '["mon"]' --time HH:MM [--dry-run=false]

@@ -1,7 +1,6 @@
 // What the rest of Otium reads from the profile: the logistics the filters need, the skills the
-// scoring matches, the details a form asks for and the terms the collection guard hides. Owns
-// the mapping from the profile's shape to those readers' shapes; it reads no file and no table,
-// so every reader sees the one profile.
+// scoring matches and the details a form asks for. Owns the mapping from the profile's shape to
+// those readers' shapes; it reads no file and no table, so every reader sees the one profile.
 
 import { LogisticsError, REMOTE_PREFERENCES, type Logistics } from "./logistics.ts";
 import { ProfileSkillsError, skillForms } from "./skills.ts";
@@ -83,9 +82,6 @@ export function applicationDetailsOf(p: Profile): Record<string, unknown> {
     logistics: { weekly_hours_semester: a.hoursSemester, weekly_hours_breaks: a.hoursBreaks, available_until: a.studentUntil },
   };
 }
-
-/** The last part of a profile link, which is the handle the collection guard hides. */
-export const handleOf = (link: string): string => link.trim().replace(/\/+$/, "").split("/").pop() ?? "";
 
 /** The profile with only the searches a run may apply for. */
 export const applyingFor = (p: Profile): Profile => ({ ...p, searches: p.searches.filter((s) => s.mode === "show-and-apply") });

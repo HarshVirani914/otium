@@ -13,12 +13,8 @@
 #             pipeline with the token and Playwright only through the browser proxy.
 #
 # Usage:
-#   scripts/otium.sh up [--until HH:MM] [--no-fetch]
-#       Fetch the newest collected set (starting a Collect run first when the newest is 3
-#       or more hours old) and read the sources it skipped or could not read here; when it
-#       is missing or more than 12 hours old, read every public board here instead.
-#       --no-fetch skips both. Then start the pipeline, the browser and the review UI,
-#       write the Hermes profile. The Mac is kept awake for as long as a run runs, at any
+#   scripts/otium.sh up [--until HH:MM]
+#       Start the pipeline, the browser and the review UI and write the Hermes profile. The Mac is kept awake for as long as a run runs, at any
 #       hour; --until HH:MM keeps it awake until then as well.
 #   scripts/otium.sh run live|dry
 #       Start a run through Hermes in the background (after `up`); its output goes to
@@ -552,43 +548,15 @@ keep_awake() {
   echo "Keeping the Mac awake until $1 ($((secs / 60)) minutes) and past it until the run completes; plug it in, -s only holds on AC power."
 }
 
-# The set GitHub Actions collected, or, when there is none fresh, one collected here with
-# the same public-source adapters (no secrets, no logins). A fresh set is completed here:
-# the sources it skipped (Workday, whose hosts block GitHub's runners) or could not read
-# are read from this Mac. The set the Mac had before is kept as previous.json.gz, for
-# first-seen times and reusable details.
-refresh_collection() {
-  local set="$runs/collected/collected.json.gz" prev="$runs/collected/previous.json.gz"
-  mkdir -p "$runs/collected"
-  if [ -f "$set" ]; then cp "$set" "$prev"; fi
-  "$root/scripts/fetch-collection.sh" || echo "Could not fetch the collected set." >&2
-  if (cd "$root" && node src/collect/main.ts fresh "$set"); then
-    echo "Reading the sources the collection skipped or could not read on this Mac…"
-    (cd "$root" && AUTOPILOT_DATA="$data" node src/collect/main.ts complete "$set" --previous "$prev") \
-      || echo "Completing the set failed; tonight's discovery lacks the sources it could not read." >&2
-    return 0
-  fi
-  echo "Reading the public boards on this Mac…"
-  local from="$set"
-  [ -f "$prev" ] && from="$prev"
-  if (cd "$root" && AUTOPILOT_DATA="$data" node src/collect/main.ts collect --out "$set.new" --previous "$from"); then
-    mv "$set.new" "$set"
-  else
-    rm -f "$set.new"
-    echo "The local collection failed; tonight's discovery has no fresh postings from the boards." >&2
-  fi
-}
-
 # --- Commands --------------------------------------------------------------------------
 
 cmd_up() {
-  local until="" fetch=1 on_demand=0
+  local until="" on_demand=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --until) until="${2:?--until needs HH:MM}"; shift 2 ;;
-      --no-fetch) fetch=0; shift ;;
-      # The relay's start: no fetch, and nothing to do when the stack already runs.
-      --on-demand) on_demand=1; fetch=0; shift ;;
+      # The relay's start: nothing to do when the stack already runs.
+      --on-demand) on_demand=1; shift ;;
       *) usage ;;
     esac
   done
@@ -611,8 +579,6 @@ cmd_up() {
   fi
   read_secrets
   [ -n "$AUTOPILOT_PIPELINE_TOKEN" ] || die "no pipeline token in the Keychain (otium.pipeline-token): run otium start again"
-
-  if [ "$fetch" = 1 ]; then refresh_collection; fi
 
   start_browser
   wait_up browser "http://127.0.0.1:$p_browser/mcp"
@@ -840,7 +806,6 @@ cmd_acceptance() {
   start_pipeline src/acceptance/pipeline.ts \
     AUTOPILOT_ACCEPTANCE_DIR="$state/config" \
     AUTOPILOT_ANSWERS="$state/answers.yml" \
-    AUTOPILOT_COLLECTED="$state/no-collected-set.json.gz" \
     AUTOPILOT_GREENHOUSE_API="$MOCK_SITE/api/greenhouse/v1" \
     AUTOPILOT_WORKDAY_API="$MOCK_SITE/api/workday" \
     AUTOPILOT_PERSONIO_API="$MOCK_SITE/api/personio/{board}" \
@@ -1066,6 +1031,5 @@ case "${1:-}" in
   acceptance-check) shift; cmd_acceptance_check "$@" ;;
   acceptance-morning) cmd_acceptance_morning ;;
   acceptance-down) cmd_acceptance_down ;;
-  refresh-collection) refresh_collection ;;
   *) usage ;;
 esac

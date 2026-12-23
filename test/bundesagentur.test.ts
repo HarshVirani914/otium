@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, before, describe, test, type TestContext } from "node:test";
 
-import { runSources } from "../src/core/sources/list.ts";
+import { listSources } from "../src/core/sources/list.ts";
 import { loadSearch } from "../src/discovery/search.ts";
 import { fixtureProfile, SEARCH } from "./fixture-boards.ts";
 import { SourceKit, type BoardView } from "./source-kit.ts";
@@ -144,7 +144,7 @@ describe("Bundesagentur searches of the saved searches", () => {
     const path = searchWith(t, "bundesagentur:\n  radius_km: 100\n  max_pages: 1\n");
     const own = { ...fixtureProfile().searches[0]!, remote: false };
     const profile = { ...fixtureProfile(), searches: [{ ...own, id: "a", queries: ["Werkstudent KI"], places: ["Nürnberg", "Hof"] }, { ...own, id: "b", queries: ["Werkstudent KI"], places: [] }] };
-    const sources = runSources(loadSearch(yamlSettings(path), profile), [], null);
+    const sources = listSources(loadSearch(yamlSettings(path), profile), []);
     assert.deepEqual(
       sources.map((s) => [s.system, s.board]),
       [

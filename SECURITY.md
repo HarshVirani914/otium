@@ -46,9 +46,8 @@ pages it visits** and the **model's output** are not.
    address (DNS rebinding). No web page open on the Mac can use them.
 5. **The pipeline owns the run.** The agent cannot skip phases, exceed the caps, submit a job twice, or submit a
    job the gate did not release; the state machine and the store enforce it, whatever the agent says.
-6. **Your data stays yours.** The user data directory is never part of the repository. The scheduled GitHub Actions
-   collection reads only public postings, never sees your data, and its output is checked for secrets and personal
-   data before it is kept.
+6. **Your data stays yours.** The user data directory is never part of the repository, and nothing about
+   your search runs anywhere but on your Mac: it reads every job source itself.
 7. **Tokens never in argv.** The pipeline token reaches an agent through a `0600` file or an environment variable.
 
 ### What is defence in depth, not a boundary

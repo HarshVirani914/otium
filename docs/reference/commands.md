@@ -248,9 +248,7 @@ with the failures counted) and `service_started`, `service_stopped` and `service
 A running run is sourced by the pipeline server itself; no agent asks for it, whichever surface
 started the run (the server looks every `AUTOPILOT_CORE_TICK_MS`, default 1000). It first
 repeats `import_ledger`, then reads its sources: the company boards in the search settings and
-the companies list, the Agentur für Arbeit searches, and every board of the collected set
-(`AUTOPILOT_COLLECTED`). A board the set read completely, at most 12 hours earlier, is taken
-from it; every other one is read now. The portals are not read yet, and the core keeps no
+in the company list, then the Agentur für Arbeit searches. The portals are not read yet, and the core keeps no
 registry of boards it discovers from postings.
 
 Each posting is checked in turn: one with the same company, title and city as another of the
@@ -369,8 +367,8 @@ and one you remove does not come back by itself.
 
 ### Source switches and health
 
-The sources are the company boards of the settings, the ones Otium added, the Agentur für Arbeit
-searches and the boards of the collected set; `list_sources` names each as `system:board`. You
+The sources are the company boards of the settings, the ones Otium added and the Agentur für Arbeit
+searches; `list_sources` names each as `system:board`. You
 switch one off or on with `set_source` or on the **Sources** page.
 
 A source that gives nothing but an error is read again after half an hour, then an hour, and so on up to
@@ -403,13 +401,12 @@ Paste a career page or the address of a company's board on the **Sources** page,
 `http` or `https` page is opened once and searched for a link to, or an embed of, such a board
 (the first one found counts). The board is read once and its postings shown; nothing is saved until
 `add_board`, which lists it with your companies. A board already listed there or among the search
-sources is refused. `remove_board` takes a listed board, or one Otium added, out again; a board that only the collected
-set has cannot be removed, only switched off.
+sources is refused. `remove_board` takes a listed board, or one Otium added, out again.
 
 ### Shares and budgets
 
 A batch is divided between three kinds of source: job portals, the Agentur für Arbeit and company
-boards (your own, those of the settings and the collected set). Selection first fills each kind's
+boards (your own and those of the settings). Selection first fills each kind's
 share with its best fresh jobs, then gives the slots a kind could not fill to the next best jobs of
 any kind. Only the kinds a run reads divide the batch, in proportion: while a run reads no
 portal, the other two split it. Early selection stays within a kind's share, so a kind read fast

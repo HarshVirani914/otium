@@ -397,6 +397,8 @@ const MIGRATIONS: string[] = [
     removed INTEGER NOT NULL
   );
   `,
+  // Every source is read by this machine, so a run has no state of a set collected elsewhere to keep.
+  "ALTER TABLE core_sourcing DROP COLUMN collection",
 ];
 
 /** One write transaction; the lock is taken first so a check and its change cannot be split by another process. */

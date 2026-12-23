@@ -13,7 +13,6 @@ Logs of each service are in `runs/services/` (`pipeline.log`, `browser.log`, `re
 | "the stack is already running" | `otium stop`, then `otium start` |
 | A port is in use | Another process holds 8930, 8931, 8932, 4100 or 6090. Stop it, or stop a leftover stack with `otium stop`. |
 | Start in the dashboard is greyed out | The reason is under the buttons: a run is already running or stopped (resume or finish it), or the agent is not set up. |
-| "Fetching the newest postings" for a long time | A run started from the dashboard first fetches the collected set. It waits up to 30 minutes for a Collect run, then reads the boards on this Mac. Needs `gh` signed in; without it the Mac reads the boards itself. |
 | Claude Code, Codex or another agent "needs the pipeline's address and token" | Start the stack first (`otium start`). |
 | Antigravity CLI cannot be started from the dashboard | By design: headless it would approve every tool. Start the night in `agy` with the plugin installed ([own agent](setup/own-agent.md)). |
 | Hermes answers `MCPError` or "a valid bearer token is required" after the token was rotated | Rotating the pipeline token (Settings, Keys and passwords, or `otium secrets rotate pipeline-token`) makes a new one, and the Hermes gateway keeps the one it first read. Restart the stack (`otium stop`, then `otium start`), then the Hermes gateway once. Agents you connected by hand need the new token too: `security find-generic-password -a "$USER" -s otium.pipeline-token -w`. |
@@ -26,7 +25,7 @@ Logs of each service are in `runs/services/` (`pipeline.log`, `browser.log`, `re
 | --- | --- |
 | A board is "stopped for 24 hours" | It showed a warning, a checkpoint or a login wall, so the pipeline stopped working it. Run `otium login <board>` with the services stopped, then it works again after the 24 hours. |
 | A board's daily cap is reached | Caps are over the last 24 hours and set in Settings, Caps and pacing (`pipeline.caps.*`, or `otium settings set pipeline.caps.linkedin.applications 8`). The remaining jobs wait, staged, for the next run. |
-| Discovery found few postings | The collected set may be missing or older than 12 hours, so the Mac read the boards itself. Check Settings, What to look for (titles, places, exclusions; `otium settings list`) and the hard filters from your profile's logistics. |
+| Discovery found few postings | Look at the Sources page first: it shows which boards are off, paused or failed. Then check Settings, What to look for (titles, places, exclusions; `otium settings list`) and the hard filters from your profile's logistics. |
 | Every job waits in Needs you, none is sent | The gate parks a job whose truth or ATS check failed, that needed a critical proposed sentence, or whose written letter failed its checks. The reasons are on each job in Needs you. |
 | Jobs are flagged "unknown question" | A required question none of your approved answers covers. Answer it in *Library and answers*, then hand the job back. |
 | A model with a small context fails or loops | A night needs a context of 64k tokens or more. Settings and `doctor` warn for a local model: start llama.cpp with `-c 65536`, or give an Ollama model `PARAMETER num_ctx 65536`. |

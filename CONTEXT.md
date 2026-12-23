@@ -125,7 +125,7 @@ _Avoid_: orchestrator (its loop in the code)
 Every job Search has found, once, with all its links, kept outside any run. A job leaves it when no
 source has it any more, when it is closed, or some days after it was last seen. A fact a posting
 does not state is unknown there, never guessed.
-_Avoid_: pool, collected set, postings (a run's own record)
+_Avoid_: pool, postings (a run's own record)
 
 ## A run
 

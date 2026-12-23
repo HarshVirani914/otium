@@ -1,4 +1,3 @@
-import { errorMessage } from "../util/error.ts";
 // The per-host limiter every discovery adapter fetches through.
 //
 // Per host (host and port of the URL): at most `concurrency` requests at once, and
@@ -11,24 +10,8 @@ import { errorMessage } from "../util/error.ts";
 // further. The stop lasts as long as the run's limiter; RunLimiters starts a fresh one
 // for each run.
 
-export interface HostLimits {
-  concurrency: number;
-  requestsPerSecond: number;
-  /** Attempts per request, the first included, before a 403 or 429 is reported. */
-  maxAttempts: number;
-  baseDelayMs: number;
-  maxDelayMs: number;
-  timeoutMs: number;
-}
-
-export const DEFAULT_LIMITS: HostLimits = {
-  concurrency: 2,
-  requestsPerSecond: 2,
-  maxAttempts: 3,
-  baseDelayMs: 2_000,
-  maxDelayMs: 30_000,
-  timeoutMs: 30_000,
-};
+import { DEFAULT_LIMITS, type HostLimits } from "../settings/host-limits.ts";
+import { errorMessage } from "../util/error.ts";
 
 export interface JsonRequest {
   method?: "GET" | "POST";

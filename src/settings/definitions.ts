@@ -7,7 +7,7 @@ import { HARNESSES } from "../harnesses/index.ts";
 import { CUSTOM_HARNESS, judgeProblem, MODEL_OPTIONS, modelProblem, PROVIDER_CHOICES, ROLE_DEFAULTS, toolsProblem, type ModelAgent, type ModelRole } from "../agents/models.ts";
 import { fieldNamed, PERSONAL_FIELDS } from "../answers/personal.ts";
 import { SITES } from "../boards/sites.ts";
-import { DEFAULT_LIMITS } from "../discovery/limiter.ts";
+import { DEFAULT_LIMITS } from "./host-limits.ts";
 import { GERMAN_LEVELS } from "../jobs/terms.ts";
 import { DEFAULT_PIPELINE_CONFIG } from "../pacing/config.ts";
 import { AGENT_KINDS } from "../review/agents.ts";

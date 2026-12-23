@@ -12,9 +12,6 @@ import type { NormalisedPosting, PostingSource, Source } from "../jobs/posting.t
 import { factsOf } from "./facts.ts";
 
 export type FoundPosting = NormalisedPosting & {
-  /** Given by a source that saw the posting before this read. */
-  firstSeen?: string | undefined;
-  lastSeen?: string | undefined;
   /** The posting's own page on a portal, when `applyUrl` is the company's. */
   pageUrl?: string | undefined;
 };
@@ -54,12 +51,10 @@ export function takeFound(db: DatabaseSync, read: FoundRead, at: string): void {
   );
 
   for (const p of read.postings) {
-    const lastSeen = p.lastSeen ?? at;
     const key = keyFor(p);
     let job = (linked.get(p.id) ?? (key ? same.get(key, p.source, p.board, p.id) : undefined)) as JobRow | undefined;
     if (!job) {
-      const first = p.firstSeen ?? lastSeen;
-      job = { number: Number(add.run(first, lastSeen, p.postedAt ?? first).lastInsertRowid), authority: 0 };
+      job = { number: Number(add.run(at, at, p.postedAt ?? at).lastInsertRowid), authority: 0 };
     }
     if (authority(p.source) >= job.authority) {
       const f = factsOf(p);
@@ -73,16 +68,14 @@ export function takeFound(db: DatabaseSync, read: FoundRead, at: string): void {
         text.add.run(job.number, p.title, p.company, p.location, p.description);
       }
     }
-    seen.run(lastSeen, job.number);
-    link.run(p.id, job.number, p.source, p.board, p.applyUrl, p.pageUrl && p.pageUrl !== p.applyUrl ? p.pageUrl : null, isBoardSystem(p.source as Source) ? 1 : 0, lastSeen, p.detailReadAt ? JSON.stringify(p) : null);
+    seen.run(at, job.number);
+    link.run(p.id, job.number, p.source, p.board, p.applyUrl, p.pageUrl && p.pageUrl !== p.applyUrl ? p.pageUrl : null, isBoardSystem(p.source as Source) ? 1 : 0, at, p.detailReadAt ? JSON.stringify(p) : null);
   }
 
   if (read.complete) {
     const has = new Set(read.postings.map((p) => p.id));
-    // A set collected earlier says nothing about a posting seen since.
-    const asOf = read.postings.length > 0 && read.postings.every((p) => p.lastSeen) ? read.postings.reduce((a, p) => (p.lastSeen! > a ? p.lastSeen! : a), "") : at;
     const gone = db.prepare("UPDATE found_links SET gone = 1 WHERE id = ?");
-    const rows = db.prepare("SELECT id FROM found_links WHERE source = ? AND board = ? AND gone = 0 AND seen_at <= ?").all(read.complete.system, read.complete.board, asOf) as { id: string }[];
+    const rows = db.prepare("SELECT id FROM found_links WHERE source = ? AND board = ? AND gone = 0 AND seen_at <= ?").all(read.complete.system, read.complete.board, at) as { id: string }[];
     for (const { id } of rows) if (!has.has(id)) gone.run(id);
   }
   forget(db, at);

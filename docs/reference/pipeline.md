@@ -144,52 +144,6 @@ first, then the longest unread, `validate_limit` per call (default 50), and read
 SmartRecruiters and Workday boards one listing page deep without details. A d.vinci
 account that does not exist has no host, so its failed read is not counted as a 404.
 
-### Scheduled collection
-
-The [Collect workflow](../../.github/workflows/collect.yml) reads the public sources four
-times a day (02:43, 08:43, 14:43 and 17:43 UTC; GitHub starts scheduled runs late or
-drops them, so the night run does not rely on these) and on dispatch in GitHub Actions:
-the search settings' boards, the companies added by hand, the boards earlier collections
-discovered from apply URLs. The Bundesagentur is asked by each run, since the queries are in the profile. It skips Workday
-(`--skip workday`): every Workday host answers GitHub's runners with a Cloudflare bot
-wall, so those boards are listed as skipped and read on the Mac instead. It uses no secrets, no logins, no job boards and none of
-The user's files, and does no filtering or scoring. It writes the normalised postings,
-each with first seen and last seen, as one gzip-compressed JSON set, kept as the
-workflow artefact `collected-set` for 3 days and never committed. Each collection
-starts from the previous set: postings keep their first-seen time, SmartRecruiters and
-Workday details are reused, and discovered boards are read until one is not found.
-
-Before the upload a leak check (`npm run collect -- check`) fails the job when the set
-holds a field outside its schema, a secret (tokens, keys) or one of the user's personal
-terms. Those are recognised by keyed hash: `collection-guard.json` lists HMAC-SHA256
-values of their email, phone, full name, street and profile handles, never the terms
-themselves, and without the key they cannot be checked against guesses. The key lives in
-the login Keychain and in the Actions secret `COLLECTION_GUARD_KEY`, which only the leak
-check step receives; without it the check fails and nothing is uploaded. Create the key,
-set the secret and build the guard (again after changing any of those terms; `--replace`
-makes a new key):
-
-```bash
-bash scripts/keychain-setup.sh guard
-```
-
-Before the nightly run, `scripts/fetch-collection.sh` waits for a collection still
-queued or running; when there is none and the newest set is `FETCH_MAX_AGE_HOURS`
-(default 3) or more hours old, it starts one (`gh workflow run`, which takes about 5
-minutes; `FETCH_DISPATCH=0` turns this off) and waits for that, up to
-`FETCH_WAIT_MINUTES` (default 30) in all. Then it downloads the newest set to
-`runs/collected/collected.json.gz` with the user's own `gh` login on the host, so no GitHub
-token reaches the processes the agents use. The launcher then reads on the Mac every source the set
-did not read completely, the skipped Workday boards first among them
-(`npm run collect -- complete FILE --previous FILE`); the set keeps its collection time.
-A default `run_discovery` stores each source the set read
-completely from it (origin `collected`, with the collection's first-seen and last-seen
-times) and reads the rest now (origin `local`): sources the set lacks, skipped or failed
-to read.
-When the set is missing, unreadable or more than 12 hours old, every source is read now;
-`collection` in the result says which. `run_discovery` with given sources always reads
-them now. `AUTOPILOT_COLLECTED` sets the set's path.
-
 Other settings: `AUTOPILOT_GREENHOUSE_API`, `AUTOPILOT_LEVER_API` (both regions),
 `AUTOPILOT_ASHBY_API`, `AUTOPILOT_SMARTRECRUITERS_API`, `AUTOPILOT_WORKDAY_API` (in
 place of each tenant's own origin), `AUTOPILOT_JOIN_API`, `AUTOPILOT_WORKABLE_API` and
@@ -207,7 +161,6 @@ runs directly through Node's type stripping, with no build step.
 nvm use
 npm install
 npm run service       # the pipeline service over HTTP (needs AUTOPILOT_PIPELINE_TOKEN)
-npm run collect -- collect --out out/collected.json.gz   # one collection, as the workflow runs it
 npm run typecheck     # tsc --noEmit
 npm test              # node --test, driving the server as an MCP client
 ```
@@ -880,7 +833,7 @@ stop holds. `get_site_limits` shows each board's counts, stop and next allowed t
 ### Job-board discovery
 
 LinkedIn, XING, StepStone and Indeed are read by the browser agent in the logged-in
-Chrome, never by `run_discovery` or the scheduled collection. `search.job_boards.sites`
+Chrome, never by the pipeline itself. `search.job_boards.sites`
 names the portals; the queries of the saved searches become each portal's search pages
 (`AUTOPILOT_{SITE}_BOARDS` replaces a board's origin, for the mock site). The agent reads each board in
 one tab of its own, calls `use_site` before every page it opens there (search and job
