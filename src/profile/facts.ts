@@ -29,6 +29,25 @@ export function logisticsOf(p: Profile): Logistics {
   };
 }
 
+/**
+ * The logistics with nothing assumed where the profile does not answer, so that an open question rules no job out:
+ * the job list is of use before the profile is filled in. A run needs the answers and reads logisticsOf.
+ */
+export function answeredLogisticsOf(p: Profile): Logistics {
+  const a = p.availability;
+  return logisticsOf({
+    ...p,
+    availability: {
+      ...a,
+      enrolled: a.enrolled && /\d{4}-\d{2}/.test(a.studentUntil),
+      noticeDays: a.noticeDays ?? 0,
+      // No month has this day, so the start is never moved to the next one.
+      monthEndCutoffDay: a.monthEndCutoffDay ?? 32,
+      willRelocate: a.willRelocate || (a.places.length === 0 && a.occasionalPlaces.length === 0),
+    },
+  });
+}
+
 /** The user's skills, every form of every entry; throws ProfileSkillsError when the profile names none. */
 export function skillsOf(p: Profile): string[] {
   if (p.skills.length === 0) throw new ProfileSkillsError("Profile field skills is not answered.");

@@ -3,6 +3,10 @@
 
 import { z } from "zod";
 
+import { SOURCES } from "../jobs/posting.ts";
+import { CURRENCIES, GERMAN_LEVELS, LANGUAGES, PAY_PERIODS, WORK_MODES } from "../jobs/terms.ts";
+import { SITES } from "../pacing/config.ts";
+
 const days = z.number().int().min(0).max(365);
 const hours = z.number().int().min(0).max(80);
 const line = z.string().trim().max(300).default("");
@@ -47,9 +51,34 @@ export const JOB_TYPES = ["full-time", "part-time", "working-student", "internsh
 export const LEVELS = ["entry", "junior", "mid", "senior", "lead"] as const;
 export const WORKPLACES = ["onsite", "hybrid", "remote"] as const;
 
-/** A search saved the way a job portal keeps one: words to find, words to avoid, where, which kinds of job. */
+/** Where a job of the list can have been found. */
+export const FOUND_IN = [...SOURCES, ...SITES] as const;
+/** The filters on a fact a posting may leave out. */
+export const OPEN_FACTS = ["levels", "work_modes", "languages", "german_max", "salary"] as const;
+const some = <T extends string>(values: readonly T[]) => z.array(z.enum(values as readonly [T, ...T[]])).min(1).optional();
+
+/** The filters of the job list, any of them together; a search saved from it keeps them. */
+export const jobFiltersShape = z.strictObject({
+  text: z.string().trim().min(1).max(200).optional().describe("Words that all appear in the title, the company, the place or the text; the start of a word is enough."),
+  sources: some(FOUND_IN),
+  company: z.string().trim().min(1).max(200).optional(),
+  place: z.string().trim().min(1).max(200).optional(),
+  work_modes: some(WORK_MODES),
+  kinds: some(JOB_TYPES),
+  levels: some(LEVELS),
+  posted_within_days: z.number().int().min(1).max(365).optional(),
+  languages: some(LANGUAGES),
+  german_max: z.enum(GERMAN_LEVELS).optional().describe("The most German the job may ask for."),
+  salary: z.strictObject({ from: z.number().positive(), period: z.enum(PAY_PERIODS), currency: z.enum(CURRENCIES).default("EUR") }).optional().describe("The least it pays; a job stating another period or currency counts as not stated."),
+  applied: z.boolean().optional(),
+  include_unknown: z.array(z.enum(OPEN_FACTS)).optional().describe("Filters whose fact a job may leave unstated."),
+});
+export type JobFilters = z.output<typeof jobFiltersShape>;
+
 /** A portal counts every query against its daily searches, so a search has few. */
 export const MOST_QUERIES = 5;
+
+/** A search saved the way a job portal keeps one: words to find, words to avoid, where, which kinds of job. */
 
 export const savedSearchShape = z.strictObject({
   id: line,
@@ -74,6 +103,8 @@ export const savedSearchShape = z.strictObject({
   levels: z.array(z.enum(LEVELS)).max(5).default([]),
   /** Null uses the freshness setting. */
   postedWithinDays: z.number().int().min(1).max(365).nullable().default(null),
+  /** Only for a search saved from the job list: its jobs are the ones these filters leave, and nothing else above decides. It never applies. */
+  filters: jobFiltersShape.optional(),
 });
 export type SavedSearch = z.output<typeof savedSearchShape>;
 

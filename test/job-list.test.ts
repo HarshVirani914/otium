@@ -216,6 +216,18 @@ test("a search can be saved with no profile, no text and no run", async (t) => {
   assert.deepEqual([found.refused, (found.data as any).total], [null, 0]);
 });
 
+test("a saved search finds its jobs before anything is said about availability", async (t) => {
+  const kit = await startCore(t, { env: { AUTOPILOT_NOW: NOW }, facts: false });
+  const search = { id: "", name: "AI", queries: ["AI Engineer"], keywords: ["AI Engineer"], country: "Germany" };
+  const saved = (await kit.http.give("save_profile", { profile: { searches: [search], availability: { enrolled: true } }, based_on: 0 })).data as any;
+  const db = openCoreDatabase(kit.data);
+  transaction(db, () => takeFound(db, { complete: null, postings: [posting("1", { description: "Start: 1 January 2027" }), posting("2", { title: "Baker" })] }, NOW));
+  db.close();
+  const found = await kit.http.give("search_jobs", { search: saved.profile.searches[0].id });
+  assert.equal(found.refused, null);
+  assert.deepEqual(titles(found.data), ["AI Engineer"]);
+});
+
 test("a search added on the Profile page gets an id of its own to be opened by", async (t) => {
   const { http } = await list(t);
   const { version, profile } = (await http.give("get_profile", {})).data as any;
