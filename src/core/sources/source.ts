@@ -36,7 +36,7 @@ export const sourceReadShape = z.strictObject({
   error: z.string().nullable(),
 });
 /** What a read of a source gives; sourceReadShape is what every implementation is held to. */
-type SourceRead = Omit<BoardResult, "postings"> & { postings: SourcedPosting[] };
+export type SourceRead = Omit<BoardResult, "postings"> & { postings: SourcedPosting[] };
 
 export interface Source {
   system: (typeof SOURCES)[number];

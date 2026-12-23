@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 
 import { boardSource } from "../src/core/sources/board.ts";
-import { readContext } from "../src/core/sourcing.ts";
+import { readContext } from "../src/search/sources.ts";
 import { rejectionReason } from "../src/discovery/filters.ts";
 import { apisFromEnv, boardHost } from "../src/discovery/adapters.ts";
 import { HostLimiter } from "../src/discovery/limiter.ts";

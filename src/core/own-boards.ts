@@ -14,7 +14,7 @@ import { environmentOf } from "../settings/environment.ts";
 import { Refusal } from "./refusal.ts";
 import { boardSource } from "./sources/board.ts";
 import { sourceKey } from "./sources/list.ts";
-import { readContext, type SourcingPlaces } from "./sourcing.ts";
+import { readContext, type SearchPlaces } from "../search/sources.ts";
 
 const NAMES: Record<BoardSystem, string> = {
   greenhouse: "Greenhouse",
@@ -85,7 +85,7 @@ export async function findBoard(address: string): Promise<Found> {
   throw unknown(" The page links to none of them.");
 }
 
-const settingsOf = <T>(places: SourcingPlaces, work: (settings: Settings) => T): T => {
+const settingsOf = <T>(places: SearchPlaces, work: (settings: Settings) => T): T => {
   const settings = Settings.open(places.dataDir);
   try {
     return work(settings);
@@ -101,11 +101,11 @@ const entriesOf = (settings: Settings, key: (typeof LISTS)[number]): Entry[] => 
 
 const keyOfEntry = (e: Entry): string => sourceKey({ system: e.system as BoardSystem, board: isBoardSystem(e.system) ? (canonicalBoard(e.system, e.board) ?? e.board) : e.board });
 
-/** The names of the sources the settings list, which are the ones the user can remove. */
-export const listedBoards = (places: SourcingPlaces): Set<string> => settingsOf(places, (s) => new Set(LISTS.flatMap((list) => entriesOf(s, list).map(keyOfEntry))));
+/** The names of the sources the settings list. */
+export const listedBoards = (places: SearchPlaces): Set<string> => settingsOf(places, (s) => new Set(LISTS.flatMap((list) => entriesOf(s, list).map(keyOfEntry))));
 
 /** Reads a recognised board once. Nothing is saved; refused when the board cannot be read. */
-export async function previewBoard(places: SourcingPlaces, found: Found, now: Date): Promise<Preview> {
+export async function previewBoard(places: SearchPlaces, found: Found, now: Date): Promise<Preview> {
   const { search, apis } = settingsOf(places, (settings) => ({ search: searchOf(settings, places.dataDir), apis: apisFromEnv(environmentOf(places, settings)) }));
   const source = sourceKey(found);
   const read = await boardSource(found).read(readContext(search, new HostLimiter(search.limits), apis, now, () => undefined));
@@ -120,7 +120,7 @@ export async function previewBoard(places: SourcingPlaces, found: Found, now: Da
 }
 
 /** Lists a board among the user's companies. Refused when the settings already list it. */
-export function addBoard(places: SourcingPlaces, found: Found, company: string | undefined, by: string): string {
+export function addBoard(places: SearchPlaces, found: Found, company: string | undefined, by: string): string {
   const source = sourceKey(found);
   if (listedBoards(places).has(source)) throw new Refusal(`${source} is already listed.`);
   settingsOf(places, (s) => s.apply({ set: { "companies.companies": [...entriesOf(s, "companies.companies"), { ...found, ...(company ? { company } : {}) }] } }, by));
@@ -128,7 +128,7 @@ export function addBoard(places: SourcingPlaces, found: Found, company: string |
 }
 
 /** Takes a board out of the settings. Refused for a source the settings do not list. */
-export function removeBoard(places: SourcingPlaces, source: string, by: string): void {
+export function removeBoard(places: SearchPlaces, source: string, by: string): void {
   settingsOf(places, (s) => {
     const set: Record<string, unknown> = {};
     for (const list of LISTS) {

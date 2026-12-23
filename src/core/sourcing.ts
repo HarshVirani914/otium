@@ -8,22 +8,20 @@ import type { DatabaseSync } from "node:sqlite";
 
 import { loadCollection } from "../collect/set.ts";
 import { apisFromEnv, boardHost } from "../discovery/adapters.ts";
-import { takeFound } from "../search/job-list.ts";
+import { foundDetail } from "../search/job-list.ts";
+import { takeRead } from "../search/reading.ts";
+import { portalStops, readContext, sourcesOf, type SearchPlaces } from "../search/sources.ts";
 import { mergeKey } from "../jobs/dedupe.ts";
-import { rejectionReason, titlePasses } from "../discovery/filters.ts";
+import { rejectionReason } from "../discovery/filters.ts";
 import { HostLimiter } from "../discovery/limiter.ts";
-import { loadPipelineConfig, type Site } from "../pacing/config.ts";
-import { SiteLimits } from "../pacing/limits.ts";
 import { type Logistics } from "../profile/logistics.ts";
 import { fetchInParallel } from "../discovery/parallel.ts";
 import type { AdapterContext } from "../discovery/posting.ts";
 import type { Posting } from "../jobs/posting.ts";
 import { rankJobs } from "../discovery/rank.ts";
-import { isBoardSystem, loadManual } from "../discovery/registry.ts";
 import { scorePosting, type ScoreBreakdown } from "../discovery/scoring.ts";
 import { applyingFor, logisticsOf, skillsOf } from "../profile/facts.ts";
 import { readProfile } from "../profile/store.ts";
-import { searchOf } from "./search-of.ts";
 import { loadSearch, type SearchConfig, type ShareKind } from "../discovery/search.ts";
 import { Settings } from "../settings/store.ts";
 import { errorMessage } from "../util/error.ts";
@@ -40,20 +38,15 @@ import { cancelReads, queueReads, readsPending } from "./portal-reads.ts";
 import { portalSites } from "./portal-searches.ts";
 import { kindOf, quotas } from "./shares.ts";
 import { isRead, recordRead } from "./source-state.ts";
-import { runSources, sourceKey } from "./sources/list.ts";
+import { sourceKey } from "./sources/list.ts";
 import type { Source, SourcedPosting } from "./sources/source.ts";
 import * as store from "./sourcing-store.ts";
 import { addSourced, advance } from "./stages.ts";
 import { syncTask } from "./tasks.ts";
 import type { AgentPlaces } from "./agent-wake.ts";
 
-export interface SourcingPlaces {
-  dataDir: string;
-  env: Record<string, string | undefined>;
+export interface SourcingPlaces extends SearchPlaces {
   sessionsPath: string;
-  stateDb: string;
-  /** Where the collected set of the scheduled collection is downloaded to. */
-  collectedPath: string;
   /** What agents have done and how one is started; the core gives it, a caller that only sources need not. */
   agent?: AgentPlaces | undefined;
 }
@@ -98,49 +91,6 @@ function finish(db: DatabaseSync, runId: string, state: store.SourcingState, err
   appendEvent(db, { subject: { kind: "run", id: runId }, kind: "sourcing_finished", who: "pipeline", reason, change: { from: "sourcing", to: state }, at });
 }
 
-const sourcesOf = (places: SourcingPlaces, settings: Settings, search: SearchConfig, now: Date) => {
-  const { set, status } = loadCollection(places.collectedPath, now);
-  return { status, sources: runSources(search, loadManual(settings).entries, set) };
-};
-
-/** Why each stopped portal is stopped: a block an agent reported holds it for a day. */
-function portalStops(places: SourcingPlaces, settings: Settings, portals: Site[], now: Date): Map<Site, string> {
-  const limits = new SiteLimits(places.stateDb, () => now);
-  try {
-    const config = loadPipelineConfig(settings);
-    return new Map(
-      portals.flatMap((site) => {
-        const stop = limits.view(config, site).stopped;
-        return stop ? [[site, `stopped for 24 hours: ${stop.kind}, ${stop.detail}`] as const] : [];
-      }),
-    );
-  } finally {
-    limits.close();
-  }
-}
-
-export interface Configured {
-  search: SearchConfig;
-  /** The sources the pipeline reads itself. */
-  sources: Source[];
-  /** The portals an agent reads. */
-  portals: Site[];
-  stops: Map<Site, string>;
-}
-
-/** The search settings and every source there is to read, switched off and paused ones included. Throws when a setting cannot be read. */
-export function configuredSources(places: SourcingPlaces, now: Date): Configured {
-  const settings = Settings.open(places.dataDir);
-  try {
-    // Shown before a profile exists too, so a missing profile or search here is not an error.
-    const search = searchOf(settings, places.dataDir);
-    const portals = portalSites(search);
-    return { search, sources: sourcesOf(places, settings, search, now).sources, portals, stops: portalStops(places, settings, portals, now) };
-  } finally {
-    settings.close();
-  }
-}
-
 /** Everything a pass needs, read before anything is fetched. Throws when a setting, the profile or an old store cannot be read. */
 function prepare(db: DatabaseSync, places: SourcingPlaces, runId: string, now: () => Date) {
   // A tracker.yml may have been put back since the core opened.
@@ -155,7 +105,8 @@ function prepare(db: DatabaseSync, places: SourcingPlaces, runId: string, now: (
     const env = environmentOf(places, settings);
     const profile = readProfile(places.dataDir);
     const search = loadSearch(settings, applyingFor(profile));
-    const { sources, status } = sourcesOf(places, settings, search, now());
+    const { set, status } = loadCollection(places.collectedPath, now());
+    const sources = sourcesOf(db, settings, search, set);
     const leftOut = new Set(latestRun(db)?.leftOut ?? []);
     const portals = portalSites(search);
     const stops = portalStops(places, settings, portals, now());
@@ -193,7 +144,7 @@ export async function sourceRun(db: DatabaseSync, places: SourcingPlaces, runId:
       store.beginSourcing(db, runId, read.size + unread.length + portals.length, ready.collection, quota, now().toISOString());
       queueReads(change(pass, "sourcing began"), runId, portals);
     });
-    const context = readContext(ready.search, new HostLimiter(ready.search.limits), ready.apis, now(), (id) => store.storedPosting(db, id));
+    const context = readContext(ready.search, new HostLimiter(ready.search.limits), ready.apis, now(), (id) => store.storedPosting(db, id) ?? foundDetail(db, id));
     const outcome = await readSources(pass, unread, context, signal);
     if (outcome === "halted") return;
     transaction(db, () => {
@@ -206,19 +157,6 @@ export async function sourceRun(db: DatabaseSync, places: SourcingPlaces, runId:
     if (signal.aborted) return;
     transaction(db, () => finish(db, runId, "failed", errorMessage(error), now));
   }
-}
-
-/** What an adapter is given to read a source under these settings. */
-export function readContext(search: SearchConfig, limiter: HostLimiter, apis: AdapterContext["apis"], now: Date, stored: AdapterContext["stored"]): AdapterContext {
-  return {
-    limiter,
-    apis,
-    now,
-    stored,
-    detailMaxAgeDays: search.detailMaxAgeDays,
-    // The Bundesagentur takes 0 to 100 days.
-    search: { relevant: (title) => titlePasses(title, search), publishedWithinDays: Math.min(100, search.freshnessDays), maxPages: search.bundesagenturMaxPages },
-  };
 }
 
 /** How many time budgets portal reads may take while the run is short of its batch. */
@@ -276,9 +214,9 @@ async function readSources(pass: Pass, sources: Source[], context: AdapterContex
           // Checked with the write lock held: a stop that arrived during the read wins.
           if (!running(db, runId)) return false;
           takeIn(pass, read.postings);
-          takeFound(db, { postings: read.postings, complete: read.error === null && read.rejected.length === 0 && isBoardSystem(source.system) ? { system: source.system, board: source.board } : null }, pass.now().toISOString());
+          takeRead(db, source, read, pass.now().toISOString());
           store.markSourceRead(db, runId, { key: sourceKey(source), system: source.system, board: source.board, error: read.error });
-          recordRead(change(pass, "read for the run"), sourceKey(source), read.postings.length, read.error);
+          recordRead(change(pass, "read for the run"), sourceKey(source), read.postings.length, read.error, search.pruneAfter);
           return true;
         });
         if (!stored) return end("halted");

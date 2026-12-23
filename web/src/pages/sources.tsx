@@ -94,7 +94,7 @@ export function SourcesPage() {
                 <ul className="max-h-80 divide-y overflow-y-auto pl-6">
                   {boards.map((s) => {
                     const label = `${stageWords(s.system)} ${s.board}`
-                    const wrong = errors.find((e) => e.board === s.board)?.error ?? s.why ?? s.error
+                    const wrong = errors.find((e) => e.board === s.board)?.error ?? s.why ?? s.error ?? s.foundBy
                     return (
                       <li key={s.key} className="flex min-h-10 items-center gap-3 py-1 text-sm">
                         <span className="min-w-0 flex-1">
@@ -103,7 +103,7 @@ export function SourcesPage() {
                         </span>
                         <span className="text-[13px] text-muted-foreground tabular-nums">{s.postings ?? ""}</span>
                         {s.removable ? (
-                          <Confirm title={`Remove ${label} from your boards?`} about="Runs will no longer read it." confirm="Remove" onConfirm={() => void act(s.key, "The board was not removed", () => core.removeBoard(s.key))}>
+                          <Confirm title={`Remove ${label} from your boards?`} about="Otium will no longer read it." confirm="Remove" onConfirm={() => void act(s.key, "The board was not removed", () => core.removeBoard(s.key))}>
                             <Button look="quiet" aria-label={`Remove ${label}`} disabled={busy === s.key}>
                               <TrashIcon aria-hidden />
                             </Button>

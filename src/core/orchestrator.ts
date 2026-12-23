@@ -13,6 +13,7 @@ import { releaseJobs } from "./release.ts";
 import { sweepWhenDue } from "./retention.ts";
 import { latestRun } from "./runs.ts";
 import { sourceRun, type SourcingPlaces } from "./sourcing.ts";
+import { backgroundReader } from "../search/reading.ts";
 import { wakeAgent } from "./agent-wake.ts";
 import { sourcingState } from "./sourcing-store.ts";
 import { summariseWhenEnded } from "./summary.ts";
@@ -43,9 +44,16 @@ export function orchestrate(db: DatabaseSync, places: SourcingPlaces, now: () =>
     const state = sourcingState(db, run.id);
     if (state === null || state === "sourcing") await sourceRun(db, places, run.id, now, halt.signal);
   };
+  // A run reads its sources itself, and no host is to be asked by both.
+  const runReads = (): boolean => {
+    const run = latestRun(db);
+    return run?.status === "running" && [null, "sourcing"].includes(sourcingState(db, run.id));
+  };
+  const reader = backgroundReader(db, places, now, halt.signal, runReads);
   // Sourcing runs for as long as its budget, and a job tailored meanwhile does not wait for it.
   const ended = Promise.all([
     loop("sourcing", source),
+    loop("search", async () => reader.tick()),
     loop("release", () => releaseJobs(db, places, now, halt.signal)),
     loop("summary", summariseWhenEnded(db, places, now)),
     loop("retention", sweepWhenDue(db, places, now)),

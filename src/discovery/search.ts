@@ -38,6 +38,14 @@ const schema = z.object({
       max_pages: z.number().int().min(1).default(2),
     })
     .prefault({}),
+  reading: z
+    .object({
+      on: z.boolean().default(true),
+      agency_hours: z.number().int().min(1).default(2),
+      board_hours: z.number().int().min(1).default(24),
+      most_found: z.number().int().min(0).default(200),
+    })
+    .prefault({}),
   list: z.object({ keep_days: z.number().int().min(1).default(15) }).prefault({}),
   job_boards: z.object({ sites: z.array(z.enum(SITES)).default([]) }).prefault({}),
   dealbreakers: z
@@ -102,6 +110,8 @@ export interface SearchConfig {
   sources: Raw["sources"];
   /** What every source that takes a search is asked for. */
   queries: Query[];
+  /** Whether Search reads by itself, how long after a read a source is due again, and the most boards the company list grows by. */
+  reading: { on: boolean; agencyHours: number; boardHours: number; mostFound: number };
   /** How long a job stays in the job list after a source last had it. */
   keepDays: number;
   /** The job portals an agent reads in the logged-in browser. */
@@ -181,6 +191,7 @@ export function parseSearch(doc: unknown, where: string, profile?: Profile): Sea
   return {
     saved,
     queries,
+    reading: { on: s.reading.on, agencyHours: s.reading.agency_hours, boardHours: s.reading.board_hours, mostFound: s.reading.most_found },
     keepDays: s.list.keep_days,
     portals: [...new Set(s.job_boards.sites)],
     insidePlaces: [...new Set(saved.flatMap((x) => [...x.places, ...namesOf(x.country)]))],

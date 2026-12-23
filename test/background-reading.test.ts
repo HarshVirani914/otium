@@ -4,7 +4,7 @@
 // did is asked through the commands. One test runs it in the real service.
 
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -206,7 +206,7 @@ test("Search now reads what is asked for at once, and says what it leaves out", 
   assert.deepEqual([boardReads(s.greenhouse, "scored"), boardReads(s.greenhouse, "acme"), agencyReads(s.agency)], [2, 1, 1]);
 
   const all = await s.give("search_now");
-  assert.deepEqual(all.reading.toSorted(), ["bundesagentur:agenten", "greenhouse:acme"]);
+  assert.deepEqual(all.reading.toSorted(), ["bundesagentur:Agenten", "greenhouse:acme"]);
   assert.deepEqual(all.leftOut, [{ source: "greenhouse:scored", why: "read less than 10 minutes ago", from: new Date(s.now().getTime() + 10 * MINUTE).toISOString() }]);
   await assert.rejects(s.give("search_now", { sources: ["greenhouse:nobody"] }), /There is no source greenhouse:nobody/);
   await s.give("set_source", { source: "greenhouse:acme", on: false });
@@ -218,14 +218,14 @@ test("Search now over a portal's cap or while it is stopped reads nothing from i
   const limits = new SiteLimits(s.places.stateDb, s.now);
   const pacing = loadPipelineConfig(s.settings);
   limits.use(pacing, "linkedin", "search");
-  limits.report(pacing, "xing", "captcha", "a puzzle");
+  limits.report(pacing, "xing", "verification", "a puzzle");
   limits.close();
   const answer = await s.give("search_now");
   const tomorrow = new Date(Date.parse(NOW) + DAY).toISOString();
   assert.deepEqual(answer.reading, []);
   assert.deepEqual(answer.leftOut.map((l: any) => [l.source, l.from]), [["linkedin", tomorrow], ["xing", tomorrow], ["indeed", null]]);
   assert.match(answer.leftOut[0].why, /1 searches of the last 24 hours are used/);
-  assert.match(answer.leftOut[1].why, /stopped for 24 hours: captcha, a puzzle/);
+  assert.match(answer.leftOut[1].why, /stopped for 24 hours: verification, a puzzle/);
   assert.match(answer.leftOut[2].why, /an agent reads it during a run/);
 });
 

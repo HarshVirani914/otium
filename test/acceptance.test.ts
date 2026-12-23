@@ -19,7 +19,7 @@ import { loadAnswers } from "../src/answers/bank.ts";
 import { runPreflight } from "../src/core/preflight/preflight.ts";
 import { MailflareSource } from "../src/accounts/mailflare.ts";
 import { boardSource } from "../src/core/sources/board.ts";
-import { readContext } from "../src/core/sourcing.ts";
+import { readContext } from "../src/search/sources.ts";
 import { apisFromEnv } from "../src/discovery/adapters.ts";
 import { titlePasses } from "../src/discovery/filters.ts";
 import { HostLimiter } from "../src/discovery/limiter.ts";

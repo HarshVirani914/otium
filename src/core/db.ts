@@ -376,6 +376,26 @@ const MIGRATIONS: string[] = [
   CREATE INDEX found_links_board ON found_links (source, board, gone);
   CREATE INDEX found_links_url ON found_links (url);
   CREATE VIRTUAL TABLE found_text USING fts5 (title, company, place, body, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');`,
+  `
+  -- When Search reads by itself: a read the user asked for, and the days in a row a board was not found.
+  ALTER TABLE core_sources ADD COLUMN asked INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE core_sources ADD COLUMN missing_days INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE core_sources ADD COLUMN missing_on TEXT;
+  -- The agency's searches are named as every source is, so that they can be typed.
+  UPDATE core_sources SET key = replace(key, char(0), ':');
+  UPDATE core_sources_read SET key = replace(key, char(0), ':');
+  -- A posting whose text cost a request of its own, as read, so that it is not asked for again.
+  ALTER TABLE found_links ADD COLUMN detail TEXT;
+  CREATE TABLE found_boards (
+    key TEXT PRIMARY KEY,
+    system TEXT NOT NULL,
+    board TEXT NOT NULL,
+    company TEXT NOT NULL,
+    why TEXT NOT NULL,
+    added_at TEXT NOT NULL,
+    removed INTEGER NOT NULL
+  );
+  `,
 ];
 
 /** One write transaction; the lock is taken first so a check and its change cannot be split by another process. */
