@@ -26,10 +26,10 @@ _Avoid_: personal data, settings
 **Saved search**:
 One named set of what to look for, kept in the profile like a saved search on a job portal: its
 **queries**, then title keywords, words to leave out, places or remote, job types, levels and how
-recently posted. Several
-can be on; a posting is taken when any one of them takes it. Its mode says whether Otium only shows
-the jobs or also applies to them. Nothing is assumed about the user: the
-user's own searches are the only definition of the roles to find.
+recently posted. Several can be on; a posting is taken when any one of them takes it. Its mode says
+whether Otium only shows the jobs or also applies to them. One saved from the job list keeps that
+list's filters instead, shows exactly the jobs they leave and never applies. Nothing is assumed
+about the user: the user's own searches are the only definition of the roles to find.
 _Avoid_: search settings, titles list, role filter
 
 **Query**:

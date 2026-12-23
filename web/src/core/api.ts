@@ -2,6 +2,7 @@
 // the CLI's and the agents'. Only the fields the dashboard shows are typed.
 
 import { post } from "@/api"
+import type { JobFilters, OpenFact } from "@/core/job-filters"
 
 export interface SourceState {
   key: string
@@ -200,6 +201,44 @@ export interface Answers {
   pending: { question: string; jobs: string[] }[]
 }
 
+/** A job of the job list; null is what its posting does not state. */
+export interface FoundJob {
+  id: string
+  company: string
+  title: string
+  place: string
+  kind: string
+  level: string | null
+  workMode: string | null
+  language: string | null
+  german: string | null
+  salary: { from: number; to: number | null; period: string; currency: string } | null
+  postedAt: string | null
+  firstSeen: string
+  lastSeen: string
+  links: { source: string; url: string; companyPage: boolean }[]
+  application: { id: string; status: string } | null
+  hidden: boolean
+}
+
+export type JobFilter = Exclude<keyof JobFilters, "hidden" | "include_unknown">
+
+export interface FoundJobs {
+  total: number
+  jobs: FoundJob[]
+  unknown: Record<OpenFact, number>
+  removed: Record<JobFilter, number>
+  options: Record<"sources" | "work_modes" | "kinds" | "levels" | "languages", { value: string; n: number }[]>
+}
+
+/** What the Jobs page needs of a saved search: to name it and to open it. */
+export interface SavedSearch {
+  id: string
+  name: string
+  enabled: boolean
+  filters?: JobFilters
+}
+
 export type RunCommand = "stop_run" | "resume_run" | "close_run"
 export type JobCommand = "skip_job" | "hand_back_job" | "retry_job"
 export const DROP_CAUSES = ["other", "already_applied", "posting_closed", "no_way_to_apply", "duplicate"] as const
@@ -221,6 +260,11 @@ export const core = {
   showTab: (jobId: string) => give<{ job_id: string; shown: "tab" | "posting"; url: string }>("show_tab", { job_id: jobId }),
   decide: (command: JobCommand, jobId: string, note: string) => give(command, { job_id: jobId, ...noted(note) }),
   drop: (jobId: string, cause: string, note: string) => give("drop_job", { job_id: jobId, cause, ...noted(note) }),
+  searchJobs: (filters: JobFilters, page: number) => give<FoundJobs>("search_jobs", { ...filters, page }),
+  foundJob: (id: string) => give<{ job: FoundJob; text: string; open: boolean }>("get_found_job", { id }),
+  hideJob: (id: string, hidden: boolean) => give("hide_found_job", { id, hidden }),
+  savedSearches: () => give<{ profile: { searches: SavedSearch[] } }>("get_profile").then((p) => p.profile.searches),
+  saveSearch: (name: string, filters: JobFilters) => give<{ id: string }>("save_search", { name, filters }),
   sources: () => give<{ sources: SourceState[]; shares: Share[] }>("list_sources"),
   setShares: (input: { preset?: "germany"; shares?: Partial<Record<ShareKind, number>>; budgets?: Partial<Record<ShareKind, number | null>> }) => give("set_shares", input),
   setSource: (source: string, on: boolean) => give("set_source", { source, on }),

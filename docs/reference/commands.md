@@ -50,6 +50,7 @@ comes to need you and a submitted application are said above the prompt.
 | `list_searches` | | What the sources are asked: the queries of your saved searches, and how many of each portal's daily searches one reading takes. You edit the searches in the profile |
 | `search_jobs` | any of `text`, `search`, `sources`, `company`, `place`, `work_modes`, `kinds`, `levels`, `posted_within_days`, `languages`, `german_max`, `salary`, `applied`, `hidden`, `include_unknown`, `page`, `size` | The job list, newest first: every job found, once, with its links. `unknown` counts the jobs that pass everything else but do not state a filter's fact, `removed` what each filter alone took away, `options` what each choice would leave |
 | `get_found_job` | `id` | One job of the list with its text, every link, and why it does not fit each saved search |
+| `save_search` (yours only) | `name`, `filters` | Keeps filters of `search_jobs` as a saved search that shows exactly the jobs they leave; it never applies, and its text is also what the sources are asked for |
 | `hide_found_job` (yours only) | `id`, `hidden` | Takes a job out of the list, or puts it back |
 | `search_now` | `sources` (optional) | Reads the Bundesagentur and the company boards into the job list at once; says what is left out, why, and from when it can be read |
 | `open_portal_page` (agents) | `task_id`, `action` | Counts a portal page against its caps and pacing before it is opened |

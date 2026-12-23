@@ -6,6 +6,7 @@ import { CoreNeedsYou } from "@/core/needs-you"
 import { usePoll } from "@/lib/use-poll"
 import { ApplicationsPage } from "@/pages/applications"
 import { BaseCvsPage } from "@/pages/base-cvs"
+import { JobsPage } from "@/pages/jobs"
 import { ProfilePage } from "@/pages/profile"
 import { SettingsPage } from "@/pages/settings"
 import { TodayPage } from "@/pages/today"
@@ -31,15 +32,23 @@ const jobFromHash = (): string | null => {
 }
 
 export function App() {
-  const [route, setRoute] = useState(() => routeFromHash(window.location.hash))
+  const [hash, setHash] = useState(window.location.hash)
+  const route = routeFromHash(hash)
   const [focus, setFocus] = useState(jobFromHash)
 
   useEffect(() => {
-    const onHash = () =>
-      changePage(() => {
-        setRoute(routeFromHash(window.location.hash))
+    let shown = window.location.hash
+    const onHash = () => {
+      const [from, to] = [routeFromHash(shown), routeFromHash(window.location.hash)]
+      shown = window.location.hash
+      const update = () => {
+        setHash(shown)
         setFocus(jobFromHash())
-      })
+      }
+      // A filter of the page that is open is no change of page.
+      if (from.view === to.view && from.tab === to.tab) update()
+      else changePage(update)
+    }
     window.addEventListener("hashchange", onHash)
     return () => window.removeEventListener("hashchange", onHash)
   }, [])
@@ -56,6 +65,7 @@ export function App() {
         </header>
         <div className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-8" style={{ viewTransitionName: "main" }}>
           {route.view === "today" ? <TodayPage /> : null}
+          {route.view === "jobs" ? <JobsPage hash={hash} /> : null}
           {route.view === "needs-you" ? <CoreNeedsYou jobs={waiting.data?.jobs ?? null} error={waiting.error} focus={focus} onDecided={waiting.refresh} /> : null}
           {route.view === "applications" ? <ApplicationsPage /> : null}
           {route.view === "profile" ? (

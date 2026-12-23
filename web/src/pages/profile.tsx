@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { post } from "@/api"
+import { addressOf, type JobFilters } from "@/core/job-filters"
 import { Button } from "@/ui/button"
 import { Entries } from "@/ui/entries"
 import { AreaField, SwitchField, TagField, TextField } from "@/ui/field"
@@ -26,7 +27,7 @@ interface Profile {
   availability: { startDate: string; hoursPerWeek: string; enrolled: boolean; studentUntil: string; fullTimeNow: boolean; places: string[]; willRelocate: boolean; workPermit: string; permitSummary: string }
   forms: { street: string; postalCode: string; city: string; country: string; nationality: string; salutation: string; dateOfBirth: string; salary: string }
 }
-interface Search { id: string; name: string; enabled: boolean; mode: "show" | "show-and-apply"; queries: string[]; keywords: string[]; excluded: string[]; places: string[]; country: string; remote: boolean; workplace: string[]; jobTypes: string[]; levels: string[]; postedWithinDays: number | null }
+interface Search { id: string; name: string; enabled: boolean; mode: "show" | "show-and-apply"; queries: string[]; keywords: string[]; excluded: string[]; places: string[]; country: string; remote: boolean; workplace: string[]; jobTypes: string[]; levels: string[]; postedWithinDays: number | null; filters?: JobFilters }
 interface Answer { version: number; profile: Profile }
 
 const give = (command: string, input: object = {}) => post<Answer>(`/api/commands/${command}`, input)
@@ -167,7 +168,17 @@ export function ProfilePage() {
             title={(s) => s.name || "New search"}
             detail={(s) => (s.enabled ? s.jobTypes.join(", ") || "any kind of job" : "off")}
           >
-            {(s, change) => (
+            {(s, change) => s.filters ? (
+              <>
+                <TextField name="Name" value={s.name} onChange={(name) => change({ name })} />
+                <div className="flex items-end">
+                  <SwitchField name="On" checked={s.enabled} onChange={(enabled) => change({ enabled })} />
+                </div>
+                <p className={`text-[13px] text-muted-foreground ${wide}`}>
+                  Saved from the job list, so it only shows jobs. <a className="underline" href={addressOf({ filters: s.filters, page: 1, job: null })}>Open it on the Jobs page</a> to see its filters.
+                </p>
+              </>
+            ) : (
               <>
                 <TextField name="Name" value={s.name} onChange={(name) => change({ name })} />
                 <div className="flex items-end">

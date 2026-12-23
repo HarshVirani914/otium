@@ -1,0 +1,64 @@
+// The kit's choices in a form: a group of checkboxes with what each would leave, and one value
+// picked from a list. Each takes its value and reports the new one; neither keeps form state.
+
+import { Checkbox, CheckboxIndicator } from "@ui-sdk/react/checkbox"
+import { Field, FieldLabel } from "@ui-sdk/react/field"
+import { Select, SelectContent, SelectItem, SelectItemIndicator, SelectTrigger, SelectValue } from "@ui-sdk/react/select"
+import { CheckIcon, ChevronDownIcon } from "lucide-react"
+import type { ReactNode } from "react"
+import { cn } from "@/lib/utils"
+
+const caption = "text-[13px] font-medium text-muted-foreground"
+
+export function Check({ checked, onChange, aside, children }: { checked: boolean; onChange: (checked: boolean) => void; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <label className="flex min-h-7 cursor-pointer items-center gap-2 text-sm">
+      <Checkbox checked={checked} onCheckedChange={(v) => onChange(v === true)} className="grid size-4 shrink-0 place-items-center rounded-[4px] border border-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground">
+        <CheckboxIndicator>
+          <CheckIcon aria-hidden className="size-3" />
+        </CheckboxIndicator>
+      </Checkbox>
+      <span className="min-w-0 flex-1">{children}</span>
+      {aside !== undefined ? <span className="text-[13px] text-muted-foreground tabular-nums">{aside}</span> : null}
+    </label>
+  )
+}
+
+export function Checks({ name, options, chosen, onChange, children }: { name: string; /** Null while they are not known. */ options: { value: string; label: string; n: number }[] | null; chosen: string[]; onChange: (chosen: string[]) => void; children?: ReactNode }) {
+  return (
+    <fieldset className="flex min-w-0 flex-col">
+      <legend className={cn(caption, "pb-1")}>{name}</legend>
+      {options?.map((o) => (
+        <Check key={o.value} checked={chosen.includes(o.value)} aside={o.n.toLocaleString("en")} onChange={(on) => onChange(on ? [...chosen, o.value] : chosen.filter((v) => v !== o.value))}>
+          {o.label}
+        </Check>
+      ))}
+      {options?.length === 0 ? <p className="text-[13px] text-muted-foreground">Nothing to choose from</p> : null}
+      {children}
+    </fieldset>
+  )
+}
+
+export function PickField({ name, value, options, onChange, className }: { name: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void; className?: string }) {
+  return (
+    <Field className={cn("flex min-w-0 flex-col gap-1", className)}>
+      <FieldLabel className={caption}>{name}</FieldLabel>
+      <Select items={options} value={value} onValueChange={(v) => v !== null && onChange(String(v))}>
+        <SelectTrigger className="flex h-8 w-full items-center justify-between gap-2 rounded-[6px] border border-input px-3 text-left text-sm outline-none hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring">
+          <SelectValue className="truncate" />
+          <ChevronDownIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        </SelectTrigger>
+        <SelectContent className="z-50 max-h-(--available-height) min-w-(--anchor-width) overflow-y-auto rounded-[8px] border bg-popover p-1 text-sm text-popover-foreground shadow-lg outline-none">
+          {options.map((o) => (
+            <SelectItem key={o.value} value={o.value} className="flex h-8 cursor-default items-center justify-between gap-3 rounded-[5px] px-2 outline-none data-highlighted:bg-accent">
+              {o.label}
+              <SelectItemIndicator>
+                <CheckIcon aria-hidden className="size-4" />
+              </SelectItemIndicator>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
+  )
+}
