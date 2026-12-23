@@ -294,8 +294,8 @@ export function foundJob(db: DatabaseSync, id: string, searches: SavedSearch[], 
   const applications = applicationsOf(db);
   const job = cardOf(db, row, applications);
   const places: Places = [searches, sourcesOf(db), applications, now];
-  const filtered = searches.flatMap(({ id: search, filters }): Fit[] => {
-    if (!filters) return [];
+  const filtered = searches.flatMap(({ id: search, enabled, filters }): Fit[] => {
+    if (!enabled || !filters) return [];
     const taken = takenBy(db, filters, places)(row);
     return [{ search, reason: taken && `${taken.filter.replaceAll("_", " ")}: ${taken.stated ? "left out by this filter" : "the posting does not state it"}` }];
   });
