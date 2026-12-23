@@ -1,0 +1,31 @@
+{
+  "v6": [
+    {
+      "stellenangebotsTitel": "AI Engineer Agenten",
+      "firma": "Scored GmbH",
+      "referenznummer": "10001-5000000001-S",
+      "stellenlokationen": [{ "adresse": { "ort": "Berlin", "region": "BERLIN", "land": "DEUTSCHLAND" } }],
+      "externeUrl": "https://boards.greenhouse.io/scored/jobs/9001",
+      "datumErsteVeroeffentlichung": "2026-11-14"
+    },
+    {
+      "stellenangebotsTitel": "Vertriebsleiter Agenten",
+      "firma": "Lingo GmbH",
+      "referenznummer": "10001-5000000002-S",
+      "stellenlokationen": [{ "adresse": { "ort": "Berlin", "region": "BERLIN", "land": "DEUTSCHLAND" } }],
+      "externeUrl": "https://boards.greenhouse.io/lingo/jobs/9002",
+      "datumErsteVeroeffentlichung": "2026-11-14"
+    }
+  ],
+  "details": {
+    "10001-5000000001-S": {
+      "stellenangebotsTitel": "AI Engineer Agenten",
+      "firma": "Scored GmbH",
+      "referenznummer": "10001-5000000001-S",
+      "stellenangebotsBeschreibung": "Du baust Agenten mit Python und RAG.",
+      "stellenlokationen": [{ "adresse": { "ort": "Berlin", "region": "BERLIN", "land": "DEUTSCHLAND" } }],
+      "externeUrl": "https://boards.greenhouse.io/scored/jobs/9001",
+      "datumErsteVeroeffentlichung": "2026-11-14"
+    }
+  }
+}
