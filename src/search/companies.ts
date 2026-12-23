@@ -1,12 +1,13 @@
 // The company list Search grows by itself: an employer whose job fits a saved search has its own
-// board read from then on. The board is the one the job links to, or the one the company lists that
-// ship with Otium give for the employer's name. Owns the table of these boards, their limit and that
-// one the user removed stays away; the boards the user names are settings.
+// board read from then on, when the company lists that ship with Otium know it. Never the board an
+// advert links to: anyone can put a link and an employer's name in an advert. Owns the table of
+// these boards, their limit and that one the user removed stays away; the boards the user names are
+// settings.
 
 import type { DatabaseSync } from "node:sqlite";
 
 import { sourceKey } from "../core/sources/list.ts";
-import { boardFromUrl, loadSeeds, type BoardRef, type BoardSystem } from "../discovery/registry.ts";
+import { loadSeeds, type BoardRef, type BoardSystem } from "../discovery/registry.ts";
 import { normaliseCompany } from "../jobs/dedupe.ts";
 import type { SavedSearch } from "../profile/profile.ts";
 import type { Fit } from "./fits.ts";
@@ -50,8 +51,8 @@ export function growCompanies(db: DatabaseSync, searches: SavedSearch[], known: 
   if (room <= 0) return;
   const names = new Map(searches.map((s) => [s.id, s.name]));
   const jobs = db
-    .prepare("SELECT j.title, j.company, j.fits, l.url FROM found_jobs j JOIN found_links l ON l.job = j.number WHERE l.company_page = 0 AND l.gone = 0 AND j.closed = 0 AND j.fits IS NOT NULL ORDER BY j.number")
-    .all() as { title: string; company: string; fits: string; url: string }[];
+    .prepare("SELECT DISTINCT j.number, j.title, j.company, j.fits FROM found_jobs j JOIN found_links l ON l.job = j.number WHERE l.company_page = 0 AND l.gone = 0 AND j.closed = 0 AND j.fits IS NOT NULL ORDER BY j.number")
+    .all() as { title: string; company: string; fits: string }[];
   const fitting = jobs.flatMap((job) => {
     const fit = (JSON.parse(job.fits) as Fit[]).find((f) => f.reason === null && names.has(f.search));
     return fit ? [{ ...job, search: names.get(fit.search) }] : [];
@@ -59,8 +60,7 @@ export function growCompanies(db: DatabaseSync, searches: SavedSearch[], known: 
   const byName = lookUp([...new Set(fitting.map((job) => job.company))]);
   const add = db.prepare("INSERT OR IGNORE INTO found_boards (key, system, board, company, why, added_at, removed) VALUES (?, ?, ?, ?, ?, ?, 0)");
   for (const job of fitting) {
-    const linked = boardFromUrl(job.url);
-    for (const { system, board } of linked ? [linked] : (byName.get(job.company) ?? [])) {
+    for (const { system, board } of byName.get(job.company) ?? []) {
       const key = sourceKey({ system, board });
       if (known.has(key)) continue;
       room -= Number(add.run(key, system, board, job.company, `"${job.title}" at ${job.company} fits your search "${job.search}"`, at).changes);
