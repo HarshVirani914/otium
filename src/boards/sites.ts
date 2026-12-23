@@ -2,6 +2,7 @@
 // pages discovery opens, and whether a URL is a board's own page or a company's application page.
 // The URL shapes are the boards' public pages, checked by hand only and never by code.
 
+import type { Query } from "../discovery/queries.ts";
 import { SITES, type Site } from "../pacing/config.ts";
 
 export { SITES, type Site };
@@ -25,12 +26,15 @@ export const SITE_ORIGINS: Record<Site, string> = {
 /** Origins that take the place of a board's own (tests and the acceptance run use the mock site). Settings: see docs/reference.md. */
 export type SiteOrigins = Partial<Record<string, string>>;
 
-/** One search to run on a board: keywords, place and how recent a posting must be. */
-export interface BoardSearch {
-  keywords: string;
-  location: string;
-  /** Only postings published within this many days are asked for. */
-  postedWithinDays: number;
+/** What a portal is asked for: a query of the saved searches. */
+export type BoardSearch = Pick<Query, "query" | "location" | "postedWithinDays" | "jobTypes" | "levels">;
+
+/** LinkedIn's experience filter: 1 internship, 2 entry, 3 associate, 4 mid-senior, 5 director. */
+const LINKEDIN_LEVELS: Record<Query["levels"][number], number[]> = { entry: [2], junior: [2, 3], mid: [3, 4], senior: [4], lead: [4, 5] };
+
+function linkedinLevels({ levels, jobTypes }: BoardSearch): string {
+  if (levels.length > 0) return [...new Set(levels.flatMap((l) => LINKEDIN_LEVELS[l]))].sort().join(",");
+  return jobTypes.length > 0 && jobTypes.every((t) => t === "working-student" || t === "internship") ? "1,2" : "";
 }
 
 /** The search results page of one search on one board. */
@@ -40,31 +44,30 @@ export function searchUrl(site: Site, search: BoardSearch, origins: SiteOrigins 
   switch (site) {
     case "linkedin":
       url = new URL("/jobs/search/", SITE_ORIGINS.linkedin);
-      url.searchParams.set("keywords", search.keywords);
-      url.searchParams.set("location", search.location);
+      url.searchParams.set("keywords", search.query);
+      if (search.location) url.searchParams.set("location", search.location);
       // Time posted, in seconds.
       url.searchParams.set("f_TPR", `r${days * 86400}`);
-      // Experience level: internship and entry level.
-      url.searchParams.set("f_E", "1,2");
+      if (linkedinLevels(search)) url.searchParams.set("f_E", linkedinLevels(search));
       break;
     case "xing":
       url = new URL("/jobs/search", SITE_ORIGINS.xing);
-      url.searchParams.set("keywords", search.keywords);
-      url.searchParams.set("location", search.location);
+      url.searchParams.set("keywords", search.query);
+      if (search.location) url.searchParams.set("location", search.location);
       // XING has no period in days; a week is the one it takes that fits a fresh search.
       if (days <= 7) url.searchParams.set("sincePeriod", "LAST_WEEK");
       break;
     case "stepstone":
-      url = new URL(`/jobs/${slug(search.keywords)}/in-${slug(search.location)}`, SITE_ORIGINS.stepstone);
+      url = new URL(`/jobs/${slug(search.query)}${search.location ? `/in-${slug(search.location)}` : ""}`, SITE_ORIGINS.stepstone);
       // Published within: StepStone takes 1 or 7 days.
       url.searchParams.set("ag", days <= 1 ? "age_1" : "age_7");
       // Contract type "Studentenjobs, Werkstudent": without it half the hits are other work.
-      if (/werkstudent|working student/i.test(search.keywords)) url.searchParams.set("ct", "617606");
+      if (/werkstudent|working student/i.test(search.query)) url.searchParams.set("ct", "617606");
       break;
     case "indeed":
       url = new URL("/jobs", SITE_ORIGINS.indeed);
-      url.searchParams.set("q", search.keywords);
-      url.searchParams.set("l", search.location);
+      url.searchParams.set("q", search.query);
+      if (search.location) url.searchParams.set("l", search.location);
       url.searchParams.set("fromage", String(Math.min(days, 14)));
       break;
   }
@@ -111,7 +114,7 @@ export function pageKind(site: Site, url: string): "search" | "view" {
   const u = new URL(url);
   const path = u.pathname;
   if (/(^|\/)jobs\/search/i.test(path)) return "search";
-  if (site === "stepstone" && /\/jobs\/[^/]+\/in-/i.test(path)) return "search";
+  if (site === "stepstone" && /\/jobs\/[^/]+(\/in-[^/]*)?\/?$/i.test(path)) return "search";
   if (site === "indeed" && (/(^|\/)jobs\/?$/i.test(path) || (/\/jobs\/?$/i.test(path) && u.searchParams.has("q")))) return "search";
   return "view";
 }

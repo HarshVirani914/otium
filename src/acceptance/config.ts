@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { parse, stringify } from "yaml";
 
 import { DISCOVERY_SOURCES } from "../mock-site/discovery.ts";
+import { SITES } from "../pacing/config.ts";
 import type { SavedSearch } from "../profile/profile.ts";
 import { ACCEPTANCE_LINKEDIN_CAP, SCENARIO_RUN_KEYS } from "./scenario.ts";
 
@@ -20,6 +21,8 @@ export const ACCEPTANCE_SEARCH: SavedSearch = {
   id: "acceptance",
   name: "Acceptance",
   enabled: true,
+  // One query: the mock portals list everything.
+  queries: ["Werkstudent KI"],
   keywords: ["AI", "ML", "KI", "Machine Learning", "Data Science", "NLP", "LLM", "Python", "Software", "Engineer", "Frontend", "Computer Vision", "Robotics"],
   excluded: [],
   places: ["Nuremberg", "Nürnberg", "Berlin", "Munich", "München", "Hamburg", "Hof"],
@@ -44,23 +47,12 @@ function record(value: unknown): Doc {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Doc) : {};
 }
 
-function strings(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
-}
-
 export function acceptanceSearch(realYaml: string): Doc {
   const doc = record(parse(realYaml));
   doc["sources"] = DISCOVERY_SOURCES.map((s) => ({ ...s }));
-  delete doc["bundesagentur"];
+  doc["bundesagentur"] = { on: false };
   doc["batch_size"] = Math.max(Number(doc["batch_size"]) || 0, ACCEPTANCE_BATCH_SIZE);
-  const boards = record(doc["job_boards"]);
-  const keywords = strings(boards["keywords"]);
-  doc["job_boards"] = {
-    ...boards,
-    sites: ["linkedin", "xing", "stepstone", "indeed"],
-    keywords: keywords.slice(0, 1).length > 0 ? keywords.slice(0, 1) : ["Werkstudent KI"],
-    location: typeof boards["location"] === "string" ? boards["location"] : "Deutschland",
-  };
+  doc["job_boards"] = { sites: [...SITES] };
   // The mock night judges the agent, not the match: every tailored job goes on.
   doc["match"] = { apply_from: 0, ask_from: 0, gap_tolerance: 100 };
   return doc;

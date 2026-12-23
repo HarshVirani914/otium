@@ -34,6 +34,6 @@ rate_limit:
   max_delay_ms: 200
 job_boards:
   sites: [linkedin, xing, stepstone, indeed]
-  keywords: [Werkstudent Machine Learning]
-  location: Deutschland
-  posted_within_days: 7
+# No test asks the live service; one that wants it switches it on and names a fixture server.
+bundesagentur:
+  on: false

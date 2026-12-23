@@ -25,12 +25,12 @@ test("set changes a setting as the dashboard would, names what changed and says 
   const settings = Settings.memory();
   assert.deepEqual(run(settings, root, "set", "search.batch_size", "9").out, ["search.batch_size: 15 -> 9"]);
   assert.equal(loadSearch(settings).batchSize, 9);
-  assert.deepEqual(run(settings, root, "set", "search.job_boards.keywords", "Python,", "Data", "Engineer").out, ["search.job_boards.keywords: (none) -> Python, Data, Engineer"]);
+  assert.deepEqual(run(settings, root, "set", "search.scoring.must_haves.also_covered", "Python,", "Data", "Engineer").out, ["search.scoring.must_haves.also_covered: (none) -> Python, Data, Engineer"]);
   assert.deepEqual(run(settings, root, "set", "pipeline.caps.linkedin.views", "none").out, ["pipeline.caps.linkedin.views: 40 -> (none)"]);
   assert.deepEqual(run(settings, root, "set", "pipeline.notifications.silent", "on").out, ["pipeline.notifications.silent: false -> true"]);
   const model = run(settings, root, "set", "model.api", "http://localhost:11434/v1");
   assert.match(model.out.join("\n"), /services restart: otium stop, then otium start/);
-  assert.deepEqual(run(settings, root, "get", "search.job_boards.keywords").out, ['["Python","Data","Engineer"]']);
+  assert.deepEqual(run(settings, root, "get", "search.scoring.must_haves.also_covered").out, ['["Python","Data","Engineer"]']);
   assert.deepEqual(run(settings, root, "set", "search.batch_size", "9").out, ["Nothing changed."]);
 });
 

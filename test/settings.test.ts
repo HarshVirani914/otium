@@ -8,7 +8,6 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 
-import { loadBoards } from "../src/boards/config.ts";
 import { loadSearch } from "../src/discovery/search.ts";
 import { loadManual } from "../src/discovery/registry.ts";
 import { DEFAULT_PIPELINE_CONFIG, loadPipelineConfig } from "../src/pacing/config.ts";
@@ -20,7 +19,7 @@ test("a store with nothing set loads as the defaults", () => {
   const settings = Settings.memory();
   assert.deepEqual(loadPipelineConfig(settings), DEFAULT_PIPELINE_CONFIG);
   assert.equal(loadSearch(settings).batchSize, 15);
-  assert.deepEqual(loadBoards(settings), { sites: [], searches: [] });
+  assert.deepEqual(loadSearch(settings).portals, [], "no portal is read until the user names it");
   assert.deepEqual(loadManual(settings).entries, []);
 });
 
@@ -28,10 +27,10 @@ test("a saved value is what the loaders read, and survives reopening the databas
   const dir = mkdtempSync(join(tmpdir(), "otium-settings-"));
   try {
     const first = Settings.open(dir);
-    first.apply({ set: { "search.job_boards.keywords": ["Werkstudent KI"], "pipeline.caps.linkedin.views": null, "pipeline.timezone": "Europe/Lisbon" } }, "test");
+    first.apply({ set: { "search.job_boards.sites": ["xing"], "pipeline.caps.linkedin.views": null, "pipeline.timezone": "Europe/Lisbon" } }, "test");
     first.close();
     const settings = Settings.open(dir);
-    assert.equal(loadBoards(settings).searches[0]?.keywords, "Werkstudent KI");
+    assert.deepEqual(loadSearch(settings).portals, ["xing"]);
     assert.equal(loadPipelineConfig(settings).caps.linkedin.view, null);
     assert.equal(loadPipelineConfig(settings).timezone, "Europe/Lisbon");
     settings.close();
@@ -146,14 +145,13 @@ test("a value the files hold that is refused is reported and the rest is importe
 
 test("export writes files the loaders read back as the same settings, and no secret", () => {
   const settings = Settings.memory();
-  settings.apply({ set: { "search.job_boards.keywords": ["KI"], "pipeline.caps.xing.views": 7, "pipeline.accounts.address": "jobs@example.org", "companies.companies": [{ system: "personio", board: "acme" }], "agent.kind": "claude", "model.models": ["a", "b"] } }, "test");
+  settings.apply({ set: { "search.job_boards.sites": ["xing"], "pipeline.caps.xing.views": 7, "pipeline.accounts.address": "jobs@example.org", "companies.companies": [{ system: "personio", board: "acme" }], "agent.kind": "claude", "model.models": ["a", "b"] } }, "test");
   const dir = mkdtempSync(join(tmpdir(), "otium-export-"));
   try {
     const written = writeExport(settings, dir);
     assert.deepEqual(written.map((p) => p.slice(dir.length + 1)).sort(), ["autopilot.env", "companies.yml", "pipeline.yml", "search.yml"]);
     assert.equal(readFileSync(join(dir, "autopilot.env"), "utf8").split("\n").filter((l) => !l.startsWith("#") && l).join(","), "AUTOPILOT_AGENT=claude,AUTOPILOT_MODEL_MODELS=a,b");
     assert.deepEqual(loadSearch(yamlSettings(join(dir, "search.yml"))), loadSearch(settings));
-    assert.deepEqual(loadBoards(yamlSettings(join(dir, "search.yml"))), loadBoards(settings));
     assert.deepEqual(loadPipelineConfig(yamlSettings(join(dir, "pipeline.yml"))), loadPipelineConfig(settings));
     assert.deepEqual(loadManual(yamlSettings(join(dir, "companies.yml"))).entries, loadManual(settings).entries);
     const again = Settings.memory();

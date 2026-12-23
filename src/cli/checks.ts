@@ -5,7 +5,7 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { loadBoards } from "../boards/config.ts";
+import { loadSearch } from "../discovery/search.ts";
 import { modelEnv, modelNames } from "../config/model-env.ts";
 import { ago, readSessions, SESSION_FRESH_HOURS, sessionAgeHours } from "../boards/session.ts";
 import { agentChecks } from "./agent-check.ts";
@@ -231,7 +231,7 @@ export async function runChecks(ctx: Context, options: { online: boolean }): Pro
   let sites: string[] = [];
   try {
     const settings = settingsOf(ctx);
-    sites = settings ? loadBoards(settings).sites : [];
+    sites = settings ? loadSearch(settings).portals : [];
   } catch {
     sites = [];
   }

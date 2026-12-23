@@ -68,11 +68,7 @@ Defaults are those of a store with nothing set. Topics are the dashboard's.
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `search.job_boards.sites` | linkedin, xing, stepstone, indeed | Boards the browser reads. Which of linkedin, xing, stepstone, indeed the logged-in browser reads. Each is read under its own caps. |
-| `search.job_boards.keywords` | (none) | Searches. What to search for on each board, one search per entry. Empty reads no board. |
-| `search.job_boards.location` | Deutschland | Place. Where the boards search. |
-| `search.job_boards.posted_within_days` | 7 | Posted within (days). How old a posting may be on the boards. |
-| `search.job_boards.searches` | [] | Saved searches. The searches read on each portal: a list of { site, keywords, location, on }. Until set, every search above on every board. Edit them in Settings, under Job sources. |
+| `search.job_boards.sites` | (none) | Portals the browser reads. Which of linkedin, xing, stepstone, indeed an agent reads in your logged-in browser, under each portal's caps. Automated reading can break a portal's terms and cost you the account there, so none is read until you name it. |
 | `search.route_board_jobs` | false | Follow board jobs to the employer. Selection follows each top board job to its application form first, so only jobs that can be applied to are tailored. |
 
 ### Company boards
@@ -80,10 +76,8 @@ Defaults are those of a store with nothing set. Topics are the dashboard's.
 | Key | Default | What it does |
 | --- | --- | --- |
 | `search.sources` | (none) | Company boards. The boards read when discovery is not given any: a list of { system, board, company? }. |
-| `search.bundesagentur.keywords` | (none) | Bundesagentur searches. What to search for at the Federal Employment Agency. A + or @ is not allowed. |
-| `search.bundesagentur.places` | (none) | Bundesagentur places. Each search also runs in each of these places. |
+| `search.bundesagentur.on` | true | Ask the Bundesagentur. Ask the Federal Employment Agency's job search for the queries of every saved search in Germany. |
 | `search.bundesagentur.radius_km` | none | Bundesagentur radius (km). How far around each place. Empty uses the service's own. |
-| `search.bundesagentur.germany_wide` | false | Bundesagentur: all of Germany. Also run each search across Germany. |
 | `search.bundesagentur.max_pages` | 2 | Bundesagentur pages per search. Result pages read per search at most. |
 | `search.registry.prune_after` | 3 | Prune a board after (days). Separate days a registry board must be not found in a row before it is dropped. |
 | `search.registry.validate_limit` | 50 | Boards validated per call. Registry boards validate_registry reads per call when it is given no limit. |

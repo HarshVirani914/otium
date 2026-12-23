@@ -109,8 +109,8 @@ describe("acceptance configs", () => {
     assert.equal(pipeline.caps.linkedin.apply, ACCEPTANCE_LINKEDIN_CAP, "the scenario's Easy Apply cap");
     assert.equal(pipeline.caps.xing.apply, 5, "the other caps stay as the example has them");
     assert.deepEqual(parse(readFileSync(paths.companies, "utf8")), { companies: [] });
-    const boards = (parse(readFileSync(paths.search, "utf8")) as { job_boards: { keywords: string[] } }).job_boards;
-    assert.equal(boards.keywords.length, 1, "one search per board: the mock boards list everything");
+    assert.equal(search.queries.length, 1, "one search per board: the mock boards list everything");
+    assert.deepEqual(search.portals, ["linkedin", "xing", "stepstone", "indeed"]);
   });
 });
 

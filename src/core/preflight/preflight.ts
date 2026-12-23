@@ -11,7 +11,7 @@ import { model } from "./model.ts";
 import { oldDocuments } from "./old-documents.ts";
 import { pipelineToken } from "./pipeline-token.ts";
 import { portal } from "./portals.ts";
-import { portalSites } from "../portal-searches.ts";
+import { loadSearch } from "../../discovery/search.ts";
 import { profile } from "./profile.ts";
 import { tracker } from "./tracker.ts";
 
@@ -60,7 +60,7 @@ export function runPreflight(places: PreflightPlaces, now: Date): Preflight {
       sessionsPath: places.sessionsPath,
       now,
     };
-    const sites = portalSites(settings);
+    const sites = loadSearch(settings).portals;
     const required = [...REQUIRED, ...oldDocuments(places.dataDir)].map((c) => runCheck(c, context));
     const portals = sites.map((site) => ({ site, result: runCheck(portal(site), context) }));
     return {

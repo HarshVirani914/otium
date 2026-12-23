@@ -4,7 +4,6 @@
 import { modelEnv, modelNames } from "../config/model-env.ts";
 import { mailProvider } from "../cli/context.ts";
 import { contextWarning, isLocalEndpoint, localContext } from "../cli/probes.ts";
-import { loadBoards } from "../boards/config.ts";
 import { SITES } from "../boards/sites.ts";
 import { loadSearch } from "../discovery/search.ts";
 import { SettingsError } from "../settings/store.ts";
@@ -24,7 +23,7 @@ export interface SettingsView {
     routeBoardJobs: boolean;
     discoveryBudgetMinutes: number | null;
     /** The job boards the logged-in browser reads, and the searches run on each. */
-    boards: { sites: string[]; keywords: string[]; location: string; postedWithinDays: number };
+    boards: { sites: string[] };
     error: string | null;
   };
   pipeline: {
@@ -65,7 +64,7 @@ export function settingsView(cfg: ControlConfig): SettingsView {
     earlySelectScore: null,
     routeBoardJobs: false,
     discoveryBudgetMinutes: null,
-    boards: { sites: [], keywords: [], location: "Deutschland", postedWithinDays: 7 },
+    boards: { sites: [] },
     error: null,
   };
   try {
@@ -75,9 +74,7 @@ export function settingsView(cfg: ControlConfig): SettingsView {
     search.earlySelectScore = loaded.earlySelectScore;
     search.routeBoardJobs = loaded.routeBoardJobs;
     search.discoveryBudgetMinutes = loaded.discoveryBudgetMinutes;
-    const boards = loadBoards(settings);
-    const first = boards.searches[0];
-    search.boards = { sites: boards.sites, keywords: boards.searches.map((b) => b.keywords), location: first?.location ?? "Deutschland", postedWithinDays: first?.postedWithinDays ?? 7 };
+    search.boards = { sites: loaded.portals };
   } catch (error) {
     search.error = errorMessage(error);
   }
@@ -142,7 +139,7 @@ export function saveSettings(cfg: ControlConfig, body: Record<string, unknown>):
       ["search.discovery_budget_minutes", search["discoveryBudgetMinutes"]],
     ];
     const boards = search["boards"] as Record<string, unknown> | undefined;
-    if (boards) map.push(["search.job_boards.sites", boards["sites"]], ["search.job_boards.keywords", boards["keywords"]], ["search.job_boards.location", boards["location"]], ["search.job_boards.posted_within_days", boards["postedWithinDays"]]);
+    if (boards) map.push(["search.job_boards.sites", boards["sites"]]);
     for (const [key, value] of map) if (value !== undefined) set[key] = value;
   }
   const pipeline = body["pipeline"] as Record<string, unknown> | undefined;

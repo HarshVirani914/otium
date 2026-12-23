@@ -48,10 +48,15 @@ export const LEVELS = ["entry", "junior", "mid", "senior", "lead"] as const;
 export const WORKPLACES = ["onsite", "hybrid", "remote"] as const;
 
 /** A search saved the way a job portal keeps one: words to find, words to avoid, where, which kinds of job. */
+/** A portal counts every query against its daily searches, so a search has few. */
+export const MOST_QUERIES = 5;
+
 export const savedSearchShape = z.strictObject({
   id: line,
   name: z.string().trim().min(1).max(80),
   enabled: z.boolean().default(true),
+  /** What the sources are asked for, as typed into a portal's search field. */
+  queries: z.array(z.string().trim().min(1).max(100)).max(MOST_QUERIES).default([]),
   /** Title words: a posting is kept when its title starts a word with one of them. */
   keywords: list,
   /** Whole words a title may not contain. */

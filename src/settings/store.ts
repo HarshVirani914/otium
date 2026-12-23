@@ -7,7 +7,6 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import { parseBoards } from "../boards/config.ts";
 import { parseSearch } from "../discovery/search.ts";
 import { parseManual } from "../discovery/registry.ts";
 import { parsePipeline } from "../pacing/config.ts";
@@ -303,12 +302,6 @@ function buildDocument(name: DocumentName, values: Map<string, unknown>): Record
     }
     at[def.path[def.path.length - 1] as string] = value;
   }
-  if (name === "search") {
-    const boards = out["job_boards"] as { keywords?: string[] } | undefined;
-    if (boards && (boards.keywords ?? []).length === 0) delete out["job_boards"];
-    const agency = out["bundesagentur"] as { keywords?: string[] } | undefined;
-    if (agency && (agency.keywords ?? []).length === 0) delete out["bundesagentur"];
-  }
   return out;
 }
 
@@ -342,10 +335,8 @@ function documentProblems(before: Map<string, unknown>, after: Map<string, unkno
 /** The issues the loader of `name` finds in a document, one per problem; the loader's own throw, split. */
 function issues(name: DocumentName, doc: Record<string, unknown>): string[] {
   try {
-    if (name === "search") {
-      parseSearch(doc, "search settings");
-      parseBoards(doc, "search settings");
-    } else if (name === "pipeline") parsePipeline(doc, "pipeline settings");
+    if (name === "search") parseSearch(doc, "search settings");
+    else if (name === "pipeline") parsePipeline(doc, "pipeline settings");
     else parseManual(doc, "company settings");
     return [];
   } catch (error) {

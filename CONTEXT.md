@@ -24,11 +24,17 @@ only place the facts live; a file is only for a one-time import and an export.
 _Avoid_: personal data, settings
 
 **Saved search**:
-One named set of what to look for, kept in the profile like a saved search on a job portal: title
-keywords, words to leave out, places or remote, job types, levels and how recently posted. Several
+One named set of what to look for, kept in the profile like a saved search on a job portal: its
+**queries**, then title keywords, words to leave out, places or remote, job types, levels and how
+recently posted. Several
 can be on; a posting is taken when any one of them takes it. Nothing is assumed about the user: the
 user's own searches are the only definition of the roles to find.
 _Avoid_: search settings, titles list, role filter
+
+**Query**:
+What a source is asked for, as typed into a portal's search field. Up to five belong to a saved
+search; the rest of the search filters what comes back. One that two searches share is asked once.
+_Avoid_: keyword (the words a title is filtered by), search term
 
 **Base CV**:
 A complete, true CV for one role family that the user approved once, kept in `otium.db` with a

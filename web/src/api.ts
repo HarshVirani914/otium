@@ -58,7 +58,7 @@ export interface SettingsView {
     earlySelectScore: number | null
     routeBoardJobs: boolean
     discoveryBudgetMinutes: number | null
-    boards: { sites: string[]; keywords: string[]; location: string; postedWithinDays: number }
+    boards: { sites: string[] }
     error: string | null
   }
   pipeline: {
@@ -81,7 +81,7 @@ export type SettingsChange = {
     earlySelectScore?: number | null
     routeBoardJobs?: boolean
     discoveryBudgetMinutes?: number
-    boards?: { sites?: string[]; keywords?: string[]; location?: string; postedWithinDays?: number }
+    boards?: { sites?: string[] }
   }
   pipeline?: {
     pacing?: { minGapSeconds?: number; maxGapSeconds?: number }

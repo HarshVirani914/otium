@@ -93,7 +93,7 @@ test("a portal without a logged-in session is reported and left out, and the run
   // The stored settings name no job board until the user asks for one, so this one is seeded.
   const { data, sessions, give } = ready(t);
   const settings = Settings.open(data);
-  settings.apply({ set: { "search.job_boards.keywords": ["AI Engineer"], "search.job_boards.sites": ["linkedin", "xing", "stepstone", "indeed"] } }, "test");
+  settings.apply({ set: { "search.job_boards.sites": ["linkedin", "xing", "stepstone", "indeed"] } }, "test");
   settings.close();
   writeFileSync(
     sessions,

@@ -127,18 +127,12 @@ export const DEFINITIONS: readonly SettingDef[] = [
 
   doc("search", "german.max_level", { type: "choice", options: GERMAN_LEVELS }, "Places and language", "Highest German level a posting may ask for", "A posting asking for more is dropped (only when the requirement was read with confidence of at least 0.7).", "native"),
 
-  doc("search", "job_boards.sites", { type: "terms" }, "Job boards", "Boards the browser reads", `Which of ${SITES.join(", ")} the logged-in browser reads. Each is read under its own caps.`, [...SITES]),
-  doc("search", "job_boards.keywords", { type: "terms" }, "Job boards", "Searches", "What to search for on each board, one search per entry. Empty reads no board.", []),
-  doc("search", "job_boards.location", { type: "text", placeholder: "Deutschland" }, "Job boards", "Place", "Where the boards search.", "Deutschland"),
-  doc("search", "job_boards.posted_within_days", { type: "int", min: 1, max: 30 }, "Job boards", "Posted within (days)", "How old a posting may be on the boards.", 7),
-  doc("search", "job_boards.searches", { type: "json" }, "Job boards", "Saved searches", "The searches read on each portal: a list of { site, keywords, location, on }. Until set, every search above on every board. Edit them in Settings, under Job sources.", []),
+  doc("search", "job_boards.sites", { type: "terms" }, "Job boards", "Portals the browser reads", `Which of ${SITES.join(", ")} an agent reads in your logged-in browser, under each portal's caps. Automated reading can break a portal's terms and cost you the account there, so none is read until you name it.`, []),
   doc("search", "route_board_jobs", { type: "bool" }, "Job boards", "Follow board jobs to the employer", "Selection follows each top board job to its application form first, so only jobs that can be applied to are tailored.", false),
 
   doc("search", "sources", { type: "json" }, "Company boards", "Company boards", "The boards read when discovery is not given any: a list of { system, board, company? }.", []),
-  doc("search", "bundesagentur.keywords", { type: "terms" }, "Company boards", "Bundesagentur searches", "What to search for at the Federal Employment Agency. A + or @ is not allowed.", []),
-  doc("search", "bundesagentur.places", { type: "terms" }, "Company boards", "Bundesagentur places", "Each search also runs in each of these places.", []),
+  doc("search", "bundesagentur.on", { type: "bool" }, "Company boards", "Ask the Bundesagentur", "Ask the Federal Employment Agency's job search for the queries of every saved search in Germany.", true),
   doc("search", "bundesagentur.radius_km", { type: "int", min: 0, max: 200, nullable: true }, "Company boards", "Bundesagentur radius (km)", "How far around each place. Empty uses the service's own.", null, { absentWhenNull: true }),
-  doc("search", "bundesagentur.germany_wide", { type: "bool" }, "Company boards", "Bundesagentur: all of Germany", "Also run each search across Germany.", false),
   doc("search", "bundesagentur.max_pages", { type: "int", min: 1, max: 1000 }, "Company boards", "Bundesagentur pages per search", "Result pages read per search at most.", 2),
   doc("search", "registry.prune_after", { type: "int", min: 1, max: 3650 }, "Company boards", "Prune a board after (days)", "Separate days a registry board must be not found in a row before it is dropped.", 3),
   doc("search", "registry.validate_limit", { type: "int", min: 1, max: 100000 }, "Company boards", "Boards validated per call", "Kept so that an older search.yml loads; nothing reads it.", 50),

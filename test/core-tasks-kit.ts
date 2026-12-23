@@ -67,7 +67,7 @@ export async function tailoringCore(t: TestContext, options: { /** False leaves 
   const greenhouse = new FixtureServer();
   const search = join(dir, "search.yml");
   const { portal } = options;
-  const read = portal ? { sources: portal.alsoRead ?? [], job_boards: { sites: [portal.site], keywords: ["AI Engineer"], location: "Deutschland" } } : { sources: [{ system: "greenhouse", board: "scored" }] };
+  const read = portal ? { sources: portal.alsoRead ?? [], job_boards: { sites: [portal.site] } } : { sources: [{ system: "greenhouse", board: "scored" }] };
   writeFileSync(search, stringify({ ...(parse(readFileSync(SEARCH, "utf8")) as Record<string, unknown>), ...read, batch_size: options.batch ?? 2 }));
   if (portal) writeFileSync(join(dir, "board-sessions.json"), JSON.stringify({ [portal.site]: { status: "logged-in", checkedAt: NOW } }));
   const env: Record<string, string> = {
