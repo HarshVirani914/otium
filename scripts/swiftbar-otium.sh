@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Menu bar item for SwiftBar (https://swiftbar.app): a dot that shows whether the Otium
-# services run, with Open dashboard, Go silent, Stop the run and Stop everything in its menu.
+# services run, with Open dashboard, Go silent, Switch Autopilot off and Stop everything in its menu.
 # `otium menubar install` copies this file into SwiftBar's plugin folder with the two
 # placeholders below filled in; the 10s in the file name is how often SwiftBar refreshes it.
-# It reads the pid files in runs/services and asks the dashboard for the run, nothing else.
+# It reads the pid files in runs/services and asks the dashboard whether Autopilot is on and Otium is silent, nothing else.
 # A menu action runs this same file with __do: it leaves a marker while the command works, so the
 # menu shows "Starting..." with its items disabled until the command ends, and the marker is
 # ignored after three minutes in case the command was killed.
@@ -12,6 +12,7 @@ ROOT="__ROOT__"
 ACTION_PATH="__NODE_DIR__:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 export PATH="$ACTION_PATH:$PATH"
 services="${AUTOPILOT_SERVICES_DIR:-$ROOT/runs/services}"
+dashboard="${AUTOPILOT_DASHBOARD:-http://127.0.0.1:6090}"
 
 # SwiftBar runs a menu action in its own environment, not this script's, so PATH goes in
 # through env (a short PATH without spaces, which SwiftBar's line format cannot hold); without it the otium command does not find node and nothing happens.
@@ -56,7 +57,6 @@ if [ -n "$busy" ]; then
   echo "---"
   echo "${busy//_/ }, this can take a minute | disabled=true"
   echo "Start the services | disabled=true"
-  echo "Stop the run | disabled=true"
   echo "Stop everything | disabled=true"
   exit 0
 fi
@@ -70,19 +70,21 @@ if [ -z "$running" ]; then
 fi
 
 title="● Otium"
-if curl -s -m 1 http://127.0.0.1:6090/api/status 2>/dev/null | grep -q '"run":{[^}]*"status":"running"'; then
-  title="● Otium: run going"
+autopilot=""
+if curl -s -m 1 -H 'content-type: application/json' -d '{}' "$dashboard/api/commands/get_autopilot" 2>/dev/null | grep -q '"on":true'; then
+  autopilot=1
+  title="● Otium: Autopilot on"
 fi
 # Silent mode (pipeline.yml, notifications): the switch the Settings page and `otium quiet` also set.
 silent=""
-if curl -s -m 1 http://127.0.0.1:6090/api/settings 2>/dev/null | grep -q '"silent":true'; then
+if curl -s -m 1 "$dashboard/api/settings" 2>/dev/null | grep -q '"silent":true'; then
   silent=1
   title="$title, silent"
 fi
 echo "$title | color=#ff4d1f"
 echo "---"
 echo "Running:$running"
-echo "Open the dashboard | href=http://127.0.0.1:6090/"
+echo "Open the dashboard | href=$dashboard/"
 echo "---"
 if [ -n "$silent" ]; then
   echo "Notify me again | $(act Turning_silence_off quiet off)"
@@ -90,5 +92,5 @@ else
   echo "Go silent (no notifications) | $(act Turning_silence_on quiet on)"
 fi
 echo "---"
-echo "Stop the run | $(act "Stopping_the_run" run stop)"
+[ -n "$autopilot" ] && echo "Switch Autopilot off | $(act Switching_Autopilot_off set_autopilot --on false)"
 echo "Stop everything | $(act Stopping stop)"

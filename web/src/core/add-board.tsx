@@ -36,7 +36,7 @@ export function AddBoard({ onAdded }: { onAdded: () => Promise<unknown> }) {
   const add = () =>
     void run("The board was not added", async () => {
       await core.addBoard(url, company)
-      setNotice({ tone: "info", title: "Board added", text: `${preview?.source} is read from the next run on.` })
+      setNotice({ tone: "info", title: "Board added", text: `${preview?.source} is read within the next minutes while Otium runs.` })
       setPreview(null)
       setUrl("")
       setCompany("")

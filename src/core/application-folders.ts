@@ -62,8 +62,8 @@ function postingOf(dir: string): { company: string; role: string; url: string } 
 }
 
 /**
- * The folder an earlier run already made for this posting, newest first, or null. A posting
- * comes back under a new job number every run, so the folder is found by what its
+ * The folder already made for this posting, newest first, or null. A posting
+ * can come back under a new job number, so the folder is found by what its
  * job_posting.md says (same address, or same company and a near-identical role), never by name.
  * A folder in `taken` belongs to another job and is not offered.
  */

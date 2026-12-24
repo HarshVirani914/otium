@@ -20,9 +20,9 @@ test("a terminal gets text; --json and a pipe get JSON", async (t) => {
     assert.equal(await runCoreCli(args, core, (line) => (out += line), () => {}, { tty }), 0);
     return out;
   };
-  assert.match(await ask(["get_status"], true), /^run\n {2}id: run-1/);
-  assert.equal(JSON.parse(await ask(["get_status", "--json"], true)).run.id, "run-1");
-  assert.equal(JSON.parse(await ask(["get_status"], false)).run.id, "run-1");
+  assert.match(await ask(["get_autopilot"], true), /^on: yes\npractice: no/);
+  assert.equal(JSON.parse(await ask(["get_autopilot", "--json"], true)).on, true);
+  assert.equal(JSON.parse(await ask(["get_autopilot"], false)).on, true);
 });
 
 test("a mistyped word finds the nearest name, and an unrelated one finds none", () => {

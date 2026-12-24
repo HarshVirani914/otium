@@ -99,7 +99,7 @@ export function ApplicationsPage() {
       {adding ? <AddForm busy={busy} onAdd={async (a) => { if (await run(() => core.add(a), "Added")) setAdding(false) }} /> : null}
       <Replies onChanged={list.refresh} />
       {!list.data && !list.error ? <Skeleton className="h-48" /> : null}
-      {list.data && rows.length === 0 ? <Nothing title="No application yet">Add one you made yourself. Otium's appear here once a run applies.</Nothing> : null}
+      {list.data && rows.length === 0 ? <Nothing title="No application yet">Add one you made yourself. Otium's appear here once it applies.</Nothing> : null}
       {rows.length > 0 ? (
         <div className="flex flex-wrap items-center gap-3">
           <Input type="search" aria-label="Search the applications" placeholder="Search company, role, notes" className="max-w-xs" value={search} onChange={(e) => setSearch(e.target.value)} />

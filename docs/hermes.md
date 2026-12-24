@@ -18,9 +18,9 @@ that version: `website/docs/...` is its published documentation, the rest is its
    nothing else in the Hermes home: The user's own default profile is left alone. Edits made
    from Hermes.app to the job profile are lost at the next `up`; change the generator
    instead. The acceptance run writes a second profile, `otium-acceptance`.
-3. `scripts/otium.sh run live|dry` starts `hermes -p otium chat -Q -s
-   otium-run -q "Start a live run now."` in the background; Hermes.app shows the
-   same profile, so the night can be started from a chat there as well.
+3. `scripts/otium.sh work` starts `hermes -p otium chat -Q -s otium-run -q "Work the
+   tasks next_task hands you ..."` in the background, as the service does when a task waits;
+   Hermes.app shows the same profile, so a chat there can do the work as well.
 4. It refuses to write the profile when `PLAYWRIGHT_MCP_URL` is not the pipeline's
    browser proxy (`AUTOPILOT_BROWSER_PROXY`), is Playwright MCP itself
    (`AUTOPILOT_BROWSER_UPSTREAM`), or, with the pipeline over HTTP, is not on the
@@ -57,9 +57,9 @@ The disabled toolsets are every 0.23.1 toolset that acts outside the two MCP ser
 | `desktop_ui` | `drive_preview`, `desktop_preview`, `read_terminal`, `read_window_below`, ... | acts on the Hermes.app window on the Mac, its in-app browser and terminal |
 | `project`, `catalog` | `desktop_project`, `manage_catalog` | desktop workspaces, plugin installs |
 | `terminal`, `code_execution`, `file` | `terminal`, `process_manage`, `execute_code`, `read_file`, `write_file`, `patch`, `search_files` | commands, code and files on the Mac |
-| `web`, `search`, `x_search` | `web_search`, `web_extract`, `x_search` | the open web, outside the run |
+| `web`, `search`, `x_search` | `web_search`, `web_extract`, `x_search` | the open web, outside the work |
 | `vision`, `video`, `image_gen`, `video_gen`, `tts` | media tools | other model providers |
-| `cronjob`, `kanban` | scheduling, shared boards | work outside the run |
+| `cronjob`, `kanban` | scheduling, shared boards | work outside Otium |
 | `memory`, `session_search` | `memory`, `session_search` | notes that would carry from one night (and one injected page) to the next |
 | `clarify` | `clarify` | would block an unattended night waiting for an answer |
 | `connections`, `discord`, `discord_admin`, `feishu_doc`, `feishu_drive` | connectors, messaging | other services |
@@ -114,7 +114,7 @@ Residual points:
 | Delegation | 8 concurrent children, 20 for a headless `hermes chat -q` run (`oneshot_max_children`; Hermes defaults to 2, so a one-shot run would tailor jobs itself), depth 1, `orchestrator_enabled: false`, `subagent_auto_approve: true` (as the spec says) | a child never waits on an approval prompt nobody could answer; the `deny: ["*"]` rule and the disabled toolsets are unchanged and still bind it, so auto-approving has nothing dangerous to approve |
 | Pipeline server | `http://127.0.0.1:8930/mcp` with `Authorization: Bearer ${AUTOPILOT_PIPELINE_TOKEN}`, tool timeout 400 s | a cv command may take 300 s and a `wait` call at most 60 s (#81: a longer wait is several calls), so every answer comes well inside it and no timeout counts toward Hermes's circuit breaker (4 failures shut the server out for about 40 s); Hermes's own tool deadline is 420 s. The pipeline keeps up to 64 MCP sessions and never closes one with a call in flight: closing the oldest dropped running calls' answers, which Hermes then waited out for the full 400 s |
 | Playwright | `http://127.0.0.1:8932/mcp` (the browser proxy in the pipeline process), `browser_evaluate`, `browser_run_code`, `browser_run_code_unsafe` (the 0.0.84 name) and `browser_install` excluded; the proxy also lists and accepts only a fixed allowlist of tools for the agent (`AGENT_TOOLS` in `src/accounts/browser-proxy.ts`: no `browser_drop`, `browser_close`, `browser_network_request(s)`, nothing unreviewed) | a page script could read a password field back past the redaction |
-| Skills | `external_dirs`: `runs/hermes-skills/run` | a read-only copy, made at every `up`, of this repository's `hermes/skills` (the run skill and the tailoring skill), which Hermes cannot edit |
+| Skills | `external_dirs`: `runs/hermes-skills/run` | a read-only copy, made at every `up`, of this repository's `hermes/skills` (the working skill and the tailoring skill), which Hermes cannot edit |
 
 The launcher sets `AUTOPILOT_PIPELINE_MCP_URL`, `PLAYWRIGHT_MCP_URL` and
 `AUTOPILOT_BROWSER_PROXY` to the pipeline process on 127.0.0.1 (#52).
@@ -168,22 +168,13 @@ list Hermes builds; the agent never sees or calls it.
 - Not yet checked on the Mac's own Hermes 0.23.3: the tool resolution above and a full
   run with a real model endpoint (the acceptance run, #30).
 
-## Apply now (#102)
+## Starting Hermes
 
-The review UI's Apply now button starts Hermes itself, the way `scripts/otium.sh run`
-does: `hermes -p <profile> chat -Q -s otium-run -q <message>`, detached, with its
-pid in `runs/services/hermes.pid` and its output appended to `runs/services/hermes.log`
-(`AUTOPILOT_HERMES_PROFILE`, `AUTOPILOT_HERMES_NAME` and `AUTOPILOT_SERVICES_DIR`, set by
-the launcher; the acceptance stack uses its own profile and names). The message asks for
-an apply-only run (`start_run` with `apply_only` true, section 1 of the run skill), or to
-resume a stopped run. The button refuses while that Hermes is still running, so one
-review UI never starts two.
-
-With `AUTOPILOT_AUTO_APPLY=1` (the launcher's default, #104) the review UI also starts
-Hermes this way by itself when a job the user handed back waits and no agent will take it:
-an apply-only run after the run ended, a resume for a stopped run, or a message to carry
-on with a running run in phase applying that has not moved for 10 minutes. Once per
-hand-back at most.
+The service (when a task waits and `agent.start` is `hermes`), the dashboard's Start button and
+`scripts/otium.sh work` start Hermes the same way: `hermes -p <profile> chat -Q -s otium-run -q
+<message>`, detached, with its pid in `runs/services/hermes.pid` and its output appended to
+`runs/services/hermes.log`. It is not started while an agent works or was started just before
+(`agent.wake_minutes`, `agent.cooldown_minutes`).
 
 ## On-demand start (#105)
 
@@ -194,6 +185,6 @@ model calls go to the model proxy in the pipeline. So the stack cannot be starte
 inside a chat; launchd holds the ports instead (the reference, On-demand start), and a connection
 waits while the stack starts, well inside Hermes's 60-second connect timeout. Checked on
 the Mac (2026-11-21): with no process running, one `hermes -p otium chat -Q -q`
-message started the stack and got its `get_status` answer in 21 seconds. The profile's
+message started the stack and got its first tool's answer in 21 seconds. The profile's
 token is the kept one in the Keychain (`otium.pipeline-token`), and an on-demand start leaves
 the profile alone.

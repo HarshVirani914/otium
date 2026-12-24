@@ -1,6 +1,6 @@
 // Retention of the core's own artefacts. What a finished job left on the way (step
-// screenshots, staged uploads) goes at once; agent logs, unsent drafts and unselected
-// postings after 15 days. Never deleted: a sent CV and letter, the confirmation screenshot
+// screenshots, staged uploads) goes at once; agent logs and unsent drafts
+// after 15 days. Never deleted: a sent CV and letter, the confirmation screenshot
 // and page, and the uploads of a job still open. Owns which of these are due.
 
 import type { DatabaseSync } from "node:sqlite";
@@ -15,7 +15,7 @@ import { appendEvent } from "./events.ts";
 import { environmentOf } from "../settings/environment.ts";
 import type { Change } from "./change.ts";
 
-const KINDS = ["step-artefact", "staging", "agent-log", "failed-draft", "unselected-job"] as const;
+const KINDS = ["step-artefact", "staging", "agent-log", "failed-draft"] as const;
 type Kind = (typeof KINDS)[number];
 
 export const retentionShape = z.strictObject({
@@ -63,14 +63,14 @@ export function sweep(c: Change, folders: Folders): Retention {
   const states = new Map((c.db.prepare("SELECT number, state FROM core_jobs").all() as { number: number; state: string }[]).map((j) => [`job-${j.number}`, j.state]));
   const ended = (id: string): boolean => ["applied", "skipped", "closed"].includes(states.get(id) ?? "");
 
-  for (const run of listDir(folders.proof)) {
-    for (const job of listDir(run.path)) {
+  for (const lane of listDir(folders.proof)) {
+    for (const job of listDir(lane.path)) {
       for (const file of listDir(job.path)) {
         if (!PROOF.has(file.name) && (ended(job.name) || file.mtimeMs < cutoffMs) && remove(folders.proof, file.path)) gone("step-artefact", file.path);
       }
       removeIfEmpty(folders.proof, job.path);
     }
-    removeIfEmpty(folders.proof, run.path);
+    removeIfEmpty(folders.proof, lane.path);
   }
 
   // Only folders named as the ledger names jobs are its own to remove.
@@ -97,15 +97,6 @@ export function sweep(c: Change, folders: Folders): Retention {
     if (remove(folders.applications, path)) gone("failed-draft", path);
   }
 
-  const unselected = c.db
-    .prepare(
-      `DELETE FROM core_postings WHERE outcome <> 'selected' AND run IN
-       (SELECT r.number FROM core_runs r JOIN core_sourcing s ON s.run = r.number WHERE r.started_at < ? AND s.state <> 'sourcing')
-       RETURNING id`,
-    )
-    .all(cutoff) as { id: string }[];
-  for (const { id } of unselected) gone("unselected-job", id);
-
   const counts = Object.fromEntries(KINDS.map((k) => [k, deleted.filter((d) => d.kind === k).length])) as Record<Kind, number>;
   if (deleted.length > 0) {
     const what = KINDS.filter((k) => counts[k] > 0).map((k) => `${counts[k]} ${k}`).join(", ");
@@ -114,16 +105,17 @@ export function sweep(c: Change, folders: Folders): Retention {
   return { days: RETENTION_DAYS, cutoff, deleted, counts };
 }
 
-/** The pipeline's own retention: when it starts, when a run starts and when a job ends. */
+/** The pipeline's own retention: when it starts, once a day and when a job ends. */
 export function sweepWhenDue(db: DatabaseSync, places: Places, now: () => Date): () => Promise<void> {
-  let swept: number | null = null;
+  let swept = "";
   return async () => {
     const { n } = db
-      .prepare(`SELECT COALESCE(MAX(id), 0) AS n FROM core_events WHERE kind = 'run_started' OR (subject_kind = 'job' AND json_extract(change, '$.to') IN ${ENDED})`)
+      .prepare(`SELECT COALESCE(MAX(id), 0) AS n FROM core_events WHERE subject_kind = 'job' AND json_extract(change, '$.to') IN ${ENDED}`)
       .get() as { n: number };
-    if (n === swept) return;
+    const due = `${n} ${now().toISOString().slice(0, 10)}`;
+    if (due === swept) return;
     const folders = artefactFolders(places);
     transaction(db, () => sweep({ db, who: "pipeline", reason: "retention is due", at: now().toISOString() }, folders));
-    swept = n;
+    swept = due;
   };
 }

@@ -27,8 +27,9 @@ import type { Mail } from "../../accounts/mail.ts";
 import { candidateMails, pickConfirmation, type Confirmed } from "../../replies/confirmation.ts";
 import { pageProof } from "../../applying/proof.ts";
 import { answerShape, attemptOf, keepAttempt, proofShape, type Answered, type Attempt, type Proof } from "../attempts.ts";
-import { addressesOf, keepConfirmation, proofMails, trackSent, type Mailbox } from "../replies.ts";
-import { capturePage, belongs, decodePng, type PageBrowser } from "../../applying/page.ts";
+import { addressesOf, keepConfirmation, proofMails, trackSent } from "../replies.ts";
+import type { Mailbox, PageBrowser } from "../places.ts";
+import { capturePage, belongs, decodePng } from "../../applying/page.ts";
 import { ApplyingError, applyOrigins, describeSuccess, GENERIC, loadRunbook, rewrite, type Runbook } from "../../applying/runbook.ts";
 import { type DataPaths, userPaths } from "../../config/data-dir.ts";
 import { readStaging } from "../../documents/stage-files.ts";
@@ -44,10 +45,9 @@ import { callModel, ModelCallError } from "../model-call.ts";
 import { usageSink } from "../model-usage.ts";
 import { environmentOf } from "../../settings/environment.ts";
 import { Refusal } from "../refusal.ts";
-import { findRun } from "../runs.ts";
 import type { Change } from "../change.ts";
-import { ASKED, AUTOPILOT, laneOutsideRuns, postingOfJob } from "../sourcing-store.ts";
-import { autopilotOf } from "../autopilot-state.ts";
+import { ASKED, AUTOPILOT, laneOf, postingOfJob } from "../lanes.ts";
+import { autopilotOf, isWorking } from "../autopilot-state.ts";
 import type { Task } from "../tasks.ts";
 import type { AgentStage } from "./stage.ts";
 
@@ -81,7 +81,7 @@ function formPlaces(places: Places): Form {
       browser: places.browser ?? null,
       boards: boardsOf(places),
       mail: places.mail ?? null,
-      addresses: () => addressesOf(places, new Date()),
+      addresses: () => addressesOf(places),
       withheld: (settings.get("pipeline.personal.withheld") as string[]).flatMap((f) => fieldNamed(f) ?? []),
       judge: places.mail?.judge ?? ((prompt) => readByModel(places, prompt)),
       accounts: places.accounts
@@ -123,7 +123,7 @@ function target(db: DatabaseSync, task: Task, form: Form): { system: string; app
   const { system } = staged(db, task.jobId);
   const runbook = loadRunbook(form.runbooksDir, system) ?? loadRunbook(form.runbooksDir, GENERIC);
   if (!runbook) throw new Refusal(`There is no runbook for ${system}, and no generic one.`);
-  const { posting } = postingOfJob(db, task.runId, task.jobId);
+  const { posting } = postingOfJob(db, task.jobId);
   return { system, applyUrl: rewrite(form.origins, runbook, posting.applyUrl), runbook };
 }
 
@@ -155,9 +155,8 @@ function refusing<T>(work: () => T): T {
   }
 }
 
-/** Whether the task stops before Submit: a dry run's does, an application the user asked for never. */
-const isDry = (db: DatabaseSync, task: Pick<Task, "runId" | "jobId">): boolean =>
-  task.runId !== null ? findRun(db, task.runId).dryRun : autopilotOf(db).practice && laneOutsideRuns(db, task.jobId) === AUTOPILOT;
+/** Whether the task stops before Submit: a practised one does, an application the user asked for never. */
+const isDry = (db: DatabaseSync, jobId: string): boolean => autopilotOf(db).practice && laneOf(db, jobId) === AUTOPILOT;
 
 function handBackNote(db: DatabaseSync, jobId: string): string | null {
   const note = eventsOf(db, { kind: "job", id: jobId }).findLast((e) => e.kind === "job_handed_back")?.reason;
@@ -165,7 +164,7 @@ function handBackNote(db: DatabaseSync, jobId: string): string | null {
 }
 
 function handOut(c: Change, task: Task, form: Form): z.infer<typeof handed> {
-  const { posting } = postingOfJob(c.db, task.runId, task.jobId);
+  const { posting } = postingOfJob(c.db, task.jobId);
   const { system, applyUrl, runbook } = target(c.db, task, form);
   const staging = readStaging({ stagingDir: form.stagingDir }, task.jobId);
   if (!staging) throw new Refusal(`The documents of job ${task.jobId} are not in the staging folder yet; ask again shortly.`);
@@ -190,7 +189,7 @@ function handOut(c: Change, task: Task, form: Form): z.infer<typeof handed> {
     runbook: { ...runbook },
     documents: { ...staging },
     personal,
-    dryRun: isDry(c.db, task),
+    dryRun: isDry(c.db, task.jobId),
     submitClickedAt: attemptOf(c.db, task.jobId).submitClickedAt,
     openTab: attemptOf(c.db, task.jobId).leftTab,
     note: handBackNote(c.db, task.jobId),
@@ -294,6 +293,8 @@ function mayClear(c: Change, task: Task, form: Form): Attempt {
   if (attempt.submitClickedAt) {
     throw new Refusal(`Submit was already clicked for job ${task.jobId} at ${attempt.submitClickedAt}; never click it again. Check whether the page is the confirmation (record_submission), or report the task needs_you.`);
   }
+  // Switching off takes the tasks back; this holds for one still held from before an update, whose agent may have been told it is a dry run.
+  if (laneOf(c.db, task.jobId) === AUTOPILOT && !isWorking(c.db)) throw new Refusal(`Not cleared: Autopilot is off, so nothing is sent for job ${task.jobId}. Do not click Submit; leave the page and stop.`);
   if (attempt.steps.length > runbook.stepCap) throw new Refusal(`Job ${task.jobId} is past the step cap of ${runbook.stepCap}; report the task needs_you.`);
   return attempt;
 }
@@ -322,8 +323,8 @@ async function review(started: ReturnType<typeof startReview> & { submitRef: str
  */
 function clearToSubmit(c: Change, task: Task, form: Form, submitRef: string): Clearance {
   const attempt = mayClear(c, task, form);
-  if (isDry(c.db, task)) {
-    keepAttempt(c.db, task.jobId, { ...attempt, dryRun: task.runId ?? AUTOPILOT });
+  if (isDry(c.db, task.jobId)) {
+    keepAttempt(c.db, task.jobId, { ...attempt, dryRun: AUTOPILOT });
     return { submit: false, dryRun: true, clearedAt: null };
   }
   const session = form.browser?.currentSession?.() ?? null;
@@ -367,7 +368,7 @@ function startProof(c: Change, task: Task, form: Form): Proving {
     browser: form.browser,
     runbook,
     applyUrl,
-    folder: resolve(form.proofDir, "core", task.runId ?? laneOutsideRuns(c.db, task.jobId) ?? ASKED, task.jobId),
+    folder: resolve(form.proofDir, "core", laneOf(c.db, task.jobId) ?? ASKED, task.jobId),
     jobId: task.jobId,
     company: ledgerJob(c.db, task.jobId).company,
     submitted: new Date(submitClickedAt),
@@ -429,10 +430,10 @@ async function takeProof(p: Proving): Promise<Proof> {
   }
 }
 
-/** A sent application is written to the tracker with the move; a dry run's ends where it started. */
+/** A sent application is written to the tracker with the move; a practised one ends where it started. */
 function finish(c: Change, task: Task): { produced: Record<string, unknown>; back?: string } {
   const attempt = attemptOf(c.db, task.jobId);
-  if (attempt.dryRun === (task.runId ?? AUTOPILOT) && isDry(c.db, task)) return { produced: {}, back: task.runId === null ? "practice: stopped before Submit" : "dry run: stopped before Submit" };
+  if (attempt.dryRun === AUTOPILOT && isDry(c.db, task.jobId)) return { produced: {}, back: "practice: stopped before Submit" };
   if (!attempt.proof) throw new Refusal(`Job ${task.jobId} is not applied yet: ${attempt.submitClickedAt ? "record_submission has recorded no proof" : "ready_to_submit has not cleared it"}.`);
   trackSent(c, task.jobId, attempt.proof);
   return { produced: { system: staged(c.db, task.jobId).system, submitClickedAt: attempt.submitClickedAt, proof: attempt.proof, answers: attempt.answers } };
@@ -451,7 +452,7 @@ export const apply: AgentStage<Form> = {
   read: formPlaces,
   handOut,
   finish,
-  idle: (db, runId, jobId) => attemptOf(db, jobId).dryRun === (runId ?? AUTOPILOT) && isDry(db, { runId, jobId }),
+  idle: (db, jobId) => attemptOf(db, jobId).dryRun === AUTOPILOT && isDry(db, jobId),
   release: (db, jobId) => {
     const attempt = attemptOf(db, jobId);
     if (attempt.clearedAt !== null) keepAttempt(db, jobId, { ...attempt, clearedAt: null, submitRef: null, clearedPage: null, clearedSession: null });

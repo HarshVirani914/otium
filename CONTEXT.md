@@ -74,7 +74,7 @@ _Avoid_: credential, token (for the pipeline token alone)
 
 **Fact version**:
 One version of the profile, as the core keeps it in `otium.db`. Only the user saves one; none is
-edited or removed, and every run reads the newest.
+edited or removed, and the newest is always read.
 _Avoid_: revision, draft
 
 **Upload rule**:
@@ -83,10 +83,10 @@ which jobs. A rule names an uploaded document or a file built for the job.
 _Avoid_: mapping, attachment config
 
 **Ledger**:
-The one record of every job the user has been in touch with, from any run, any source or by
+The one record of every job the user has been in touch with, from any source or by
 hand, with its stage or status. Every step asks it before spending effort, so no role is worked
 on twice.
-_Avoid_: history, run history (as a separate store)
+_Avoid_: history (as a separate store)
 
 **Tracker**:
 The user's view of the ledger, not a store of its own: every application, its status after applying (replied,
@@ -94,7 +94,7 @@ interview, offer, rejected, ghosted), contacts, notes and follow-ups.
 _Avoid_: spreadsheet, log
 
 **Event**:
-An appended, never edited record of one change to a job, a run or a setting: who made it (the
+An appended, never edited record of one change to a job, Autopilot or a setting: who made it (the
 dashboard, the CLI or which agent), what changed and why.
 _Avoid_: log line, audit entry
 
@@ -112,7 +112,7 @@ _Avoid_: discovery, sourcing (the code's older words for it)
 
 **Tailor**:
 The module that writes a CV and a cover letter for a posting. It needs a profile, an approved base
-CV and a model, and no run, agent or saved search.
+CV and a model, and no agent or saved search.
 
 **Made documents**:
 A CV and letter the user asked for, for a job of the job list or a posting they pasted. Kept in
@@ -123,9 +123,9 @@ _Avoid_: draft, application
 The module that fills in and sends one application with given documents, and keeps its proof.
 
 **Asked application**:
-An application the user asked for by hand, with an address and documents. It is worked before a
-run's jobs, needs no run, is not scored and does not count in a run's number; the ledger, the
-boards' caps, the answers and the proof bind it like any other.
+An application the user asked for by hand, with an address and documents. It is worked before
+Autopilot's jobs, also while Autopilot is off, is not scored and does not count in the daily number;
+the ledger, the boards' caps, the answers and the proof bind it like any other.
 _Avoid_: manual application (one the user made themselves and only recorded)
 
 **Autopilot**:
@@ -136,7 +136,7 @@ _Avoid_: orchestrator (its loop in the code)
 
 **Daily number**:
 The most applications Autopilot sends in any 24 hours.
-_Avoid_: quota, batch size (a run's)
+_Avoid_: quota, batch
 
 **Daily share**:
 The part of the daily number one saved search may use; what it leaves goes to the others in the
@@ -145,27 +145,21 @@ evening.
 **Practice**:
 Autopilot doing everything up to Submit and sending nothing. A practised job is still applied to
 once, when practice ends.
-_Avoid_: dry run (a run's)
+_Avoid_: dry run
 
 **Job list**:
-Every job Search has found, once, with all its links, kept outside any run. A job leaves it when no
+Every job Search has found, once, with all its links. A job leaves it when no
 source has it any more, when it is closed, or some days after it was last seen. A fact a posting
 does not state is unknown there, never guessed.
-_Avoid_: pool, postings (a run's own record)
+_Avoid_: pool
 
-## A run
-
-**Run**:
-One batch of work, started by the user or the schedule: it sources postings, picks the best, and
-takes each through the stages on its own, so jobs of one run are at different stages at once. Only
-the user stops it.
-_Avoid_: night, phase
+## A job's way
 
 **Posting**:
 A job advertisement as a board publishes it.
 
 **Job**:
-A posting taken into a run, with its state in that run.
+A posting taken on to be applied to, by Autopilot or because the user asked, with its state.
 _Avoid_: vacancy, listing
 
 **Source**:
@@ -176,13 +170,6 @@ _Avoid_: feed, provider
 **Portal**:
 A job site read in the user's logged-in browser at human pace: LinkedIn, XING, StepStone, Indeed.
 _Avoid_: job board (for these four)
-
-**Source share**:
-The part of a run's batch one source may fill with its best fresh jobs; unfilled slots go to the
-best jobs overall.
-
-**Country preset**:
-The default sources and source shares for one country, which the user may change.
 
 **Stage**:
 One step a job passes through: sourced, scored, selected, checked open, tailored, gated, staged,
@@ -206,8 +193,8 @@ Something outside a job that its stage failed for, such as a missing documents c
 waiting for it goes on once it is fixed.
 
 **Pause**:
-A running run handing out no work because the model is unreachable.
-_Avoid_: stop (only the user stops a run)
+Autopilot handing out no work because the model is unreachable.
+_Avoid_: stop (only the user switches Autopilot off)
 
 **Hand back**:
 Giving a job that needs you back to the pipeline after the user did their part, to go on from the
@@ -240,10 +227,7 @@ agent says it went through. Only strong and medium make a job applied; a weak on
 unconfirmed.
 
 **Open check**:
-Confirming that a posting still takes applications before the run spends effort on it.
-
-**Carry-over**:
-The jobs a run left unfinished joining the next run's batch at the stage where they stopped.
+Confirming that a posting still takes applications before effort is spent on it.
 
 **Dealbreaker**:
 A condition the user sets (work permit, place, language level, enrolment, hours) that rejects a
@@ -259,9 +243,6 @@ than tolerated, is skipped at the gate; the others go on unless a check fails.
 
 **Gap tolerance**:
 How many must-haves a job may miss and still count as a match.
-
-**Preflight**:
-The checks a run passes before it tailors anything: everything later stages need must exist.
 
 **Board**:
 A source of postings: an applicant tracking system tenant or a job search.
@@ -296,7 +277,7 @@ a **gap**, where the user falls short of the posting.
 **Harness definition**:
 The one file in `src/harnesses/` that describes a harness: its program names and how it does each of
 the three things it may be able to do, which are answering a prompt, holding Otium's plugin and being
-started headless for a run. Adding a harness is adding its file. The **custom harness** is the one
+started headless. Adding a harness is adding its file. The **custom harness** is the one
 the user defines in the settings from the terminal.
 _Avoid_: agent plugin, adapter
 
@@ -306,7 +287,7 @@ them against its facts and is never the writer's own model, the mail reader pick
 mail of an application. Each role runs on a harness, `lisa`, `local` or `custom`.
 
 **Command**:
-One action on a run, a job, a source or a setting, the same whether the dashboard, the CLI or an
+One action on a job, a source or a setting, the same whether the dashboard, the CLI or an
 agent gives it.
 
 **Task**:
@@ -324,7 +305,7 @@ A program that runs a coding agent, such as Claude Code, Codex, OpenCode or Herm
 one, and a model role may use one.
 
 **Plugin**:
-What a harness is given to work a run: the skills and the addresses of the Otium service and of the
+What a harness is given to do Otium's work: the skills and the addresses of the Otium service and of the
 browser. It holds no secret and chooses no model.
 _Avoid_: package, extension
 
@@ -346,6 +327,11 @@ The per-system instructions for applying through one applicant tracking system.
 
 **Answer bank**:
 The user's approved answers to screening questions.
+
+**Run** (history only):
+One batch of work in earlier versions, started by the user or a schedule. None is made any more; what
+was done in one stays readable by its number.
+_Avoid_: run for anything Otium does now (say Autopilot, a read or a task)
 
 **Vault**:
 The encrypted store of portal passwords the agent may type but never read.

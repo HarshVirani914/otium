@@ -3,7 +3,7 @@
 // the page open in the agent's browser and must belong to the job, so a password is never typed
 // into another page and another site's mail is never seen. Whose job it is is the caller's to say.
 
-import type { PageBrowser } from "../applying/page.ts";
+import type { PageBrowser } from "../core/places.ts";
 import { fromSender, type Runbook } from "../applying/runbook.ts";
 import { NO_MAILBOX, type MailSource } from "./mail.ts";
 import { AccountsError, type Vault } from "./vault.ts";

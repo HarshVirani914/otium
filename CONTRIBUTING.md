@@ -74,20 +74,22 @@ scripts/otium.sh acceptance --live
 
 ```text
 src/discovery/   adapters per ATS, Bundesagentur, filters, scoring, dedupe
-src/tailoring/   fit, selection, CV and letter commands, provisional items
-src/gate/        the overnight gate
-src/applying/    next_application, runbooks, landing, proof, handoff
-src/pipeline/    the MCP server, the run state machine and the SQLite store
+src/search/      the job list, reading the sources in the background, the portals
+src/tailoring/   fit, writing from a base CV, the checks, building the documents
+src/gate/        the rules a written application must pass
+src/applying/    runbooks, reading a page, proof, applications asked for by hand
+src/core/        the commands, the job stages, Autopilot, the tasks and the SQLite store
+src/service/     the long-running process: the MCP server, the loop, keeping the Mac awake
 src/pacing/      caps over 24 hours, pacing, site stops
 src/accounts/    portal accounts, vault, verification mail, the browser proxy
-src/review/      the dashboard's server: Tonight, Needs you, morning review, settings, keep going
+src/review/      the dashboard's server
 src/agents/      detecting and installing Otium into the user's agents
 src/cli/         `otium init`, `doctor`, `login`
 src/acceptance/  the acceptance run's scenario, checker and morning
 src/mock-site/   the mock application site and mailbox
 web/             the dashboard (React, shadcn/ui)
 runbooks/        one YAML per application system
-hermes/skills/   the run and tailoring skills every agent reads
+hermes/skills/   the working and tailoring skills every agent reads
 ```
 
 ## Adding a job-board adapter

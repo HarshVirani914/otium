@@ -1,4 +1,4 @@
-// What the core tells the user: a job that starts to need them, a run that stops and a
+// What the core tells the user: a job that starts to need them and a
 // model that stops answering, each once, however often the core is reopened. The test plays
 // the agent and collects what the core hands its host to tell.
 
@@ -10,7 +10,8 @@ import { test, type TestContext } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import type { CoreNotice } from "../src/core/core.ts";
-import { startCore } from "./core-kit.ts";
+import { autopilotService } from "./autopilot-service-kit.ts";
+import { startCore, switchAutopilotOn } from "./core-kit.ts";
 import { tailoringCore, type TaskKit } from "./core-tasks-kit.ts";
 
 /** Lets the pipeline work until `ready`, or for a moment when nothing is awaited. */
@@ -51,22 +52,9 @@ test("a job the user dealt with before it was told is not told", async (t) => {
   assert.deepEqual(kit.told, []);
 });
 
-test("a stopped run is told once with its counts; closing it says nothing more", async (t) => {
-  const kit = await noticed(t, { batch: 1 });
-  const task = (await kit.give("next_task"))["task"];
-  await kit.give("report_task", { task_id: task.id, outcome: "needs_you", reason: "login" });
-  await work(kit, () => kit.told.length > 0);
-  await kit.give("stop_run", { reason: "The user asked to stop" });
-  await work(kit, () => kit.told.length > 1);
-  await kit.give("close_run");
-  await work(kit);
-  assert.deepEqual(kit.told.slice(1), [{ kind: "run_stopped", dryRun: false, reason: "The user asked to stop", counts: { applied: 0, needsYou: 1 } }]);
-});
-
 test("a notifier that fails does not stop the pipeline, and what it failed on is not told again", async (t) => {
   let calls = 0;
   const kit = await tailoringCore(t, {
-    batch: 1,
     notify: () => {
       calls += 1;
       throw new Error("no notifier here");
@@ -75,7 +63,8 @@ test("a notifier that fails does not stop the pipeline, and what it failed on is
   const task = (await kit.give("next_task"))["task"];
   await kit.give("report_task", { task_id: task.id, outcome: "needs_you", reason: "login" });
   await work(kit, () => calls > 0);
-  await kit.give("stop_run");
+  const other = (await kit.give("next_task"))["task"];
+  await kit.give("report_task", { task_id: other.id, outcome: "needs_you", reason: "login" });
   await work(kit, () => calls > 1);
   assert.equal(calls, 2);
 });
@@ -84,16 +73,18 @@ test("a model that stops answering is told", async (t) => {
   const kit = await noticed(t, { batch: 1, model: { state: () => "down", error: () => "connection refused", check: async () => undefined } });
   await work(kit, () => kit.told.length > 0);
   await work(kit);
-  assert.deepEqual(kit.told, [{ kind: "run_paused", reason: "the model is unreachable: connection refused" }]);
+  assert.deepEqual(kit.told, [{ kind: "autopilot_paused", reason: "the model is unreachable: connection refused" }]);
 });
 
-test("the service keeps the Mac awake for a run of the core and posts its end to the chat", async (t) => {
+test("the service keeps the Mac awake while Autopilot has work and posts what needs the user to the chat", async (t) => {
   const bin = mkdtempSync(join(tmpdir(), "otium-notices-"));
   const chat = join(bin, "chat.txt");
   const awake = join(bin, "awake.txt");
   writeFileSync(join(bin, "caffeinate"), `#!/bin/sh\necho $$ >> '${awake}'\nexec sleep 60\n`, { mode: 0o755 });
+  const service = await autopilotService(t);
   const kit = await startCore(t, {
-    env: { PATH: `${bin}${delimiter}${process.env["PATH"] ?? ""}`, AUTOPILOT_KEEP_AWAKE: "1", AUTOPILOT_KEEP_AWAKE_CHECK_MS: "100", AUTOPILOT_CHAT_COMMAND: `cat >> '${chat}'` },
+    ...service,
+    env: { ...service.env, PATH: `${bin}${delimiter}${process.env["PATH"] ?? ""}`, AUTOPILOT_KEEP_AWAKE: "1", AUTOPILOT_KEEP_AWAKE_CHECK_MS: "100", AUTOPILOT_CHAT_COMMAND: `cat >> '${chat}'` },
   });
   const read = (path: string): string => (existsSync(path) ? readFileSync(path, "utf8") : "");
   const until = async (what: string, done: () => boolean): Promise<void> => {
@@ -113,11 +104,12 @@ test("the service keeps the Mac awake for a run of the core and posts its end to
     if (pid && alive(pid)) process.kill(pid);
     rmSync(bin, { recursive: true, force: true });
   });
-  assert.equal((await kit.mcp.give("start_run", { dry_run: true })).refused, null);
+  await switchAutopilotOn(kit);
   await until("caffeinate taken", () => read(awake) !== "");
   pid = Number(read(awake).trim().split("\n")[0]);
-  assert.equal((await kit.mcp.give("stop_run", { reason: "Enough for today" })).refused, null);
+  const { task } = (await kit.mcp.give("next_task")).data;
+  assert.equal((await kit.mcp.give("report_task", { task_id: task.id, outcome: "needs_you", reason: "captcha on the form" })).refused, null);
+  await until("the user told", () => /captcha on the form/.test(read(chat)));
+  assert.equal((await kit.http.give("set_autopilot", { on: false, reason: "enough" })).refused, null);
   await until("caffeinate let go", () => !alive(pid));
-  await until("the end told", () => read(chat).includes("Dry run stopped: Enough for today."));
-  assert.match(read(chat), /0 submitted, 0 need you\./);
 });

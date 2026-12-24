@@ -11,7 +11,6 @@ import type { Check, CheckContext } from "./check.ts";
 
 export const pipelineToken: Check = {
   name: "pipeline token",
-  required: true,
   fix: "Run `otium start`, which makes the pipeline token and stores it in the Keychain.",
   run({ env }) {
     if (!stored(env)) throw new Error("No pipeline token is stored.");

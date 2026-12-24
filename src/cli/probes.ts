@@ -133,7 +133,7 @@ function reason(error: unknown): string {
 
 // --- Local models (Ollama, llama.cpp) --------------------------------------------------------
 
-/** A browser night needs a long context: the pages, the form and the runbook are big. */
+/** Work in the browser needs a long context: the pages, the form and the runbook are big. */
 export const MIN_CONTEXT_TOKENS = 65_536;
 
 /** An endpoint on this machine: it needs no real key, and its context is the user's to set. */
@@ -196,12 +196,12 @@ export async function localContext(fetcher: typeof fetch, api: string, model: st
 export function contextWarning(c: LocalContext, model: string): string | null {
   if (c.server === null) return null;
   if (c.tokens === null) {
-    return `${model} has no num_ctx set, so Ollama uses its default, which is far below the ${MIN_CONTEXT_TOKENS / 1024}k a night needs: create a Modelfile with PARAMETER num_ctx ${MIN_CONTEXT_TOKENS} (ollama create ${model}-64k -f Modelfile).`;
+    return `${model} has no num_ctx set, so Ollama uses its default, which is far below the ${MIN_CONTEXT_TOKENS / 1024}k Otium's agent needs: create a Modelfile with PARAMETER num_ctx ${MIN_CONTEXT_TOKENS} (ollama create ${model}-64k -f Modelfile).`;
   }
   if (c.tokens < MIN_CONTEXT_TOKENS) {
     return c.server === "llama.cpp"
-      ? `llama-server runs with a context of ${c.tokens} tokens; a night needs ${MIN_CONTEXT_TOKENS / 1024}k or more: start it with -c ${MIN_CONTEXT_TOKENS}.`
-      : `${model} runs with a context of ${c.tokens} tokens; a night needs ${MIN_CONTEXT_TOKENS / 1024}k or more: set PARAMETER num_ctx ${MIN_CONTEXT_TOKENS} in its Modelfile.`;
+      ? `llama-server runs with a context of ${c.tokens} tokens; Otium's agent needs ${MIN_CONTEXT_TOKENS / 1024}k or more: start it with -c ${MIN_CONTEXT_TOKENS}.`
+      : `${model} runs with a context of ${c.tokens} tokens; Otium's agent needs ${MIN_CONTEXT_TOKENS / 1024}k or more: set PARAMETER num_ctx ${MIN_CONTEXT_TOKENS} in its Modelfile.`;
   }
   return null;
 }

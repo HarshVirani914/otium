@@ -14,53 +14,47 @@ inputs, results and refusal messages.
 ### The terminal session
 
 Plain `otium` on a terminal, once the user data directory exists, opens a session: the services,
-the newest run, how far its jobs are, which agent works on which, and the jobs that need you,
-numbered. In a pipe, or before setup, it prints the first steps instead.
+whether Autopilot is on and what it waits for, which agent works on which job, and the jobs that need
+you, numbered. In a pipe, or before setup, it prints the first steps instead.
 
 | Typed | Effect |
 |---|---|
 | `s 1`, `h 1`, `o 1` (or `/skip`, `/back`, `/open`) | Skip, hand back or open the posting of the job listed as 1; a job id works too, and words after it are kept as the reason |
 | Enter, `/status` | Draws the screen again |
-| `/run dry`, `/run live`, `/stop`, `/resume` | Starts, stops or resumes a run |
+| `/autopilot on`, `/autopilot practice`, `/autopilot off` | Switches Autopilot on, on without sending, or off |
 | `/start`, `/down`, `/doctor`, `/login`, `/init` | The same as `otium start`, `stop`, `doctor`, `login`, `init` |
 | `/<command> [--input value]` | Any command below |
 | `/dashboard`, `/help`, `/quit` | Opens the dashboard, lists what can be typed, leaves (the services keep running) |
 
-Tab completes slash commands. While the session is open, a run that changes state, a job that
+Tab completes slash commands. While the session is open, Autopilot being switched, a job that
 comes to need you and a submitted application are said above the prompt.
 
 | Command | Input | Effect |
 |---|---|---|
-| `start_run` | `dry_run`, `reason` | Starts a run, which carries over unfinished jobs and then sources by itself; a stopped run is closed first and its jobs carried over; refused while one is running, or when preflight fails |
 | `modules` | none | Search, Tailor and Apply, each usable alone: whether it is ready, and what it lacks with what to do about it. Uses the last `check_health` for what lies outside Otium |
-| `preflight` | none | The checklist a run must pass before it starts |
 | `health` | none | The latest result of every health check, and the newest loop errors and service starts and stops |
 | `check_health` | `reason` | Runs the health checks now and records them |
-| `model_usage` | `run` (optional) | What the models were asked, summed per run and per job and split by role: calls, failures, seconds, tokens where the backend says them |
-| `stop_run` | `run_id`, `reason` | Stops the running run |
-| `resume_run` | `run_id`, `reason` | Resumes a stopped run, and tries failed sourcing again; a closed run is never resumed |
-| `close_run` | `run_id`, `reason` | Closes a stopped run for good; a job it was applying to goes back to staged, or to unconfirmed if Submit was clicked |
-| `get_status` | none | The newest run, how far its sourcing is, and its events |
-| `list_postings` | `run_id`, `outcome` | Every posting a run sourced and what became of it, with the reason and the score |
+| `model_usage` | `run` (optional) | What the models were asked, summed per job and split by role: calls, failures, seconds, tokens where the backend says them; also per run for the time Otium worked in runs |
 | `list_sources` | | Every source Otium may read: its state, when it was last read and is read next, what it gave, what failed and which job added a company |
 | `set_source` (yours only) | `source`, `on` | Switches a source on or off; switching on also ends a pause |
 | `preview_board` (yours only) | `url` | Recognises the application system behind an address and reads the board once; saves nothing |
-| `add_board` (yours only) | `url`, `company` | Lists the board so that runs read it; refused when already listed |
+| `add_board` (yours only) | `url`, `company` | Lists the board so that it is read; refused when already listed |
 | `remove_board` (yours only) | `source` | Takes a listed board out of the settings |
 | `list_searches` | | What the sources are asked: the queries of your saved searches, and how many of each portal's daily searches one reading takes. You edit the searches in the profile |
 | `search_jobs` | any of `text`, `search`, `sources`, `company`, `place`, `work_modes`, `kinds`, `levels`, `posted_within_days`, `languages`, `german_max`, `salary`, `applied`, `hidden`, `include_unknown`, `page`, `size` | The job list, newest first: every job found, once, with its links. `unknown` counts the jobs that pass everything else but do not state a filter's fact, `removed` what each filter alone took away, `options` what each choice would leave |
 | `get_found_job` | `id` | One job of the list with its text, every link, and why it does not fit each saved search |
 | `save_search` (yours only) | `name`, `filters` | Keeps filters of `search_jobs` as a saved search that shows exactly the jobs they leave; it never applies, and its text is also what the sources are asked for |
 | `hide_found_job` (yours only) | `id`, `hidden` | Takes a job out of the list, or puts it back |
-| `search_now` | `sources` (optional) | Reads the Bundesagentur and the company boards into the job list at once; says what is left out, why, and from when it can be read |
+| `search_now` | `sources` (optional) | Reads the sources into the job list at once, a portal through an agent; says what is left out, why, and from when it can be read |
+| `get_autopilot` | none | Whether Autopilot is on, in practice or for real, what it waits for, how much of the daily number and of each share is used, its latest jobs and what agents are doing |
+| `set_autopilot` (yours only) | `on`, `practice`, `reason` | Switches Autopilot on or off, or on without sending |
+| `search_and_apply_now` (yours only) | `reason` | One round of reading and applying, on any day, also with Autopilot off |
 | `open_portal_page` (agents) | `task_id`, `action` | Counts a portal page against its caps and pacing before it is opened |
 | `check_portal_listings` (agents) | `task_id`, `cards` | Which of a results page's job pages are worth opening |
 | `record_portal_postings` (agents) | `task_id`, `postings` | Takes in postings read on a portal as any source's |
 | `report_portal` (agents) | `task_id`, `outcome`, `block`, `reason` | Closes a portal task, read or blocked |
-| `set_shares` (yours only) | `preset`, `shares`, `budgets` | Sets the share of the batch and the budget of each kind of source, or takes a country's shares |
 | `import_ledger` | `reason` | Takes the history of earlier runs into the ledger |
 | `list_ledger` | `job_id` | Every entry of the ledger and where the import stands; with `job_id`, that entry and its events |
-| `get_board` | none | The newest run as one picture: what each source gave, the jobs at each stage and who is working on which |
 | `list_needs_you` | none | Every job that waits for you, where it stopped and why |
 | `list_applications` | none | Every application with its status, contacts, notes, follow-up date, deadline and why it is due |
 | `update_application` | `job_id`, `status`, `contacts`, `notes`, `follow_up`, `deadline`, `reason` | Records what happened after applying; only what is given changes. A Skipped role may be set to Applied if it was applied to anyway |
@@ -74,7 +68,7 @@ comes to need you and a submitted application are said above the prompt.
 | `get_made_documents` | `id` | How far one set is, its base CV, the keywords it covers, the problems found, and what the posting did not state |
 | `get_made_document` (yours only) | `id`, `file` | One of its PDFs |
 | `make_documents_again` | `id` | Writes a set anew; the earlier one stays until the new one is there, and stays when writing fails |
-| `apply_to_job` (yours only) | `documents`: `made` (a set of `make_documents`) or `cv` and optionally `letter` (your own PDFs); `posting` (`url`, `company`, `title`; `place`, `kind`, `language` optional) or `job` (of the job list), left out for a set that names its job | Applies to one job in the background with those documents, in the order asked, also with no run open. Refused, saying what is missing, without an agent to start, a profile with your name, email and phone, or answers; refused when the ledger has the role. Asking again returns the same application |
+| `apply_to_job` (yours only) | `documents`: `made` (a set of `make_documents`) or `cv` and optionally `letter` (your own PDFs); `posting` (`url`, `company`, `title`; `place`, `kind`, `language` optional) or `job` (of the job list), left out for a set that names its job | Applies to one job in the background with those documents, in the order asked, whether Autopilot is on or not. Refused, saying what is missing, without an agent to start, a profile with your name, email and phone, or answers; refused when the ledger has the role. Asking again returns the same application |
 | `list_asked_applications` (yours only) | none | The applications asked for this way: where each stands, why one waits, and what your saved searches would have left it out for |
 | `remove_made_documents` (yours only) | `id` | Deletes a set with its files |
 | `add_application` | `company`, `role`, `url`, `status`, `reason` | Adds an application you made yourself; refused when the ledger has the role |
@@ -103,12 +97,15 @@ comes to need you and a submitted application are said above the prompt.
 | `remove_plugin` (yours only) | `harness` | Takes that plugin out again; the harness must be named |
 | `list_harnesses` (yours only) | none | Claude Code, Codex, OpenCode and Hermes, and the custom harness once set: what each can do (`prompt`, `plugin`), found on this Mac, plugin installed, last command from events, own browser tools |
 | `check_harness` (yours only) | `harness` | Asks the harness whether the plugin connects, where it can be asked (Claude Code); the others connect when they start and say so |
-| `get_schedule` (yours only) | none | The schedule that starts a harness headless, and how the last start ended with its log |
+| `get_schedule` (yours only) | none | The days and time Otium is started at, and how the last start ended with its log |
 | `show_tab` (yours only) | `job_id` | Brings the tab left for you on a job to the front of the agent's browser window, or opens the job's posting in a new tab there when it is gone (a tab already on the posting is shown instead); never an address on this machine, nor a posting of a stopped board; works with no agent running, and from a terminal reaches the browser at `AUTOPILOT_BROWSER_UPSTREAM`, default `http://127.0.0.1:8931` |
-| `start_agent` (yours only) | `harness`, `dry_run` | Starts a harness that has a run capability headless, or Hermes through the launcher, to work a run now; the dashboard's Start buttons call it after opening the run when an agent is picked. Each started Claude Code or Codex gets a worker id of its own, named in its prompt, and a script of its own (never the schedule's). Refused while an agent was started inside the cooldown or called the core inside the wake window, unless `force` is true |
-| `set_schedule` (yours only) | `harness`, `days`, `time`, `dry_run` | Sets that schedule, see Schedule |
+| `start_agent` (yours only) | `harness`, `force` | Starts a harness that can be started headless, or Hermes through the launcher, to work the tasks that wait. It does not switch Autopilot on. Each started Claude Code or Codex gets a worker id of its own, named in its prompt, and a script of its own. Refused while an agent was started inside the cooldown or asked for work inside the wake window, unless `force` is true |
+| `set_schedule` (yours only) | `days`, `time` | Sets that schedule, see Schedule |
 | `remove_schedule` (yours only) | none | Removes it |
 | `get_job` | `job_id` | One job's record: its ledger entry, where it stands, every stage it passed and its events |
+| `list_events` | `subject` | Who changed what about one job (`job-12`) or source, why and when; `run-3` for what an earlier version did in runs |
+| `list_job_documents`, `get_job_document` (yours only) | `job_id`, `file` | The PDFs written for a job, and one of them |
+| `list_job_accounts` | `job_id` or `site` | Every step an agent took on a portal account, never a password |
 | `skip_job` | `job_id`, `reason` | Passes on a job for good |
 | `retry_job` | `job_id`, `reason` | Sends a retrying job on from the stage where it stopped, as if it had never failed |
 | `hand_back_job` | `job_id`, `reason` | Gives a job that needed you back, at the stage where it stopped; the reason is your note. Refused for a job whose gate checks failed |
@@ -135,6 +132,7 @@ comes to need you and a submitted application are said above the prompt.
 | `record_form_value` | `task_id`, `field`, `value`, `required`, `source`, `profile_field`, `lang`, `role_type`, `ref`, `confidence`, `control`, `options`, `worker` | Agents only: records a value written into the form, with where it came from. Code decides what the agent may write: yes/no, number, date and choice answers only from the bank or the profile; free text only for a motivation question, checked like the letter; a checkbox is a consent (processing and talent pool ticked, marketing never, other terms the user's). Where only the user can answer, the job goes to needs you and `needsYou` says why |
 | `ready_to_submit` | `task_id`, `worker`, `submit_ref` | Agents only: the one clearance to click Submit, on the control `submit_ref` names |
 | `record_submission` | `task_id`, `worker` | Agents only: takes the proof from the confirmation page |
+| `get_account`, `fill_password`, `account_outcome`, `use_reserve_address`, `get_verification` | `task_id`, `worker` | Agents only: the account on the job's own site, see Working it |
 | `report_task` | `task_id`, `outcome`, `reason`, `worker` | Agents only: closes the task: `done`, `failed` (retrying, see Failures), `needs_you` or `closed` (the posting is gone) |
 
 Every input is optional, except `company` and `role` of `add_application`, `job_id` of `update_application`, `job_id` of the job
@@ -143,23 +141,21 @@ something appends an event for each change to `otium.db`:
 who gave it (`dashboard`, `cli` or `agent:<client name>`), what changed, why and when. The
 database refuses to edit or delete an event.
 
-### Running it
+### Working it
 
-`scripts/otium.sh run dry` (or `live`), after `up`, starts a run: it has Hermes, in the `otium`
-profile, follow the `otium-run` skill (`hermes/skills/otium-run`).
+While Otium runs it reads, takes and moves jobs by itself; an agent works the tasks it hands out.
+The service starts the agent of `agent.start` when a task waits (`agent.wake_minutes`), the dashboard
+has a Start button, and `scripts/otium.sh work`, after `up`, has Hermes, in the `otium` profile,
+follow the `otium-run` skill (`hermes/skills/otium-run`).
 
 The pipeline service posts its news to your notification channels, under silent mode:
-a job that starts to need you, a run that stops (with its
-counts) and a model that stops answering, each once, also across a restart.
+a job that starts to need you, an agent that could not be started
+and a model that stops answering, each once, also across a restart.
 
-A run that stops or closes writes `<run>.md` and `<run>.json` into `core` under
-`AUTOPILOT_SUMMARY_DIR` (default `runs/summaries`): what was applied with proof, what waits for
-you and why, what was set aside or dropped, and the minutes it took.
-
-Retention runs by itself when the pipeline starts, when a run starts and when a job ends, and
+Retention runs by itself when the pipeline starts and when a job ends, and
 with `run_retention` (yours only). A finished job's staged uploads and step screenshots go at
-once. Agent logs (`AUTOPILOT_LOGS`, default `runs/logs`), the drafts of skipped and closed jobs
-you did not apply to and the unselected postings go after 15 days. Sent CVs and letters, the
+once. Agent logs (`AUTOPILOT_LOGS`, default `runs/logs`), and the drafts of skipped and closed jobs
+you did not apply to go after 15 days. Sent CVs and letters, the
 confirmation screenshot and page, and the uploads of a job still open are never deleted. Each
 sweep that deletes something is logged as an event.
 
@@ -173,7 +169,7 @@ tailored: an agent follows it in the browser to where it is applied to, and the 
 description replaces the listing's. Every board page is counted against that board's cap and
 pacing (`open_board_page`). With no way to apply the job is dropped (`no_way_to_apply`), and a
 job whose application page another job already has is dropped as `duplicate`; both free their
-place in the batch. A login wall, a CAPTCHA or any check stops that board for 24 hours and the
+place for the next best job. A login wall, a CAPTCHA or any check stops that board for 24 hours and the
 job goes to you; following a job also goes to you after 8 recorded pages. A board's own form
 and LinkedIn's Easy Apply are applied to with their runbooks, one application task at a time and
 not during a portal read, under the board's application cap. On Easy Apply `ready_to_submit`
@@ -202,38 +198,19 @@ the classifier reads as a confirmation is taken; between several, a model withou
 and must quote a line that is in it.
 
 A job whose Submit was clicked but that nothing proves becomes **unconfirmed**, not "needs you":
-it counts as sent (Submitted in the ledger, never applied to again, kept out of carry-over) and the
+it counts as sent (Submitted in the ledger, never applied to again) and the
 pipeline reads the mailbox for its confirmation every `pipeline.unconfirmed.recheck_minutes`, by the
 same rules. That mail makes it applied with strong proof. When none comes within
 `pipeline.unconfirmed.window_hours` after the click, it goes to you as "Submitted, no confirmation
 after 24 h: check your mail or the employer's portal". A confirmation that arrives even later still
 records it as applied.
 
-### Preflight
-
-`start_run` first runs preflight, and `preflight` runs the same checks without starting anything.
-Each check answers with its name, whether it is required, whether it passed and, when it did not,
-what is wrong and what to do.
-
-| Check | Passes when |
-|---|---|
-| `profile` | the profile has its logistics and skills |
-| `tracker` | no `tracker.yml` of an earlier version is left unread |
-| `model` | `model.api` and `model.models` are set; the endpoint is not called |
-| `pipeline token` | the token is in the Keychain (`otium.pipeline-token`) or handed over in the environment |
-| `portal <name>` | for each job board in the settings: `otium login` saw it signed in within the last 48 hours |
-
-A failed required check refuses the run start, with each failure and its fix in the refusal. A
-failed portal check refuses nothing: the run starts and lists that portal in `leftOut`. Portal
-sessions are read from `AUTOPILOT_BOARD_SESSIONS` (default `runs/board-sessions.json`). Resuming a
-run does not run preflight again.
-
 ### Health
 
-`start_run` also runs the health checks: what every job depends on outside Otium. Each result is
-`ok`, `warn` or `fail`, with what to do when it is not `ok`, and is recorded as a `system_health`
-event even when the start is refused. `check_health` runs them on demand; `health` reads the
-latest back.
+The health checks look at what every application depends on outside Otium. While Autopilot is on they
+are run again as they age, and it takes no job while a required one fails; `check_health` runs them on
+demand and `health` reads the latest back. Each result is `ok`, `warn` or `fail`, with what to do when it
+is not `ok`, and is recorded as a `system_health` event.
 
 | Check | Required | Looks at |
 |---|---|---|
@@ -243,47 +220,28 @@ latest back.
 | `writer model` | yes | the writer's backend answers: Claude Code is installed, or LISA or the local server answers |
 | `judge model` | yes | the same for the judge |
 | `mail reader model` | no | the same for the mail reader |
-| `agent model` | no | the agent's model answers through the model proxy; while it is away a run pauses |
-| `scheduler` | no | at most one of the launchd schedules is installed |
-| `stopped run` | no | no run has been stopped longer than `health.stuck_hours` with jobs left between open check and Submit |
+| `agent model` | no | the agent's model answers through the model proxy; while it is away Autopilot pauses |
+| `scheduler` | no | the schedule starts Otium, and no job of an earlier version is left installed |
 
-A required check that fails refuses the run start, like a failed preflight check. `health` also
-lists `loop_error` events (an orchestrator loop that failed, at most one event a minute per loop,
-with the failures counted) and `service_started`, `service_stopped` and `service_ended_unseen`
-(a start that found no stop before it: a crash or a kill).
+`modules` adds what is missing in your own setup, for each of Search, Tailor and Apply: the profile, an
+approved base CV, the answers, an agent, the model settings, the pipeline token, or a `tracker.yml` of
+an earlier version left unread.
 
-### Sourcing and selection
-
-A running run is sourced by the pipeline server itself; no agent asks for it, whichever surface
-started the run (the server looks every `AUTOPILOT_CORE_TICK_MS`, default 1000). It first
-repeats `import_ledger`, then reads its sources: the company boards in the search settings and
-in the company list, then the Agentur für Arbeit searches. The portals are not read yet, and the core keeps no
-registry of boards it discovers from postings.
-
-Each posting is checked in turn: one with the same company, title and city as another of the
-run is `merged`; a role the ledger has is `known`, with a reason naming the entry; one a hard
-filter rejects is `filtered`; the rest are scored. A posting scoring at least
-`search.early_select_score` is `selected` at once, while sources are still being read. Sourcing
-ends when every source is read, when early selection has filled `search.batch_size`, or after
-`search.discovery_budget_minutes`; the best of the scored postings then fill the batch and the
-others are `left_out`. Only a selected posting enters the ledger, as a job at the stage
-`selected`.
-
-`get_status` shows the sourcing: its state (`sourcing`, `done`, `batch_full`, `out_of_time` or
-`failed` with the error), the sources read, those that failed and the postings by outcome.
-Stopping the run halts it; resuming goes on with the sources not read yet.
+`health` also lists `loop_error` events (an orchestrator loop that failed, at most one event a minute
+per loop, with the failures counted) and `service_started`, `service_stopped` and
+`service_ended_unseen` (a start that found no stop before it: a crash or a kill).
 
 ### Tasks and leases
 
-Every selected job gets a tailoring task once its posting is known to be open, also one selected early. `next_task` hands the best-scored
+Every job Autopilot takes gets a tailoring task once its posting is known to be open. `next_task` hands the best-scored
 waiting task to an agent, which holds it under a lease of 30 minutes that every command on the
 task renews. A holder is the agent, plus `worker` where one agent runs several. A lease that runs out
 closes the task and queues a new one for the job, which goes on in the same application folder
 with what was recorded. A task command is refused when the task is another holder's, expired,
-cancelled or finished, or its run is not running. Skipping, dropping or parking a job cancels its
-task, and so does closing the run. Leases do not run out while the run is stopped. While a CV
+cancelled or finished, or Autopilot is switched off. Skipping, dropping or parking a job cancels its
+task, and so does switching Autopilot off. While a CV
 command runs, other commands on its task are refused, except `renew_task`. A job retried or handed
-back while no run is open gets its task when the next run carries it over. The CV commands run `src/cv` (`AUTOPILOT_CV_SCRIPT` names
+back while Autopilot is off gets its task when it is on again. The CV commands run `src/cv` (`AUTOPILOT_CV_SCRIPT` names
 another script), each stopped after 5 minutes.
 
 ### Failures and model outages
@@ -291,18 +249,13 @@ another script), each stopped after 5 minutes.
 A stage that fails (a task reported `failed`, a task that cannot be handed out, the open check,
 the gate or staging) parks the job as `retrying` with the cause, and the pipeline server tries it
 again after 1, 5 and 15 minutes. The fourth failure at the same stage leaves it parked until you
-give `retry_job`. When a preflight check on the documents config, the curated documents or the
-profile no longer passes, the job waits for that instead (`waiting for: documents config`), and
-every job waiting for it goes on once the check passes. No failure of one job stops the run or
-another job. Every park and retry is an event on the job with its cause.
+give `retry_job`. No failure of one job stops another. Every park and retry is an event on the job with its cause.
 
-Only an unreachable model pauses a run. The pipeline server asks the model when a run starts or
-is resumed, and its model proxy sees every call made through it. While the model is down the run
-stays `running` with `paused` saying why, `next_task` hands out nothing, no lease runs out and
-a task reported `failed` counts against nothing: its job waits for the model. Sourcing and staging,
-which use no model, go on. The run goes on when the model answers again. `run_paused` and
-`run_unpaused` are events on the run. A model reached without the proxy is only checked when a run
-starts or is resumed.
+Only an unreachable model pauses Autopilot. The pipeline server asks the model while Autopilot
+works, and its model proxy sees every call made through it. While the model is down `get_autopilot`
+says so in `waits`, `next_task` hands out nothing of Autopilot's, no lease of it runs out and a task
+reported `failed` counts against nothing: its job waits for the model. Reading and staging, which use
+no model, go on, and Autopilot goes on when the model answers again.
 
 ### The ledger
 
@@ -320,24 +273,6 @@ live run submitted, handed to you or let go without sending (kept as `Drafting`)
 the rows read and stored. The store is marked as replaced only when it was found and every row read
 is in the ledger; otherwise the report names the rows left out and why. Repeating the import adds no
 duplicates, and the store is not changed.
-
-### Live run
-
-The dashboard's home, **Live run**, draws the newest run as a graph: the sources on
-the left, then each stage with the number of postings (sourced, scored) or jobs standing there, and
-the side states under them. Each line between stages shows how many jobs of the batch have come
-along it. While an agent works for a stage, a light runs round it, a dot travels the line into it
-and the agent's name stands on it; above the graph each agent is named with the job it holds. It
-reads the board again every 2 seconds. Open a stage for its jobs or postings, and a job for its
-path (with what each stage took in and produced), its history, and the decisions on it:
-hand back or retry, skip, and drop with a cause. **Columns** shows the same jobs as one column per
-stage.
-
-The page starts a dry or a live run (a live one asks first), stops, resumes and closes it, and,
-while no run is open, shows the preflight checklist. All of it goes through the core's commands.
-
-**Sources** shows, for the newest run, how many sources were read, what each gave and took of the
-batch, and the boards that could not be read. Which sources are read is set under Settings.
 
 ### Needs you and Applications
 
@@ -357,15 +292,15 @@ ghosted or withdrawn application is never due. **Export** writes everything to a
 ### Search by itself
 
 While Otium runs, Search reads each source that is `on` into the job list when it is due: the
-Bundesagentur every 2 hours and a company board every 24 (`search.reading.*`), for every enabled
-saved search, whether it applies or only shows. It needs no run, agent, model or CV. After a sleep
-or a restart each source that is due is read once. While a run reads its sources, the background
-waits. `search.reading.on` switches it off.
+Bundesagentur every 2 hours, a portal every 12 and a company board every 24 (`search.reading.*`), for
+every enabled saved search, whether it applies or only shows. Only a portal needs an agent; nothing
+needs a model of Otium's or a CV. After a sleep or a restart each source that is due is read once.
+`search.reading.on` switches it off.
 
 `search_now` asks for a read at once, of every source or of those named. The service does the
-reading, so nothing happens until it runs. A source read less than 10 minutes ago is left out. A
-portal is still read by an agent during a run: the answer says so, or from when its daily searches
-are free or its stop ends.
+reading, so nothing happens until it runs. A source read less than 10 minutes ago is left out, and so
+is a portal that is not signed in, is stopped or has used its daily searches: the answer says why and
+from when it can be read.
 
 **The company list grows by itself.** When a job from the Bundesagentur or a portal fits a saved
 search, the employer's own board is read from then on, up to `search.reading.most_found` boards. It
@@ -376,7 +311,7 @@ and one you remove does not come back by itself.
 
 ### Autopilot
 
-Autopilot applies to the good new jobs of the job list by itself, with no run. It is off until the
+Autopilot applies to the good new jobs of the job list by itself. It is off until the
 user switches it on (`set_autopilot`, or Today in the dashboard), stays as it was over a restart, and
 no agent can switch it. While it is off nothing is scored, written or applied to.
 
@@ -386,7 +321,7 @@ every other goes: open check, documents, gate, application, proof. Where a job h
 page, that is the link it applies to; a portal's own form is used when there is nothing else, within
 the portal's caps. A job without its posting's text is passed over until the text is read.
 
-- **The daily number** (`pipeline.autopilot.daily`) counts the applications of Autopilot and of runs
+- **The daily number** (`pipeline.autopilot.daily`) counts the applications Autopilot
   sent in the last 24 hours, and the jobs Autopilot has under way. A job that ends without an
   application gives its place back.
 - **A daily share** belongs to a saved search. Until `evening_hour` a search takes no more than its
@@ -398,14 +333,13 @@ the portal's caps. A job without its posting's text is passed over until the tex
   the jobs it has wait, and `get_autopilot` says why in `waits`. It goes on by itself.
 - **Switched off**, nothing new starts and an application being filled in is taken back. One whose
   Submit was already clicked is finished with its proof.
-- **While a run is open** Autopilot waits.
 
 `search_and_apply_now` reads the sources that are due and then works as if Autopilot were on, on any
 day, until no good job is left or the daily number is reached. Shares do not hold it back once the
 sources are read. `set_autopilot --on false` ends it.
 
-A role is applied to once: the ledger is asked and written in one step, whichever of Autopilot, a run
-or the user comes first.
+A role is applied to once: the ledger is asked and written in one step, whichever of Autopilot
+and the user comes first.
 
 ### Source switches and health
 
@@ -414,27 +348,23 @@ searches; `list_sources` names each as `system:board`. You
 switch one off or on with `set_source` or on the **Sources** page.
 
 A source that gives nothing but an error is read again after half an hour, then an hour, and so on up to
-a day (`nextReadAt`); the first good read ends that. A run reads it regardless. A board that is not
+a day (`nextReadAt`); the first good read ends that. A board that is not
 found on `search.registry.prune_after` separate days in a row is `paused` with the reason until you
 switch it on, which also forgets the failures. A read that gave some postings counts as no failure.
 
 ### Job portals
 
-An agent reads the portals, in Otium's browser, signed in as you (`otium login`). A **saved
-search** is a portal, keywords and a place; until you first change them they are every keyword of
-the job board settings on every board named there. When a run starts sourcing, each portal with a
-search switched on becomes a task, handed out by `next_task` before the jobs' tasks, one at a time
-and never while an application is in the browser. The agent counts every page with
-`open_portal_page` (the caps and pacing of `pipeline.caps`), asks `check_portal_listings` which
-cards to open and hands the postings to `record_portal_postings`, where they meet the ledger,
-filters, scoring and shares like any source's, early selection included. Sourcing ends once the
-portals are reported, the batch is full or `search.discovery_budget_minutes` have passed; an
-agent that never takes the task therefore delays the batch by that long.
+An agent reads the portals, in Otium's browser, signed in as you (`otium login`). Which are read is
+`search.job_boards.sites`; the queries of your saved searches become each portal's search pages. A
+portal that is due, or that you asked for with `search_now`, becomes a task, handed out by `next_task`
+before the jobs' tasks, one at a time and never while an application is in the browser. The agent
+counts every page with `open_portal_page` (the caps and pacing of `pipeline.caps`), asks
+`check_portal_listings` which cards to open and hands the postings to `record_portal_postings`, which
+puts them in the job list like any source's.
 
-A portal that is not signed in is left out of the run, which names it. A login wall, CAPTCHA or
-warning reported with `report_portal` blocked stops that portal for 24 hours and no other; three
-blocked reads in a row pause it until you switch it on. An application that has to go through a
-portal's own form still waits for you.
+A portal that is not signed in is not read, and says so. A login wall, CAPTCHA or warning reported with
+`report_portal` blocked stops that portal for 24 hours and no other; three blocked reads in a row pause
+it until you switch it on.
 
 ### Your own boards
 
@@ -444,22 +374,6 @@ Paste a career page or the address of a company's board on the **Sources** page,
 (the first one found counts). The board is read once and its postings shown; nothing is saved until
 `add_board`, which lists it with your companies. A board already listed there or among the search
 sources is refused. `remove_board` takes a listed board, or one Otium added, out again.
-
-### Shares and budgets
-
-A batch is divided between three kinds of source: job portals, the Agentur für Arbeit and company
-boards (your own and those of the settings). Selection first fills each kind's
-share with its best fresh jobs, then gives the slots a kind could not fill to the next best jobs of
-any kind. Only the kinds a run reads divide the batch, in proportion: while a run reads no
-portal, the other two split it. Early selection stays within a kind's share, so a kind read fast
-cannot take another's slots. A **budget** is the most fresh postings (those that pass the ledger
-and the filters) a run takes from a kind; once spent, the kind's other sources are not read and
-further postings are filtered with that reason. A slot a closed posting frees goes to the next best
-job of any kind.
-
-The starting shares are Germany's: portals 70, Agentur für Arbeit 20, company boards 10. Change
-them on the **Sources** page, under Settings or with `set_shares`; `--preset=germany` puts them
-back and removes the budgets.
 
 ### Employer replies
 
@@ -484,8 +398,8 @@ CSV a value that a spreadsheet would run as a formula starts with `'`; the JSON 
 
 ### Profile
 
-The profile is the only place your facts live: `otium.db` keeps every version, and a run reads
-the newest, never a file. A run is refused until a profile is kept. You change it on the
+The profile is the only place your facts live: `otium.db` keeps every version, and the
+newest is read, never a file. Nothing is written or applied to until a profile is kept. You change it on the
 **Profile** page or with `save_profile`; a field that fails its check, or an edit made from a
 version that has moved on, is refused. An agent can read the profile; it cannot change a fact.
 
@@ -518,9 +432,9 @@ file for each language, and every PDF already uploaded stays listed.
 
 Every command that names a harness takes its id from the registry in `src/harnesses` and refuses an
 unknown one with the ids that fit (those with a plugin for the plugin commands, those that can be
-started for `set_schedule` and `start_agent`, which also takes `hermes`). A harness file says which of
-three things it can do: answer a prompt for a model role, hold Otium's plugin, and be started headless
-for a run; adding a harness is adding that file, nothing in `plugins.ts`, `schedule.ts` or
+started for `start_agent`, which also takes `hermes`). A harness file says which of
+three things it can do: answer a prompt for a model role, hold Otium's plugin, and be started headless;
+adding a harness is adding that file, nothing in `plugins.ts`, `schedule.ts` or
 `commands.ts` changes. `install_plugin` with no harness named installs for each harness with a plugin
 that is found on this computer and answers `installed` and `skipped` (with the reason, such as "OpenCode is not found").
 
@@ -547,7 +461,7 @@ but set up by `scripts/otium.sh up`.
 
 - **OpenCode**: the same skills in `~/.agents/skills`, which it shares with Codex (removing one
   keeps them for the other). Otium shows the entry for your `opencode.json` and never writes
-  that file. OpenCode cannot be scheduled.
+  that file. OpenCode cannot be started by Otium.
 
 The server's address comes from
 `AUTOPILOT_PIPELINE_MCP_URL` (default `http://127.0.0.1:8930/mcp`, of which `/mcp` is used)
@@ -555,18 +469,17 @@ and the browser's from `PLAYWRIGHT_MCP_URL` (default `http://127.0.0.1:8932/mcp`
 
 ### Schedule
 
-`set_schedule`, or the Agents page, has launchd start Hermes, Claude Code or Codex headless on the
-chosen days at a time (this Mac's time) to work a run: a dry run unless `dry_run` is false. It is
-the one scheduler, launchd job `dev.otium.core-run`; setting or removing a schedule also removes
-the `dev.otium.nightly` job of earlier versions. When `agent.start` names no agent, the scheduled
-one is picked, because the agent ends its session when no task waits and the service starts it
-again. Install the plugin into Claude Code or Codex first. No model is chosen: the harness uses its
-own.
+Otium works whenever its services run. `set_schedule`, or the Agents page, has the Mac start them on
+the chosen days at a time (this Mac's time), for a Mac on which they are not always up. It starts Otium
+and nothing else: what is due is read, and Autopilot applies only if you left it on. It is the launchd job
+`dev.otium.core-run`; setting or removing a schedule also removes the `dev.otium.nightly` job of
+earlier versions. A schedule set by an earlier version started an agent for a run; health asks you to set
+it again.
 
-launchd runs a small script in `.schedule` in the user data directory, which starts the services
-when they are down (`otium ensure`), reads the pipeline token from the Keychain, starts the agent
-and records how it ended. The output goes to `.schedule/run.log`; a start that failed is shown with
-the end of that log. The Mac must be awake at the time.
+launchd runs a small script in `.schedule` in the user data directory, `start-otium.sh`, which starts the
+services when they are down (`otium ensure`) and records how that ended. The output goes to
+`.schedule/run.log`; a start that failed is shown with the end of that log. A start missed while the Mac
+slept is made when it wakes.
 
 ### Job stages
 
@@ -575,12 +488,12 @@ A job in the pipeline moves through `sourced`, `scored`, `selected`, `checked_op
 It may leave them as `needs_you`, `retrying` (with what it waits for), `closed` (the posting is
 gone) or `skipped`. A job that waits goes back only to the stage where it stopped. `applied`,
 `closed` and `skipped` are final. Any other move is refused, with the same message on every
-surface. Sourcing takes a job to `checked_open`, a tailoring task to `tailored`, the gate and staging
+surface. Autopilot takes a job to `checked_open`, a tailoring task to `tailored`, the gate and staging
 to `staged`, and an applying task to `applied`.
 
 ### Gate and staging
 
-The pipeline server gates every tailored job of the running run itself. A job is skipped when its
+The pipeline server gates every tailored job itself. A job is skipped when its
 fit check says skip, or when its match is below the ask band and it misses more must-haves than
 you tolerate. Any other job passes when its truth and ATS checks passed, it needed no critical new
 text, and what the writer model wrote passed its checks and the judge; it is
@@ -593,16 +506,12 @@ A staged job has the CV, the letter and the curated documents copied into
 `{AUTOPILOT_STAGING}/{job id}/` as `documents.yml` says. A job whose staging fails goes on from
 staging when it is retried (see Failures); it is not tailored again.
 
-### Open check and carry-over
+### Open check
 
-A posting read in this run, or at most 6 hours earlier, goes to `checked_open` as it is selected.
-An older one is asked for first, by the closed-posting rules of its runbook; the same happens to a
-job that has waited that long for tailoring. A closed posting is dropped as `closed`, and once the
-run has sourced, the best job selection left out takes its slot. At apply time the application page
-is the check: the agent reports the task `closed`.
-
-A new run first carries over every job that is not applied, closed or skipped: it keeps its stage,
-and counts against `search.batch_size`, so sourcing fills only the free slots.
+A posting read at most 6 hours earlier goes to `checked_open` as Autopilot takes it. An older one is asked
+for first, by the closed-posting rules of its runbook; the same happens to a job that has waited that
+long for tailoring. A closed posting is dropped as `closed` and frees its place. At apply time the
+application page is the check: the agent reports the task `closed`.
 
 ### Applying
 
@@ -610,32 +519,29 @@ A staged job gets an applying task; only one is held at a time, since there is o
 `next_task` hands the runbook, the apply URL, the staged documents and the personal fields.
 On a job you handed back it also hands your note.
 `ready_to_submit` clears the single click on Submit and names the Submit control by its snapshot
-ref (`submit_ref`); in a dry run it says not to click, and the reported job stays `staged`. The
+ref (`submit_ref`); in practice it says not to click, and the reported job stays `staged`. The
 browser proxy records the click as sent (`submitClickedAt`) right before it passes the click on that
 ref to the browser; until then it refuses every other action on the page, and afterwards a second
 click on the same control on the same page. Before a clearance it refuses a click on a control
 whose label says it sends the application ("Submit", "Send application", "Absenden", "Bewerbung
 abschicken"; not "Apply" or "Bewerben", and not on a page that asks for a password), so that click
 cannot happen unrecorded. The task belongs to the browser session that opened its form: from any
-other session, such as the agent of a stopped run, neither a click nor a key that can send an
+other session, such as an agent left over from earlier work, neither a click nor a key that can send an
 application is passed on, and with no apply task held nobody's is. The task's own agent may press
 Enter while it fills in the form. An attempt that ends without a report (a lease that
-runs out, a run closed or replaced while stopped) sends the job back to `staged` when no click was
+runs out, Autopilot switched off) sends the job back to `staged` when no click was
 sent, and to `needs_you` when one was. `record_submission` takes the proof through the browser proxy and
 records its level (`proof.level`, strong or medium) with what showed it (`proof.by`, `proof.evidence`): the
 page or one of its frames must be on the job's own site. Only then does `done` take the job to
 `applied`, which writes the tracker row as Submitted. Once Submit was cleared, the job is never
 cleared again, and a task that fails goes to `needs_you` rather than being retried. Proofs are saved
-in `{AUTOPILOT_PROOF}/core/{run}/{job}/`, or `core/asked/{job}/` for one asked for by hand and
-`core/autopilot/{job}/` for one Autopilot took.
+in `{AUTOPILOT_PROOF}/core/autopilot/{job}/`, or `core/asked/{job}/` for one asked for by hand
+(`core/run-{n}/{job}/` for what an earlier version applied to in a run).
 
 An application asked for by hand (`apply_to_job`) takes the same path with the same checks. It is
-handed out before a run's jobs, also when no run is open or the run is stopped or dry, and is always
-sent for real. The same role cannot be applied to twice: asking and a run both look in the ledger and
+handed out before Autopilot's jobs, also while Autopilot is off, waits or practises, and is always
+sent for real. The same role cannot be applied to twice: asking and Autopilot both look in the ledger and
 enter the role there in one write that excludes any other.
-
-Not yet in the core: applying on job boards (such a job waits in needs you to be applied to by
-hand), portal accounts and verification mail, and a confirmation mail as proof.
 
 The causes of `drop_job` are `other` (the default), `already_applied` (the ledger and the
 tracker then have the role as Applied), `posting_closed` (the job is closed), `no_way_to_apply`

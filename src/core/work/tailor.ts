@@ -36,10 +36,9 @@ import { readProfile } from "../../profile/store.ts";
 import { keepFiles } from "../ledger.ts";
 import { environmentOf } from "../../settings/environment.ts";
 import { Refusal } from "../refusal.ts";
-import { findRun } from "../runs.ts";
 import type { Change } from "../change.ts";
 import { park } from "../stages.ts";
-import { postingOfJob } from "../sourcing-store.ts";
+import { postingOfJob } from "../lanes.ts";
 import type { Task } from "../tasks.ts";
 import type { AgentStage } from "./stage.ts";
 
@@ -58,7 +57,7 @@ export interface Applying {
   models: Models;
 }
 
-/** The user data a tailoring command reads, as a run sees it; refused when the profile cannot be read. It needs no saved search: an agent that only applies has none. */
+/** The user data a tailoring command reads; refused when the profile cannot be read. It needs no saved search: an agent that only applies has none. */
 export function applyingPlaces(places: Places): Applying {
   const settings = Settings.open(places.dataDir);
   try {
@@ -90,20 +89,17 @@ const handed = z.strictObject({
   research: z.strictObject({ pages: z.number(), minutes: z.number() }),
 });
 
-const numbers = (t: Task): [run: number | null, job: number] => [t.runId === null ? null : Number(t.runId.slice(4)), Number(t.jobId.slice(4))];
+const jobOf = (t: Task): number => Number(t.jobId.slice(4));
 
-/** The day the letter's dates are counted from: a run writes all of its letters for the day it started. */
-const writtenOn = (c: Change, t: Task): string => (t.runId === null ? c.at : findRun(c.db, t.runId).startedAt);
-
-/** The job's application folder in this run, made at the first claim. */
+/** The job's application folder, made at the first claim. */
 function folderOf(c: Change, task: Task, dataDir: string, company: string, title: string, urls: string[]): string {
-  const row = c.db.prepare("SELECT folder FROM core_applications WHERE job = ?").get(numbers(task)[1]) as { folder: string } | undefined;
+  const row = c.db.prepare("SELECT folder FROM core_applications WHERE job = ?").get(jobOf(task)) as { folder: string } | undefined;
   if (row) return row.folder;
   const applications = join(dataDir, "applications");
   const taken = new Set((c.db.prepare("SELECT folder FROM core_applications").all() as { folder: string }[]).map((r) => r.folder));
   const folder = folderOfPosting(dataDir, { company, role: title, urls }, taken) ?? folderName(company, title, applications, taken);
   mkdirSync(join(applications, folder), { recursive: true });
-  c.db.prepare("INSERT INTO core_applications (run, job, folder) VALUES (?, ?, ?)").run(...numbers(task), folder);
+  c.db.prepare("INSERT INTO core_applications (job, folder) VALUES (?, ?)").run(jobOf(task), folder);
   // The ledger row is how anything else finds the documents.
   keepFiles(c, task.jobId, { folder: join("applications", folder) });
   return folder;
@@ -112,7 +108,7 @@ function folderOf(c: Change, task: Task, dataDir: string, company: string, title
 /** A fit record as the core keeps it, with the dealbreaker a skip named. */
 export type Fit = FitRecord & { dealbreaker?: Dealbreaker | null };
 
-/** What tailoring recorded for a job; it outlives a task and a run, so a later attempt goes on from it. */
+/** What tailoring recorded for a job; it outlives a task, so a later attempt goes on from it. */
 export interface Application {
   folder: string;
   frontMatter: Record<string, unknown> | null;
@@ -125,7 +121,7 @@ export interface Application {
   written: Letter | null;
 }
 
-/** What tailoring recorded for a job; one record per job, whichever runs worked on it. Null before the first claim. */
+/** What tailoring recorded for a job; one record per job. Null before the first claim. */
 export function applicationFor(db: DatabaseSync, jobId: string): Application | null {
   const row = db.prepare("SELECT * FROM core_applications WHERE job = ?").get(Number(jobId.slice(4))) as Record<string, string | null> | undefined;
   return row ? applicationFrom(row) : null;
@@ -133,7 +129,7 @@ export function applicationFor(db: DatabaseSync, jobId: string): Application | n
 
 /** The application of a claimed task. */
 function applicationOf(c: Change, task: Task): Application {
-  return applicationFrom(c.db.prepare("SELECT * FROM core_applications WHERE job = ?").get(numbers(task)[1]) as Record<string, string | null>);
+  return applicationFrom(c.db.prepare("SELECT * FROM core_applications WHERE job = ?").get(jobOf(task)) as Record<string, string | null>);
 }
 
 function applicationFrom(row: Record<string, string | null>): Application {
@@ -149,7 +145,7 @@ function applicationFrom(row: Record<string, string | null>): Application {
 }
 
 function keep(c: Change, task: Task, column: "front_matter" | "intake" | "fit" | "brief" | "commands" | "written", value: unknown): void {
-  c.db.prepare(`UPDATE core_applications SET ${column} = ? WHERE job = ?`).run(JSON.stringify(value), numbers(task)[1]);
+  c.db.prepare(`UPDATE core_applications SET ${column} = ? WHERE job = ?`).run(JSON.stringify(value), jobOf(task));
 }
 
 /** A leaf module's complaint about the user's files or the agent's input is a refusal with its words, not a failure of the service. */
@@ -164,9 +160,9 @@ function refusing<T>(work: () => T): T {
 
 /** Writes job_posting.md from the agent's reading of the posting, with the intake answers defaulted. */
 function recordPosting(c: Change, task: Task, applying: Applying, read: ParsedPosting, coverLetter: boolean): { path: string; frontMatter: Record<string, unknown>; intake: Intake } {
-  const { posting } = postingOfJob(c.db, task.runId, task.jobId);
+  const { posting } = postingOfJob(c.db, task.jobId);
   const { folder } = applicationOf(c, task);
-  const intake = intakeFor({ runStartedAt: writtenOn(c, task), logistics: applying.logistics, postingLanguage: read.posting_language, coverLetter, contact: read.contact });
+  const intake = intakeFor({ at: c.at, logistics: applying.logistics, postingLanguage: read.posting_language, coverLetter, contact: read.contact });
   const frontMatter = frontMatterFor(posting, read, intake);
   writeJobPosting(join(applying.paths.dataDir, "applications", folder), frontMatter, posting);
   keep(c, task, "front_matter", frontMatter);
@@ -253,9 +249,9 @@ function recordFitRows(c: Change, task: Task, applying: Applying, input: { judge
 }
 
 function handOut(c: Change, task: Task, applying: Applying): z.infer<typeof handed> {
-  const { posting, score } = postingOfJob(c.db, task.runId, task.jobId);
+  const { posting, score } = postingOfJob(c.db, task.jobId);
   const folder = folderOf(c, task, applying.paths.dataDir, posting.company, posting.title, [posting.applyUrl]);
-  const intake = intakeFor({ runStartedAt: writtenOn(c, task), logistics: applying.logistics, postingLanguage: "en", coverLetter: true, contact: null });
+  const intake = intakeFor({ at: c.at, logistics: applying.logistics, postingLanguage: "en", coverLetter: true, contact: null });
   return {
     title: posting.title,
     company: posting.company,

@@ -13,6 +13,7 @@ export interface SourceState {
   why: string | null
   lastReadAt: string | null
   postings: number | null
+  nextReadAt: string | null
   failures: number
   error: string | null
   foundBy: string | null
@@ -24,14 +25,6 @@ export interface BoardPreview {
   listed: boolean
   postings: number
   sample: { title: string; location: string; url: string }[]
-}
-
-export type ShareKind = "portals" | "agency" | "company_boards"
-
-export interface Share {
-  kind: ShareKind
-  share: number
-  budget: number | null
 }
 
 export const PORTALS = ["linkedin", "xing", "stepstone", "indeed"] as const
@@ -70,63 +63,6 @@ export interface Waiting {
   job: Application
   stoppedAt: string
   why: string
-}
-
-export interface BoardJob {
-  id: string
-  company: string
-  role: string
-  why: string | null
-}
-
-export interface Run {
-  id: string
-  status: "running" | "stopped" | "closed"
-  dryRun: boolean
-  paused: string | null
-  leftOut: string[]
-}
-
-export interface Board {
-  run: Run | null
-  sourcing: string | null
-  sources: { source: string; found: number; selected: number }[]
-  stages: { stage: string; count: number; reached: number; jobs: BoardJob[] }[]
-  /** jobId is null for an agent reading a portal, which `site` then names. */
-  agents: { stage: string; agent: string; jobId: string | null; site?: string }[]
-  lastAgentCall?: string | null
-}
-
-export interface Sourcing {
-  state: string
-  sources: number
-  read: number
-  errors: { system: string; board: string; error: string }[]
-  found: number
-  filtered: number
-  known: number
-  merged: number
-  scored: number
-  selected: number
-  leftOut: number
-  error: string | null
-}
-
-export interface Preflight {
-  ok: boolean
-  checks: { name: string; required: boolean; ok: boolean; detail: string | null; fix: string | null }[]
-  leftOut: string[]
-}
-
-export interface Posting {
-  id: string
-  company: string
-  title: string
-  url: string
-  outcome: string
-  reason: string | null
-  score: number | null
-  jobId: string | null
 }
 
 export interface Event {
@@ -285,7 +221,10 @@ export interface Autopilot {
   waits: string | null
   daily: { limit: number; used: number }
   shares: { search: string; name: string; share: number | null; used: number }[]
-  jobs: { id: string; company: string; title: string; search: string; state: string; score: number; takenAt: string; rehearsed: boolean }[]
+  /** The agents at work now; job is null for one reading a portal, which `about` then names. */
+  agents: { agent: string; doing: string; job: string | null; about: string }[]
+  lastAgentCall: string | null
+  jobs: { id: string; company: string; title: string; search: string | null; state: string; score: number | null; takenAt: string; rehearsed: boolean }[]
 }
 
 /** A posting the user pastes; what is left out is read from its text. */
@@ -299,7 +238,6 @@ export interface PastedPosting {
   language?: string
 }
 
-export type RunCommand = "stop_run" | "resume_run" | "close_run"
 export type JobCommand = "skip_job" | "hand_back_job" | "retry_job"
 export const DROP_CAUSES = ["other", "already_applied", "posting_closed", "no_way_to_apply", "duplicate"] as const
 
@@ -307,14 +245,8 @@ const give = <T>(command: string, input: object = {}) => post<T>(`/api/commands/
 const noted = (note: string) => (note.trim() ? { reason: note.trim() } : {})
 
 export const core = {
-  board: () => give<Board>("get_board"),
-  status: () => give<{ run: Run | null; sourcing: Sourcing | null }>("get_status"),
-  preflight: () => give<{ preflight: Preflight }>("preflight"),
-  start: (dryRun: boolean) => give("start_run", { dry_run: dryRun }),
-  run: (command: RunCommand) => give(command),
-  startAgent: (harness: string, dryRun: boolean, force = false) => give<{ harness: string; log: string }>("start_agent", { harness, dry_run: dryRun, ...(force ? { force } : {}) }),
+  startAgent: (harness: string, force = false) => give<{ harness: string; log: string }>("start_agent", { harness, ...(force ? { force } : {}) }),
   job: (jobId: string) => give<JobRecord>("get_job", { job_id: jobId }),
-  postings: () => give<{ postings: Posting[] }>("list_postings"),
   jobAccounts: (jobId?: string) => give<{ uses: AccountUse[] }>("list_job_accounts", jobId ? { job_id: jobId } : {}),
   needsYou: () => give<{ jobs: Waiting[] }>("list_needs_you"),
   showTab: (jobId: string) => give<{ job_id: string; shown: "tab" | "posting"; url: string }>("show_tab", { job_id: jobId }),
@@ -335,8 +267,7 @@ export const core = {
   madeDocument: (id: string, file: string) => give<{ content: string }>("get_made_document", { id, file }),
   makeAgain: (id: string) => give("make_documents_again", { id }),
   removeMade: (id: string) => give("remove_made_documents", { id }),
-  sources: () => give<{ sources: SourceState[]; shares: Share[] }>("list_sources"),
-  setShares: (input: { preset?: "germany"; shares?: Partial<Record<ShareKind, number>>; budgets?: Partial<Record<ShareKind, number | null>> }) => give("set_shares", input),
+  sources: () => give<{ sources: SourceState[] }>("list_sources"),
   setSource: (source: string, on: boolean) => give("set_source", { source, on }),
   previewBoard: (url: string) => give<BoardPreview>("preview_board", { url }),
   addBoard: (url: string, company: string) => give("add_board", { url, ...(company.trim() ? { company } : {}) }),
@@ -362,7 +293,7 @@ export const core = {
   removePlugin: (harness: string) => give<{ folder: string; steps: string[]; notes: string[] }>("remove_plugin", { harness }),
   checkHarness: (harness: string) => give<{ connects: boolean | null; said: string }>("check_harness", { harness }),
   schedule: () => give<{ schedule: ScheduleRow | null }>("get_schedule"),
-  setSchedule: (s: { harness: string; days: string[]; time: string; dry_run: boolean }) => give<{ schedule: ScheduleRow }>("set_schedule", s),
+  setSchedule: (s: { days: string[]; time: string }) => give<{ schedule: ScheduleRow }>("set_schedule", s),
   removeSchedule: () => give("remove_schedule"),
   answers: () => give<Answers>("list_answers"),
   editAnswer: (id: string, changes: { answer?: string; questions?: string[] }) => give<{ answers: Answers["answers"] }>("edit_answer", { id, ...changes }),
@@ -390,10 +321,10 @@ export type HarnessRow = {
 }
 
 export type ScheduleRow = {
-  harness: string
   days: string[]
   time: string
-  dryRun: boolean
+  /** Set by an earlier version, so it has to be set again. */
+  outdated: boolean
   wrapper: string
   lastStart: { at: string; ok: boolean; exit: number; log: string } | null
 }

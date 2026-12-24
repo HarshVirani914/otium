@@ -8,16 +8,11 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { setTimeout as sleep } from "node:timers/promises";
-
-import { parse, stringify } from "yaml";
-
 import { CV_SCRIPT } from "../src/tailoring/cv.ts";
+import { autopilotService } from "./autopilot-service-kit.ts";
 import { setSetting } from "./core-apply-kit.ts";
-import { startCore, type Surface } from "./core-kit.ts";
+import { startCore, switchAutopilotOn, type Surface } from "./core-kit.ts";
 import { FRONT_MATTER } from "./core-tasks-kit.ts";
-import { NOW, SEARCH } from "./fixture-boards.ts";
-import { FixtureServer } from "./fixture-server.ts";
 
 const BULLET = "Built a tool that reads delivery notes and fills the shipment form.";
 
@@ -55,25 +50,13 @@ async function built(t: TestContext, selection: object, judged: object = { probl
     `#!/bin/bash\nin=$(cat)\ncase "$in" in\n"You write the base CV"*)\n${reply(DRAFT)}\n;;\n"You check a job application"*)\nprintf '%s' "$in" > "${sent}.judge"\n${reply(judged)}\n;;\n*)\nprintf '%s' "$in" > "${sent}"\n${reply(selection)}\n;;\nesac\n`,
   );
   chmodSync(command, 0o755);
-  const greenhouse = new FixtureServer();
-  const env = { AUTOPILOT_GREENHOUSE_API: `${await greenhouse.start()}/v1`, AUTOPILOT_NOW: NOW, AUTOPILOT_CV_SCRIPT: CV_SCRIPT, AUTOPILOT_CLAUDE_COMMAND: command };
-  t.after(async () => {
-    greenhouse.reset();
-    await greenhouse.stop();
-  });
-  const search = stringify({ ...(parse(readFileSync(SEARCH, "utf8")) as Record<string, unknown>), sources: [{ system: "greenhouse", board: "scored" }], batch_size: 1 });
-  const { mcp, http, data } = await startCore(t, {
-    env,
-    search,
-  });
+  const service = await autopilotService(t, { base: false });
+  const kit = await startCore(t, { ...service, env: { ...service.env, AUTOPILOT_CV_SCRIPT: CV_SCRIPT, AUTOPILOT_CLAUDE_COMMAND: command } });
+  const { mcp, http, data } = kit;
   setSetting(data, "models.judge", "claude");
   const drafted = (await done(mcp, "draft_base_cvs", { families: [{ name: "AI engineer", titles: ["AI Engineer"] }] }))["drafts"][0];
   await done(http, "approve_base_cv", { id: drafted.id, version: drafted.version });
-  await done(mcp, "start_run");
-  for (const end = Date.now() + 20_000; Date.now() < end; await sleep(50)) {
-    const sourcing = (await done(mcp, "get_status"))["sourcing"];
-    if (sourcing && sourcing.state !== "sourcing") break;
-  }
+  await switchAutopilotOn(kit);
   const task = (await done(mcp, "next_task"))["task"];
   const on = (name: string, input: Record<string, unknown> = {}) => done(mcp, name, { task_id: task.id, ...input });
   await on("record_job_posting", { front_matter: FRONT_MATTER });

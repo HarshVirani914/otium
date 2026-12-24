@@ -30,7 +30,7 @@ export async function stepTools(w: Wizard, only?: string[]): Promise<void> {
     await install(w, "npx", ["playwright", "install", "chromium"]);
   }
   if (missing.some((t) => t.id === "hermes")) {
-    p.note(`Hermes Agent runs unattended nights (recommended; Claude Code, Codex or your own agent also work, see the next step). Its installer:\n${HERMES_INSTALL}\nSee https://github.com/NousResearch/hermes-agent`, "Hermes Agent");
+    p.note(`Hermes Agent works unattended (recommended; Claude Code, Codex or your own agent also work, see the next step). Its installer:\n${HERMES_INSTALL}\nSee https://github.com/NousResearch/hermes-agent`, "Hermes Agent");
     if (await p.confirm({ message: "Run the Hermes installer now?" })) await install(w, "bash", ["-c", HERMES_INSTALL]);
   }
   const still = wanted.filter((t) => !t.present(ctx));

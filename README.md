@@ -46,8 +46,8 @@ and mailbox. Secrets go to the macOS Keychain.
 
 ```bash
 otium login        # sign in to the job boards once (you type the passwords)
-otium start        # start the services
-otium run dry      # a whole run that stops before every Submit
+otium start        # start Otium: it finds jobs by itself
+otium set_autopilot --on true --practice true   # everything except Submit
 otium open         # the dashboard
 ```
 
@@ -56,11 +56,11 @@ The dashboard shows the jobs it picked, the CV and letter for each, and what nee
 **3. Go live** when the drafts look right.
 
 ```bash
-otium run live
-otium set_schedule --harness hermes --days '["mon","tue","wed","thu","fri"]' --time 08:30 --dry-run=false   # optional: start by itself
+otium set_autopilot --on true --practice false
+otium set_schedule --days '["mon","tue","wed","thu","fri"]' --time 08:30   # optional: have the Mac start Otium
 ```
 
-New here? Follow [your first dry run](docs/first-run.md).
+New here? Follow [your first practice](docs/first-run.md).
 
 ## Why Otium
 
@@ -75,8 +75,8 @@ New here? Follow [your first dry run](docs/first-run.md).
 - **You choose the agent.** Hermes Agent (default), Claude Code, Codex, Antigravity CLI or OpenCode.
 
 <p align="center">
-  <img src="docs/images/dashboard-tonight.png" alt="A live run in the dashboard: each stage of the pipeline with the number of jobs in it" width="860"><br>
-  <sub>A live run, shown with fictional data.</sub>
+  <img src="docs/images/dashboard-today.jpg" alt="The Today page: Autopilot practising, with the jobs it took and how far each one is" width="860"><br>
+  <sub>Autopilot practising, shown with fictional data.</sub>
 </p>
 
 ## How it works
@@ -88,7 +88,7 @@ find postings ──► filter and score ──► write CV + letter ──► c
 | Step | What happens |
 | --- | --- |
 | **Find** | Reads company job boards (Greenhouse, Lever, Ashby, Workday, Personio and more), the German Bundesagentur für Arbeit and, in your own logged-in browser, LinkedIn, XING, StepStone and Indeed. |
-| **Pick** | Filters, removes duplicates, scores, and keeps the best batch (15 jobs by default). |
+| **Pick** | Filters, removes duplicates, scores, and takes the best, up to your daily number (15 by default). |
 | **Write** | Writes a CV and cover letter per job from a base CV you approved and your profile, and checks every claim against them ([how](docs/reference/pipeline.md#tailoring-from-a-base-cv)). |
 | **Check** | Anything that fails a check waits for you in Needs you and is never sent as it is. |
 | **Apply** | Fills the form, uploads the documents and keeps the confirmation as proof. |
@@ -110,7 +110,7 @@ use it. See [SECURITY.md](SECURITY.md) for the trust model and how to report a v
 
 Pre-1.0, used by its author in Germany, macOS only. [Verified](docs/verified.md) with a full
 acceptance run: Hermes Agent and Claude Code. Codex, Antigravity CLI and OpenCode are supported but
-not yet verified. Watch your first runs closely.
+not yet verified. Watch your first applications closely.
 
 ## Requirements
 
@@ -124,7 +124,7 @@ not yet verified. Watch your first runs closely.
 
 | I want to | Read |
 | --- | --- |
-| Try it for the first time | [Your first dry run](docs/first-run.md) |
+| Try it for the first time | [Your first practice](docs/first-run.md) |
 | Use another agent or a local model | [Your own agent](docs/setup/own-agent.md), [local models](docs/setup/local-models.md) |
 | Fix a problem | [Troubleshooting](docs/troubleshooting.md), [FAQ](docs/faq.md) |
 | Understand it | [Architecture](docs/architecture.md), [reference](docs/reference.md) |

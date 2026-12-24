@@ -1,5 +1,5 @@
 // Init step "finish": offers to put `otium` on the PATH, runs the doctor checks online and
-// says whether the first night can run. Owns no checks itself (checks.ts does).
+// says whether Otium can start. Owns no checks itself (checks.ts does).
 
 import { formatChecks, runChecks } from "../checks.ts";
 import { type Wizard, install } from "./shared.ts";
@@ -23,10 +23,8 @@ export async function stepFinish(w: Wizard): Promise<void> {
   p.note(
     [
       `${cmd} login       sign in to LinkedIn and the job boards once (services stopped)`,
-      `${cmd} start       start the services`,
-      `${cmd} run dry     a whole night that stops before every Submit`,
-      `${cmd} open        the dashboard: what needs you, drafts, results`,
-      `${cmd} run live    when the dry run looks right`,
+      `${cmd} start       start Otium: it reads your job sources by itself`,
+      `${cmd} open        the dashboard: jobs, what needs you, and Autopilot`,
       `${cmd} doctor      check the setup again`,
     ].join("\n"),
     "Next",

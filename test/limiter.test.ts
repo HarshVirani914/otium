@@ -1,5 +1,5 @@
 // The per-host limiter every adapter's requests go through: concurrency and requests
-// per second per host, backoff on 403/429, and a stop for the run after a bot wall.
+// per second per host, backoff on 403/429, and a stop for the rest of the read after a bot wall.
 // Limits come from rate_limit in test/fixtures/search.yml (2 at a time, 100 per
 // second, 3 attempts, 40 ms base delay doubling up to 200 ms).
 
@@ -29,15 +29,15 @@ test("a challenge page on 403 is a bot wall: no retry, and the host stops", asyn
   kit.startRun();
   const [acme, again] = await kit.discover("acme", "acme");
   assert.match(acme?.error ?? "", /^bot wall at 127\.0\.0\.1:\d+: Cloudflare challenge \(HTTP 403\)$/);
-  assert.match(again?.error ?? "", /stopped for this run after a bot wall$/);
+  assert.match(again?.error ?? "", /stopped for this read after a bot wall$/);
   assert.equal(kit.fixtures.requests.length, 1);
 });
 
-test("a stopped host stays stopped for later calls in the run, and opens again in the next run", async () => {
+test("a stopped host stays stopped for later calls in the read, and opens again in the next", async () => {
   kit.startRun();
   await kit.discover("wall");
   const [later] = await kit.discover("acme");
-  assert.match(later?.error ?? "", /stopped for this run after a bot wall$/);
+  assert.match(later?.error ?? "", /stopped for this read after a bot wall$/);
   assert.equal(kit.fixtures.requests.length, 1);
 
   kit.startRun();
@@ -62,7 +62,7 @@ test("a bot wall in the middle of a board keeps the error and stops the host", a
   );
   assert.match(acme?.error ?? "", /^bot wall at /);
   assert.ok((acme?.found ?? 0) < 3, "postings whose detail was cut off are not stored");
-  assert.match(after?.error ?? "", /stopped for this run after a bot wall$/);
+  assert.match(after?.error ?? "", /stopped for this read after a bot wall$/);
 });
 
 test("requests to one host keep to the concurrency and requests-per-second limits", async () => {

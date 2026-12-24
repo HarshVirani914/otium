@@ -1,21 +1,21 @@
 // The commands of the job list: finding jobs in it, keeping its filters as a saved search, one job with its text, hiding
-// one, and asking for a read now. They need a profile only for the saved searches, and no run, model, agent or CV.
+// one, and asking for a read now. They need a profile only for the saved searches, and no model or CV; only a portal needs an agent.
 
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
 import { changing, reading, type Command, type Places } from "../core/command.ts";
 import { Refusal } from "../core/refusal.ts";
-import { askFor, entryOf, sourceState } from "../core/source-state.ts";
+import { askFor, entryOf, portalEntry, sourceState } from "../core/source-state.ts";
 import { loadSearch } from "../discovery/search.ts";
-import { loadPipelineConfig, type Site } from "../pacing/config.ts";
-import { SiteLimits } from "../pacing/limits.ts";
+import type { Site } from "../pacing/config.ts";
 import { jobFiltersShape, profileShape, savedSearchShape, type SavedSearch } from "../profile/profile.ts";
 import { keptProfile, saveProfile } from "../profile/store.ts";
 import { Settings } from "../settings/store.ts";
 import { cardShape, findJobs, findShape, foundJob, foundShape, numberOf } from "./find.ts";
 import { matchFound } from "./fits.ts";
 import { hideFound } from "./job-list.ts";
+import { unreadable } from "./portals.ts";
 import { configuredSources, type Configured } from "./sources.ts";
 
 const foundId = z.string().describe("The job, for example found-12, as search_jobs gives it.");
@@ -35,26 +35,26 @@ function ready(db: DatabaseSync, places: Places, now: Date): { searches: SavedSe
 /** A source read this lately has nothing new, and its host is not asked again for it. */
 const JUST_READ_MS = 10 * 60_000;
 
-/** Why a portal is not read now, and when it can be. */
-function portalLeftOut(places: Places, configured: Configured, site: Site, now: Date): { why: string; from: string | null } {
-  const stop = configured.stops.get(site);
-  if (stop) return { why: stop.why, from: stop.until };
+type LeftOut = { why: string; from: string | null };
+
+/** What keeps each portal that is on the list from being read now; one an agent will read is left out. */
+function portalsHeldBack(places: Places, configured: Configured, now: Date): Map<string, LeftOut> {
   const settings = Settings.open(places.dataDir);
-  const limits = new SiteLimits(places.stateDb, () => now);
   try {
-    const { cap, remaining, freeAt } = limits.view(loadPipelineConfig(settings), site).searchViews;
-    if (remaining === 0) return { why: `its ${cap} searches of the last 24 hours are used`, from: freeAt };
-    return { why: "an agent reads it during a run", from: null };
+    const agent = String(settings.get("agent.start"));
+    if (agent === "" || agent === "none") return new Map(configured.portals.map((site) => [site, { why: "an agent reads it, and no agent is set to start (Settings, agent.start)", from: null }]));
+    return unreadable(places, settings, configured.portals, now);
   } finally {
-    limits.close();
     settings.close();
   }
 }
 
+const allEntries = (configured: Configured) => [...configured.portals.map(portalEntry), ...configured.sources.map(entryOf)];
+
 /** Asks for a read of every source that is switched on and was not just read; returns their names. */
 export function askWhatIsDue(db: DatabaseSync, configured: Configured, at: string): string[] {
   const justRead = new Date(Date.parse(at) - JUST_READ_MS).toISOString();
-  const due = configured.sources.map((s) => sourceState(db, entryOf(s), configured)).filter((s) => s.state === "on" && (s.lastReadAt === null || s.lastReadAt <= justRead)).map((s) => s.key);
+  const due = allEntries(configured).map((s) => sourceState(db, s, configured)).filter((s) => s.state === "on" && (s.lastReadAt === null || s.lastReadAt <= justRead)).map((s) => s.key);
   askFor(db, due);
   return due;
 }
@@ -136,25 +136,25 @@ export const JOB_LIST_COMMANDS: readonly Command[] = [
     openWorld: true,
     title: "Search now",
     description:
-      "Read the Bundesagentur and the company boards into the job list at once, or only the sources named, whether they are due or not. Says which are read and which are left out, why, and from when they can be read. The service reads them, so when it is not running they wait until it starts.",
+      "Read every source that is switched on into the job list at once, or only the sources named, whether they are due or not. Says which are read and which are left out, why, and from when they can be read. The service reads the Bundesagentur and the company boards, and starts an agent for the portals, so when it is not running they wait until it starts.",
     givenBy: "both",
     input: z.strictObject({ sources: z.array(z.string()).min(1).max(1000).optional().describe("The sources, as list_sources names them; without it, all of them.") }),
     output: z.strictObject({ reading: z.array(z.string()), leftOut: z.array(z.strictObject({ source: z.string(), why: z.string(), from: z.string().nullable() })) }),
     before: (places, now, db) => {
       const configured = configuredSources(db, places, now);
-      return { configured, portals: new Map(configured.portals.map((site) => [site as string, portalLeftOut(places, configured, site, now)])) };
+      return { configured, held: portalsHeldBack(places, configured, now) };
     },
-    handle: (change, input, { configured, portals }) => {
+    handle: (change, input, { configured, held }) => {
       if (configured.search.saved.length === 0) throw new Refusal("No saved search is switched on. Add or switch one on under Searches on the Profile page.");
-      const states = new Map(configured.sources.map(entryOf).map((s) => [s.key, sourceState(change.db, s, configured)]));
-      const wanted = input.sources ?? [...portals.keys(), ...states.keys()];
-      for (const key of wanted) if (!states.has(key) && !portals.has(key)) throw new Refusal(`There is no source ${key}.`);
+      const states = new Map(allEntries(configured).map((s) => [s.key, sourceState(change.db, s, configured)]));
+      const wanted = input.sources ?? [...states.keys()];
+      for (const key of wanted) if (!states.has(key)) throw new Refusal(`There is no source ${key}.`);
       const justRead = new Date(Date.parse(change.at) - JUST_READ_MS).toISOString();
       const leftOut = wanted.flatMap((source) => {
-        const portal = portals.get(source);
-        if (portal) return [{ source, ...portal }];
         const { state, why, lastReadAt } = states.get(source)!;
-        if (state !== "on") return input.sources || state === "paused" ? [{ source, why: why ?? "switched off", from: null }] : [];
+        if (state !== "on") return input.sources || state === "paused" ? [{ source, why: why ?? "switched off", from: configured.stops.get(source as Site)?.until ?? null }] : [];
+        const back = held.get(source);
+        if (back) return [{ source, ...back }];
         return lastReadAt !== null && lastReadAt > justRead ? [{ source, why: "read less than 10 minutes ago", from: new Date(Date.parse(lastReadAt) + JUST_READ_MS).toISOString() }] : [];
       });
       const out = new Set(leftOut.map((l) => l.source));

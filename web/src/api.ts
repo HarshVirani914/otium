@@ -53,11 +53,6 @@ export interface SettingsView {
   search: {
     path: string
     germanMaxLevel: string | null
-    batchSize: number | null
-    /** A job scoring at least this is selected while discovery still reads; null selects only at the end. */
-    earlySelectScore: number | null
-    routeBoardJobs: boolean
-    discoveryBudgetMinutes: number | null
     boards: { sites: string[] }
     error: string | null
   }
@@ -65,7 +60,6 @@ export interface SettingsView {
     path: string
     pacing: { minGapSeconds: number; maxGapSeconds: number }
     caps: Record<string, { views: number | null; searches: number | null; applications: number | null }>
-    maxRounds: number
     timezone: string
     notifications: { silent: boolean; quietHours: { enabled: boolean; start: string; end: string }; silentNow: boolean }
     error: string | null
@@ -77,16 +71,11 @@ export interface SettingsView {
 export type SettingsChange = {
   search?: {
     germanMaxLevel?: string
-    batchSize?: number
-    earlySelectScore?: number | null
-    routeBoardJobs?: boolean
-    discoveryBudgetMinutes?: number
     boards?: { sites?: string[] }
   }
   pipeline?: {
     pacing?: { minGapSeconds?: number; maxGapSeconds?: number }
     caps?: Record<string, { views?: number | null; searches?: number | null; applications?: number | null }>
-    maxRounds?: number
     timezone?: string
     notifications?: { silent?: boolean; quietHours?: { enabled?: boolean; start?: string; end?: string } }
   }

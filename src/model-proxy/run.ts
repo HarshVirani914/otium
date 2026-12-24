@@ -1,6 +1,6 @@
-// Builds the model proxy and its controller from the settings. An outage only pauses a run,
+// Builds the model proxy and its controller from the settings. An outage only pauses the work,
 // however long it lasts: the controller keeps checking the endpoint (at most 10 minutes apart),
-// the agent keeps retrying its model calls (src/hermes/profile.ts), and the run goes on when
+// the agent keeps retrying its model calls (src/hermes/profile.ts), and the work goes on when
 // the endpoint answers.
 
 import { scaledClock } from "./clock.ts";

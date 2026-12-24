@@ -25,10 +25,8 @@ import { checkStale } from "./open-check.ts";
 import type { CheckContext } from "./preflight/check.ts";
 import { dueRetries, failJob, waitsForModel } from "./failure.ts";
 import { judge, matchOf, type Judged } from "./match.ts";
-import { latestRun } from "./runs.ts";
 import type { Change } from "./change.ts";
-import { refill } from "./sourcing.ts";
-import { ASKED, AUTOPILOT, postingOfJob, runOfLane, WORKED, type Lane } from "./sourcing-store.ts";
+import { ASKED, AUTOPILOT, postingOfJob, WORKED, type Lane } from "./lanes.ts";
 import { advance, GATE_PARKED, jobRecord, park, retryAgain, retryJob, skipJob, type State } from "./stages.ts";
 import { applicationFor } from "./work/tailor.ts";
 
@@ -39,10 +37,10 @@ interface Ready {
   search: SearchConfig;
 }
 
-function prepare(places: Places, now: Date): Ready {
+function prepare(places: Places): Ready {
   const settings = Settings.open(places.dataDir);
   try {
-    const context = checkContext(places, now);
+    const context = checkContext(places);
     const { env } = context;
     return {
       context,
@@ -66,13 +64,8 @@ function jobsOf(db: DatabaseSync, lane: Lane, state: State, stoppedAt: string | 
   return rows.map((r) => ({ id: `job-${r.number}`, why: r.why ?? "" }));
 }
 
-const running = (db: DatabaseSync): string | null => {
-  const run = latestRun(db);
-  return run?.status === "running" ? run.id : null;
-};
-
-/** Whether the pipeline may move a lane's jobs now: a run's only while it runs, Autopilot's while it is on and no run is, those asked for by hand always. */
-const goesOn = (db: DatabaseSync, lane: Lane): boolean => lane === ASKED || (lane === AUTOPILOT ? running(db) === null && isWorking(db) : running(db) === lane);
+/** Whether the pipeline may move a lane's jobs now: Autopilot's while it works, those asked for by hand always. */
+const goesOn = (db: DatabaseSync, lane: Lane): boolean => lane === ASKED || isWorking(db);
 
 /**
  * Takes a job asked for by hand past tailoring and the gate: its documents came with it, and
@@ -80,7 +73,7 @@ const goesOn = (db: DatabaseSync, lane: Lane): boolean => lane === ASKED || (lan
  * until an agent has followed it to where it is applied to.
  */
 function pass(c: Change, id: string): void {
-  if (needsRoute(postingOfJob(c.db, null, id).posting) && !routeOf(c.db, id)) return;
+  if (needsRoute(postingOfJob(c.db, id).posting) && !routeOf(c.db, id)) return;
   advance(c, id, "tailored", { produced: { documents: "given with the request" } });
   advance(c, id, "gated", { produced: { passed: true, reasons: [], match: null } });
 }
@@ -89,9 +82,9 @@ function pass(c: Change, id: string): void {
  * Gates one tailored job by its fit, match and checks: a skip ends it, a failed check parks it
  * for the user with every reason, and a pass leaves it for staging.
  */
-function gate(c: Change, lane: Lane, id: string, ready: Ready): void {
+function gate(c: Change, id: string, ready: Ready): void {
   const application = applicationFor(c.db, id);
-  const { breakdown } = postingOfJob(c.db, runOfLane(lane), id);
+  const { breakdown } = postingOfJob(c.db, id);
   const fit = application?.fit;
   const match = fit && breakdown ? matchOf(breakdown, fit, ready.search) : null;
   const judged: Judged =
@@ -108,7 +101,7 @@ function gate(c: Change, lane: Lane, id: string, ready: Ready): void {
 async function uploads(db: DatabaseSync, places: Places, lane: Lane, id: string, ready: Ready) {
   const application = applicationFor(db, id);
   if (!application?.frontMatter) throw new Error(`nothing was recorded of the tailoring of ${id}`);
-  const { posting } = postingOfJob(db, runOfLane(lane), id);
+  const { posting } = postingOfJob(db, id);
   const fm = application.frontMatter;
   const staging = await stageFiles(
     { rules: rulesOf(db), document: (file) => documentBytes(db, file), stagingDir: ready.stagingDir, dataDir: places.dataDir },
@@ -160,17 +153,15 @@ function requeue(db: DatabaseSync, lane: Lane, ready: Ready, now: () => Date): v
   }
 }
 
-/** Moves the jobs asked for by hand on as far as the pipeline can by itself, then those of the running run or, without one, of Autopilot; does nothing when there are none. */
+/** Moves the jobs asked for by hand on as far as the pipeline can by itself, then Autopilot's; does nothing when there are none. */
 export async function releaseJobs(db: DatabaseSync, places: Places, now: () => Date, signal: AbortSignal): Promise<void> {
   if (askedUnderWay(db).length > 0) await release(db, places, ASKED, now, signal);
-  const runId = running(db);
   if (signal.aborted) return;
-  if (runId) return release(db, places, runId, now, signal);
   if (isWorking(db) && underWay(db).length > 0 && waitsFor(db, boardsOf(places).pacing, now().toISOString()) === null) await release(db, places, AUTOPILOT, now, signal);
 }
 
 async function release(db: DatabaseSync, places: Places, lane: Lane, now: () => Date, signal: AbortSignal): Promise<void> {
-  const ready = prepare(places, now());
+  const ready = prepare(places);
   const pipeline = (reason: string): Change => ({ db, who: "pipeline", reason, at: now().toISOString() });
   await checkStale(db, { ...ready.context, runbooksDir: ready.runbooksDir }, lane, now, signal);
   requeue(db, lane, ready, now);
@@ -181,13 +172,6 @@ async function release(db: DatabaseSync, places: Places, lane: Lane, now: () => 
       });
     }
   } else judgeTailored(db, lane, ready, now);
-  // After the gate, so that a job it skipped gives its slot away in the same pass.
-  const run = runOfLane(lane);
-  if (run !== null) {
-    transaction(db, () => {
-      if (goesOn(db, lane)) refill(db, run, ready.search.batchSize, now);
-    });
-  }
   for (const job of jobsOf(db, lane, "gated")) {
     if (signal.aborted) return;
     await stage(db, places, lane, job.id, ready, now);
@@ -211,7 +195,7 @@ function judgeTailored(db: DatabaseSync, lane: Lane, ready: Ready, now: () => Da
   for (const job of jobsOf(db, lane, "tailored")) {
     transaction(db, () => {
       if (!goesOn(db, lane) || jobRecord(db, job.id).progress?.state !== "tailored") return;
-      isolated(db, () => gate(pipeline("gate"), lane, job.id, ready), (failure) => failJob(pipeline(failure), job.id, `the gate failed: ${failure}`, ready.context));
+      isolated(db, () => gate(pipeline("gate"), job.id, ready), (failure) => failJob(pipeline(failure), job.id, `the gate failed: ${failure}`, ready.context));
     });
   }
 }

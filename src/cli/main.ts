@@ -42,7 +42,7 @@ const REVIEW_URL = "http://127.0.0.1:6090";
 
 const HELP = `otium: finds jobs, tailors your CV and applies for you.
 
-  otium                on a terminal: the run, what needs you, and a prompt to act on it
+  otium                on a terminal: what Otium does, what needs you, and a prompt to act on it
 
 Setup
   init [step]          guided setup; run again to change anything
@@ -51,20 +51,24 @@ Setup
   update               pull the newest Otium, reinstall packages, rebuild the dashboard
   login [board ...]    sign in to LinkedIn, XING, StepStone and Indeed in the agent's
                        Chrome once, and check that each session still works
-                       (--check: only look, wait for nobody). Run it before a night.
+                       (--check: only look, wait for nobody).
 
 Every day
   start                start the services (agent tools, browser, dashboard)
-  run dry|live         start a run now (dry stops before every Submit)
-  run stop             stop the running run now
-  set_schedule --harness NAME --days '["mon"]' --time HH:MM [--dry-run=false]
-                       start a run by itself at that time (launchd); remove_schedule turns it off
+  set_autopilot --on true [--practice true]
+                       apply to good new jobs by itself (practice does everything except send);
+                       --on false switches it off
+  search_and_apply_now one round now, whether Autopilot is on or off
+  work                 have Hermes work the tasks that wait; Otium does it by itself for the
+                       agent picked in the settings
+  set_schedule --days '["mon"]' --time HH:MM
+                       have the Mac start Otium at that time (launchd); remove_schedule turns it off
   quiet on|off|hours HH:MM HH:MM
                        silent mode: no notification while it is on, or between the hours you set
   settings list|get|set|reset|history|import|export
                        every setting Otium keeps, as the dashboard's Settings page shows them
   commands | COMMAND [--input value]
-                       everything the dashboard does: get_status, start_run,
+                       everything the dashboard does: search_jobs, get_autopilot,
                        list_needs_you, skip_job, ... (COMMAND --help shows its inputs;
                        text on a terminal, JSON in a pipe or with --json)
   secrets status|set|delete|rotate
@@ -88,7 +92,7 @@ More
   vault ...            portal accounts and passwords (otium vault runs it)
   on-demand install|uninstall|status
                        start the services when Hermes or the dashboard is opened
-  acceptance [--live]  a whole night against the built-in mock sites
+  acceptance [--live]  the whole way, from search to Submit, against the built-in mock sites
 `;
 
 /** A secret typed without echo on a terminal, or read from a pipe. */
@@ -128,7 +132,7 @@ async function login(ctx: Context, args: string[]): Promise<number> {
   const profile = ctx.env["AUTOPILOT_BROWSER_PROFILE"] ?? join(ctx.root, "runs", "browser-profile");
   const busy = profileInUse(profile);
   if (busy !== null) {
-    process.stderr.write(`The autopilot's Chrome is running (pid ${busy}) and holds the profile. Stop the services first (otium stop) so no night is interrupted, then run otium login again.\n`);
+    process.stderr.write(`The autopilot's Chrome is running (pid ${busy}) and holds the profile. Stop the services first (otium stop) so no application is interrupted, then run otium login again.\n`);
     return 1;
   }
   let skip = false;
@@ -239,7 +243,7 @@ async function home(ctx: Context): Promise<number> {
 }
 
 /** The words `otium` takes besides the core's commands, for suggesting one that was mistyped. */
-const WORDS = ["init", "setup", "doctor", "settings", "secrets", "quiet", "menubar", "update", "login", "cv", "tracker", "skills", "start", "stop", "run", "status", "open", "vault", "on-demand", "acceptance", "help", "commands"];
+const WORDS = ["init", "setup", "doctor", "settings", "secrets", "quiet", "menubar", "update", "login", "cv", "tracker", "skills", "start", "stop", "status", "open", "vault", "on-demand", "acceptance", "help", "commands"];
 
 async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
@@ -308,15 +312,8 @@ async function main(argv: string[]): Promise<number> {
       return launcher(["up", ...rest]);
     case "stop":
       return launcher(["down"]);
-    case "run": {
-      const mode = rest[0];
-      if (mode === "stop") return launcher(["stop"]);
-      if (mode !== "dry" && mode !== "live") {
-        process.stderr.write("otium run dry|live|stop\n");
-        return 2;
-      }
-      return launcher(["run", mode]);
-    }
+    case "work":
+      return launcher(["work"]);
     case "status":
       return launcher(["status"]);
     case "open":

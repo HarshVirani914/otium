@@ -7,10 +7,9 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import { parseSearch } from "../discovery/search.ts";
-import { parseManual } from "../discovery/registry.ts";
 import { parsePipeline } from "../pacing/config.ts";
 import { errorMessage } from "../util/error.ts";
+import { companiesDocument, searchDocument } from "./documents.ts";
 import { DEFINITIONS, definition, normalise, type SettingDef } from "./definitions.ts";
 import { migrateSettings } from "./migrate.ts";
 import type { DocumentName, SettingsReader } from "./source.ts";
@@ -335,9 +334,9 @@ function documentProblems(before: Map<string, unknown>, after: Map<string, unkno
 /** The issues the loader of `name` finds in a document, one per problem; the loader's own throw, split. */
 function issues(name: DocumentName, doc: Record<string, unknown>): string[] {
   try {
-    if (name === "search") parseSearch(doc, "search settings");
+    if (name === "search") searchDocument(doc, "search settings");
     else if (name === "pipeline") parsePipeline(doc, "pipeline settings");
-    else parseManual(doc, "company settings");
+    else companiesDocument(doc, "company settings");
     return [];
   } catch (error) {
     return errorMessage(error).replace(/^.*? is invalid: /, "").split("; ");

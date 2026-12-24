@@ -44,7 +44,7 @@ pages it visits** and the **model's output** are not.
 4. **Loopback only.** The pipeline, the browser proxy, the model proxy and the dashboard listen on `127.0.0.1`
    and refuse any request with an `Origin` or a cross-site `Sec-Fetch-Site` header, or a Host that is not their own
    address (DNS rebinding). No web page open on the Mac can use them.
-5. **The pipeline owns the run.** The agent cannot skip phases, exceed the caps, submit a job twice, or submit a
+5. **The pipeline owns the work.** The agent cannot skip a stage, switch Autopilot on, exceed the caps, submit a job twice, or submit a
    job the gate did not release; the state machine and the store enforce it, whatever the agent says.
 6. **Your data stays yours.** The user data directory is never part of the repository, and nothing about
    your search runs anywhere but on your Mac: it reads every job source itself.

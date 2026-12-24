@@ -1,4 +1,4 @@
-// `otium doctor`: everything a night needs, checked in the order init sets it up,
+// `otium doctor`: everything Otium needs, checked in the order init sets it up,
 // each with the command that fixes it. Never prints a secret. The online checks sign in
 // to the mailbox and call the model endpoint; --offline skips them.
 
@@ -33,7 +33,7 @@ export interface Tool {
   id: string;
   label: string;
   present(ctx: Context): boolean;
-  /** fail: a night cannot run without it; warn: works, but worse. */
+  /** fail: Otium cannot apply without it; warn: works, but worse. */
   missing: Exclude<Status, "ok">;
   why: string;
   /** A Homebrew formula or cask that installs it. */
@@ -82,7 +82,7 @@ export const TOOLS: Tool[] = [
     label: "Hermes Agent",
     present: (ctx) => Boolean(ctx.system.which("hermes")),
     missing: "fail",
-    why: "the agent that runs the nights",
+    why: "the agent that does Otium's work",
     fix: HERMES_INSTALL,
   },
   {
@@ -226,7 +226,7 @@ export async function runChecks(ctx: Context, options: { online: boolean }): Pro
   else add({ section: "Passwords", label: "Vault key", status: "ok" });
 
   // Job boards: the agent never logs in, so each board's session in its Chrome profile must
-  // be signed in before the night (otium login).
+  // be signed in before Otium reads it (otium login).
   const B = "Job boards";
   let sites: string[] = [];
   try {
@@ -244,8 +244,8 @@ export async function runChecks(ctx: Context, options: { online: boolean }): Pro
     else {
       const hours = sessionAgeHours(record, now);
       const when = ago(hours);
-      if (record.status === "logged-in") add(hours > SESSION_FRESH_HOURS ? { section: B, label: site, status: "warn", detail: `signed in ${when}; check again before a night`, fix } : { section: B, label: site, status: "ok", detail: `signed in, checked ${when}` });
-      else add({ section: B, label: site, status: "warn", detail: `${record.status === "checkpoint" ? "a security check" : "signed out"} ${when}: the run leaves it alone`, fix });
+      if (record.status === "logged-in") add(hours > SESSION_FRESH_HOURS ? { section: B, label: site, status: "warn", detail: `signed in ${when}; check again before Otium uses it`, fix } : { section: B, label: site, status: "ok", detail: `signed in, checked ${when}` });
+      else add({ section: B, label: site, status: "warn", detail: `${record.status === "checkpoint" ? "a security check" : "signed out"} ${when}: Otium leaves it alone`, fix });
     }
   }
 

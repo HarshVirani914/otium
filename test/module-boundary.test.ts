@@ -1,7 +1,6 @@
 // Search, Tailor and Apply must work alone, so they never import each other: a module imports
 // itself and the shared ground, and only Autopilot and the app around it know all three (ADR 0006).
-// Reads every import under src/. A known break is listed with the issue that ends it; the list
-// may only get shorter, so an entry that no longer applies fails too.
+// Reads every import under src/.
 
 import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
@@ -14,12 +13,12 @@ type Part = "search" | "tailor" | "apply" | "shared" | "autopilot" | "app";
 
 /** Where each folder or file belongs; the longest path that matches decides. */
 const PARTS: Record<Part, string[]> = {
-  search: ["discovery", "search", "core/sources", "core/portal-searches.ts", "core/search-of.ts", "core/shares.ts", "core/source-state.ts", "core/own-boards.ts"],
+  search: ["discovery", "search", "core/sources", "core/search-of.ts", "core/source-state.ts", "core/own-boards.ts"],
   tailor: ["tailoring", "cv", "basecv", "core/research.ts"],
   apply: ["accounts/site.ts", "applying", "answers", "replies", "core/answers.ts", "core/answer-commands.ts", "core/attempts.ts", "core/easy-apply.ts", "core/routes.ts", "core/system.ts"],
   shared: [
     "accounts", "boards", "config", "documents", "files", "harnesses", "jobs", "model-proxy", "pacing", "profile", "secrets", "settings", "util",
-    "core/command.ts", "core/db.ts", "core/document-settings.ts", "core/documents.ts", "core/events.ts", "core/ledger.ts", "core/model-call.ts",
+    "core/command.ts", "core/db.ts", "core/document-settings.ts", "core/documents.ts", "core/events.ts", "core/ledger.ts", "core/model-call.ts", "core/places.ts",
     "core/model-scope.ts", "core/model-usage.ts", "core/old-stories.ts", "core/refusal.ts", "core/statuses.ts", "core/change.ts", "core/old-stores.ts", "core/tracker-move.ts",
     // Helpers that live beside the surface they were written for.
     "agents/models.ts", "agents/platform.ts", "cli/envfile.ts", "cli/probes.ts", "cli/system.ts", "review/agents.ts", "service/activity.ts", "service/loopback.ts",
@@ -35,19 +34,6 @@ const ALLOWED: Record<Part, Part[]> = {
   shared: ["shared"],
   autopilot: ["search", "tailor", "apply", "shared", "autopilot"],
   app: ["search", "tailor", "apply", "shared", "autopilot", "app"],
-};
-
-/** Breaks that a later issue ends: "file -> imported file", by issue. */
-const KNOWN: Record<string, string[]> = {
-  "#408 A command is handed only what its module has": [
-    "core/command.ts -> applying/page.ts",
-    "core/command.ts -> core/model-watch.ts",
-    "core/command.ts -> core/replies.ts",
-    "core/command.ts -> core/sourcing.ts",
-    // The settings check a value with the module that reads it.
-    "settings/store.ts -> discovery/registry.ts",
-    "settings/store.ts -> discovery/search.ts",
-  ],
 };
 
 const owners = (Object.entries(PARTS) as [Part, string[]][]).flatMap(([part, paths]) => paths.map((path) => ({ part, path }))).sort((a, b) => b.path.length - a.path.length);
@@ -67,10 +53,5 @@ test("every file belongs to a module, to the shared ground, to Autopilot or to t
 });
 
 test("no module imports another one, and the shared ground imports none", () => {
-  const known = new Set(Object.values(KNOWN).flat());
-  assert.deepEqual([...new Set(breaks)].filter((b) => !known.has(b)).sort(), []);
-});
-
-test("a known break that is gone leaves the list", () => {
-  assert.deepEqual(Object.values(KNOWN).flat().filter((k) => !breaks.includes(k)), []);
+  assert.deepEqual([...new Set(breaks)].sort(), []);
 });

@@ -1,7 +1,7 @@
 // What tailoring by hand would ask the user first, answered without them:
 // the CV language follows the posting, a cover letter goes with every application
 // whose form accepts one, the start date comes from the profile's rule, the send date
-// is the run's night, and the contact person comes from the posting or the letter
+// is the day it is written, and the contact person comes from the posting or the letter
 // opens with a generic greeting.
 
 import { earliestStart, type Logistics } from "../profile/logistics.ts";
@@ -23,37 +23,20 @@ export interface Intake {
   contact: Contact | null;
 }
 
-/** A run started after midnight but before 07:00 in Germany still belongs to the evening before, the day it was begun by the user's own clock. */
-const NIGHT_ENDS_AT_HOUR = 7;
 const ZONE = "Europe/Berlin";
 
-/**
- * The calendar day of the night a run started in, in Germany: the start's own date,
- * or the day before when the run started after midnight but before the window closed.
- */
-export function nightOf(startedAt: string): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(startedAt));
-  const part = (type: string): number => Number(parts.find((p) => p.type === type)?.value);
-  const day = new Date(Date.UTC(part("year"), part("month") - 1, part("day")));
-  if (part("hour") < NIGHT_ENDS_AT_HOUR) day.setUTCDate(day.getUTCDate() - 1);
-  return isoDate(day);
-}
+/** The calendar day in Germany at a moment, as YYYY-MM-DD. */
+const dayOf = (at: string): string => new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(at));
 
 export function intakeFor(opts: {
-  runStartedAt: string;
+  /** When the letter is written. */
+  at: string;
   logistics: Logistics;
   postingLanguage: "en" | "de";
   coverLetter: boolean;
   contact: Contact | null;
 }): Intake {
-  const sendDate = nightOf(opts.runStartedAt);
+  const sendDate = dayOf(opts.at);
   return {
     cvLang: opts.postingLanguage,
     coverLetter: opts.coverLetter,

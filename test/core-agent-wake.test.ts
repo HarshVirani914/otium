@@ -1,27 +1,24 @@
-// The service starts the agent the user picked when a run has work waiting that an agent could
+// The service starts the agent the user picked when Autopilot has work waiting that an agent could
 // take and none has asked for it. Each test plays the clock and the agents, with a fake launcher.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import type { AgentMode } from "../src/core/agent-wake.ts";
 import type { CoreNotice, ModelWatch } from "../src/core/core.ts";
 import { openCoreDatabase } from "../src/core/db.ts";
 import { eventsOf } from "../src/core/events.ts";
 import { setSetting } from "./core-apply-kit.ts";
 import { tailoringCore, type TaskKit } from "./core-tasks-kit.ts";
 
-type Launch = [string, AgentMode];
-
-async function wakeKit(t: Parameters<typeof tailoringCore>[0], extra: { model?: ModelWatch; launch?: () => void; set?: Record<string, unknown> } = {}): Promise<{ kit: TaskKit; launched: Launch[]; told: CoreNotice[] }> {
-  const launched: Launch[] = [];
+async function wakeKit(t: Parameters<typeof tailoringCore>[0], extra: { model?: ModelWatch; launch?: () => void; set?: Record<string, unknown> } = {}): Promise<{ kit: TaskKit; launched: string[]; told: CoreNotice[] }> {
+  const launched: string[] = [];
   const told: CoreNotice[] = [];
   const kit = await tailoringCore(t, {
     model: extra.model,
     notify: (n) => void told.push(n),
-    launchAgent: (harness, mode) => {
-      launched.push([harness, mode]);
+    launchAgent: (harness) => {
+      launched.push(harness);
       extra.launch?.();
     },
   });
@@ -31,7 +28,7 @@ async function wakeKit(t: Parameters<typeof tailoringCore>[0], extra: { model?: 
   return { kit, launched, told };
 }
 
-/** Lets the orchestrator look at the run a few times. */
+/** Lets the orchestrator look at the work a few times. */
 async function looks(kit: TaskKit): Promise<void> {
   const halt = kit.orchestrate();
   await sleep(250);
@@ -55,27 +52,16 @@ test("an agent is started once when a task waits with no lease, and again only a
   assert.deepEqual(launched, [], "an agent asked recently enough");
   kit.pass(2);
   await looks(kit);
-  assert.deepEqual(launched, [["claude", "live"]]);
+  assert.deepEqual(launched, ["claude"]);
   const [event] = attempts(kit);
   assert.equal(event?.who, "pipeline");
-  assert.equal(event?.change.to, "claude live");
+  assert.equal(event?.change.to, "claude");
   kit.pass(5);
   await looks(kit);
   assert.equal(launched.length, 1, "inside the cooldown");
   kit.pass(6);
   await looks(kit);
   assert.equal(launched.length, 2, "after the cooldown");
-});
-
-test("a dry run is started dry", async (t) => {
-  const { kit, launched } = await wakeKit(t);
-  await kit.give("stop_run");
-  await kit.give("close_run");
-  await kit.give("start_run", { dry_run: true });
-  await kit.sourced();
-  kit.pass(4);
-  await looks(kit);
-  assert.deepEqual(launched, [["claude", "dry"]]);
 });
 
 test("no agent is started while a lease is held; it is once the lease is given up", async (t) => {
@@ -92,8 +78,9 @@ test("no agent is started while a lease is held; it is once the lease is given u
 
 test("nothing is started when no task waits", async (t) => {
   const { kit, launched } = await wakeKit(t);
-  const jobs = (await kit.give("get_board"))["stages"].flatMap((s: any) => s.jobs).map((j: any) => j.id);
-  for (const id of new Set(jobs)) await kit.give("skip_job", { job_id: id }, "dashboard");
+  // Nothing takes the place of a job that is skipped.
+  setSetting(kit.data, "pipeline.autopilot.min_score", 1);
+  for (const { id } of (await kit.give("get_autopilot"))["jobs"]) await kit.give("skip_job", { job_id: id }, "dashboard");
   kit.pass(30);
   await looks(kit);
   assert.deepEqual(launched, []);
@@ -102,7 +89,7 @@ test("nothing is started when no task waits", async (t) => {
 test("an agent that called inside the window keeps the quiet, one that stopped asking does not", async (t) => {
   const { kit, launched } = await wakeKit(t);
   kit.pass(2);
-  await kit.give("get_board");
+  await kit.give("get_autopilot");
   kit.pass(2);
   await looks(kit);
   assert.deepEqual(launched, [], "it called two minutes ago");
@@ -118,7 +105,7 @@ test("the setting is read live: a change after the core is open, and 0 or no age
   assert.deepEqual(none.launched, [], "no agent is picked");
   setSetting(none.kit.data, "agent.start", "codex");
   await looks(none.kit);
-  assert.deepEqual(none.launched, [["codex", "live"]], "the pick made after the core opened counts");
+  assert.deepEqual(none.launched, ["codex"], "the pick made after the core opened counts");
 
   const off = await wakeKit(t, { set: { "agent.wake_minutes": 0 } });
   off.kit.pass(30);
@@ -129,12 +116,12 @@ test("the setting is read live: a change after the core is open, and 0 or no age
   assert.equal(off.launched.length, 1, "1 minute turns it on again");
 });
 
-test("nothing is started while the run is paused", async (t) => {
+test("nothing is started while Autopilot is paused", async (t) => {
   const model: ModelWatch = { state: () => "down", error: () => "connection refused", check: async () => undefined };
   const { kit, launched } = await wakeKit(t, { model });
   kit.pass(30);
   await looks(kit);
-  assert.equal((await kit.give("get_status"))["run"].paused, "the model is unreachable: connection refused");
+  assert.match((await kit.give("get_autopilot", {}, "cli"))["waits"], /the model is unreachable: connection refused/);
   assert.deepEqual(launched, []);
 });
 
@@ -177,9 +164,9 @@ test("a cooldown below a minute is held to a minute", async (t) => {
   assert.equal(launched.length, 1);
 });
 
-test("a second agent is refused inside the cooldown or while another asks for work, unless forced; the board says when one last asked", async (t) => {
+test("a second agent is refused inside the cooldown or while another asks for work, unless forced; get_autopilot says when one last asked", async (t) => {
   const { kit } = await wakeKit(t);
-  assert.equal((await kit.give("get_board"))["lastAgentCall"] !== null, true, "the call just made");
+  assert.equal((await kit.give("get_autopilot"))["lastAgentCall"] !== null, true, "the call just made");
   await assert.rejects(kit.give("start_agent", { harness: "claude" }, "dashboard"), /asked for work .* ago/);
   kit.pass(4);
   const started = await kit.give("start_agent", { harness: "claude" }, "dashboard");

@@ -28,7 +28,7 @@ export type Match = z.infer<typeof matchShape>;
 
 const percent = (share: number): number => Math.round(share * 100);
 
-/** The match of a job. Freshness is left out: it orders a batch and says nothing of the fit. */
+/** The match of a job. Freshness is left out: it orders the jobs and says nothing of the fit. */
 export function matchOf(score: ScoreBreakdown, fit: Fit, search: SearchConfig): Match {
   const rows = (status: string): string[] => fit.mustHaves.filter((r) => r.status === status).map((r) => r.must);
   const have = rows("have");

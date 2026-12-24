@@ -12,7 +12,7 @@ const SERVICES = ["pipeline", "browser", "review", "hermes"] as const;
 export interface StackState {
   /** Names of the services whose process is alive. */
   running: string[];
-  /** The Mac is held awake (caffeinate) for a run. */
+  /** The Mac is held awake (caffeinate) while Otium works. */
   awake: boolean;
 }
 

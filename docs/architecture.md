@@ -6,9 +6,9 @@ The detail is in the [reference](reference.md); the vocabulary is in
 
 ## The idea
 
-The pipeline is a server that owns the run. An agent is a worker: it asks for a task and calls the pipeline's
+The pipeline is a server that owns the work. An agent is a worker: it asks for a task and calls the pipeline's
 tools, and the pipeline decides what is allowed, records what happened and keeps the state. Any
-agent that speaks [MCP](https://modelcontextprotocol.io) can therefore work the same run, and a
+agent that speaks [MCP](https://modelcontextprotocol.io) can therefore do the work, and a
 crash resumes from the saved state instead of starting again.
 
 ## Processes
@@ -18,9 +18,9 @@ Everything runs on one Mac as plain processes, started by the launcher
 
 | Process | What it is |
 | --- | --- |
-| **pipeline** | The MCP server over HTTP with a bearer token. It holds the run's state (SQLite), runs the CV and tracker commands, enforces pacing, and serves the model proxy and the browser proxy. |
+| **pipeline** | The MCP server over HTTP with a bearer token. It holds the state (SQLite), runs the CV and tracker commands, enforces pacing, and serves the model proxy and the browser proxy. |
 | **browser** | Playwright MCP driving Google Chrome with a profile of its own. The agent reaches it only through the pipeline's browser proxy. |
-| **review UI** | The dashboard and its API (`http://127.0.0.1:6090`): start, stop and schedule, needs you, profile, settings. |
+| **review UI** | The dashboard and its API (`http://127.0.0.1:6090`): jobs, Autopilot, needs you, profile, settings. |
 | **agent** | Hermes Agent by default, or Claude Code, Codex, Antigravity CLI or OpenCode. It holds no secret and has no shell, file or web tool while it works. |
 | **launchd** (optional) | The on-demand start and the daily schedule. |
 
@@ -39,7 +39,7 @@ and the agent just asks for the next task.
 | **Commands** | One list, served to agents (`/mcp`), the dashboard (`/api/commands`) and `otium`. |
 | **Ledger and events** | One entry per job ever taken on, and an append-only log of every change, in `otium.db`. |
 | **Job stages** | Sourced, scored, selected, checked open, tailored, gated, staged, applying, applied, with needs you, retrying, closed and skipped beside them. One table says which moves are allowed. |
-| **Orchestrator** | The service's own loop: it sources and selects, checks postings are open, gates and stages, retries failures and pauses a run while the model is unreachable. |
+| **Orchestrator** | The service's own loop: it reads the sources, takes jobs for Autopilot, checks postings are open, gates and stages, retries failures and pauses while the model is unreachable. |
 | **Tasks** | The work only an agent can do (following a posting to its form, tailoring, applying), handed out under a lease. |
 
 ## Modules
@@ -54,20 +54,20 @@ breaks still to be ended, are in [`test/module-boundary.test.ts`](../test/module
 | What | Where |
 | --- | --- |
 | Your profile, base CVs, answers, documents, ledger | The **user data directory** (`AUTOPILOT_DATA`, default `user/`), never in the repository |
-| Run state, summaries, proof, logs, staged uploads, the vault | `runs/` (git-ignored) |
+| State of the browser and the boards' limits, proof, logs, staged uploads, the vault | `runs/` (git-ignored) |
 | Secrets (model key, mailbox password, vault key) | The macOS Keychain |
 | Settings | Otium's settings store, `otium.db` in your data directory ([ADR 0002](adr/0002-settings-in-the-user-database.md)); `autopilot.env` (git-ignored) only for `AUTOPILOT_DATA` and the other folders |
 | Runbooks | [`runbooks/`](../runbooks): one YAML per application system |
-| Agent skills | [`hermes/skills/`](../hermes/skills): the run and tailoring skills every agent reads |
+| Agent skills | [`hermes/skills/`](../hermes/skills): the working and tailoring skills every agent reads |
 
 ## Limits on volume
 
-Caps per board over any 24 hours (a run may start at any hour), a random gap between actions on a
+Caps per board over any 24 hours (Otium works at any hour), a random gap between actions on a
 board, board stops after a warning or login wall, and rotation across boards. They are
 settings; see [pacing in the reference](reference/settings.md#caps-and-pacing).
 
 ## Verification
 
-The [acceptance run](acceptance.md) plays a whole run and the user's part after it against a mock
+The [acceptance run](acceptance.md) plays the whole way of a job and the user's part after it against a mock
 application site and checks every criterion. An agent and model that pass are added to the
 [verified list](verified.md).

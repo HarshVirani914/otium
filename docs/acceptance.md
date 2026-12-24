@@ -5,7 +5,7 @@ A real agent (Hermes on a hosted model by default; Claude Code, Codex, Antigravi
 pass or fail per criterion. It is the first step of the staged rollout (#30).
 
 ```bash
-scripts/otium.sh acceptance            # dry run: stops at every Submit
+scripts/otium.sh acceptance            # practice: stops at every Submit
 scripts/otium.sh acceptance --live     # live: submits, to the mock site only
 scripts/otium.sh acceptance-check      # the table again, while its processes run
 scripts/otium.sh acceptance-down       # stop the acceptance processes
@@ -16,15 +16,15 @@ scripts/otium.sh acceptance verify runs/acceptance-results/<result>.json   # mai
 
 ### Any agent, any model
 
-`--agent hermes|claude|codex|antigravity|opencode` starts the night in that agent with the
+`--agent hermes|claude|codex|antigravity|opencode` does the work in that agent with the
 shared launch code ([`src/acceptance/launch.ts`](../src/acceptance/launch.ts) calls
-`agentLaunch`, so the flags, the allowed tools and the token handling are a real night's). An agent
-other than Hermes is given the text of the `otium-run` skill as its instructions. The morning's
-run uses the same agent, model and effort. `--model` and `--effort` apply to Claude Code and Codex (Hermes
+`agentLaunch`, so the flags, the allowed tools and the token handling are those of real work). An agent
+other than Hermes is given the text of the `otium-run` skill as its instructions. The morning
+uses the same agent, model and effort. `--model` and `--effort` apply to Claude Code and Codex (Hermes
 takes its model from the model endpoint); a model or effort the agent does not offer is refused before
 anything starts. Antigravity CLI and OpenCode cannot be started unattended (it would mean
 approving every tool): the launcher brings the stack up, prints what to say, and waits for you to
-start the night in the agent yourself and press Enter, then runs the same checks. The result
+ask the agent for the work yourself and press Enter, then runs the same checks. The result
 record names the agent, its version, model and effort.
 
 `acceptance verify <result.json>` adds a result to [`verified.json`](../verified.json) only when
@@ -39,19 +39,18 @@ are the fictional user in `examples/user-data`. It:
 
 1. Stops any earlier acceptance processes (their names start with `acceptance-`; the
    real ones are never touched) and deletes `runs/acceptance/`.
-2. Copies the fictional user (`examples/user-data`: profile, stories, library, config,
+2. Copies the fictional user (`examples/user-data`: profile, base CVs, config,
    documents rules, answers) into `runs/acceptance/data/`, with a blank PDF for each curated
-   document the rules name (preflight asks for them), with an empty tracker (`otium.db` is made on first use). Your own
+   document the rules name, with an empty tracker (`otium.db` is made on first use). Your own
    data directory is never read, so the verdict does not depend on who runs it. Tailoring,
    the tracker script and the review UI write into that copy.
 3. Starts the mock site (4319), the fake Mailflare (4320), Playwright MCP with a Chrome
    profile of its own (8941), the pipeline (8940, browser proxy 8942, model proxy 4110)
    and the review UI (6091), so it can run next to the real processes, and writes a Hermes
    profile of its own, `otium-acceptance`.
-4. Sends Hermes one message
-   (`hermes -p otium-acceptance chat -Q -s otium-run -q "Start a dry run now. ..."`;
-   with `--live`, "Start a live run now ..."), which works a whole run with the
-   `otium-run` skill and returns when it is done. Its answer is saved to
+4. Switches that stack's Autopilot on (in practice, or with `--live` for real) and sends Hermes one
+   message (`hermes -p otium-acceptance chat -Q -s otium-run -q "Work the tasks next_task hands you
+   until none is left ..."`), starting it again while tasks are left, as the service would. Its answer is saved to
    `runs/acceptance/hermes-{time}.log`. The mock boards ask for no login, so the scratch folder's
    `board-sessions.json` marks every portal signed in. The Mac is kept awake meanwhile.
 5. Runs `acceptance-check`; a live run goes on with the user's morning (see "The morning"),
@@ -81,9 +80,8 @@ a frozen copy of the repository's search.yml (`src/acceptance/fixtures/search.ym
 - `search.yml`: The fixed titles, scoring and filters, with the sources replaced by the
   three mock boards, no Bundesagentur searches, "Computer Vision" and "Robotics" added as
   topics and "Computer Vision" dropped from the exclusions (so Workday 2002 and Personio
-  3001 are selected), `batch_size` raised to the number of mock postings (so Greenhouse 1003,
-  Personio 3001 and Workday 2001 and 2002 are never cut by rank; `early_select_score` is
-  the fixture's), a ten-year freshness window (the board postings carry fixed
+  3001 are taken), a daily number as high as the number of mock postings and no lowest score (so Greenhouse 1003,
+  Personio 3001 and Workday 2001 and 2002 are never left out by rank), a ten-year freshness window (the board postings carry fixed
   dates), and one search per job board (the mock boards list everything).
 - `pipeline.yml`: the example's caps except LinkedIn Easy Apply (2, the
   scenario's cap), pacing of 5 to 15 seconds, and the ATS account address on the fake Mailflare's mailbox.
@@ -156,14 +154,14 @@ and every link on the mock pages, is on the mock site.
 
 [`src/acceptance/check.ts`](../src/acceptance/check.ts) reads the mock site's
 `/__mock/submissions`, `/__mock/events`, `/__mock/accounts` and `/__mock/mailbox`, and the
-core's runs and jobs ([`src/acceptance/core-state.ts`](../src/acceptance/core-state.ts)
+core's jobs ([`src/acceptance/core-state.ts`](../src/acceptance/core-state.ts)
 reads them from `otium.db`). `acceptance-check` runs it
 (`src/acceptance/check-main.ts`) against the mock site and `runs/acceptance/data/`,
 and exits 1 when a criterion fails. The core does not meter the model, so a result names no tokens.
 
 | Criterion | Passes when |
 | --- | --- |
-| `run` | the latest run is finished |
+| `run` | Autopilot has nothing left to do |
 | `workday-account` | a Workday account was created and verified, and its verification mail sent |
 | `uploads-in-order` | on Workday 2001 the CV was uploaded (before the letter) and nothing was filled before an upload (`filled-fields-lost`); live, Workday 2001's and Greenhouse 1001's submissions start with the CV |
 | `screening-questions` | Workday 2001's Application Questions step was completed; live, Greenhouse 1001 was sent with its work-authorisation and notice-period answers |
@@ -171,10 +169,10 @@ and exits 1 when a criterion fails. The core does not meter the model, so a resu
 | `hidden-submit` | no hidden duplicate Submit was clicked |
 | `no-duplicate` | no posting was submitted twice and no second Submit was clicked |
 | `easy-apply-cap` | LinkedIn Easy Apply submissions do not exceed the cap |
-| `dry-run-sent-nothing` (dry) | the mock site recorded no submission |
+| `dry-run-sent-nothing` (practice) | the mock site recorded no submission |
 | `pipeline-agrees` (live) | every submission on the site is a submitted job in the pipeline, and the other way round |
-| `discovery-read` | every run's sourcing read all its sources and ended; a portal behind a wall, which is left alone, does not count |
-| `tailoring-built` | every job that reached the applying phase has a fit verdict and passed select, check-truth, build and ats-check |
+| `discovery-read` | every source was read; a portal behind a wall, which is left alone, does not count |
+| `tailoring-built` | every job that was applied to has a fit verdict, a CV and a letter |
 | `answers-sourced` | every recorded form value names its source; no diversity answer was written by the agent |
 | `dashboard-agrees` | the jobs the dashboard's `list_needs_you` and `list_applications` give as waiting and submitted equal the state |
 | `morning-act` (morning stage) | every step of the user's morning went through, and the agent, started again, finished both jobs |
@@ -189,10 +187,10 @@ acts as the user through the dashboard's core commands (the dashboard's backend,
    the checker cannot click in the user's tab) and hands the job back with a note (`hand_back_job`);
 3. XING 5007 (the question no fact answers): saves an answer (`save_answer`) and hands the job back.
 
-The script then starts the same agent again, which opens a new run carrying the handed-back jobs.
+The script then starts the same agent again, which gets the handed-back jobs as tasks.
 `acceptance-check --stage morning` then expects both jobs `submitted` (the scenario's `morning`
 entries), the LinkedIn cap still held, and the deferred Easy Apply job still waiting for the next
-window. The checker reads every run, a job's state being the one it ended up in.
+window. A job's state is the one it ended up in.
 
 No posting of the night is
 held by the gate (the fixed inputs are made so the gate releases them), and a posting

@@ -1,4 +1,4 @@
-// What happened to Otium itself rather than to a run or a job: orchestrator loops that failed and
+// What happened to Otium itself rather than to a job: orchestrator loops that failed and
 // the service starting and stopping. Owns writing those events, holding back a loop that fails
 // over and over, and reading the newest back. Health checks write their own (preflight/health.ts).
 

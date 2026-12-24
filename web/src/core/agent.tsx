@@ -40,27 +40,27 @@ export function useAgent(): [string, (agent: string) => Promise<void>] {
   return [agent, async (next) => (await control.applySettings({ set: { [KEY]: next }, reset: [] }), set(next))]
 }
 
-/** True while a run is open and working, and no agent holds a task: what a decision just queued waits for one. */
-export function useWaitingForAgent(): { waiting: boolean; dryRun: boolean } {
-  const board = usePoll(core.board, 5000)
-  const run = board.data?.run
-  return { waiting: run?.status === "running" && !run.paused && board.data !== null && board.data.agents.length === 0, dryRun: run?.dryRun ?? true }
-}
-
-/** Says the decision just made waits for an agent, with a button to start the picked one; nothing when someone holds a task or no run is open. */
-export function WaitingForAgent() {
-  const { waiting, dryRun } = useWaitingForAgent()
+/** Says the decision just made about `job` waits for an agent, with a button to start the picked one; nothing while one is at work. */
+export function WaitingForAgent({ job }: { job?: string }) {
+  const state = usePoll(core.autopilot, 5000)
   const [agent] = useAgent()
   const [error, setError] = useState<string | null>(null)
   const [force, setForce] = useState(false)
-  if (!waiting) return null
-  const label = AGENTS.find((a) => a.value === agent)?.label
+  const a = state.data
+  if (!a || a.agents.length > 0) return null
+  const stopped = !a.on && !a.now && a.jobs.some((j) => j.id === job)
+  const label = AGENTS.find((x) => x.value === agent)?.label
+  const says = stopped
+    ? "Autopilot took this job and is off. The job goes on once you switch Autopilot on."
+    : agent === "none"
+      ? "Waiting for an agent. Pick one under Settings, Applying, Agents on this Mac, or run `otium work` in a terminal."
+      : `Waiting for an agent. ${label} starts by itself after a few minutes, or start it now.`
   return (
     <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
       <TriangleAlertIcon className="size-4 shrink-0 text-warning" />
-      <span className="mr-auto min-w-0">Waiting for an agent. {agent === "none" ? "Pick one on the Run page, or run `otium run` in a terminal." : `${label} starts by itself after a few minutes, or start it now.`}</span>
-      {agent !== "none" ? (
-        <Button size="sm" variant="outline" onClick={() => void core.startAgent(agent, dryRun, force).then(() => (setError(null), setForce(false)), (e: unknown) => (setError(e instanceof Error ? e.message : String(e)), setForce(true)))}>
+      <span className="mr-auto min-w-0">{says}</span>
+      {agent !== "none" && !stopped ? (
+        <Button size="sm" variant="outline" onClick={() => void core.startAgent(agent, force).then(() => (setError(null), setForce(false)), (e: unknown) => (setError(e instanceof Error ? e.message : String(e)), setForce(true)))}>
           {force ? "Start anyway" : `Start ${label}`}
         </Button>
       ) : null}

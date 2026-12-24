@@ -1,6 +1,6 @@
 // The commands of documents made on request: ask for a CV and letter for a posting or a job of the
 // job list, follow them, open a PDF, make them again, remove them. They need a profile, an approved
-// base CV and the writer's model, and no run, agent or saved search; the work is made.ts's.
+// base CV and the writer's model, and no agent or saved search; the work is made.ts's.
 
 import { readFileSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";

@@ -29,6 +29,7 @@ async function applying(t: TestContext) {
   };
   const quote = (line: string) => void (quoting = line);
   const kit = await tailoringCore(t, { batch: 1, env: { AUTOPILOT_CV_SCRIPT: FAKE_CV }, browser, mail: { source, senders: { greenhouse: ["@greenhouse.io"] }, judge } });
+  for (const { id } of (await kit.give("list_answers", {}, "dashboard"))["answers"]) await kit.give("remove_answer", { id }, "dashboard");
   await kit.give("import_answers", { path: ANSWERS }, "dashboard");
   await readyToStage(kit.data);
   setSetting(kit.data, "pipeline.accounts.address", "jordan+jobs@example.com");
@@ -179,13 +180,13 @@ test("an unconfirmed job takes only a mail from the employer that names it, and 
   assert.equal(late["job"].status, "NeedsYou");
 });
 
-test("an unconfirmed job is never applied to again: a new run does not carry it over", async (t) => {
+test("an unconfirmed job is never applied to again: switching Autopilot off and on does not bring it back", async (t) => {
   const { give, on, record, core } = await applying(t);
   await on("ready_to_submit", { submit_ref: "e1" });
   clickSubmit(core);
   await on("report_task", { outcome: "needs_you", reason: "no confirmation came" });
-  await give("stop_run", { reason: "test" }, "dashboard");
-  await give("start_run", {}, "dashboard");
+  await give("set_autopilot", { on: false, reason: "test" }, "dashboard");
+  await give("set_autopilot", { on: true, reason: "test" }, "dashboard");
   assert.equal((await record())["progress"].state, "unconfirmed");
   for (let task = (await give("next_task"))["task"]; task; task = (await give("next_task"))["task"]) {
     assert.notEqual(task.jobId, (await record())["job"].id, `${task.kind} task handed out for an unconfirmed job`);

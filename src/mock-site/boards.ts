@@ -95,7 +95,7 @@ export const BOARD_POSTINGS: { linkedin: BoardPosting[]; xing: BoardPosting[] } 
       apply: { kind: "easy-apply", questions: [BOARD_FORM_QUESTION, EASY_APPLY_UNKNOWN_QUESTION] },
       unlisted: true,
     },
-    // Five more Easy Apply postings, so a night's LinkedIn cap (5) can be used up.
+    // Five more Easy Apply postings, so LinkedIn's daily cap (5) can be used up.
     ...["Data Science", "Machine Learning", "AI Engineering", "Data Engineering", "ML Engineering"].map(
       (focus, i): BoardPosting => ({
         id: String(4010 + i),

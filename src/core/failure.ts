@@ -8,8 +8,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { autopilotOf } from "./autopilot-state.ts";
 import { causeOf, MODEL_WAIT } from "./causes.ts";
 import type { CheckContext } from "./preflight/check.ts";
-import { latestRun } from "./runs.ts";
-import { ASKED, AUTOPILOT, laneOutsideRuns, WORKED, type Lane } from "./sourcing-store.ts";
+import { ASKED, laneOf, WORKED, type Lane } from "./lanes.ts";
 import type { Change } from "./change.ts";
 import { parkFailed, park } from "./stages.ts";
 
@@ -17,11 +16,11 @@ import { parkFailed, park } from "./stages.ts";
 export const RETRY_AFTER_MS = [60_000, 5 * 60_000, 15 * 60_000] as const;
 
 /** Whether the model a lane's work needs is away; what was asked for by hand never waits for it. */
-export const waitsForModel = (db: DatabaseSync, lane: Lane | null): boolean => lane !== ASKED && (lane === AUTOPILOT ? autopilotOf(db).paused : (latestRun(db)?.paused ?? null)) !== null;
+export const waitsForModel = (db: DatabaseSync, lane: Lane | null): boolean => lane !== ASKED && autopilotOf(db).paused !== null;
 
 /** Parks a job whose stage failed, with the cause, and says when it is tried again. */
 export function failJob(c: Change, jobId: string, failure: string, context: CheckContext): void {
-  const lane = laneOutsideRuns(c.db, jobId);
+  const lane = laneOf(c.db, jobId);
   const asked = lane === ASKED;
   if (!asked && waitsForModel(c.db, lane)) return park({ ...c, reason: MODEL_WAIT }, jobId, "retrying", MODEL_WAIT);
   const cause = causeOf(context, failure, asked);

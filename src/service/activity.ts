@@ -36,7 +36,7 @@ export function lastActivity(file: string, since: number): number {
 
 /** Settings of the idle watch; the defaults come from the environment in main.ts. */
 export interface IdleDownOptions {
-  /** Whether a run is running or documents are being written, which keeps the stack up. */
+  /** Whether applications are worked on or documents are being written, which keeps the stack up. */
   running: () => boolean;
   activityFile: string;
   /** How long nothing may have touched the stack before it goes down. */

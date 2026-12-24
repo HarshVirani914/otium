@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { apisFromEnv } from "../discovery/adapters.ts";
 import { HostLimiter } from "../discovery/limiter.ts";
-import { BOARD_SYSTEMS, boardFromUrl, canonicalBoard, isBoardSystem, type BoardSystem } from "../discovery/registry.ts";
+import { BOARD_SYSTEMS, boardFromUrl, canonicalBoard, isBoardSystem, type BoardSystem } from "../jobs/boards.ts";
 import { searchOf } from "./search-of.ts";
 import { Settings } from "../settings/store.ts";
 import { errorMessage } from "../util/error.ts";

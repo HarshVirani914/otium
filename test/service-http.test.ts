@@ -13,7 +13,8 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
 import { seedApprovedBase } from "./approved-base.ts";
-import { startCore } from "./core-kit.ts";
+import { autopilotService } from "./autopilot-service-kit.ts";
+import { startCore, switchAutopilotOn } from "./core-kit.ts";
 import { PipelineHarness } from "./harness.ts";
 
 /** A second MCP client on the same endpoint, as a reconnected Hermes or a delegated agent. */
@@ -53,17 +54,16 @@ test("with the token, an MCP client lists and calls the agent tools over HTTP", 
   {
     assert.match(h.url ?? "", /^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
     const tools = await h.listTools();
-    assert.ok(tools.includes("start_run") && tools.includes("get_status"), tools.join(", "));
-    const started = await h.call("start_run", { dry_run: true });
-    assert.equal(started.isError, false, started.text);
-    const status = await h.call("get_status");
-    assert.equal((status.data["run"] as { dryRun: boolean }).dryRun, true);
+    assert.ok(tools.includes("next_task") && tools.includes("get_autopilot"), tools.join(", "));
+    const added = await h.call("add_application", { company: "Acme", role: "Engineer" });
+    assert.equal(added.isError, false, added.text);
+    const ledger = await h.call("list_ledger");
+    assert.equal((ledger.data["jobs"] as unknown[]).length, 1);
 
     // A second client (Hermes reconnecting) gets its own session over the same state.
     const again = await secondClient(h);
     try {
-      const seen = await again.call("get_status");
-      assert.equal((seen["run"] as { id: string }).id, (status.data["run"] as { id: string }).id);
+      assert.deepEqual((await again.call("list_ledger"))["jobs"], ledger.data["jobs"]);
     } finally {
       await again.close();
     }
@@ -95,10 +95,9 @@ test("an MCP call without the token, or with a wrong one, is refused before it r
     const session = ok.headers.get("mcp-session-id");
     assert.ok(session);
     await ok.body?.cancel();
-    const call = await post(url, { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "start_run", arguments: {} } }, { "mcp-session-id": session });
+    const call = await post(url, { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "add_application", arguments: { company: "Acme", role: "Engineer" } } }, { "mcp-session-id": session });
     assert.equal(call.status, 401);
-    const status = await h.call("get_status");
-    assert.equal(status.data["run"], null, "no run was started by the refused call");
+    assert.deepEqual((await h.call("list_ledger")).data["jobs"], [], "the refused call added nothing");
 
     // Only /mcp is served.
     const other = await fetch(url.replace(/\/mcp$/, "/"), { headers: { authorization: `Bearer ${h.token}` } });
@@ -126,15 +125,15 @@ test("a call in flight keeps its session: opening many more sessions closes only
   t.after(() => h.dispose());
   await h.start();
   const idle = await secondClient(h);
-  await idle.call("get_status");
+  await idle.call("get_autopilot");
   const busy = await secondClient(h);
   const held = busy.call("wait", { seconds: 2 });
   const others: Awaited<ReturnType<typeof secondClient>>[] = [idle, busy];
   t.after(() => Promise.all(others.map((o) => o.close().catch(() => undefined))));
   for (let i = 0; i < 70; i++) others.push(await secondClient(h));
   assert.deepEqual(await held, { waited: 2 });
-  await busy.call("get_status");
-  await assert.rejects(idle.call("get_status"), /expired session/);
+  await busy.call("get_autopilot");
+  await assert.rejects(idle.call("get_autopilot"), /expired session/);
 });
 
 /** A raw request with any Host header (fetch does not let a caller set one). */
@@ -199,7 +198,7 @@ test("behind launchd the port a request is relayed from counts as the server's o
   }
 });
 
-test("on-demand: requests mark the stack in use; with no run running and no Hermes it stops itself once idle, never during a run", async (t) => {
+test("on-demand: requests mark the stack in use; with Autopilot off and no Hermes it stops itself once idle, never while Autopilot is on", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "autopilot-idle-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const activity = join(dir, "activity");
@@ -209,14 +208,14 @@ test("on-demand: requests mark the stack in use; with no run running and no Herm
     AUTOPILOT_IDLE_DOWN_COMMAND: `touch '${marker}'`,
     AUTOPILOT_HERMES_PID_FILES: join(dir, "hermes.pid"),
   });
-  // A run is running: the stack stays up however long nothing happens.
+  // Autopilot is on: it applies as jobs appear, so the stack stays up however long nothing happens.
   const during = join(dir, "during");
-  const busy = await startCore(t, { env: env(during) });
-  assert.equal((await busy.mcp.give("start_run", { dry_run: true })).refused, null);
+  const service = await autopilotService(t);
+  await switchAutopilotOn(await startCore(t, { ...service, env: { ...service.env, ...env(during) } }));
   assert.ok(existsSync(activity), "the requests touched the activity file");
   await sleep(2500);
-  assert.equal(existsSync(during), false, "nothing is stopped during a run");
-  // No run running, no Hermes: once idle, the down command runs, once.
+  assert.equal(existsSync(during), false, "nothing is stopped while Autopilot is on");
+  // Autopilot off, no Hermes: once idle, the down command runs, once.
   const idle = join(dir, "idle");
   const quiet = new PipelineHarness(env(idle));
   t.after(() => quiet.dispose());

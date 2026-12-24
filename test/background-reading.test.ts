@@ -1,6 +1,6 @@
 // Search reading by itself: which sources are due, what a failure and a missing board do to the
 // next read, Search now, and the company list that grows from the jobs found. The reader is driven
-// tick by tick with a fake clock over fixture servers, with no agent, no model and no run; what it
+// tick by tick with a fake clock over fixture servers, with no agent and no model; what it
 // did is asked through the commands. One test runs it in the real service.
 
 import assert from "node:assert/strict";
@@ -56,8 +56,8 @@ async function search(t: TestContext, options: { sources?: object[]; agency?: bo
   settings.apply({ set: { ...FAST, "search.reading.on": true, "search.sources": options.sources ?? [], "search.bundesagentur.on": options.agency ?? false, ...options.set } }, "cli");
   let at = Date.parse(NOW);
   const now = () => new Date(at);
-  const places = { dataDir: dir, env, stateDb: join(dir, "state.db") };
-  const core = openCore(dir, now, { env, stateDb: places.stateDb });
+  const places = { dataDir: dir, env, stateDb: join(dir, "state.db"), sessionsPath: join(dir, "board-sessions.json") };
+  const core = openCore(dir, now, { env, stateDb: places.stateDb, boardSessions: places.sessionsPath });
   const db = openCoreDatabase(dir);
   t.after(() => {
     core.close();
@@ -65,7 +65,7 @@ async function search(t: TestContext, options: { sources?: object[]; agency?: bo
     settings.close();
     rmSync(dir, { recursive: true, force: true });
   });
-  const open = (held = () => false) => backgroundReader(db, places, now, new AbortController().signal, held);
+  const open = () => backgroundReader(db, places, now, new AbortController().signal);
   let reader = open();
   const give = (command: string, input = {}): Promise<any> => core.give(command, input, "cli");
   return {
@@ -86,7 +86,7 @@ async function search(t: TestContext, options: { sources?: object[]; agency?: bo
     },
     tick: () => reader.tick(),
     pass: (ms: number) => void (at += ms),
-    restart: (held?: () => boolean) => void (reader = open(held)),
+    restart: () => void (reader = open()),
     source: async (key: string) => (await give("list_sources"))["sources"].find((s: any) => s.key === key),
   };
 }
@@ -94,12 +94,11 @@ async function search(t: TestContext, options: { sources?: object[]; agency?: bo
 const boardReads = (s: FixtureServer, name: string): number => s.requests.filter((r) => r.startsWith(`/v1/boards/${name}/`)).length;
 const agencyReads = (s: FixtureServer): number => s.requests.filter((r) => r.startsWith("/pc/v6/jobs")).length;
 
-test("each source is read when it is due, with no run, agent, model or base CV", async (t) => {
+test("each source is read when it is due, with no agent, model or base CV", async (t) => {
   const s = await search(t, { sources: [board("greenhouse", "scored")], agency: true });
   await s.read();
   assert.deepEqual([boardReads(s.greenhouse, "scored"), agencyReads(s.agency)], [1, 1]);
   assert.ok((await s.give("search_jobs", { text: "agenten" })).total >= 1, "a search that only shows jobs is read for");
-  assert.equal((await s.give("get_status")).run, null);
 
   s.pass(HOUR);
   await s.read();
@@ -211,10 +210,15 @@ test("Search now reads what is asked for at once, and says what it leaves out", 
   await assert.rejects(s.give("search_now", { sources: ["greenhouse:nobody"] }), /There is no source greenhouse:nobody/);
   await s.give("set_source", { source: "greenhouse:acme", on: false });
   assert.deepEqual((await s.give("search_now", { sources: ["greenhouse:acme"] })).leftOut, [{ source: "greenhouse:acme", why: "switched off", from: null }]);
+  s.pass(DAY);
+  await s.read();
+  assert.deepEqual([boardReads(s.greenhouse, "scored"), boardReads(s.greenhouse, "acme")], [3, 1], "one switched off is not read when it is due either");
+  assert.deepEqual([(await s.source("greenhouse:scored")).state, (await s.source("greenhouse:acme")).state], ["on", "off"]);
 });
 
 test("Search now over a portal's cap or while it is stopped reads nothing from it and says when it can", async (t) => {
-  const s = await search(t, { set: { "search.job_boards.sites": ["linkedin", "xing", "indeed"], "pipeline.caps.linkedin.searches": 1 } });
+  const s = await search(t, { set: { "search.job_boards.sites": ["linkedin", "xing", "indeed"], "pipeline.caps.linkedin.searches": 1, "agent.start": "claude" } });
+  writeFileSync(s.places.sessionsPath, JSON.stringify(Object.fromEntries(["linkedin", "xing"].map((site) => [site, { status: "logged-in", checkedAt: NOW }]))));
   const limits = new SiteLimits(s.places.stateDb, s.now);
   const pacing = loadPipelineConfig(s.settings);
   limits.use(pacing, "linkedin", "search");
@@ -226,7 +230,7 @@ test("Search now over a portal's cap or while it is stopped reads nothing from i
   assert.deepEqual(answer.leftOut.map((l: any) => [l.source, l.from]), [["linkedin", tomorrow], ["xing", tomorrow], ["indeed", null]]);
   assert.match(answer.leftOut[0].why, /1 searches of the last 24 hours are used/);
   assert.match(answer.leftOut[1].why, /stopped for 24 hours: verification, a puzzle/);
-  assert.match(answer.leftOut[2].why, /an agent reads it during a run/);
+  assert.match(answer.leftOut[2].why, /never checked/);
 });
 
 test("switched off, nothing is read by itself, and Search now still works", async (t) => {
@@ -235,17 +239,6 @@ test("switched off, nothing is read by itself, and Search now still works", asyn
   assert.equal(boardReads(s.greenhouse, "scored"), 0);
   assert.equal((await s.source("greenhouse:scored")).nextReadAt, null);
   await s.give("search_now");
-  await s.read();
-  assert.equal(boardReads(s.greenhouse, "scored"), 1);
-});
-
-test("while a run reads the sources itself, the background waits", async (t) => {
-  const s = await search(t, { sources: [board("greenhouse", "scored")] });
-  let busy = true;
-  s.restart(() => busy);
-  await s.read();
-  assert.equal(boardReads(s.greenhouse, "scored"), 0);
-  busy = false;
   await s.read();
   assert.equal(boardReads(s.greenhouse, "scored"), 1);
 });

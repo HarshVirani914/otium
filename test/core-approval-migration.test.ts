@@ -8,6 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 
 import { startCore } from "./core-kit.ts";
+import { UNDO_NO_RUNS } from "./old-runs.ts";
 
 const AT = "2026-12-01T09:00:00.000Z";
 
@@ -18,8 +19,9 @@ const AT = "2026-12-01T09:00:00.000Z";
 function seedBefore(data: string): void {
   const db = new DatabaseSync(join(data, "otium.db"));
   try {
+    db.exec(UNDO_NO_RUNS);
     db.exec(`
-      DELETE FROM core_migrations WHERE number >= (SELECT MAX(number) - 8 FROM core_migrations);
+      DELETE FROM core_migrations WHERE number >= (SELECT MAX(number) - 9 FROM core_migrations);
       DROP TABLE autopilot_jobs;
       DROP TABLE autopilot;
       DROP TABLE asked_applications;

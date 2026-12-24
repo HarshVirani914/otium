@@ -2,7 +2,7 @@
 // retry and pause policy while it is down.
 //
 // It learns about the model endpoint from every model call the proxy forwards (proxy.ts) and from
-// its own requests: the warm-up at the start of each run and the checks while the model endpoint is
+// its own requests: the warm-up at the start and the checks while the model endpoint is
 // down. It never asks the model for anything; the rules below decide.
 
 import type { Clock } from "./clock.ts";
@@ -13,7 +13,7 @@ export const MODEL_POLICY = {
   callTimeoutMs: 300_000,
   /**
    * While the model endpoint is down it is checked after 30 s, then twice as long each time, at most
-   * 10 min apart, for as long as it takes: an outage pauses the run, never stops it.
+   * 10 min apart, for as long as it takes: an outage pauses Autopilot, never stops it.
    */
   backoffBaseMs: 30_000,
   backoffMaxMs: 600_000,
@@ -131,8 +131,8 @@ export class ModelController {
   }
 
   /**
-   * The warm-up request at the start (or resume) of a run. Parallelism starts again at
-   * its maximum. When the model endpoint is already down, the outage counts from now, so a resumed run
+   * The warm-up request when Otium starts or goes on. Parallelism starts again at
+   * its maximum. When the model endpoint is already down, the outage counts from now, so work that goes on
    * is checked from the first step again, and the warm-up is the first check.
    */
   warmUp(): Promise<void> {

@@ -23,7 +23,7 @@ export function byHand<T>(dataDir: string, work: (change: Change) => T): T {
   }
 }
 
-/** The entries the user keeps, oldest first: what they added or applied to, not what a run only looked at. Archived ones only with `all`. */
+/** The entries the user keeps, oldest first: what they added or applied to, not what Otium only looked at. Archived ones only with `all`. */
 export function tracked(db: DatabaseSync, options: { all?: boolean } = {}): LedgerJob[] {
   return ledgerJobs(db)
     .filter((j) => j.folder !== "" || j.origins.some((o) => o.source === "tracker" || o.source === "manual") || (APPLICATION_STATUSES as readonly string[]).includes(j.status))
@@ -113,7 +113,7 @@ export function archive(c: Change, dataDir: string, targets: LedgerJob[]): { mov
 }
 
 /**
- * Deletes the folders for good and puts the entries away. The entries stay, so that no run
+ * Deletes the folders for good and puts the entries away. The entries stay, so that nothing
  * applies to the same role again; a folder that cannot be deleted leaves its entry alone.
  */
 export function remove(c: Change, dataDir: string, targets: LedgerJob[]): { removed: string[]; errors: FolderFailure[] } {

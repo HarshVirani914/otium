@@ -7,6 +7,7 @@ import { execFile } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -16,6 +17,7 @@ import { DatabaseSync } from "node:sqlite";
 import { openCoreDatabase, transaction } from "../src/core/db.ts";
 import { parseSettings } from "../src/core/document-settings.ts";
 import { seedDocuments } from "../src/core/documents.ts";
+import { WEEKDAYS } from "../src/pacing/config.ts";
 import { profileShape } from "../src/profile/profile.ts";
 import { saveProfile } from "../src/profile/store.ts";
 import { FakeModel } from "./fake-model.ts";
@@ -48,7 +50,7 @@ const EXAMPLE = new URL("../examples/user-data/", import.meta.url).pathname;
 /** The model settings preflight looks for, naming an endpoint nothing listens on; a started server gets a fake one. */
 export const MODEL_ENV = { AUTOPILOT_MODEL_PROXY: "127.0.0.1:0", AUTOPILOT_MODEL_API: "http://127.0.0.1:9/v1", AUTOPILOT_MODEL_MODELS: "test-model" };
 
-/** Puts into a user data directory the files a run needs to pass preflight. */
+/** Puts into a user data directory the files tailoring and applying need. */
 export function makeReady(data: string, documents = true, profile?: string, facts = true): void {
   if (facts) {
     // The profile is saved as the user saves it.
@@ -81,6 +83,33 @@ export function makeReady(data: string, documents = true, profile?: string, fact
   } finally {
     db.close();
   }
+}
+
+/** Sets a ready user data directory up for Autopilot to take `jobs` jobs at once, on any day and whatever they score. */
+export function readyForAutopilot(data: string, jobs: number): void {
+  const settings = Settings.open(data);
+  try {
+    settings.apply({ set: { "agent.start": "claude", "search.reading.on": true, "pipeline.autopilot.daily": jobs, "pipeline.autopilot.at_a_time": Math.min(jobs, 10), "pipeline.autopilot.min_score": 0, "pipeline.autopilot.days": [...WEEKDAYS] } }, "cli");
+  } finally {
+    settings.close();
+  }
+}
+
+/** Switches Autopilot on over the dashboard's surface and waits until it has taken as many jobs; the service was started over readyForAutopilot. */
+export async function switchAutopilotOn(kit: Kit, jobs = 1): Promise<void> {
+  const give = async (command: string, input: Record<string, unknown> = {}): Promise<Record<string, any>> => {
+    const { refused, data } = await kit.http.give(command, input);
+    if (refused !== null) throw new Error(`${command}: ${refused}`);
+    return data;
+  };
+  await give("save_answer", { question: "What is your notice period?", answer: "none" });
+  await give("set_autopilot", { on: true, reason: "the test" });
+  let last: Record<string, any> = {};
+  for (const end = Date.now() + 20_000; Date.now() < end; await sleep(50)) {
+    last = await give("get_autopilot");
+    if (last["jobs"].length >= jobs) return;
+  }
+  throw new Error(`Autopilot took no job: ${JSON.stringify(last)}`);
 }
 
 export interface Kit {
@@ -119,7 +148,7 @@ export async function startCore(t: TestContext, options: Options = {}): Promise<
   const data = join(pipeline.dir, "data");
   makeReady(data, options.documents !== false, undefined, options.facts !== false);
   options.seed?.(data);
-  // A model that does not answer would pause every run.
+  // A model that does not answer would pause Autopilot.
   const model = new FakeModel();
   const modelApi = await model.start();
   t.after(() => model.stop());

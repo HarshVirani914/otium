@@ -2,7 +2,8 @@
 
 ## How each part works
 
-> Several sections still name tools and phases of the first pipeline, which has been removed.
+> Several sections still name tools, phases and runs of earlier versions, which have been removed:
+> Otium now reads, takes and applies continuously, see [Autopilot](commands.md#autopilot).
 > The commands that exist are in [Commands](commands.md#the-cores-commands); where the two
 > disagree, that page is right.
 
@@ -942,59 +943,6 @@ modal stay refused, and so does the job's own posting once it is no longer appli
 board stopped for the night is not opened or used again, and no board's login,
 checkpoint or verification page is typed into.
 
-### Pipelined run
-
-Each job moves through its own states while the run is still discovering (issue #39),
-so discovery, tailoring and applying overlap in one night:
-
-- `start_discovery` reads the default sources in the background of the server process
-  and returns at once; `get_discovery` shows its progress. Boards on different hosts are
-  read at once through the same per-host limiter as before (no more requests per host),
-  and each board is stored and scored as soon as its read finishes.
-- **Running selection.** With `search.early_select_score`, a job scoring at
-  least that is selected as soon as it is scored, never more than `batch_size` in all.
-  `select_jobs` at the end gives the slots left to the best of the rest; jobs already
-  selected count wherever they are now. Without the setting, selection is as before.
-- **Drafting and applying during discovery.** The tailoring and applying tools (and
-  `gate_jobs`, `stage_documents`) also work from phase `discovery` on, so jobs selected
-  early are drafted (still bounded by the endpoint's parallelism limit) and released jobs applied
-  to while discovery reads. The run's phase is the earliest stage still open; a stage's
-  tools never work after its phase is completed. Applying stays one job at a time with
-  the boards' caps and pacing. Before its phase, `next_job` and `next_application` answer
-  `wait` with reason `upstream` while earlier stages may still hand them work, instead of
-  ending the agent's loop; `wait` lets an agent wait without touching the browser.
-- **Stop when the batch is full (#87).** With `early_select_score`, the read stops as
-  soon as `batch_size` jobs are selected while sources are left (`get_discovery` state
-  `batch-full`, `run_discovery` outcome `batch-full`): the unread sources carry over,
-  read first, and the background read completes phases discovery and selection itself, so
-  tailoring and applying never wait for a slow board. `get_board_searches` then returns
-  `stop` and no searches, and `record_board_postings` is refused: the browser agent stops
-  reading the boards.
-- **Rounds (#87).** Once applying has drained the round (no job selected, drafting,
-  drafted, released or applying), `start_round` puts the same run back into phase
-  discovery with a fresh batch of `batch_size`; `start_discovery` reads every source again,
-  the carried-over ones first. Jobs the run already has, whatever their state, are never
-  selected again (in a later round a changed posting reopens only a job still discovered
-  or filtered), so a round selects only new postings. Caps stay per night, and the run
-  keeps one summary. `start_round` answers `started` false when the last round selected
-  nothing, every job board is stopped or out of applications, or `max_rounds`
-  (`pipeline.max_rounds`, default 4) is reached; `get_discovery` and the timings show each
-  round's reads.
-- **Cheaper board reading (#87).** `check_board_listings` takes the cards of a results
-  page (id, title, company, location) and says which job pages to open: a posting known
-  from an earlier page, round or night, and a title failing the title or exclusion
-  filter, is not opened. It opens nothing and counts no view; pacing and the caps are
-  unchanged.
-- **Time budget.** A discovery read stops after `discovery_budget_minutes` (default 75);
-  reads still running are dropped, and the sources not read carry over to the next run,
-  read first. `run_discovery` keeps to the same budget and reports `unread`.
-- **Stop and restart.** `stop_run` halts the background read. Jobs keep their states,
-  and after `resume_run` (also after a restart) `start_discovery` reads only the sources
-  the run has not read yet.
-- `get_run_timings` reports wall-clock times per stage: when each phase began, each
-  discovery read, the first and last job to enter each state, and when the `batch_size`-th
-  job was drafted.
-
 ### Model controller and proxy
 
 It works with any OpenAI-compatible endpoint and has no built-in one. Every setting is `AUTOPILOT_MODEL_*`;
@@ -1006,19 +954,18 @@ With `AUTOPILOT_MODEL_API` set (the endpoint's base URL, for example
 its model provider, so every model call passes the controller, whatever the harness:
 
 - The proxy adds `AUTOPILOT_MODEL_KEY` to each call, so the harness needs no model key.
-- `start_run` and `resume_run` send a warm-up request, so the endpoint's cold start (137 s
+- A warm-up request is sent before work starts, so the endpoint's cold start (137 s
   measured) does not fail the first job. Every call to the model endpoint is given up after 300 s.
 - No answer, a timeout or a 502/503/504 marks the model endpoint **down**: `next_job` hands out no new
   job (`wait.reason` `model-down`), and the controller checks the model endpoint after 30 s, then twice
   as long each time, at most 10 minutes apart. A model call that finds the model endpoint down waits up
   to 240 s (inside the harness's own 300 s timeout) and is sent again once the model endpoint answers,
   else it gets 503 with `Retry-After`.
-- An outage pauses the run, however long it lasts, and never stops it: the checks go on
-  every 10 minutes at most, and the run goes on from where it was when the model endpoint answers. The
+- An outage pauses Autopilot, however long it lasts, and never switches it off: the checks go on
+  every 10 minutes at most, and each job goes on from where it was when the model endpoint answers. The
   Hermes profile retries a model call that finds the model endpoint down with growing waits
   (`agent.auto_recovery_cycles` 200: 15 s, 30 s, then 60 s apart, or the proxy's
-  `Retry-After` up to 120 s), so an agent keeps waiting instead of ending its turn. Only
-  the user ends the run.
+  `Retry-After` up to 120 s), so an agent keeps waiting instead of ending its turn.
 - Parallelism starts at 8 for each run. A 429 or other 5xx halves it (once per 30 s
   burst), and so does a median latency over 30 s across the last calls (at least 5);
   each 5 healthy calls add one back, up to 8. `next_job` gives a new job only while

@@ -70,7 +70,7 @@ export function JobActions({ record, onDone }: { record: JobRecord; onDone: () =
         </Button>
       </div>
       <NoticeAlert notice={notice} />
-      {notice?.tone === "info" && notice.title !== "Skipped" && notice.title !== "Dropped" ? <WaitingForAgent /> : null}
+      {notice?.tone === "info" && notice.title !== "Skipped" && notice.title !== "Dropped" ? <WaitingForAgent job={job.id} /> : null}
     </section>
   )
 }

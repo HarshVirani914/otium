@@ -5,10 +5,9 @@
 // backoff (Retry-After when the host sends one, else the base delay doubled on each
 // attempt, capped at the maximum); the backoff holds back every request to that host,
 // not only the one refused. A bot-wall response (a challenge page, or an HTML page
-// where the API answers JSON or XML) stops the host for the rest of the run: later requests
+// where the API answers JSON or XML) stops the host for the rest of the read: later requests
 // to it fail at once without reaching the network, so one blocked IP is not burned
-// further. The stop lasts as long as the run's limiter; RunLimiters starts a fresh one
-// for each run.
+// further. The stop lasts as long as the limiter, which is one read's.
 
 import { DEFAULT_LIMITS, type HostLimits } from "../settings/host-limits.ts";
 import { errorMessage } from "../util/error.ts";
@@ -41,9 +40,9 @@ export class HostLimiter {
   limits: HostLimits;
   readonly #hosts = new Map<string, HostState>();
   /**
-   * What a source learned about its host during this run and later reads of the run should
+   * What a source learned about its host during this read and later requests of it should
    * act on (the Bundesagentur reading v4 after v6 failed). Lives and dies with the limiter,
-   * so nothing carries over between runs or tests.
+   * so nothing carries over between reads or tests.
    */
   readonly fallbacks = new Set<string>();
 
@@ -84,7 +83,7 @@ export class HostLimiter {
     const state = this.#state(host);
 
     for (let attempt = 1; ; attempt++) {
-      if (state.stopped) return { ok: false, status: null, error: `host ${host} stopped for this run after a bot wall` };
+      if (state.stopped) return { ok: false, status: null, error: `host ${host} stopped for this read after a bot wall` };
       await this.#acquire(state);
       let res: Response;
       let body: string;
@@ -115,7 +114,7 @@ export class HostLimiter {
     }
   }
 
-  /** Whether a bot wall stopped the host of `url` for this run. */
+  /** Whether a bot wall stopped the host of `url` for this read. */
   stopped(url: string): boolean {
     return this.#hosts.get(new URL(url).host)?.stopped ?? false;
   }
@@ -143,22 +142,6 @@ export class HostLimiter {
   #release(state: HostState): void {
     state.active--;
     state.waiters.shift()?.();
-  }
-}
-
-/** One limiter per run: a new run starts with every host open again. */
-export class RunLimiters {
-  #runId: string | null = null;
-  #limiter: HostLimiter | null = null;
-
-  for(runId: string, limits: HostLimits): HostLimiter {
-    if (this.#limiter === null || this.#runId !== runId) {
-      this.#runId = runId;
-      this.#limiter = new HostLimiter(limits);
-    } else {
-      this.#limiter.limits = limits;
-    }
-    return this.#limiter;
   }
 }
 

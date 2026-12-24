@@ -1,6 +1,5 @@
-// Starts the acceptance run in the agent the user chose, with the same launch code a night
-// from the dashboard uses (src/review/agents.ts), so "this agent with this model runs a
-// night" is what gets checked, not a launch of the acceptance run's own.
+// Starts the acceptance run in the agent the user chose, with the shared launch code
+// (src/review/agents.ts), so "this agent with this model works Otium's tasks" is what gets checked, not a launch of the acceptance run's own.
 // Usage, exit codes and environment: see docs/reference.md.
 
 import { spawnSync } from "node:child_process";
@@ -91,7 +90,7 @@ if (import.meta.main) {
     model: values.model,
     effort: values.effort,
     dir: values.check ? mkdtempSync(join(tmpdir(), "autopilot-launch-check-")) : (values.dir ?? "runs/acceptance/agent"),
-    message: values.message ?? "Start a run now.",
+    message: values.message ?? "Work the tasks next_task hands you until none is left.",
     env: choiceEnv,
     repo: process.cwd(),
     hermesProfile: values.profile ?? "otium-acceptance",

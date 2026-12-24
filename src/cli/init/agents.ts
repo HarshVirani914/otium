@@ -1,6 +1,6 @@
-// Init step "agents": which agent runs the nights, and which of the user's agents get Otium.
-// Hermes runs unattended on any model endpoint; Claude Code and Codex can be started
-// headless by the dashboard; any other agent is used attended, driving the same tools.
+// Init step "agents": which agent does Otium's work, and which of the user's agents get Otium.
+// Hermes works unattended on any model endpoint; Claude Code and Codex are started
+// headless; any other agent is used attended, driving the same tools.
 // Installing goes through each agent's own commands (src/agents/install.ts); nothing here
 // edits an agent's config.
 
@@ -25,7 +25,7 @@ export interface AgentsStepEnv {
   save(values: Record<string, string | null>): void;
 }
 
-type Night = "hermes" | "claude" | "codex" | "own";
+type Worker = "hermes" | "claude" | "codex" | "own";
 
 const INSTALLABLE: DetectedKind[] = ["claude", "codex", "antigravity", "opencode"];
 const SCOPES: Record<string, Scope[]> = { claude: ["user", "project"], codex: ["user", "project"], opencode: ["user", "project"], antigravity: ["user"] };
@@ -35,7 +35,7 @@ export function platformOf(ctx: Context, processEnv: Record<string, string | und
   return { ...real, exists: ctx.system.exists };
 }
 
-/** Chooses the night agent and installs Otium into the agents the user picks. */
+/** Chooses the agent Otium starts and installs Otium into the agents the user picks. */
 export async function stepAgents(w: AgentsStepEnv): Promise<void> {
   const { ctx, p } = w;
   const platform = platformOf(ctx, w.processEnv);
@@ -49,25 +49,25 @@ export async function stepAgents(w: AgentsStepEnv): Promise<void> {
     "Your agents",
   );
 
-  // 1. The agent that runs the nights.
+  // 1. The agent Otium starts when work waits.
   const current = w.ctx.env["AUTOPILOT_AGENT"] ?? "hermes";
-  const night = await p.select<Night>({
-    message: "Which agent runs your nights?",
+  const worker = await p.select<Worker>({
+    message: "Which agent should do Otium's work?",
     initial: current === "claude" || current === "codex" ? current : "hermes",
     options: [
-      { value: "hermes", label: "Hermes (recommended)", hint: "runs unattended on any model endpoint; no subscription limit" },
-      { value: "claude", label: "Claude Code", hint: `${installed("claude") ? "the dashboard starts it headless" : "not installed"}; uses your Claude Agent SDK credit` },
-      { value: "codex", label: "Codex", hint: `${installed("codex") ? "the dashboard starts it headless" : "not installed"}; uses your OpenAI account` },
-      { value: "own", label: "My own agent, attended", hint: "I open it and ask it to start the run (Antigravity, OpenCode, Cursor, ...)" },
+      { value: "hermes", label: "Hermes (recommended)", hint: "works unattended on any model endpoint; no subscription limit" },
+      { value: "claude", label: "Claude Code", hint: `${installed("claude") ? "Otium starts it headless" : "not installed"}; uses your Claude Agent SDK credit` },
+      { value: "codex", label: "Codex", hint: `${installed("codex") ? "Otium starts it headless" : "not installed"}; uses your OpenAI account` },
+      { value: "own", label: "My own agent, attended", hint: "I open it and ask it to work for Otium (Antigravity, OpenCode, Cursor, ...)" },
     ],
   });
-  if (night === "hermes") w.save({ AUTOPILOT_AGENT: null });
-  else if (night !== "own") w.save({ AUTOPILOT_AGENT: night });
-  if (night === "hermes" && !installed("hermes")) p.log("warn", "Hermes is not installed: the Tools step offers its installer (`otium init tools`).");
-  if ((night === "claude" || night === "codex") && !installed(night)) p.log("warn", `${AGENT_INFO[night].label} is not installed yet; install it before the first run.`);
+  if (worker === "hermes") w.save({ AUTOPILOT_AGENT: null, AUTOPILOT_AGENT_START: "hermes" });
+  else if (worker !== "own") w.save({ AUTOPILOT_AGENT: worker, AUTOPILOT_AGENT_START: worker });
+  if (worker === "hermes" && !installed("hermes")) p.log("warn", "Hermes is not installed: the Tools step offers its installer (`otium init tools`).");
+  if ((worker === "claude" || worker === "codex") && !installed(worker)) p.log("warn", `${AGENT_INFO[worker].label} is not installed yet; install it before you switch Autopilot on.`);
 
-  // The night agent's model and effort (flags on each start; the agent's own defaults stay).
-  if (night === "claude" || night === "codex") await askModel(w, night);
+  // That agent's model and effort (flags on each start; the agent's own defaults stay).
+  if (worker === "claude" || worker === "codex") await askModel(w, worker);
 
   // 2. Which agents get Otium.
   const candidates = INSTALLABLE.filter(installed);
@@ -79,7 +79,7 @@ export async function stepAgents(w: AgentsStepEnv): Promise<void> {
       label: found.get(k)?.label ?? k,
       ...(found.get(k)?.connected.pipeline ? { hint: "already connected" } : {}),
     }));
-    const initial = candidates.filter((k) => k === night);
+    const initial = candidates.filter((k) => k === worker);
     const chosen = await p.multiselect<DetectedKind>({ message: "Which of your agents should get Otium?", options, initial });
     for (const kind of chosen) await installInto(w, kind);
   }
@@ -87,11 +87,11 @@ export async function stepAgents(w: AgentsStepEnv): Promise<void> {
   // 3. Using it from the agent itself.
   p.note(
     [
-      "Start a run from any agent that has Otium, with your own model and settings:",
+      "Any agent that has Otium can do its work, with your own model and settings:",
       "  1. start the services:  otium start",
-      "  2. open the agent and say: \"Start a dry run with Otium.\"",
+      "  2. open the agent and say: \"Work on what waits in Otium.\"",
       "     It reads how from the otium-run skill that comes with Otium.",
-      "  3. watch it in the dashboard (otium open); what needs you waits there.",
+      "  3. watch it in the dashboard (otium open), where you switch Autopilot on; what needs you waits there.",
       "The agent asks before using its own tools as it normally does; only an unattended",
       "start needs Hermes, Claude Code or Codex. Details: docs/setup/own-agent.md",
     ].join("\n"),
@@ -122,7 +122,7 @@ async function askModel(w: AgentsStepEnv, kind: ModelAgent): Promise<void> {
     options: [{ value: "", label: "Its own default" }, ...options.efforts.map((e) => ({ value: e, label: e }))],
   });
   w.save({ AUTOPILOT_AGENT_MODEL: model.trim() || null, AUTOPILOT_AGENT_EFFORT: effort || null });
-  if (effort === "max" || effort === "xhigh") p.log("info", "A high effort thinks longer: a night uses more of your quota.");
+  if (effort === "max" || effort === "xhigh") p.log("info", "A high effort thinks longer: each job uses more of your quota.");
 }
 
 async function installInto(w: AgentsStepEnv, kind: DetectedKind): Promise<void> {

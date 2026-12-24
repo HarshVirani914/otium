@@ -31,9 +31,9 @@ export const TOPICS = [
   "Company boards",
   "Scoring and selection",
   "Dealbreakers and match",
-  "Discovery limits",
+  "Reading limits",
   "Autopilot",
-  "A run",
+  "Following up",
   "Caps and pacing",
   "Notifications",
   "Portal accounts",
@@ -122,26 +122,25 @@ const caps: SettingDef[] = SITES.flatMap((site) =>
 );
 
 const limits = DEFAULT_LIMITS;
-const rate = (field: string, label: string, help: string, kind: Kind, def: unknown): SettingDef => doc("search", `rate_limit.${field}`, kind, "Discovery limits", label, help, def);
+const rate = (field: string, label: string, help: string, kind: Kind, def: unknown): SettingDef => doc("search", `rate_limit.${field}`, kind, "Reading limits", label, help, def);
 
 export const DEFINITIONS: readonly SettingDef[] = [
 
   doc("search", "german.max_level", { type: "choice", options: GERMAN_LEVELS }, "Places and language", "Highest German level a posting may ask for", "A posting asking for more is dropped (only when the requirement was read with confidence of at least 0.7).", "native"),
 
-  doc("search", "reading.on", { type: "bool" }, "Job boards", "Search by itself", "While Otium runs, read the Bundesagentur and the company boards into the job list whenever they are due. Off, they are read only by a run and by Search now.", true),
+  doc("search", "reading.on", { type: "bool" }, "Job boards", "Search by itself", "While Otium runs, read the Bundesagentur, the company boards and the portals you switched on into the job list whenever they are due. Off, only Search now reads.", true),
   doc("search", "reading.agency_hours", { type: "int", min: 1, max: 168 }, "Job boards", "Hours between reads of the Bundesagentur", "How long after a read the Bundesagentur is asked again.", 2),
   doc("search", "reading.board_hours", { type: "int", min: 1, max: 720 }, "Job boards", "Hours between reads of a company board", "How long after a read a company board is read again.", 24),
+  doc("search", "reading.portal_hours", { type: "int", min: 1, max: 168 }, "Job boards", "Hours between reads of a portal", "How long after a read an agent is asked to read a portal again, within the portal's caps.", 12),
   doc("search", "reading.most_found", { type: "int", min: 0, max: 2000 }, "Company boards", "Companies added by themselves", "An employer whose job fits a saved search has its own board read from then on, up to this many. 0 adds none.", 200),
   doc("search", "list.keep_days", { type: "int", min: 1, max: 90 }, "Job boards", "Days a job stays in the list", "How long a job stays in the job list after a source last had it.", 15),
   doc("search", "job_boards.sites", { type: "terms" }, "Job boards", "Portals the browser reads", `Which of ${SITES.join(", ")} an agent reads in your logged-in browser, under each portal's caps. Automated reading can break a portal's terms and cost you the account there, so none is read until you name it.`, []),
-  doc("search", "route_board_jobs", { type: "bool" }, "Job boards", "Follow board jobs to the employer", "Selection follows each top board job to its application form first, so only jobs that can be applied to are tailored.", false),
 
   doc("search", "sources", { type: "json" }, "Company boards", "Company boards", "The boards read when discovery is not given any: a list of { system, board, company? }.", []),
   doc("search", "bundesagentur.on", { type: "bool" }, "Company boards", "Ask the Bundesagentur", "Ask the Federal Employment Agency's job search for the queries of every saved search in Germany.", true),
   doc("search", "bundesagentur.radius_km", { type: "int", min: 0, max: 200, nullable: true }, "Company boards", "Bundesagentur radius (km)", "How far around each place. Empty uses the service's own.", null, { absentWhenNull: true }),
   doc("search", "bundesagentur.max_pages", { type: "int", min: 1, max: 1000 }, "Company boards", "Bundesagentur pages per search", "Result pages read per search at most.", 2),
   doc("search", "registry.prune_after", { type: "int", min: 1, max: 3650 }, "Company boards", "Give up a board after (days)", "A board not found on this many separate days in a row is no longer read, until you switch it on again.", 3),
-  doc("search", "registry.validate_limit", { type: "int", min: 1, max: 100000 }, "Company boards", "Boards validated per call", "Kept so that an older search.yml loads; nothing reads it.", 50),
   doc("companies", "companies", { type: "json" }, "Company boards", "Companies added by hand", "A list of { system, board, company?, note? } read like any registry board.", []),
 
   ...(
@@ -156,18 +155,6 @@ export const DEFINITIONS: readonly SettingDef[] = [
   doc("search", "match.ask_from", { type: "int", min: 0, max: 100 }, "Dealbreakers and match", "Ask from this match (%)", "Below this, a job missing more must-haves than you tolerate is skipped at the gate.", 60),
   doc("search", "match.gap_tolerance", { type: "int", min: 0, max: 100 }, "Dealbreakers and match", "Must-haves a job may miss", "A job below the ask band missing more must-haves than this is skipped at the gate.", 2),
 
-  doc("search", "batch_size", { type: "int", min: 1, max: 1000 }, "A run", "Jobs a run", "How many jobs a run selects, tailors and applies to.", 15),
-  doc("search", "early_select_score", { type: "number", min: 0, max: 1, nullable: true }, "Scoring and selection", "Choose early at score", "A job scoring at least this is selected as soon as it is scored, while discovery still reads. Empty selects only at the end.", null, { absentWhenNull: true }),
-  ...(
-    [
-      ["portals", "Job portals", 70],
-      ["agency", "Agentur für Arbeit", 20],
-      ["company_boards", "Company boards", 10],
-    ] as const
-  ).flatMap(([kind, label, share]) => [
-    doc("search", `shares.${kind}`, { type: "int", min: 0, max: 100 }, "Scoring and selection", `Share of the batch: ${label}`, "Each kind of source fills its share of the batch with its best jobs first; slots it cannot fill go to the next best jobs. Only the kinds a run reads count.", share),
-    doc("search", `budgets.${kind}`, { type: "int", min: 1, max: 100000, nullable: true }, "Scoring and selection", `Budget a run: ${label}`, "The most fresh postings a run takes from this kind. Empty has no limit.", null, { absentWhenNull: true }),
-  ]),
   doc("search", "scoring.weights.must_haves", { type: "number", min: 0, max: 1 }, "Scoring and selection", "Weight: must-haves", "The four weights must add up to 1.", 0.5),
   doc("search", "scoring.weights.role_type", { type: "number", min: 0, max: 1 }, "Scoring and selection", "Weight: kind of role", "The four weights must add up to 1.", 0.25),
   doc("search", "scoring.weights.freshness", { type: "number", min: 0, max: 1 }, "Scoring and selection", "Weight: freshness", "The four weights must add up to 1.", 0.15),
@@ -180,7 +167,6 @@ export const DEFINITIONS: readonly SettingDef[] = [
   doc("search", "scoring.angles.keywords", { type: "json" }, "Scoring and selection", "Angles", "A map from an angle's name to the words that show it.", {}),
   doc("search", "dedupe.title_similarity", { type: "number", min: 0, max: 1 }, "Scoring and selection", "Title similarity for duplicates", "Two postings of one company with titles at least this alike are one job.", 0.75),
 
-  doc("search", "discovery_budget_minutes", { type: "number", min: 0.001, max: 10080 }, "Discovery limits", "Reading time (minutes)", "How long a discovery read may take; sources not read by then carry over to the next run. While portals are still being read and fewer postings than the jobs a run wants pass, they get up to three times this.", 75),
   rate("concurrency", "Requests at once per host", "", { type: "int", min: 1, max: 1000 }, limits.concurrency),
   rate("requests_per_second", "Requests a second per host", "", { type: "number", min: 0.001, max: 1000 }, limits.requestsPerSecond),
   rate("max_attempts", "Attempts per request", "", { type: "int", min: 1, max: 100 }, limits.maxAttempts),
@@ -190,8 +176,7 @@ export const DEFINITIONS: readonly SettingDef[] = [
   rate("parallel_boards", "Boards read at once", "Boards on different hosts are read at once; boards sharing a host are read in turn.", { type: "int", min: 1, max: 1000 }, 4),
   rate("details_max_age_days", "Reuse a detail for (days)", "How long a SmartRecruiters or Workday detail is reused before it is read again.", { type: "number", min: 0, max: 3650 }, 7),
 
-  doc("pipeline", "max_rounds", { type: "int", min: 1, max: 1000 }, "A run", "Search rounds", "Discovery rounds a run may have: once applying drains a round, the next reads the boards again.", DEFAULT_PIPELINE_CONFIG.maxRounds),
-  doc("pipeline", "timezone", { type: "text", placeholder: "Europe/Berlin" }, "A run", "Time zone", "The time zone clock times (a daily start, quiet hours) are read in.", DEFAULT_PIPELINE_CONFIG.timezone),
+  doc("pipeline", "timezone", { type: "text", placeholder: "Europe/Berlin" }, "Caps and pacing", "Time zone", "The time zone clock times (a daily start, quiet hours) are read in.", DEFAULT_PIPELINE_CONFIG.timezone),
 
   doc("pipeline", "autopilot.daily", { type: "int", min: 1, max: 100 }, "Autopilot", "Applications a day", "The most applications Autopilot sends in any 24 hours. What you ask for by hand does not count.", DEFAULT_PIPELINE_CONFIG.autopilot.daily),
   doc("pipeline", "autopilot.at_a_time", { type: "int", min: 1, max: 10 }, "Autopilot", "Jobs worked on side by side", "How many jobs are written for and applied to at the same time; the next best is taken when one is done.", DEFAULT_PIPELINE_CONFIG.autopilot.atATime),
@@ -204,11 +189,10 @@ export const DEFINITIONS: readonly SettingDef[] = [
   }),
   doc("pipeline", "autopilot.evening_hour", { type: "int", min: 0, max: 23 }, "Autopilot", "Hand over unused shares at (hour)", "From this hour in your time zone, what a saved search's daily share has not used goes to the other searches.", DEFAULT_PIPELINE_CONFIG.autopilot.eveningHour),
 
-  doc("pipeline", "unconfirmed.recheck_minutes", { type: "int", min: 5, max: 30 }, "A run", "Look for an unconfirmed job's mail every (minutes)", "A job whose Submit was clicked but nothing proves yet: how often the mailbox is read for its confirmation, at most every 30 minutes as for all mail.", DEFAULT_PIPELINE_CONFIG.unconfirmed.recheckMinutes),
-  doc("pipeline", "unconfirmed.window_hours", { type: "int", min: 1, max: 336 }, "A run", "Wait for a confirmation (hours)", "How long an unconfirmed job waits for its confirmation mail before it goes to you.", DEFAULT_PIPELINE_CONFIG.unconfirmed.windowHours),
-  doc("pipeline", "tracker.follow_up_days", { type: "int", min: 1, max: 365 }, "A run", "Follow up after (days)", "An application with no reply and no follow-up date asks for one after this many days.", DEFAULT_PIPELINE_CONFIG.followUpDays),
-  env("health.mail_quiet_hours", "AUTOPILOT_HEALTH_MAIL_QUIET_HOURS", { type: "int", min: 1, max: 2160 }, "A run", "Quiet mailbox warning (hours)", "The health check warns when no mail reached the portal account address, or the reserve, for this long. Mail is only listed, never opened.", 168, { restart: false }),
-  env("health.stuck_hours", "AUTOPILOT_HEALTH_STUCK_HOURS", { type: "int", min: 1, max: 720 }, "A run", "Stopped run warning (hours)", "The health check warns when a run has been stopped this long with jobs left between open check and Submit.", 12, { restart: false }),
+  doc("pipeline", "unconfirmed.recheck_minutes", { type: "int", min: 5, max: 30 }, "Following up", "Look for an unconfirmed job's mail every (minutes)", "A job whose Submit was clicked but nothing proves yet: how often the mailbox is read for its confirmation, at most every 30 minutes as for all mail.", DEFAULT_PIPELINE_CONFIG.unconfirmed.recheckMinutes),
+  doc("pipeline", "unconfirmed.window_hours", { type: "int", min: 1, max: 336 }, "Following up", "Wait for a confirmation (hours)", "How long an unconfirmed job waits for its confirmation mail before it goes to you.", DEFAULT_PIPELINE_CONFIG.unconfirmed.windowHours),
+  doc("pipeline", "tracker.follow_up_days", { type: "int", min: 1, max: 365 }, "Following up", "Follow up after (days)", "An application with no reply and no follow-up date asks for one after this many days.", DEFAULT_PIPELINE_CONFIG.followUpDays),
+  env("health.mail_quiet_hours", "AUTOPILOT_HEALTH_MAIL_QUIET_HOURS", { type: "int", min: 1, max: 2160 }, "Following up", "Quiet mailbox warning (hours)", "The health check warns when no mail reached the portal account address, or the reserve, for this long. Mail is only listed, never opened.", 168, { restart: false }),
 
   ...caps,
   doc("pipeline", "pacing.min_gap_seconds", { type: "int", min: 0, max: 3600 }, "Caps and pacing", "Shortest pause (seconds)", "After an action on a site the next waits a random gap between the shortest and the longest.", DEFAULT_PIPELINE_CONFIG.minGapSeconds),
@@ -242,7 +226,7 @@ export const DEFINITIONS: readonly SettingDef[] = [
   env("agent.command", "AUTOPILOT_AGENT_COMMAND", { type: "text" }, "Agent", "Agent command", "The command the agent starts with, when not on the usual path.", "", { restart: false, cliOnly: true }),
 
   env("agent.start", "AUTOPILOT_AGENT_START", { type: "choice", options: ["none", ...HARNESSES.filter((h) => h.run).map((h) => h.id), "hermes"] }, "Agent", "Agent the dashboard starts", "Started by the Start buttons, and by the service when work waits and no agent asks for it. None means you start the agent yourself.", "none", { restart: false }),
-  env("agent.wake_minutes", "AUTOPILOT_AGENT_WAKE_MINUTES", { type: "int", min: 0, max: 1440 }, "Agent", "Start the agent after (minutes)", "While a run is open or Autopilot works and a task waits, the service starts the agent above once no agent has asked for work for this long. 0 never starts one.", 3, { restart: false }),
+  env("agent.wake_minutes", "AUTOPILOT_AGENT_WAKE_MINUTES", { type: "int", min: 0, max: 1440 }, "Agent", "Start the agent after (minutes)", "While a task waits, the service starts the agent above once no agent has asked for work for this long. 0 never starts one.", 3, { restart: false }),
   env("agent.cooldown_minutes", "AUTOPILOT_AGENT_COOLDOWN_MINUTES", { type: "int", min: 1, max: 1440 }, "Agent", "Wait between starts (minutes)", "After the agent is started, the service waits this long before it starts one again.", 10, { restart: false }),
 
   env("model.api", "AUTOPILOT_MODEL_API", { type: "text", placeholder: "https://openrouter.ai/api/v1" }, "Model", "Endpoint", "An OpenAI-compatible endpoint. The key is in the Keychain.", "", { secretOf: "model-key", check: (v) => httpUrl(v, false) }),

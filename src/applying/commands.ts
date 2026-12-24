@@ -1,5 +1,5 @@
 // The commands of applications asked for by hand: apply to one job with documents that are there
-// already, and follow what was asked for. They need an agent, a profile and answers, and no run,
+// already, and follow what was asked for. They need an agent, a profile and answers, and no Autopilot,
 // saved search or base CV; the work is asked.ts's and from there the applying stages'.
 
 import { readFileSync } from "node:fs";
@@ -60,7 +60,7 @@ export const applyCommands = (kit: ApplyKit): readonly Command[] => [
     openWorld: true,
     title: "Apply to a job",
     description:
-      "Apply to one job with documents that are there already: PDFs you give, or a set make_documents made. The job is an address with its company and title, a job of the job list, or the one the set was made for. An agent sends it in the background, one application at a time in the order asked, also while no run is open; it is not counted in a run's number, but a job board's cap holds. Nothing is scored: asking is the decision. A role that is in the ledger already is refused, and asking twice gives the same application. Refused, saying what is missing, without an agent, a profile or answers.",
+      "Apply to one job with documents that are there already: PDFs you give, or a set make_documents made. The job is an address with its company and title, a job of the job list, or the one the set was made for. An agent sends it in the background, one application at a time in the order asked, whether Autopilot is on or off; it is not counted in Autopilot's daily number, but a job board's cap holds. Nothing is scored: asking is the decision. A role that is in the ledger already is refused, and asking twice gives the same application. Refused, saying what is missing, without an agent, a profile or answers.",
     givenBy: "user",
     input: z.strictObject({
       posting: postingInput.optional(),

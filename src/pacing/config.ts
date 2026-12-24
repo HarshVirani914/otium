@@ -1,6 +1,6 @@
-// Reads pipeline.yml: silent mode (notifications), the per-site caps (counted over the last 24 hours, whenever a run starts) and
+// Reads pipeline.yml: silent mode (notifications), the per-site caps (counted over the last 24 hours) and
 // the pacing. A missing file or key takes the default value; an invalid file stops the tool with an
-// error naming the problem. A run_window or approval key from an older file is ignored.
+// error naming the problem. A run_window, approval or max_rounds key from an older file is ignored.
 
 import { existsSync } from "node:fs";
 
@@ -55,15 +55,13 @@ export interface PipelineConfig {
    * application forms keep the profile's own address.
    */
   accounts: { address: string; reserve: string | null };
-  /** Discovery rounds a run may have : after applying drains a round, start_round reads again. */
-  maxRounds: number;
   /** Days without a reply after which an application asks for a follow-up. */
   followUpDays: number;
   /** A job whose Submit was clicked but nothing proves: how often its confirmation mail is looked for, and for how long before it goes to the user. */
   unconfirmed: { recheckMinutes: number; windowHours: number };
   /** How much Autopilot applies to by itself, and when. */
   autopilot: {
-    /** Applications sent in any 24 hours, runs' own included; what the user asked for by hand never counts. */
+    /** Applications sent in any 24 hours; what the user asked for by hand never counts. */
     daily: number;
     /** Jobs worked on side by side. */
     atATime: number;
@@ -92,7 +90,6 @@ export const DEFAULT_PIPELINE_CONFIG: PipelineConfig = {
   minGapSeconds: 20,
   maxGapSeconds: 60,
   accounts: { address: "", reserve: null },
-  maxRounds: 4,
   followUpDays: 14,
   unconfirmed: { recheckMinutes: 30, windowHours: 24 },
   autopilot: { daily: 15, atATime: 3, minScore: 0.6, days: ["mon", "tue", "wed", "thu", "fri"], eveningHour: 18 },
@@ -128,7 +125,6 @@ const schema = z.object({
     .object({ min_gap_seconds: z.number().min(0).optional(), max_gap_seconds: z.number().min(0).optional() })
     .optional(),
   accounts: z.object({ address: z.union([z.literal(""), z.email()]).optional(), reserve: z.email().nullable().optional() }).optional(),
-  max_rounds: z.number().int().min(1).optional(),
   tracker: z.object({ follow_up_days: z.number().int().min(1).max(365).optional() }).optional(),
   unconfirmed: z.object({ recheck_minutes: z.number().int().min(5).max(30).optional(), window_hours: z.number().int().min(1).max(336).optional() }).optional(),
   autopilot: z
@@ -206,7 +202,6 @@ export function parsePipeline(doc: unknown, where: string): PipelineConfig {
     minGapSeconds,
     maxGapSeconds,
     accounts,
-    maxRounds: raw.max_rounds ?? d.maxRounds,
     followUpDays: raw.tracker?.follow_up_days ?? d.followUpDays,
     unconfirmed: { recheckMinutes: raw.unconfirmed?.recheck_minutes ?? d.unconfirmed.recheckMinutes, windowHours: raw.unconfirmed?.window_hours ?? d.unconfirmed.windowHours },
     autopilot: {

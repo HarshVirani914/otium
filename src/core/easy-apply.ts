@@ -10,10 +10,10 @@ import { readStaging } from "../documents/stage-files.ts";
 import { attemptOf } from "./attempts.ts";
 import { routeOf } from "./routes.ts";
 
-/** The held apply task's Easy Apply; null with no such task, one of a run that is not running, or another system. */
+/** The held apply task's Easy Apply; null with no such task, or another system. */
 export function easyApplyHold(db: DatabaseSync, stagingDir: string): EasyApplyHold | null {
   const held = db
-    .prepare("SELECT t.job FROM core_tasks t LEFT JOIN core_runs r ON r.number = t.run WHERE t.state = 'held' AND t.kind = 'apply' AND (t.run IS NULL OR r.status = 'running')")
+    .prepare("SELECT job FROM core_tasks WHERE state = 'held' AND kind = 'apply'")
     .get() as { job: number } | undefined;
   if (!held) return null;
   const jobId = `job-${held.job}`;

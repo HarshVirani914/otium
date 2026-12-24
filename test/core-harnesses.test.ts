@@ -59,13 +59,13 @@ test("each harness is listed with whether it is here, whether the plugin is in i
   assert.equal(row(await done(http, "list_harnesses"), "claude").installed, true);
   assert.equal(row(await done(http, "list_harnesses"), "codex").installed, false);
 
-  // Claude Code starts a dry run through the tools; the list says so from the events.
+  // Claude Code adds an application through the tools; the list says so from the events.
   const client = new Client({ name: "claude-code", version: "0" });
   await client.connect(new StreamableHTTPClientTransport(new URL(pipeline.url ?? ""), { requestInit: { headers: { Authorization: `Bearer ${pipeline.token}` } } }));
   t.after(() => client.close());
-  await client.callTool({ name: "start_run", arguments: { dry_run: true } });
+  await client.callTool({ name: "add_application", arguments: { company: "Acme", role: "Engineer" } });
   const last = row(await done(http, "list_harnesses"), "claude").lastRun;
-  assert.equal(last.kind, "run_started");
+  assert.match(last.who, /claude-code/);
   assert.equal(row(await done(http, "list_harnesses"), "codex").lastRun, null);
 
   await done(http, "remove_plugin", { harness: "claude" });

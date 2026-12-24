@@ -1,15 +1,15 @@
 # Using Otium from your own agent
 
-Otium does not need a particular agent. The pipeline server owns the run and its
-state; any agent that has the pipeline's tools and the browser tools drives the same night.
-So you can keep the agent, model and settings you already use and start the night from it.
+Otium does not need a particular agent. The pipeline server owns the work and its
+state; any agent that has the pipeline's tools and the browser tools can do it.
+So you can keep the agent, model and settings you already use.
 
 ## Which way fits
 
-| | Who starts the night | Unattended | Models |
+| | Who starts it | Unattended | Models |
 | --- | --- | --- | --- |
-| Hermes (recommended) | the dashboard or the daily schedule | yes | any OpenAI-compatible endpoint (a provider, OpenRouter, Ollama, llama.cpp) |
-| Claude Code, Codex | the dashboard or the schedule, headless | yes, within your plan or credit | your account's |
+| Hermes (recommended) | Otium when work waits, or the dashboard | yes | any OpenAI-compatible endpoint (a provider, OpenRouter, Ollama, llama.cpp) |
+| Claude Code, Codex | Otium when work waits, or the dashboard, headless | yes, within your plan or credit | your account's |
 | Antigravity CLI, OpenCode, Cursor, any MCP client | you, from the agent | no: you are at the keyboard | your own |
 
 Antigravity is not started headless: unattended it would approve every tool, and `agy`
@@ -35,13 +35,12 @@ as it does for any work.
      on-demand start installed.
 2. `otium start` starts the services (or install the on-demand start once).
 
-## Start a night
+## Work from your agent
 
-Open your agent and say: **"Start tonight's dry run with Otium."** It reads how from
-the pipeline itself (the `get_runbook` tool) and follows it step by step. The first run is
-always a dry run: it stops before every Submit. Watch it in the dashboard (`otium
-open`), where each night shows the agent's name. Everything you decide there also works from
-the agent, through the same tools.
+Open your agent and say: **"Work on what waits in Otium."** It reads how from the `otium-run` skill
+that comes with Otium. Whether anything is applied to is your switch on the dashboard's **Today**
+page: let Autopilot practise first, which stops before every Submit. The Agents page and Today show
+which agent works on which job.
 
 `otium doctor` has an Agent section that checks, with no model call, that the stack
 answers and the agent sees our servers.

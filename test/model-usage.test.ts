@@ -61,7 +61,7 @@ function oldSettings(rows: Record<string, unknown>): string {
   const dir = mkdtempSync(join(tmpdir(), "autopilot-migrate-"));
   Settings.open(dir).close();
   const db = new DatabaseSync(join(dir, "otium.db"));
-  db.prepare("DELETE FROM settings_meta WHERE name = 'migrated:model-roles'").run();
+  db.prepare("DELETE FROM settings_meta WHERE name IN ('migrated:model-roles', 'migrated:no-runs')").run();
   for (const [key, value] of Object.entries(rows)) db.prepare("INSERT INTO settings (key, value, updated_at, updated_by) VALUES (?, ?, 'then', 'cli')").run(key, JSON.stringify(value));
   db.close();
   return dir;
@@ -83,4 +83,17 @@ test("a judge that was off, and a role that ran on Codex, take the new defaults"
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const settings = Settings.open(dir);
   assert.deepEqual([settings.get("models.writer"), settings.get("models.writer_model"), settings.get("models.judge"), settings.get("models.judge_model")], ["claude", "", "lisa", ""]);
+});
+
+test("settings only runs had are taken out once, and the others stay", (t) => {
+  const dir = oldSettings({ "search.batch_size": 20, "search.shares.portals": 0.5, "pipeline.max_rounds": 2, "pipeline.autopilot.daily": 7 });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const settings = Settings.open(dir);
+  assert.equal(settings.get("pipeline.autopilot.daily"), 7);
+  assert.throws(() => settings.get("search.batch_size"), /no setting/);
+  settings.close();
+  const db = new DatabaseSync(join(dir, "otium.db"), { readOnly: true });
+  const kept = (db.prepare("SELECT key FROM settings ORDER BY key").all() as { key: string }[]).map((r) => r.key);
+  db.close();
+  assert.deepEqual(kept, ["pipeline.autopilot.daily"]);
 });

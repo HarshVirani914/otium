@@ -21,7 +21,7 @@ export async function runCvTools(w: Wizard): Promise<Context> {
     [
       "This sets up the CV tools for working by hand: your data folder, your details and facts,",
       "Chromium and poppler for the PDFs, and skills for your own agent. No Hermes, browser,",
-      "vault or model is needed. Run `otium init` later to add the overnight autopilot.",
+      "vault or model is needed. Run `otium init` later to add the automatic applications.",
     ].join("\n"),
     "Welcome",
   );

@@ -1,6 +1,6 @@
 // Whether each job board's session in the agent's Chrome profile is still signed in, checked
-// before a night by `otium login` and stored in runs/board-sessions.json. The agent never logs
-// in, so a signed-out board gives a night nothing but a login wall.
+// by `otium login` and stored in runs/board-sessions.json. The agent never logs
+// in, so a signed-out board gives it nothing but a login wall.
 // The check opens one page only a signed-in user sees (ACCOUNT_URL): staying on it means signed
 // in, a login or authwall page or a password field means signed out, a security check means
 // the board wants a human. The markers were checked by hand only and can drift.
@@ -83,7 +83,7 @@ export function writeSession(path: string, site: Site, record: SessionRecord): v
   writeJsonAtomic(path, all);
 }
 
-/** A result older than this says nothing about tonight. */
+/** A result older than this says nothing about now. */
 export const SESSION_FRESH_HOURS = 48;
 
 /** Hours from the check to `now`. */
@@ -96,4 +96,13 @@ export function ago(hours: number): string {
   if (hours < 1) return "just now";
   if (hours < 48) return `${Math.round(hours)} h ago`;
   return `${Math.round(hours / 24)} days ago`;
+}
+
+/** What keeps a board from being read in the agent's browser, from its last check; null when it was seen signed in lately. */
+export function sessionProblem(path: string, site: Site, now: Date): string | null {
+  const record = readSessions(path)[site];
+  if (!record) return "Its session was never checked.";
+  const age = sessionAgeHours(record, now);
+  if (record.status !== "logged-in") return `${record.status === "checkpoint" ? "It showed a security check" : "It was signed out"} when checked ${ago(age)}.`;
+  return age > SESSION_FRESH_HOURS ? `It was last seen signed in ${ago(age)}, too long ago to rely on.` : null;
 }

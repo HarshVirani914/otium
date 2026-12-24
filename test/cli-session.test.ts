@@ -1,5 +1,5 @@
-// The session plain `otium` opens: what its screen shows of a run, what its words and keys do
-// to a job, and what it says when the run moves while the user watches.
+// The session plain `otium` opens: what its screen shows of Autopilot, what its words and
+// keys do to a job, and what it says when something moves while the user watches.
 
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
@@ -29,16 +29,15 @@ async function open(t: TestContext) {
   return { kit, session, started, opened, flag, job };
 }
 
-test("the screen shows the services, the run, how far its jobs are, who works and what needs you", async (t) => {
+test("the screen shows the services, how far Autopilot is, who works and what needs you", async (t) => {
   const { kit, session, flag } = await open(t);
   const id = await flag();
   await kit.give("next_task");
   const screen = await session.screen();
   assert.match(screen, /Otium v9\.9\.9/);
   assert.match(screen, /running: pipeline, review/);
-  assert.match(screen, /run-1 running/);
-  assert.match(screen, /8 sourced .* 2 selected/);
-  assert.match(screen, /a is working on job-\d+ .+towards tailored/);
+  assert.match(screen, /Autopilot is on: \d of \d in the last 24 hours/);
+  assert.match(screen, /a is working on job-\d+ Scored GmbH \(tailor\)/);
   assert.match(screen, /Needs you \(1\)\n\s+1 {2}Scored GmbH.+\n\s+a CAPTCHA/);
   assert.ok(screen.includes(id));
 });
@@ -63,14 +62,18 @@ test("skip works by job id too, and a refusal or a number not listed is said, no
   assert.equal((await job(id)).state, "skipped");
 });
 
-test("slash commands start and stop through the launcher, reach every core command and leave", async (t) => {
-  const { session, started } = await open(t);
-  await session.line("/run dry");
+test("slash commands start the services through the launcher, switch Autopilot, reach every core command and leave", async (t) => {
+  const { session, started, kit } = await open(t);
   await session.line("/start");
-  assert.deepEqual(started, [["run", "dry"], ["start"]]);
-  assert.match((await session.line("/get_status")).text, /run-1/);
-  assert.match((await session.line("/stop")).text, /stopped/);
-  assert.match((await session.line("/help")).text, /\/run dry\|live/);
+  assert.deepEqual(started, [["start"]]);
+  assert.match((await session.line("/get_autopilot")).text, /on: yes/);
+  for (const [word, on, practice] of [["practice", true, true], ["on", true, false], ["off", false, false]] as const) {
+    await session.line(`/autopilot ${word}`);
+    const now = await kit.give("get_autopilot");
+    assert.deepEqual([now["on"], now["practice"] && now["on"]], [on, practice]);
+  }
+  assert.match((await session.line("/autopilot")).text, /Say \/autopilot on/);
+  assert.match((await session.line("/help")).text, /\/autopilot on\|practice\|off/);
   assert.match((await session.line("/stauts")).text, /\/status/);
   assert.equal((await session.line("/quit")).quit, true);
 });
@@ -82,7 +85,7 @@ test("Tab completes slash commands", async (t) => {
   assert.deepEqual(session.complete("hello")[0], []);
 });
 
-test("a change in the run is told once, and nothing while it stands still", async (t) => {
+test("a change is told once, and nothing while it stands still", async (t) => {
   const { session, flag } = await open(t);
   await session.screen();
   assert.equal(await session.news(), null);

@@ -13,6 +13,6 @@ export const TITLES: Record<StepId, string> = {
   mail: "Mailbox for portal accounts",
   model: "Model endpoint",
   passwords: "Portal passwords",
-  nights: "Notifications and nightly runs",
+  nights: "Notifications and schedule",
   finish: "Finish",
 };

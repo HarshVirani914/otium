@@ -5,16 +5,24 @@ import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 
+import { openCore } from "../src/core/core.ts";
 import { applyingCore } from "./core-apply-kit.ts";
 import type { TaskKit } from "./core-tasks-kit.ts";
 
 const ANSWERS = new URL("../examples/user-data/answers.yml", import.meta.url).pathname;
+/** A job in the apply stage and no answer kept: the one Autopilot needs to start is taken out again. */
+async function emptyBank(t: TestContext) {
+  const kit = await applyingCore(t);
+  for (const { id } of (await kit.give("list_answers", {}, "dashboard"))["answers"]) await kit.give("remove_answer", { id }, "dashboard");
+  return kit;
+}
+
 const QUESTION = "Do you hold a forklift licence?";
 
 test("a question nothing answers is listed for the user, who answers it and hands the job back with a note", async (t) => {
-  const { give, jobId } = await applyingCore(t);
+  const { give, jobId } = await emptyBank(t);
   await give("import_answers", { path: ANSWERS }, "dashboard");
   const task = (await give("next_task"))["task"];
   assert.equal(task.note, null);
@@ -36,7 +44,7 @@ const listed = async (give: Give): Promise<Record<string, any>> => give("list_an
 type Give = TaskKit["give"];
 
 test("a user starts with an empty bank, and the first answer saved is kept in the database, not in a file", async (t) => {
-  const { give, data } = await applyingCore(t);
+  const { give, data } = await emptyBank(t);
   assert.deepEqual(await listed(give), { answers: [], pending: [] });
   await give("save_answer", { question: QUESTION, answer: "No" }, "dashboard");
   assert.deepEqual((await listed(give))["answers"].map((a: any) => [a.questions, a.answer]), [[[QUESTION], "No"]]);
@@ -44,7 +52,7 @@ test("a user starts with an empty bank, and the first answer saved is kept in th
 });
 
 test("an entry can be edited, given another wording, and removed", async (t) => {
-  const { give } = await applyingCore(t);
+  const { give } = await emptyBank(t);
   const { id } = await give("save_answer", { question: QUESTION, answer: "No" }, "dashboard");
   await give("edit_answer", { id, answer: "Yes, since 2022" }, "dashboard");
   const other = "Hast du einen Staplerschein?";
@@ -61,7 +69,7 @@ test("an entry can be edited, given another wording, and removed", async (t) => 
 });
 
 test("an import seeds an empty bank from a file and is refused once there are entries", async (t) => {
-  const { give } = await applyingCore(t);
+  const { give } = await emptyBank(t);
   const dir = mkdtempSync(join(tmpdir(), "otium-answers-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   writeFileSync(join(dir, "broken.yml"), "answers: [unclosed");
@@ -81,21 +89,27 @@ test("an import seeds an empty bank from a file and is refused once there are en
 });
 
 test("an answers.yml an earlier version kept is carried into the database when the core opens, once", async (t) => {
-  const kit = await applyingCore(t);
-  copyFileSync(ANSWERS, join(kit.data, "answers.yml"));
-  kit.reopen();
-  const carried = (await listed(kit.give))["answers"];
+  const data = mkdtempSync(join(tmpdir(), "otium-carry-"));
+  copyFileSync(ANSWERS, join(data, "answers.yml"));
+  let core = openCore(data);
+  t.after(() => {
+    core.close();
+    rmSync(data, { recursive: true, force: true });
+  });
+  const give: Give = (command, input = {}, who = "dashboard") => core.give(command, input, who);
+  const carried = (await listed(give))["answers"];
   assert.ok(carried.length > 0);
-  assert.equal(readFileSync(join(kit.data, "answers.yml"), "utf8"), readFileSync(ANSWERS, "utf8"), "the file is left as it was");
+  assert.equal(readFileSync(join(data, "answers.yml"), "utf8"), readFileSync(ANSWERS, "utf8"), "the file is left as it was");
 
-  for (const { id } of carried) await kit.give("remove_answer", { id }, "dashboard");
-  kit.reopen();
-  assert.deepEqual((await listed(kit.give))["answers"], [], "what the user removed does not come back from the file");
+  for (const { id } of carried) await give("remove_answer", { id });
+  core.close();
+  core = openCore(data);
+  assert.deepEqual((await listed(give))["answers"], [], "what the user removed does not come back from the file");
 });
 
 /** A task in the apply stage; `on` runs a command for it, `parked` says why the job waits for the user, or null. */
 async function applying(t: Parameters<typeof applyingCore>[0]) {
-  const kit = await applyingCore(t);
+  const kit = await emptyBank(t);
   const task = (await kit.give("next_task"))["task"];
   const on = (command: string, input: Record<string, unknown> = {}) => kit.give(command, { task_id: task.id, ...input });
   const parked = async (): Promise<string | null> => ((await kit.give("list_needs_you"))["jobs"].find((w: any) => w.job.id === kit.jobId)?.why ?? null);

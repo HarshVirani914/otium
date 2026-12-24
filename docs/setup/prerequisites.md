@@ -154,9 +154,8 @@ personal cookies, saved passwords or extensions.
   Chrome profile in a visible window, opens each board's account page, and for a board
   that is signed out waits up to five minutes while you sign in by hand (Enter skips the
   board). The autopilot never logs in itself. Each board's result is stored in
-  `runs/board-sessions.json`: `otium doctor` and Tonight show it, and when a run
-  starts, a board that was signed out (or at a security check) when last checked, within
-  the last two days, is stopped for the night, so the agent does not open it just to meet
+  `runs/board-sessions.json`: `otium doctor` shows it, and a board that was signed out (or at a security check)
+  when last checked, or not checked, is not read, so the agent does not open it just to meet
   a login wall. Run it again after a session expires. `login --check` only looks.
   Company portal accounts are created by the agent later, so do not pre-create them.
 - To reset: `scripts/otium.sh down`, delete `runs/browser-profile`, sign in again.
@@ -167,7 +166,7 @@ personal cookies, saved passwords or extensions.
 brew install terminal-notifier
 ```
 
-The autopilot pokes you with a macOS notification when a job needs you and when a run ends (unless silent mode is on). Clicking one opens
+The autopilot pokes you with a macOS notification when a job needs you and when an application is confirmed (unless silent mode is on). Clicking one opens
 the review UI on that job. Without `terminal-notifier` the notification still shows
 (through osascript) but does not open anything; `scripts/otium.sh up` warns about it.
 Allow notifications for terminal-notifier in System Settings, Notifications.

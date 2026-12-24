@@ -101,9 +101,10 @@ test("a login wall on the board goes to the user and stops the board", async (t)
   assert.equal(sources.find((s: any) => s.key === "linkedin").state, "paused");
 });
 
-test("a board job that leads to the page another job of the run applies on is dropped as a repeat", async (t) => {
+test("a board job that leads to the page another job applies on is dropped as a repeat", async (t) => {
   const kit = await board(t, ["Fresh GmbH"], 15, [{ system: "greenhouse", board: "scored" }]);
-  const taken = (await kit.give("list_postings", { outcome: "selected" }))["postings"].find((p: any) => p.source === "greenhouse");
+  const taken = (await kit.give("get_autopilot"))["jobs"].find((j: any) => j.company === "Scored GmbH");
+  const { url } = (await kit.give("get_job", { job_id: taken.id }))["job"];
   // Other workers hold the tasks handed out before the route task.
   let worker = "agent:a";
   let route: Record<string, any> = {};
@@ -112,10 +113,10 @@ test("a board job that leads to the page another job of the run applies on is dr
     route = (await kit.give("next_task", {}, worker as `agent:${string}`))["task"] ?? {};
   }
   assert.equal(route["kind"], "route");
-  kit.browser.show(taken.url);
+  kit.browser.show(url);
   const answer = await kit.give("record_route", { task_id: route["id"], outcome: "found" }, worker as `agent:${string}`);
   assert.equal(answer["status"], "skipped");
-  assert.match(answer["detail"], new RegExp(`${taken.jobId}; one application per posting`));
+  assert.match(answer["detail"], new RegExp(`${taken.id}; one application per posting`));
 });
 
 /** A page fixture as the browser shows it: its URL, snapshot and frames. */
@@ -182,8 +183,6 @@ test("a job whose board is at its cap waits", async (t) => {
   assert.equal(idle["task"], null);
   const why = "linkedin takes no applications: its cap is 0";
   assert.deepEqual(idle["waiting"], [{ jobId, why }]);
-  const staged = (await kit.give("get_board"))["stages"].find((s: any) => s.stage === "staged");
-  assert.equal(staged.jobs[0].why, why);
   assert.equal((await kit.give("get_job", { job_id: jobId }))["progress"].state, "staged");
   setSetting(kit.data, "pipeline.caps.linkedin.applications", 5);
   assert.equal((await next(kit)).kind, "apply");

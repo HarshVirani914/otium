@@ -1,7 +1,7 @@
 // The model chains: ordered model names for text calls and for image calls. Providers rename and
 // retire models without notice, so a call goes to the chain's working model; when the endpoint says a
-// model does not exist, the chain moves on and keeps the next one for the rest of the run. The warm-up
-// at each run start tries the chain from the first model again. Settings: see docs/reference.md.
+// model does not exist, the chain moves on and keeps the next one until the next warm-up. A warm-up
+// tries the chain from the first model again. Settings: see docs/reference.md.
 
 import { modelEnv } from "../config/model-env.ts";
 

@@ -1,6 +1,6 @@
 // The applications the user asked for by hand, in the order they are worked: a posting's address
 // and documents in, one application of the ledger out. Owns their table and the files taken in for
-// them. From there each goes the same way as any other application; no run, score or batch knows it.
+// them. From there each goes the same way as any other application; no score or saved search is involved.
 
 import { createHash } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -93,7 +93,7 @@ const stateOf = (db: DatabaseSync, id: string): string | undefined =>
 /**
  * Takes an application in and returns its job. Asking for one that is still under way gives that
  * one back; a role the ledger has otherwise is refused. Call it inside a transaction: the ledger
- * is asked and written under one lock, so a run that finds the same role cannot add it as well.
+ * is asked and written under one lock, so Autopilot finding the same role cannot add it as well.
  */
 export function askForApplication(c: Change, places: { dataDir: string; runbooksDir: string; origins: Partial<Record<string, string>> }, asked: AskedPosting, documents: AskedDocuments, enter: Enter): { id: string; already: boolean } {
   const role: Name = { company: asked.company, role: asked.title, url: asked.url };

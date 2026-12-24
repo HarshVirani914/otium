@@ -1,7 +1,7 @@
 // `otium init`: the guided setup. It walks through every step a new user needs,
 // in order, and can be run again at any time: each step shows what is set and offers to
 // keep it. `otium init <step>` runs one step. Every answer is saved as soon as its
-// step ends, so a cancelled run keeps what was done. The steps are in init/, one file each.
+// step ends, so a cancelled setup keeps what was done. The steps are in init/, one file each.
 //
 // Secrets (the model key, the mailbox password, the vault key, the portal password) go to
 // the macOS Keychain or the vault, never to a file and never to the screen.
@@ -34,12 +34,12 @@ export async function runInit(ctx: Context, p: Prompter, processEnv: Record<stri
   if (!only) {
     p.note(
       [
-        "This sets up everything a night needs, in about ten minutes:",
+        "This sets up everything Otium needs, in about ten minutes:",
         "tools, your data, your mailbox, the model and your portal password.",
         "",
         "Run it again at any time: each step shows what is set and offers to keep it.",
         "Secrets go to the macOS Keychain, never to a file.",
-        "Nothing is applied for until you start a run, and the first one is a dry run.",
+        "Nothing is applied for until you switch Autopilot on or ask for an application.",
       ].join("\n"),
       "Welcome",
     );

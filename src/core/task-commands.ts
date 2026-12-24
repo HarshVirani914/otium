@@ -6,6 +6,7 @@ import { applyOrigins } from "../applying/runbook.ts";
 import { siteOfUrl } from "../boards/sites.ts";
 import { Settings } from "../settings/store.ts";
 import { boardsOf, heldBack, jobsHeldByBoards, useBoard, waitingJobShape } from "./boards.ts";
+import type { DatabaseSync } from "node:sqlite";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { z } from "zod";
@@ -16,16 +17,15 @@ import { changing, working, type Command, type Places } from "./command.ts";
 import { isolated } from "./db.ts";
 import { failJob } from "./failure.ts";
 import type { CheckContext } from "./preflight/check.ts";
-import { handRead, PORTAL_COMMANDS, portalPlaces, READ_HOW, readHandedShape } from "./portal-commands.ts";
-import { claimRead } from "./portal-reads.ts";
+import { handRead, PORTAL_COMMANDS, portalReading, READ_HOW, readHandedShape } from "./portal-commands.ts";
+import { claimRead, readable } from "./portal-reads.ts";
 import { environmentOf } from "../settings/environment.ts";
 import { Refusal } from "./refusal.ts";
-import { latestRun } from "./runs.ts";
 import type { Change } from "./change.ts";
-import { sourcingState } from "./sourcing-store.ts";
+import { ASKED } from "./lanes.ts";
 import { advance, backToStaged, dropJob, jobRecord, park, recordShape, type JobRecord } from "./stages.ts";
 import { withModelScope } from "./model-scope.ts";
-import { claimTask, heldTask, holderOf, holdBack, reportTask, syncTask, type Held, type Task } from "./tasks.ts";
+import { claimTask, heldTask, holderOf, holdBack, nextQueued, reportTask, syncTask, type Held, type Task } from "./tasks.ts";
 import { AGENT_STAGES, stageOf } from "./work/list.ts";
 import type { AgentStage, Toolkit } from "./work/stage.ts";
 
@@ -79,7 +79,7 @@ function toolkit<U>(stage: AgentStage<U>): Toolkit<U> {
           const started = steps.start(change, task, stage.read(places), input as never);
           const key = busyKey(places.dataDir, task);
           busy.set(key, c.name);
-          return { started, key, scope: { ...(task.runId !== null && { run: task.runId }), job: task.jobId } };
+          return { started, key, scope: { job: task.jobId } };
         },
         // Freed here, so that a command that fails leaves the task usable; `finish` follows at once.
         work: ({ started, key, scope }) => withModelScope(scope, () => steps.work(started)).finally(() => busy.delete(key)),
@@ -187,7 +187,7 @@ export const TASK_COMMANDS: readonly Command[] = [
     idempotent: true,
     title: "Next task",
     description: [
-      "Ask for your next task; you hold it under a lease of 30 minutes that every command on it renews. Asking again returns the task you hold. task is null when none waits: while sourcing is true, ask again later.",
+      "Ask for your next task; you hold it under a lease of 30 minutes that every command on it renews. Asking again returns the task you hold. task is null when none waits.",
       "waiting lists the jobs a job board's stop or cap holds back, with until when: do not wait for them, name them in your report.",
       ...AGENT_STAGES.map((s) => s.how),
       READ_HOW,
@@ -195,16 +195,15 @@ export const TASK_COMMANDS: readonly Command[] = [
     ].join(" "),
     givenBy: "agent",
     input: z.strictObject({ worker }),
-    output: z.strictObject({ task: z.union([handedShape, readHandedShape]).nullable(), sourcing: z.boolean(), paused: z.string().nullable(), waiting: z.array(waitingJobShape) }),
-    before: (places, now) => ({ user: new Map(AGENT_STAGES.map((s) => [s.kind, s.read(places)])), context: checkContext(places, now), portals: () => portalPlaces(places), boards: boardsOf(places) }),
+    output: z.strictObject({ task: z.union([handedShape, readHandedShape]).nullable(), paused: z.string().nullable(), waiting: z.array(waitingJobShape) }),
+    before: (places, now) => ({ user: new Map(AGENT_STAGES.map((s) => [s.kind, s.read(places)])), context: checkContext(places), portals: { read: () => portalReading(places), due: (db: DatabaseSync) => readable(db, places, now) }, boards: boardsOf(places) }),
     handle: (change, input, before) => {
       const holder = holderOf(change.who, input.worker);
-      // Portals first: the batch's shares wait on what they give.
-      const read = claimRead(change, holder);
-      const task = read ? handRead(read, before.portals()) : handNext(change, holder, before.user, before.context, heldBack(change.db, before.boards, change.at));
-      const run = latestRun(change.db);
-      const state = run?.status === "running" ? sourcingState(change.db, run.id) : "done";
-      return { task, sourcing: state === null || state === "sourcing", paused: run?.status === "running" ? run.paused : autopilotOf(change.db).paused, waiting: jobsHeldByBoards(change.db, before.boards, change.at) };
+      const held = heldBack(change.db, before.boards, change.at);
+      // What the user asked for comes first. Then a portal, or jobs that keep coming would leave it unread.
+      const read = claimRead(change, holder, () => (nextQueued(change.db, ASKED, held, change.at) ? [] : before.portals.due(change.db)));
+      const task = read ? handRead(read, before.portals.read()) : handNext(change, holder, before.user, before.context, held);
+      return { task, paused: autopilotOf(change.db).paused, waiting: jobsHeldByBoards(change.db, before.boards, change.at) };
     },
   }),
   working({
@@ -247,7 +246,7 @@ export const TASK_COMMANDS: readonly Command[] = [
     givenBy: "agent",
     input: z.strictObject({ ...onTask, outcome: z.enum(OUTCOMES), reason: z.string().trim().min(1).max(500).optional().describe("Required unless done: why.") }),
     output: recordShape,
-    before: (places: Places, now: Date) => ({ dataDir: places.dataDir, context: checkContext(places, now) }),
+    before: (places: Places) => ({ dataDir: places.dataDir, context: checkContext(places) }),
     handle: (change, input, before) => report(change, free(change, input, before.dataDir), input.outcome, input.reason, before.context),
   }),
   ...PORTAL_COMMANDS,

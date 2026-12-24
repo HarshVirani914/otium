@@ -6,7 +6,8 @@ import { test } from "node:test";
 
 import { chromium } from "playwright";
 
-import { capturePage, type PageBrowser } from "../src/applying/page.ts";
+import { capturePage } from "../src/applying/page.ts";
+import type { PageBrowser } from "../src/core/places.ts";
 
 test("the page read includes what web components render", async (t) => {
   const browser = await chromium.launch();
