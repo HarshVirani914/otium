@@ -108,7 +108,7 @@ async function readByModel(places: Places, prompt: string): Promise<string> {
 function current(db: DatabaseSync, task: Task): Attempt {
   const attempt = attemptOf(db, task.jobId);
   // A clearance is the task's own: another task clears afresh before its click.
-  return attempt.task === task.id ? attempt : { ...attempt, task: task.id, steps: [], clearedAt: null, submitRef: null, clearedPage: null, clearedSession: null };
+  return attempt.task === task.id ? attempt : { ...attempt, task: task.id, steps: [], formUrl: null, session: null, clearedAt: null, submitRef: null, clearedPage: null, clearedSession: null };
 }
 
 /** What the job's staging pass recorded. */
@@ -178,6 +178,7 @@ function handOut(c: Change, task: Task, form: Form): z.infer<typeof handed> {
     const v = personalField(details, { field, required: false, lang: language, roleType });
     return { field, status: v.status, value: v.value };
   });
+  keepAttempt(c.db, task.jobId, { ...current(c.db, task), formUrl: applyUrl });
   return {
     title: posting.title,
     company: posting.company,
@@ -323,10 +324,14 @@ function clearToSubmit(c: Change, task: Task, form: Form, submitRef: string): Cl
     keepAttempt(c.db, task.jobId, { ...attempt, dryRun: task.runId });
     return { submit: false, dryRun: true, clearedAt: null };
   }
+  const session = form.browser?.currentSession?.() ?? null;
+  if (attempt.session !== null && session !== attempt.session) {
+    throw new Refusal(`Not cleared: another agent used the browser since you did. Take a snapshot of the form of job ${task.jobId} and call ready_to_submit again with the ref it shows; if your browser session is a new one, open ${attempt.formUrl} first.`);
+  }
   // An application made on a board counts against its cap and pacing once, at its first clearance.
   const site = routeOf(c.db, task.jobId)?.site;
   if (site && attempt.clearedAt === null) useBoard(form.boards, c.at, site, "apply");
-  keepAttempt(c.db, task.jobId, { ...attempt, clearedAt: c.at, submitRef, clearedPage: form.browser?.currentTab?.()?.url ?? null, clearedSession: form.browser?.currentSession?.() ?? null });
+  keepAttempt(c.db, task.jobId, { ...attempt, clearedAt: c.at, submitRef, clearedPage: form.browser?.currentTab?.()?.url ?? null, clearedSession: session });
   return { submit: true, dryRun: false, clearedAt: c.at };
 }
 

@@ -117,7 +117,7 @@ export function AskedApplications() {
   const shown = list.data?.find((a) => a.id === open)
   return (
     <section aria-labelledby="asked" className="flex flex-col gap-2">
-      <h2 id="asked" className="text-[13px] text-muted-foreground">Applied by hand{list.data?.length ? ` · ${list.data.length}` : ""}</h2>
+      <h2 id="asked" className="text-[13px] text-muted-foreground">Applications you asked for{list.data?.length ? ` · ${list.data.length}` : ""}</h2>
       {list.error ? <NoticeAlert notice={{ tone: "error", title: "Could not load the applications you asked for", text: list.error }} /> : null}
       {list.data && list.data.length > 0 ? (
         <Rows label="Applications you asked for">

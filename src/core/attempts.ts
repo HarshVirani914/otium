@@ -47,6 +47,9 @@ export interface Attempt {
   /** The task the counted pages belong to; another task counts afresh. */
   task: string;
   steps: string[];
+  /** The address of the form the task was handed out with, and the browser session that opened it: the task's own agent. */
+  formUrl: string | null;
+  session: string | null;
   /** When ready_to_submit cleared the job, and the snapshot ref of the Submit control it named. */
   clearedAt: string | null;
   submitRef: string | null;
@@ -68,7 +71,7 @@ export interface Attempt {
   leftTab: LeftTab | null;
 }
 
-const NONE: Attempt = { task: "", steps: [], clearedAt: null, submitRef: null, clearedPage: null, clearedSession: null, submitClickedAt: null, submitPage: null, dryRun: null, proof: null, answers: [], unanswered: [], leftTab: null };
+const NONE: Attempt = { task: "", steps: [], formUrl: null, session: null, clearedAt: null, submitRef: null, clearedPage: null, clearedSession: null, submitClickedAt: null, submitPage: null, dryRun: null, proof: null, answers: [], unanswered: [], leftTab: null };
 
 /** What is recorded for a job, empty before anything is. */
 export function attemptOf(db: DatabaseSync, jobId: string): Attempt {

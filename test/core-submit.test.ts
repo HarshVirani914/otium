@@ -92,6 +92,33 @@ test("a clearance is for the browser session it was given in, before the click a
   assert.equal(from("mine", confirmationOf(task.applyUrl)), null);
 });
 
+test("while an application is under way, only the browser session that opened its form can send or clear one", async (t) => {
+  const { give, core, browser } = await applyingCore(t);
+  const task = (await give("next_task"))["task"];
+  browser.show(task.applyUrl);
+  const by = (session: string, name: string, args: Record<string, unknown>, buttons = ["Submit application"]) => core.submitClick(name, args, { url: "https://other.example/apply", label: null, signIn: false, buttons, session });
+  assert.equal(by("mine", "browser_navigate", { url: task.applyUrl }), null);
+  for (const [name, args] of [
+    ["browser_press_key", { key: "Enter" }],
+    ["browser_press_key", { key: "Control+Enter" }],
+    ["browser_press_key", { key: "NumpadEnter" }],
+    ["browser_press_key", { key: "Space" }],
+    ["browser_type", { target: "e3", text: "x", submit: true }],
+    ["browser_type", { target: "e3", text: "x\n", slowly: true }],
+  ] as const) {
+    assert.match(by("another agent's", name, args) ?? "", /another agent/, JSON.stringify(args));
+    assert.equal(by("mine", name, args), null, "normal while filling in its own form");
+  }
+  assert.equal(by("another agent's", "browser_press_key", { key: "Enter" }, ["Search"]), null);
+  // The browser was last used by the other agent, so what is on its page is not this form.
+  browser.session = "another agent's";
+  await assert.rejects(give("ready_to_submit", { task_id: task.id, submit_ref: "e1" }), /another agent used the browser/i);
+  browser.session = "mine";
+  await give("ready_to_submit", { task_id: task.id, submit_ref: "e1" });
+  assert.equal(core.submitClick("browser_click", click("e1"), { ...at(task.applyUrl), session: "mine" }), null);
+  assert.match(by("mine", "browser_press_key", { key: "Enter" }) ?? "", /already clicked/);
+});
+
 test("with no application under way, Enter is not pressed on a page that can send one", async (t) => {
   const { core } = await applyingCore(t);
   const form = { ...at("https://other.example/apply", null), buttons: ["Attach", "Submit application"] };

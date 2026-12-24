@@ -234,6 +234,8 @@ test("what is missing is named before anything starts", async (t) => {
   const text = join(kit.data, "cv.pdf");
   writeFileSync(text, "not a PDF");
   await assert.rejects(kit.give("apply_to_job", { posting: FIRST, documents: { cv: { path: text } } }), /not a PDF/);
+  const broken = { content: Buffer.from("%PDF-1.4 cut off").toString("base64") };
+  await assert.rejects(kit.give("apply_to_job", { posting: FIRST, documents: { cv: broken } }), { name: "Refusal", message: /cannot be read/ });
   assert.deepEqual((await kit.give("list_ledger")).jobs, []);
 });
 
