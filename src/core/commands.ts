@@ -17,7 +17,8 @@ import { Settings } from "../settings/store.ts";
 import { boardOf, boardShape } from "./board.ts";
 import { applyOrigins } from "../applying/runbook.ts";
 import { siteOfUrl } from "../boards/sites.ts";
-import { boardsHeld, boardsOf, jobsHeldByBoards } from "./boards.ts";
+import { AUTOPILOT_COMMANDS } from "./autopilot-commands.ts";
+import { boardsOf, heldBack, jobsHeldByBoards } from "./boards.ts";
 import { carryOver } from "./carry.ts";
 import { ANSWER_COMMANDS } from "./answer-commands.ts";
 import { proofLevelIn } from "./attempts.ts";
@@ -45,7 +46,7 @@ import { environmentOf } from "../settings/environment.ts";
 import { modelUsage, usageShape } from "./model-usage.ts";
 import { moduleShape, moduleStates } from "./modules.ts";
 import { JOB_LIST_COMMANDS } from "../search/commands.ts";
-import { foundJob } from "../search/find.ts";
+import { foundJob, linkToApply } from "../search/find.ts";
 import { madeCommands } from "../tailoring/commands.ts";
 import { madeDocuments, madeFile } from "../tailoring/made.ts";
 import type { GivenPosting } from "../tailoring/read-posting.ts";
@@ -144,8 +145,7 @@ function listedJob(db: DatabaseSync, id: string, at: Date): AskedPosting | null 
   const found = foundJob(db, id, profile?.searches ?? [], at);
   if (!found) return null;
   const { company, title, place, links, kind, language } = found.job;
-  const boards: readonly string[] = [...SITES, "bundesagentur"];
-  const link = links.find((l) => l.companyPage) ?? links.find((l) => !boards.includes(l.source)) ?? links[0];
+  const link = linkToApply(links);
   if (!found.open || !link) throw new Refusal(`${title} at ${company} is no longer open.`);
   // A job that fits one search is one the user is looking for, whatever the others say.
   const warnings = found.fits.some((f) => f.reason === null) ? [] : [...new Set(found.fits.flatMap((f) => (f.reason ? [f.reason] : [])))];
@@ -800,7 +800,7 @@ export const COMMANDS: readonly Command[] = [
       const { env } = userPlaces(places);
       return showingOf(change.db, input.job_id, env["AUTOPILOT_BROWSER_UPSTREAM"], (posting) => {
         const site = siteOfUrl(posting, applyOrigins(env));
-        return site && boardsHeld(boardsOf(places), change.at).stopped.includes(site) ? `${site} is left alone for now (a board stop is in force), so its posting is not opened in the agent's browser.` : null;
+        return site && heldBack(change.db, boardsOf(places), change.at).stopped.includes(site) ? `${site} is left alone for now (a board stop is in force), so its posting is not opened in the agent's browser.` : null;
       });
     },
     work: (showing) => showTab(showing),
@@ -1016,5 +1016,6 @@ export const COMMANDS: readonly Command[] = [
     handle: (change, _input, folders) => sweep(change, folders),
   }),
   ...JOB_LIST_COMMANDS,
+  ...AUTOPILOT_COMMANDS,
   ...TASK_COMMANDS,
 ];

@@ -135,11 +135,18 @@ export async function autopilotKit(t: TestContext, options: Options = {}) {
     async taken(): Promise<string[]> {
       return (await give("get_autopilot")).jobs.map((j: any) => j.company).reverse();
     },
-    /** The next task, once the pipeline has one. */
-    task: (kind?: string): Promise<any> => kit.until(async () => ((task) => (task && (!kind || task.kind === kind) ? task : null))((await kit.agent("next_task")).task), `a ${kind ?? "next"} task`),
+    /** The next task, or the next of a kind, once the pipeline has one. */
+    task: (kind?: string): Promise<any> =>
+      kit.until(async () => {
+        const { task } = await kit.agent("next_task");
+        if (!task || !kind || task.kind === kind) return task;
+        // An agent has one task at a time, so what stands before the one asked for is worked.
+        if (task.kind === "tailor") await kit.tailor(task);
+        return null;
+      }, `a ${kind ?? "next"} task`),
     async tailor(task: any): Promise<void> {
       const on = (command: string, input: Record<string, unknown> = {}) => kit.agent(command, { task_id: task.id, ...input });
-      await on("record_job_posting", { front_matter: { ...FRONT_MATTER, role_type: "full_time", hours_per_week: 40, must_haves: ["Python experience"] } });
+      await on("record_job_posting", { front_matter: { ...FRONT_MATTER, role_type: "full-time", hours_per_week: 40, must_haves: ["Python experience"] } });
       await on("run_cv", { command: "fit" });
       await on("record_fit", { judgements: [], verdict: "apply", reason: "fits" });
       await on("build_application");

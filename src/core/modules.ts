@@ -8,7 +8,7 @@ import { z } from "zod";
 import { applyNeeds } from "../applying/needs.ts";
 import { approvedBases } from "../basecv/store.ts";
 import { keptProfile } from "../profile/store.ts";
-import { latestHealth } from "./preflight/health.ts";
+import { latestHealth, type Health } from "./preflight/health.ts";
 import { runPreflight, type PreflightPlaces } from "./preflight/preflight.ts";
 
 export const MODULES = ["search", "tailor", "apply"] as const;
@@ -28,11 +28,10 @@ const CHECKS: Record<(typeof MODULES)[number], { preflight: string[]; health: st
   apply: { preflight: ["tracker", "model", "pipeline token"], health: ["proxy chrome", "mailbox", "agent model"] },
 };
 
-/** Every module with what it lacks now. */
-export function moduleStates(db: DatabaseSync, places: PreflightPlaces, now: Date): ModuleState[] {
+/** Every module with what it lacks now, by the health results given, or as last seen. */
+export function moduleStates(db: DatabaseSync, places: PreflightPlaces, now: Date, health: Health[] = latestHealth(db)): ModuleState[] {
   const profile = keptProfile(db)?.profile;
   const preflight = runPreflight(places, now).checks;
-  const health = latestHealth(db);
   return MODULES.map((module) => {
     const lacks: ModuleState["lacks"] = [];
     if (module === "apply") lacks.push(...applyNeeds(db, places.dataDir));

@@ -61,7 +61,23 @@ export interface PipelineConfig {
   followUpDays: number;
   /** A job whose Submit was clicked but nothing proves: how often its confirmation mail is looked for, and for how long before it goes to the user. */
   unconfirmed: { recheckMinutes: number; windowHours: number };
+  /** How much Autopilot applies to by itself, and when. */
+  autopilot: {
+    /** Applications sent in any 24 hours, runs' own included; what the user asked for by hand never counts. */
+    daily: number;
+    /** Jobs worked on side by side. */
+    atATime: number;
+    /** The lowest score, 0 to 1, a job is applied to with. */
+    minScore: number;
+    /** The days of the week, in `timezone`, applications go out on. */
+    days: Weekday[];
+    /** The hour from which a search's unused share goes to the others. */
+    eveningHour: number;
+  };
 }
+
+export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
 
 /** The default values: Germany's time zone, LinkedIn 40 job-page views, 16 search pages and 5 Easy Apply applications, XING 5, StepStone and Indeed 10 each. */
 export const DEFAULT_PIPELINE_CONFIG: PipelineConfig = {
@@ -79,6 +95,7 @@ export const DEFAULT_PIPELINE_CONFIG: PipelineConfig = {
   maxRounds: 4,
   followUpDays: 14,
   unconfirmed: { recheckMinutes: 30, windowHours: 24 },
+  autopilot: { daily: 15, atATime: 3, minScore: 0.6, days: ["mon", "tue", "wed", "thu", "fri"], eveningHour: 18 },
 };
 
 export class PipelineConfigError extends Error {}
@@ -114,6 +131,15 @@ const schema = z.object({
   max_rounds: z.number().int().min(1).optional(),
   tracker: z.object({ follow_up_days: z.number().int().min(1).max(365).optional() }).optional(),
   unconfirmed: z.object({ recheck_minutes: z.number().int().min(5).max(30).optional(), window_hours: z.number().int().min(1).max(336).optional() }).optional(),
+  autopilot: z
+    .object({
+      daily: z.number().int().min(1).max(100).optional(),
+      at_a_time: z.number().int().min(1).max(10).optional(),
+      min_score: z.number().min(0).max(1).optional(),
+      days: z.array(z.enum(WEEKDAYS)).optional(),
+      evening_hour: z.number().int().min(0).max(23).optional(),
+    })
+    .optional(),
 });
 
 /** Reads the pipeline settings, or the pipeline.yml at a path (a file that does not exist gives the defaults). */
@@ -183,6 +209,13 @@ export function parsePipeline(doc: unknown, where: string): PipelineConfig {
     maxRounds: raw.max_rounds ?? d.maxRounds,
     followUpDays: raw.tracker?.follow_up_days ?? d.followUpDays,
     unconfirmed: { recheckMinutes: raw.unconfirmed?.recheck_minutes ?? d.unconfirmed.recheckMinutes, windowHours: raw.unconfirmed?.window_hours ?? d.unconfirmed.windowHours },
+    autopilot: {
+      daily: raw.autopilot?.daily ?? d.autopilot.daily,
+      atATime: raw.autopilot?.at_a_time ?? d.autopilot.atATime,
+      minScore: raw.autopilot?.min_score ?? d.autopilot.minScore,
+      days: raw.autopilot?.days ?? d.autopilot.days,
+      eveningHour: raw.autopilot?.evening_hour ?? d.autopilot.eveningHour,
+    },
   };
 }
 

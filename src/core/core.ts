@@ -32,8 +32,9 @@ import type { Who } from "./events.ts";
 import { Refusal } from "./refusal.ts";
 import { latestRun, type Run } from "./runs.ts";
 import type { Change } from "./change.ts";
-import { askedAtWork } from "./boards.ts";
-import { askedHeld } from "./tasks.ts";
+import { isWorking } from "./autopilot-state.ts";
+import { atWork } from "./boards.ts";
+import { heldOutsideRuns } from "./tasks.ts";
 import { makingDocuments } from "../tailoring/made.ts";
 
 export { Refusal } from "./refusal.ts";
@@ -61,10 +62,12 @@ export interface Core {
   latestRun(): Run | null;
   /** Whether a CV asked for is waiting or being written. */
   makingDocuments(): boolean;
-  /** Whether an application asked for by hand is under way or can go on now; one that only waits for a job board's cap is not. */
-  askedAtWork(): boolean;
-  /** Whether an agent holds a task the user asked for by hand. */
-  askedHeld(): boolean;
+  /** Whether an application outside a run, Autopilot's or one asked for by hand, is under way and can go on now; one that only waits for a job board's cap cannot. */
+  atWork(): boolean;
+  /** Whether Otium has to stay up: Autopilot is on, or an application is under way. */
+  staysUp(): boolean;
+  /** Whether an agent holds a task outside a run. */
+  heldOutsideRuns(): boolean;
   /** The Easy Apply an agent has in hand, for the browser guard; null otherwise. */
   easyApplyHold(): EasyApplyHold | null;
   /** The browser tabs left for the user, which the browser proxy keeps the agent from closing or leaving. */
@@ -164,8 +167,9 @@ export function openCore(dataDir: string, now: () => Date = () => new Date(), op
     },
     latestRun: () => latestRun(db),
     makingDocuments: () => makingDocuments(db),
-    askedAtWork: () => askedAtWork(db, places, now()),
-    askedHeld: () => askedHeld(db),
+    atWork: () => atWork(db, places, now()),
+    staysUp: () => isWorking(db) || atWork(db, places, now()),
+    heldOutsideRuns: () => heldOutsideRuns(db),
     leftTabs: () => heldTabs(db),
     easyApplyHold: () => easyApplyHold(db, places.env["AUTOPILOT_STAGING"] || "runs/staging"),
     submitClick: (name, args, page) => {

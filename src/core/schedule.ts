@@ -9,12 +9,13 @@ import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, rea
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { WEEKDAYS } from "../pacing/config.ts";
 import type { AgentMode } from "./agent-wake.ts";
 import { Refusal } from "./refusal.ts";
 import { harnessFor, targetOf, type Target } from "./plugins.ts";
 import { HARNESSES, type HarnessDefinition } from "../harnesses/index.ts";
 
-export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+export const DAYS = WEEKDAYS;
 export type Day = (typeof DAYS)[number];
 
 /** The launcher script Hermes is started through. */
@@ -61,7 +62,7 @@ const quote = (word: string): string => `'${word.replaceAll("'", `'\\''`)}'`;
  */
 function prompt(mode: AgentMode, worker?: string): string {
   const own = worker ? ` Your worker id is ${worker}: pass it as worker on every task command.` : "";
-  if (mode === "asked") return `Use the ${SKILL} skill. The user asked for applications by hand: work the tasks next_task hands you, without starting a run, until none is left, then end your session.${own}`;
+  if (mode === "tasks") return `Use the ${SKILL} skill. Applications wait outside a run: work the tasks next_task hands you, without starting a run, until none is left, then end your session.${own}`;
   const dryRun = mode === "dry";
   return `Use the ${SKILL} skill. Start ${dryRun ? "a dry run (start_run with dry_run true), so nothing of the run is ever submitted" : "a run"} and work it, or work the one that is open, until the skill says to end your session. Leave the run open unless the user told you to close it.${own}`;
 }

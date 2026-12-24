@@ -1,4 +1,4 @@
-// The orchestrator: the pipeline's own loop that moves the open run on, so that no step waits
+// The orchestrator: the pipeline's own loop that moves the open run and Autopilot on, so that no step waits
 // for an agent to ask for it. It watches the core's tables, since a run is started from any
 // surface, including processes that end at once. Owns when work runs; the work is elsewhere.
 
@@ -6,6 +6,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { errorMessage } from "../util/error.ts";
+import { takeJobs } from "./autopilot.ts";
 import { transaction } from "./db.ts";
 import { watchModel, type ModelWatch } from "./model-watch.ts";
 import { tellNews, type Notify } from "./notices.ts";
@@ -56,6 +57,7 @@ export function orchestrate(db: DatabaseSync, places: SourcingPlaces, now: () =>
     loop("sourcing", source),
     loop("search", async () => reader.tick()),
     loop("documents", documentsWriter(db, places, now, halt.signal)),
+    loop("autopilot", takeJobs(db, places, now)),
     loop("release", () => releaseJobs(db, places, now, halt.signal)),
     loop("summary", summariseWhenEnded(db, places, now)),
     loop("retention", sweepWhenDue(db, places, now)),

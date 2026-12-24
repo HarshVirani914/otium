@@ -33,9 +33,9 @@ test("a stopped run's application is taken back for one asked for by hand, and g
   await kit.give("stop_run", {}, "cli");
   const id = await kit.ask();
   await kit.settle(id, "staged");
-  assert.equal(kit.core.askedHeld(), false);
+  assert.equal(kit.core.heldOutsideRuns(), false);
   const { task, sourcing } = await kit.give("next_task", { worker: "new" });
-  assert.deepEqual([task.jobId, sourcing, kit.core.askedHeld()], [id, false, true]);
+  assert.deepEqual([task.jobId, sourcing, kit.core.heldOutsideRuns()], [id, false, true]);
   // The stopped run's agent can neither go on with its task nor send what it had filled in.
   await assert.rejects(kit.give("record_submission", { task_id: left.id }), /cancelled/);
   assert.match(kit.core.submitClick("browser_click", send, { url: left.applyUrl, label: "Submit application", signIn: false }) ?? "", /ready_to_submit/);

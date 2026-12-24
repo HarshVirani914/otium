@@ -10,9 +10,11 @@ import { loadPipelineConfig, SITES, type PipelineConfig, type Site, type Warning
 import { PacingError, PERIOD_MS, SiteLimits, type SiteView } from "../pacing/limits.ts";
 import { Settings } from "../settings/store.ts";
 import { askedUnderWay } from "../applying/asked.ts";
+import { isWorking, underWay, waitsFor } from "./autopilot-state.ts";
 import type { Places } from "./command.ts";
 import { Refusal } from "./refusal.ts";
 import { WORKED } from "./sourcing-store.ts";
+import type { Held } from "./tasks.ts";
 
 export interface Boards {
   pacing: PipelineConfig;
@@ -49,13 +51,14 @@ export const useBoard = (boards: Boards, at: string, site: Site, action: "view" 
 export const stopBoard = (boards: Boards, at: string, site: Site, kind: WarningKind, detail: string): void =>
   void withLimits(boards, at, (limits) => limits.report(boards.pacing, site, kind, detail));
 
-/** The boards that are stopped, and those that take no more applications just now. */
-export function boardsHeld(boards: Boards, at: string): { stopped: Site[]; full: Site[] } {
+/** What holds tasks back just now: the boards that are stopped, those that take no more applications, and why Autopilot waits. */
+export function heldBack(db: DatabaseSync, boards: Boards, at: string): Held {
   return withLimits(boards, at, (limits) => {
     const views = SITES.map((site) => limits.view(boards.pacing, site));
     return {
       stopped: views.filter((v) => v.stopped).map((v) => v.site),
       full: views.filter((v) => v.stopped || (v.applications.remaining !== null && v.applications.remaining <= 0)).map((v) => v.site),
+      autopilot: waitsFor(db, boards.pacing, at),
     };
   });
 }
@@ -67,7 +70,7 @@ const stoppedWhy = ({ site, stopped }: SiteView): string => `${site} is stopped 
 const fullWhy = ({ site, applications }: SiteView): string =>
   applications.freeAt ? `${site} takes no more applications until ${applications.freeAt} (${applications.used} of ${applications.cap} in 24 hours)` : `${site} takes no applications: its cap is ${applications.cap}`;
 
-/** The jobs of the newest run, and those asked for by hand, whose next task a board's stop or cap holds back, with why and until when. */
+/** The jobs of the newest run, of Autopilot and those asked for by hand, whose next task a board's stop or cap holds back, with why and until when. */
 export function jobsHeldByBoards(db: DatabaseSync, boards: Boards, at: string): z.infer<typeof waitingJobShape>[] {
   const queued = db
     .prepare(
@@ -91,11 +94,17 @@ export function jobsHeldByBoards(db: DatabaseSync, boards: Boards, at: string): 
   });
 }
 
-/** Whether an application asked for by hand is under way or can go on now; one that waits for a board, for hours perhaps, or for something to be fixed is not. */
-export function askedAtWork(db: DatabaseSync, places: Places, now: Date): boolean {
-  const open = askedUnderWay(db);
-  if (open.length === 0) return false;
-  const waiting = new Set(jobsHeldByBoards(db, boardsOf(places), now.toISOString()).map((w) => w.jobId));
+/** Whether an application outside a run, Autopilot's or one asked for by hand, is under way and can go on now; one that waits for a board, for hours perhaps, or for something to be fixed cannot. */
+export function atWork(db: DatabaseSync, places: Places, now: Date): boolean {
+  const asked = askedUnderWay(db);
+  const own = underWay(db);
+  if (asked.length + own.length === 0) return false;
+  const boards = boardsOf(places);
+  const at = now.toISOString();
+  const goesOn = isWorking(db) && waitsFor(db, boards.pacing, at) === null;
+  // One an agent is applying to is finished even when Autopilot is switched off or its day is over.
+  const open = [...asked, ...own.filter((t) => goesOn || t.state === "applying").map((t) => t.job)];
+  const waiting = new Set(jobsHeldByBoards(db, boards, at).map((w) => w.jobId));
   const stuck = db.prepare("SELECT 1 FROM core_jobs WHERE number = ? AND state = 'retrying' AND retry_at IS NULL");
   return open.some((id) => !waiting.has(id) && !stuck.get(Number(id.slice(4))));
 }

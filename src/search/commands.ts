@@ -51,6 +51,14 @@ function portalLeftOut(places: Places, configured: Configured, site: Site, now: 
   }
 }
 
+/** Asks for a read of every source that is switched on and was not just read; returns their names. */
+export function askWhatIsDue(db: DatabaseSync, configured: Configured, at: string): string[] {
+  const justRead = new Date(Date.parse(at) - JUST_READ_MS).toISOString();
+  const due = configured.sources.map((s) => sourceState(db, entryOf(s), configured)).filter((s) => s.state === "on" && (s.lastReadAt === null || s.lastReadAt <= justRead)).map((s) => s.key);
+  askFor(db, due);
+  return due;
+}
+
 export const JOB_LIST_COMMANDS: readonly Command[] = [
   reading({
     name: "search_jobs",

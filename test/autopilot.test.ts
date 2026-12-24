@@ -61,7 +61,7 @@ test("a job that appears is tailored and applied to by itself, with proof", asyn
 });
 
 test("the best go first, a few at a time, and none below the threshold", async (t) => {
-  const kit = await autopilotKit(t, { set: { "pipeline.autopilot.at_a_time": 2 } });
+  const kit = await autopilotKit(t, { set: { "pipeline.autopilot.at_a_time": 2, "pipeline.autopilot.min_score": 0.7 } });
   kit.find({ weak: true, company: "Weak GmbH" }, { postedAt: "2026-10-25T08:00:00.000Z", company: "Older AG" }, { company: "Fresh AG" }, { company: "New AG" });
   await kit.give("set_autopilot", { ...ON });
   await kit.until(async () => (await kit.taken()).length === 2, "two jobs");

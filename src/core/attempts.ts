@@ -61,7 +61,7 @@ export interface Attempt {
   submitClickedAt: string | null;
   /** The page the click was sent on: a second click on the same control there is refused. */
   submitPage: string | null;
-  /** The run whose dry run stopped before Submit. */
+  /** The dry run that stopped before Submit, or `autopilot` when it was rehearsed in practice mode. */
   dryRun: string | null;
   proof: Proof | null;
   answers: Answered[];

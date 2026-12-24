@@ -61,10 +61,10 @@ const stagingDir = env["AUTOPILOT_STAGING"] || "runs/staging";
 // Opened further down, once what it is given exists; the browser's guard asks it at every call.
 let core: Core | null = null;
 
-/** Why agents may not use the browser now, or null: a stopped run keeps its agent off the pages, unless one works an application the user asked for by hand. */
+/** Why agents may not use the browser now, or null: a stopped run keeps its agent off the pages, unless one works an application outside the run. */
 function stopped(): string | null {
   const run = core?.latestRun();
-  return run?.status === "stopped" && !core?.askedHeld() ? `Run ${run.id} is stopped: do not use the browser.` : null;
+  return run?.status === "stopped" && !core?.heldOutsideRuns() ? `Run ${run.id} is stopped: do not use the browser.` : null;
 }
 
 const browser = upstream
@@ -107,7 +107,7 @@ core = openCore(data.dataDir, now, {
   model: modelProxy ? watched(modelProxy.controller) : undefined,
   notify: announceCore(notifier, links),
 });
-const running = (): boolean => core?.latestRun()?.status === "running" || (core?.askedAtWork() ?? false);
+const running = (): boolean => core?.latestRun()?.status === "running" || (core?.atWork() ?? false);
 /** Work this process would cut off by going down. */
 const busy = (): boolean => running() || (core?.makingDocuments() ?? false);
 const browserProfile = env["AUTOPILOT_BROWSER_PROFILE"] ?? "runs/browser-profile";
@@ -117,7 +117,8 @@ const idleDown = env["AUTOPILOT_IDLE_DOWN_SECONDS"]
   : Number(env["AUTOPILOT_IDLE_DOWN_MINUTES"] || 0) * 60_000;
 if (idleDown > 0 && env["AUTOPILOT_ACTIVITY_FILE"] && env["AUTOPILOT_IDLE_DOWN_COMMAND"]) {
   watchIdleDown({
-    running: busy,
+    // Autopilot applies as jobs appear, which it can only do while this process is up.
+    running: () => busy() || (core?.staysUp() ?? false),
     activityFile: env["AUTOPILOT_ACTIVITY_FILE"],
     idleMs: idleDown,
     hermesPidFiles: (env["AUTOPILOT_HERMES_PID_FILES"] ?? "").split(",").filter(Boolean),

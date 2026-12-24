@@ -36,9 +36,9 @@ export function countRoutePage(db: DatabaseSync, jobId: string): number {
   return row.pages;
 }
 
-/** Changes one field of the posting a job is worked from, whether a run selected it or the user asked for it. */
+/** Changes one field of the posting a job is worked from, whoever's work it is. */
 function setInPosting(db: DatabaseSync, jobId: string, path: "$.applyUrl" | "$.description", value: string): void {
-  for (const table of ["core_postings", "asked_applications"]) db.prepare(`UPDATE ${table} SET posting = json_set(posting, '${path}', ?) WHERE job = ?`).run(value, numberOf(jobId));
+  for (const table of ["core_postings", "asked_applications", "autopilot_jobs"]) db.prepare(`UPDATE ${table} SET posting = json_set(posting, '${path}', ?) WHERE job = ?`).run(value, numberOf(jobId));
 }
 
 /** Records where a job is applied to; its posting applies there from now on. */
@@ -57,7 +57,7 @@ export function appliedElsewhere(db: DatabaseSync, jobId: string, same: (page: {
        WHERE r.url IS NOT NULL AND j.number <> ?1 AND j.state NOT IN ('skipped', 'closed')
        UNION ALL
        SELECT j.number, json_extract(p.posting, '$.source'), json_extract(p.posting, '$.applyUrl')
-       FROM (SELECT job, posting FROM core_postings UNION ALL SELECT job, posting FROM asked_applications) p JOIN core_jobs j ON j.number = p.job
+       FROM (SELECT job, posting FROM core_postings UNION ALL SELECT job, posting FROM asked_applications UNION ALL SELECT job, posting FROM autopilot_jobs) p JOIN core_jobs j ON j.number = p.job
        WHERE j.number <> ?1 AND j.state NOT IN ('skipped', 'closed')`,
     )
     .all(numberOf(jobId)) as { job: number; source: string; url: string }[];

@@ -8,7 +8,7 @@ import { z } from "zod";
 export type Who = "dashboard" | "cli" | "pipeline" | `agent:${string}`;
 
 export const eventShape = z.strictObject({
-  subject: z.strictObject({ kind: z.enum(["run", "job", "source", "fact", "story", "document", "harness", "schedule", "artefacts", "answer", "system", "base_cv", "made_documents"]), id: z.string() }),
+  subject: z.strictObject({ kind: z.enum(["run", "job", "source", "fact", "story", "document", "harness", "schedule", "artefacts", "answer", "system", "base_cv", "made_documents", "autopilot"]), id: z.string() }),
   kind: z.string(),
   who: z.string(),
   reason: z.string(),
