@@ -66,7 +66,11 @@ export function submitClick(db: DatabaseSync, name: string, args: Record<string,
   const session = page.session ?? null;
   const own = attempt.task === `task-${held.number}`;
   // The agent that opens the task's form is the one that works it, also when it comes back in a new session.
-  if (own && session !== null && attempt.formUrl !== null && attempt.clearedAt === null && name === "browser_navigate" && samePage(String(args["url"] ?? ""), attempt.formUrl)) {
+  // One that finds the form open already, as in a tab left for the user, is it too, unless another has opened it.
+  const forms = [attempt.formUrl, attempt.leftTab?.url].filter((u) => typeof u === "string");
+  const opens = name === "browser_navigate" && forms.some((u) => samePage(String(args["url"] ?? ""), u));
+  const there = attempt.session === null && page.url !== null && forms.some((u) => samePage(page.url as string, u));
+  if (own && session !== null && attempt.clearedAt === null && (opens || there)) {
     keepAttempt(db, jobId, (attempt = { ...attempt, session }));
   }
   if (own && attempt.session !== null && session !== attempt.session && (sends || sendsByKey(name, args, page))) {
@@ -74,6 +78,9 @@ export function submitClick(db: DatabaseSync, name: string, args: Record<string,
   }
   // Playwright MCP names the element clicked by `target`; older versions said `ref`.
   const target = args["target"] ?? args["ref"];
+  if (own && session !== null && attempt.session === null && sendsByKey(name, args, page)) {
+    return `Refused by the autopilot: that key can send the application form on this page, and the form of ${jobId} has not been opened in this browser. If this is its form, click the control you mean instead of pressing the key; if not, leave the page.`;
+  }
   const cleared = own && attempt.clearedAt !== null && attempt.submitRef !== null;
   if (!cleared) {
     if (!sends) return null;

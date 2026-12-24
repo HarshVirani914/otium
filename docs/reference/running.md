@@ -7,7 +7,7 @@ Everything runs as plain processes on the Mac, started by the launcher, all on
 
 ```bash
 scripts/otium.sh up        # start the processes, keep the Mac awake while a run runs
-scripts/otium.sh run live  # start tonight's run through Hermes (or `run dry`)
+scripts/otium.sh run live  # start a run through Hermes (or `run dry`; `run asked` only works the applications you asked for)
 scripts/otium.sh status    # which processes run
 scripts/otium.sh stop      # stop the run now (as the review UI's Stop button)
 scripts/otium.sh down      # stop every process; state in runs/ is kept
@@ -37,7 +37,7 @@ on-demand start by launchd gets them too.
 `dev.otium.core-run`, runs `otium ensure` and then starts the picked agent. Health reports it, and
 warns while the `dev.otium.nightly` job of earlier versions is still installed.
 
-The Mac is kept awake, at any hour, for as long as a run of either pipeline runs (`up --until HH:MM` holds it longer): the pipeline holds `caffeinate` (`AUTOPILOT_KEEP_AWAKE`, `src/pipeline/awake.ts`)
+The Mac is kept awake, at any hour, for as long as a run runs or an application asked for by hand can go on (`up --until HH:MM` holds it longer): the pipeline holds `caffeinate` (`AUTOPILOT_KEEP_AWAKE`, `src/pipeline/awake.ts`)
 from the run's start or resume until it finishes or is stopped, or the stack goes down.
 A run that hangs while running keeps the Mac awake until it is stopped. This works on
 power only, and does not stop the sleep that closing the lid causes.
@@ -52,7 +52,7 @@ seconds; launchd runs `scripts/on-demand-relay.sh` once per connection, which st
 stack when it is down, one start at a time, and relays the bytes with `nc` to the
 service, which then listens 10000 ports higher. The stack stops itself (`down`) once no
 request reached it for `AUTOPILOT_IDLE_DOWN_MINUTES` (default 60; every request touches
-`runs/services/activity`), no run is running and no Hermes the launcher started works.
+`runs/services/activity`), no run is running, no application asked for by hand can go on and no Hermes the launcher started works.
 While it is down none of its processes run (it uses about 130 MB while up). The review
 UI polls only while its tab is in view, so a tab left open does not keep it up.
 

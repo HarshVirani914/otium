@@ -97,6 +97,8 @@ test("while an application is under way, only the browser session that opened it
   const task = (await give("next_task"))["task"];
   browser.show(task.applyUrl);
   const by = (session: string, name: string, args: Record<string, unknown>, buttons = ["Submit application"]) => core.submitClick(name, args, { url: "https://other.example/apply", label: null, signIn: false, buttons, session });
+  // Nobody has opened the form yet, so a page that can send one is not known to be this task's.
+  assert.match(by("another agent's", "browser_press_key", { key: "Enter" }) ?? "", /click/i);
   assert.equal(by("mine", "browser_navigate", { url: task.applyUrl }), null);
   for (const [name, args] of [
     ["browser_press_key", { key: "Enter" }],
@@ -117,6 +119,14 @@ test("while an application is under way, only the browser session that opened it
   await give("ready_to_submit", { task_id: task.id, submit_ref: "e1" });
   assert.equal(core.submitClick("browser_click", click("e1"), { ...at(task.applyUrl), session: "mine" }), null);
   assert.match(by("mine", "browser_press_key", { key: "Enter" }) ?? "", /already clicked/);
+});
+
+test("an agent that finds the form open already works it from there", async (t) => {
+  const { give, core } = await applyingCore(t);
+  const task = (await give("next_task"))["task"];
+  const page = (session: string) => ({ url: task.applyUrl as string, label: null, signIn: false, buttons: ["Submit application"], session });
+  assert.equal(core.submitClick("browser_press_key", { key: "Enter" }, page("mine")), null);
+  assert.match(core.submitClick("browser_press_key", { key: "Enter" }, page("another agent's")) ?? "", /another agent/);
 });
 
 test("with no application under way, Enter is not pressed on a page that can send one", async (t) => {

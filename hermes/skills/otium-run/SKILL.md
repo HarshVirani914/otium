@@ -14,6 +14,10 @@ the dashboard. A run may start at any hour.
 
 ## 1. Start or resume
 
+**When the user asked for applications by hand** (your prompt says so), start, resume and close no
+run: go to section 2 and work what `next_task` hands you until there is none. These tasks also come
+first while a run is open, with no `runId` to look for.
+
 1. `get_status`. A `running` run is carried on; a `stopped` one is resumed with `resume_run`;
    otherwise start one with `start_run`.
 2. **Dry run unless the user says live**: pass `dry_run` true unless their message asks for a
@@ -92,7 +96,8 @@ enter; when the page requires one, `get_personal_field` with the reason hands it
    (`browser_tabs`), select the one with that address or title and go on in it, looking at the
    page before anything else. Never open the apply URL again while that tab exists: a second
    tab starts a second application. Only when the tab is gone, open the apply URL as below.
-   Otherwise open the apply URL in a new tab (`browser_tabs`, then `browser_navigate`), after
+   Otherwise open the apply URL in a new tab (`browser_tabs`, then `browser_navigate` with exactly
+   that URL: only the browser session that opened the form may send it), after
    `open_board_page` when it is on a job board, as before every board page. `count_step`
    for every page, the first included; when it says stop, report needs_you.
 3. `resolve_questions` with every screening question, worded exactly as the page shows it,
@@ -115,7 +120,7 @@ enter; when the page requires one, `get_personal_field` with the reason hands it
    once; until then every other action on the page is refused (if the page changed, snapshot
    and call `ready_to_submit` again with the new ref). Before it, a click on a button that sends
    the application ("Submit", "Absenden", ...) is refused. Keep the page open, `record_submission`,
-   then `report_task` done. When it says this is a dry run, do not click; report done. When
+   then `report_task` done. When it says this is a dry run, do not click; report done. Go by its answer, not by the run: an application the user asked for by hand is sent during a dry run too. When
    `record_submission` finds no proof, report needs_you with what the page showed: the
    pipeline keeps the job as sent and waits for its confirmation mail before it asks the user.
    If the page after Submit, or the portal, says the application must be confirmed by e-mail
