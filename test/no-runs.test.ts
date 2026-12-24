@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { autopilotKit, HOUR, type AutopilotKit, type Options } from "./autopilot-kit.ts";
+import { clickSubmit } from "./core-apply-kit.ts";
 import { seedOldRuns, type OldJob } from "./old-runs.ts";
 
 const ON = { on: true, reason: "go" };
@@ -50,6 +51,21 @@ test("while Autopilot is off, what a run left waits where it stood and no agent 
   assert.equal((await kit.agent("next_task")).task, null);
   // Nothing was sent for it, so the one an agent was applying to when the run stopped is applied to from the start.
   assert.deepEqual(await Promise.all(["job-1", "job-2", "job-3"].map((id) => stateOf(kit, id))), ["checked_open", "staged", "staged"]);
+});
+
+test("an agent still applying when the update came is never cleared to submit while Autopilot is off", async (t) => {
+  const kit = await autopilotKit(t);
+  await kit.give("set_autopilot", ON);
+  kit.find({ company: "Half GmbH" });
+  const task = await kit.task("apply");
+  // As the update leaves an agent of a run, dry or live: its task still held, and Autopilot off. No command makes that any more.
+  const db = new DatabaseSync(join(kit.data, "otium.db"));
+  db.exec("UPDATE autopilot SET is_on = 0, practice = 0, now_since = NULL");
+  db.close();
+  kit.browser.show(task.applyUrl);
+  await assert.rejects(kit.agent("ready_to_submit", { task_id: task.id, submit_ref: "e1" }), /Autopilot is off/);
+  assert.throws(() => clickSubmit(kit.core, task.applyUrl));
+  assert.deepEqual(await kit.sent(), []);
 });
 
 test("with Autopilot on it goes on, best first, and each job is applied to once", async (t) => {

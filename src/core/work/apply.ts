@@ -47,7 +47,7 @@ import { environmentOf } from "../../settings/environment.ts";
 import { Refusal } from "../refusal.ts";
 import type { Change } from "../change.ts";
 import { ASKED, AUTOPILOT, laneOf, postingOfJob } from "../lanes.ts";
-import { autopilotOf } from "../autopilot-state.ts";
+import { autopilotOf, isWorking } from "../autopilot-state.ts";
 import type { Task } from "../tasks.ts";
 import type { AgentStage } from "./stage.ts";
 
@@ -293,6 +293,8 @@ function mayClear(c: Change, task: Task, form: Form): Attempt {
   if (attempt.submitClickedAt) {
     throw new Refusal(`Submit was already clicked for job ${task.jobId} at ${attempt.submitClickedAt}; never click it again. Check whether the page is the confirmation (record_submission), or report the task needs_you.`);
   }
+  // Switching off takes the tasks back; this holds for one still held from before an update, whose agent may have been told it is a dry run.
+  if (laneOf(c.db, task.jobId) === AUTOPILOT && !isWorking(c.db)) throw new Refusal(`Not cleared: Autopilot is off, so nothing is sent for job ${task.jobId}. Do not click Submit; leave the page and stop.`);
   if (attempt.steps.length > runbook.stepCap) throw new Refusal(`Job ${task.jobId} is past the step cap of ${runbook.stepCap}; report the task needs_you.`);
   return attempt;
 }
