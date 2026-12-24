@@ -16,6 +16,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { core, type DocumentFile, type DocumentList, type PerLanguage } from "@/core/api"
 import { DocumentForm } from "@/core/document-form"
+import { asBase64 } from "@/lib/files"
 import { usePoll } from "@/lib/use-poll"
 
 const words = (value: PerLanguage) => (typeof value === "string" ? value : Object.entries(value).map(([l, v]) => `${v} (${l})`).join(", "))
@@ -24,15 +25,6 @@ const goesWith = (f: DocumentFile) =>
   [f.language === "en" ? "English applications" : f.language === "de" ? "German applications" : "", f.roleTypes ? f.roleTypes.join(", ") : ""].filter(Boolean).join("; ") || "every job"
 
 const size = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`)
-
-/** The file's bytes as base64, which is how a command takes them. */
-const encoded = (file: File) =>
-  new Promise<string>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "")
-    reader.onerror = () => reject(new Error(`Could not read ${file.name}.`))
-    reader.readAsDataURL(file)
-  })
 
 const LABELS: Record<string, string> = { cv: "Your CV, built for each job", letter: "Your cover letter, built for each job" }
 
@@ -83,7 +75,7 @@ export function UploadsPage() {
               </Button>
             </Confirm>
           ) : null}
-          <Picker label="Upload a PDF" busy={busy} onPick={(f) => void act(async () => `${(await core.uploadDocument(f.name, await encoded(f))).file} is kept.`)} />
+          <Picker label="Upload a PDF" busy={busy} onPick={(f) => void act(async () => `${(await core.uploadDocument(f.name, await asBase64(f))).file} is kept.`)} />
         </div>
       </div>
       <NoticeAlert notice={notice ?? (list.error ? { tone: "error", title: "Could not load your documents", text: list.error } : null)} />
@@ -256,7 +248,7 @@ function Files({ data, busy, act, editing, setEditing }: { data: DocumentList; b
                     <ExternalLinkIcon data-icon="inline-start" />
                     Open
                   </Button>
-                  <Picker quiet label="Replace" busy={busy} onPick={(picked) => void act(async () => `${f.file} is now version ${(await core.uploadDocument(f.file, await encoded(picked))).version}.`)} />
+                  <Picker quiet label="Replace" busy={busy} onPick={(picked) => void act(async () => `${f.file} is now version ${(await core.uploadDocument(f.file, await asBase64(picked))).version}.`)} />
                   <Confirm title={`Stop sending ${f.file}?`} about="It leaves every application. Its versions are kept, and uploading it again lists it again." confirm="Remove" onConfirm={() => void act(async () => { await core.removeDocument(f.file); return `${f.file} is no longer sent.` })}>
                     <Button size="icon-sm" variant="ghost" aria-label={`Remove ${f.file}`} disabled={busy}>
                       <Trash2Icon />

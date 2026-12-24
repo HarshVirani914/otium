@@ -5,33 +5,19 @@ import { useState } from "react"
 import { Progress, ProgressIndicator, ProgressTrack } from "@ui-sdk/react/progress"
 
 import { core, type Board } from "@/core/api"
+import { AskedApplications } from "@/core/asked-applications"
 import { JobDetail } from "@/core/job-sheet"
 import { PostingLink } from "@/core/posting-link"
 import { RunControls } from "@/core/run-controls"
-import { stageWords } from "@/core/words"
+import { STANDS, stageWords } from "@/core/words"
 import { NoticeAlert } from "@/components/frame"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Fold } from "@/ui/fold"
 import { usePoll } from "@/lib/use-poll"
 import { Page } from "@/ui/page"
 import { Panel } from "@/ui/panel"
-import { Nothing, Row, Rows, Status, type Tone } from "@/ui/rows"
+import { Nothing, Row, Rows, Status } from "@/ui/rows"
 
-/** Where a job stands, in the user's words, in the order the list shows them. */
-const STANDS: [stage: string, words: string, tone: Tone][] = [
-  ["needs_you", "Needs you", "waiting"],
-  ["unconfirmed", "Sent, waiting for confirmation", "quiet"],
-  ["applying", "Applying", "quiet"],
-  ["staged", "Ready to send", "quiet"],
-  ["gated", "Ready to apply", "quiet"],
-  ["tailored", "Checking the documents", "quiet"],
-  ["checked_open", "Writing the documents", "quiet"],
-  ["selected", "Up next", "quiet"],
-  ["retrying", "Will try again", "quiet"],
-  ["applied", "Applied", "sent"],
-  ["skipped", "Skipped", "quiet"],
-  ["closed", "Posting closed", "quiet"],
-]
 const SETTLED = new Set(["needs_you", "unconfirmed", "applied", "skipped", "closed"])
 const DROPPED = new Set(["skipped", "closed"])
 /** The steps a job goes through, for the dots in its row. */
@@ -152,6 +138,7 @@ export function TodayPage() {
         </Nothing>
       ) : null}
       {data?.run ? <Found /> : null}
+      <AskedApplications />
       <Panel open={open !== null} onClose={() => setOpen(null)} title={job?.company ?? "Job"} about={job?.role ?? ""}>
         {open ? <JobDetail key={open} jobId={open} /> : null}
       </Panel>

@@ -77,6 +77,31 @@ test("no application is sent by an agent that holds no apply task, nor on anothe
   assert.equal(core.submitClick("browser_click", click("e1"), at(task.applyUrl)), null);
 });
 
+test("a clearance is for the browser session it was given in, before the click and after it", async (t) => {
+  const { give, core, browser } = await applyingCore(t);
+  const task = (await give("next_task"))["task"];
+  browser.show(task.applyUrl);
+  browser.session = "mine";
+  await give("ready_to_submit", { task_id: task.id, submit_ref: "e1" });
+  const from = (session: string | null, url = task.applyUrl as string) => core.submitClick("browser_click", click("e1"), { ...at(url), session });
+  assert.match(from("another agent's") ?? "", /not the browser session that was cleared/);
+  assert.match(from(null) ?? "", /not the browser session that was cleared/);
+  assert.equal(from("mine"), null);
+  // Once the application is sent, another agent's form is still another application.
+  assert.match(from("another agent's", "https://other.example/apply") ?? "", /not the browser session/);
+  assert.equal(from("mine", confirmationOf(task.applyUrl)), null);
+});
+
+test("with no application under way, Enter is not pressed on a page that can send one", async (t) => {
+  const { core } = await applyingCore(t);
+  const form = { ...at("https://other.example/apply", null), buttons: ["Attach", "Submit application"] };
+  assert.match(core.submitClick("browser_press_key", { key: "Enter" }, form) ?? "", /no application of yours/i);
+  assert.match(core.submitClick("browser_type", { target: "e3", text: "x", submit: true }, form) ?? "", /no application of yours/i);
+  assert.equal(core.submitClick("browser_press_key", { key: "Tab" }, form), null);
+  assert.equal(core.submitClick("browser_type", { target: "e3", text: "x" }, form), null);
+  assert.equal(core.submitClick("browser_press_key", { key: "Enter" }, { ...form, buttons: ["Search"] }), null);
+});
+
 test("a lease that runs out after the clearance but before the click sends the job back to be applied again", async (t) => {
   const { give, pass, jobId, core } = await applyingCore(t);
   const first = (await give("next_task"))["task"];
@@ -155,5 +180,6 @@ test("the browser proxy asks before it passes a click on, and a refused click ne
   assert.deepEqual(fake.clicked, ["e2"]);
   const clicks = asked.filter(([name]) => name === "browser_click");
   assert.deepEqual(clicks.map(([, args, page]) => [args["target"], page.url, page.signIn]), [["e2", "https://careers.example.com/apply", false], ["e2", "https://careers.example.com/apply", false]]);
+  assert.ok(clicks.every(([, , page]) => page.session !== null && page.session === proxy.currentSession() && page.buttons.includes("Submit application")), "and whose session it is, and what the page can send");
   assert.ok(clicks.every(([, , page]) => /Submit application/.test(page.label ?? "")), "the proxy tells the gate what the clicked control says");
 });

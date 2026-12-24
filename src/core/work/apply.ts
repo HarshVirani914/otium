@@ -108,7 +108,7 @@ async function readByModel(places: Places, prompt: string): Promise<string> {
 function current(db: DatabaseSync, task: Task): Attempt {
   const attempt = attemptOf(db, task.jobId);
   // A clearance is the task's own: another task clears afresh before its click.
-  return attempt.task === task.id ? attempt : { ...attempt, task: task.id, steps: [], clearedAt: null, submitRef: null, clearedPage: null };
+  return attempt.task === task.id ? attempt : { ...attempt, task: task.id, steps: [], clearedAt: null, submitRef: null, clearedPage: null, clearedSession: null };
 }
 
 /** What the job's staging pass recorded. */
@@ -326,7 +326,7 @@ function clearToSubmit(c: Change, task: Task, form: Form, submitRef: string): Cl
   // An application made on a board counts against its cap and pacing once, at its first clearance.
   const site = routeOf(c.db, task.jobId)?.site;
   if (site && attempt.clearedAt === null) useBoard(form.boards, c.at, site, "apply");
-  keepAttempt(c.db, task.jobId, { ...attempt, clearedAt: c.at, submitRef, clearedPage: form.browser?.currentTab?.()?.url ?? null });
+  keepAttempt(c.db, task.jobId, { ...attempt, clearedAt: c.at, submitRef, clearedPage: form.browser?.currentTab?.()?.url ?? null, clearedSession: form.browser?.currentSession?.() ?? null });
   return { submit: true, dryRun: false, clearedAt: c.at };
 }
 
@@ -447,7 +447,7 @@ export const apply: AgentStage<Form> = {
   idle: (db, runId, jobId) => attemptOf(db, jobId).dryRun === runId,
   release: (db, jobId) => {
     const attempt = attemptOf(db, jobId);
-    if (attempt.clearedAt !== null) keepAttempt(db, jobId, { ...attempt, clearedAt: null, submitRef: null, clearedPage: null });
+    if (attempt.clearedAt !== null) keepAttempt(db, jobId, { ...attempt, clearedAt: null, submitRef: null, clearedPage: null, clearedSession: null });
   },
   waitsFor: "unconfirmed",
   mustAsk: (db, jobId) => {

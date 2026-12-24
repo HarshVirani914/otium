@@ -22,13 +22,22 @@ export interface SubmitPage {
   label: string | null;
   /** Whether the page asks for a password, so its own "Submit" signs in and sends no application. */
   signIn: boolean;
+  /** The names of the page's buttons. */
+  buttons?: string[];
+  /** The browser session the call comes from. */
+  session?: string | null;
 }
+
+/** Whether a call presses Enter, which sends the form the focus is in. */
+const entersForm = (name: string, args: Record<string, unknown>): boolean => (name === "browser_press_key" && args["key"] === "Enter") || (name === "browser_type" && args["submit"] === true);
 
 /** Whether a control with this label most likely sends the application. "Apply" and "Bewerben" do not: they usually open the form. */
 export function sendsApplication(label: string): boolean {
   const text = label.replace(/\s+/g, " ").trim();
   return SENDS_LABEL.test(text) && !SENDS_OTHER.test(text);
 }
+
+const NOT_YOURS = "there is no application of yours under way: its task ended or was taken back. Leave the page and ask next_task.";
 
 /**
  * What the browser proxy asks before it passes an agent's call on: the job being applied to
@@ -39,22 +48,31 @@ export function sendsApplication(label: string): boolean {
 export function submitClick(db: DatabaseSync, name: string, args: Record<string, unknown>, page: SubmitPage, at: string): string | null {
   const held = db.prepare("SELECT number, job FROM core_tasks WHERE kind = 'apply' AND state = 'held' ORDER BY number DESC LIMIT 1").get() as { number: number; job: number } | undefined;
   const sends = name === "browser_click" && !page.signIn && page.label !== null && sendsApplication(page.label);
-  if (!held) return sends ? `Refused by the autopilot: "${page.label?.slice(0, 80)}" looks like the control that sends an application, and there is no application of yours under way: its task ended or was taken back. Leave the page and ask next_task.` : null;
+  if (!held) {
+    if (sends) return `Refused by the autopilot: "${page.label?.slice(0, 80)}" looks like the control that sends an application, and ${NOT_YOURS}`;
+    const enters = entersForm(name, args) && !page.signIn && (page.buttons ?? []).some(sendsApplication);
+    return enters ? `Refused by the autopilot: Enter can send the application form on this page, and ${NOT_YOURS} For anything else on the page, click its own control.` : null;
+  }
   const jobId = `job-${held.job}`;
   const attempt = attemptOf(db, jobId);
   // Playwright MCP names the element clicked by `target`; older versions said `ref`.
   const target = args["target"] ?? args["ref"];
   const cleared = attempt.task === `task-${held.number}` && attempt.clearedAt !== null && attempt.submitRef !== null;
   if (!cleared) {
-    if (attempt.submitClickedAt !== null || !sends) return null;
+    if (!sends) return null;
+    if (attempt.submitClickedAt !== null) return `Refused by the autopilot: Submit was already clicked for ${jobId} at ${attempt.submitClickedAt}; never click it again. Call record_submission on the page it led to, or report_task with needs_you.`;
     const ref = typeof target === "string" ? target : "its ref";
     return `Refused by the autopilot: "${page.label?.slice(0, 80)}" looks like the control that sends the application for ${jobId}. Call ready_to_submit with submit_ref ${ref} first, then click it once.`;
   }
   const onSubmit = name === "browser_click" && target === attempt.submitRef;
+  // Another session is another agent's page, where the same ref is another application's button.
+  if ((onSubmit || sends) && (page.session ?? null) !== attempt.clearedSession) {
+    return `Refused by the autopilot: this is not the browser session that was cleared for ${jobId}. If the task is yours, take a snapshot of its form and call ready_to_submit again; if not, leave the page and ask next_task.`;
+  }
   if (attempt.submitClickedAt !== null) {
     return onSubmit && page.url === attempt.submitPage ? `Refused by the autopilot: Submit was already clicked for ${jobId} at ${attempt.submitClickedAt}; never click it again. Call record_submission on the page it led to.` : null;
   }
-  // A ref names a control of one page only: on another agent's page it is another application's button.
+  // A ref names a control of one page only.
   if (onSubmit && attempt.clearedPage !== null && page.url !== null && !samePage(page.url, attempt.clearedPage)) {
     return `Refused by the autopilot: this is not the page that was cleared for ${jobId}. On its form, take a snapshot and call ready_to_submit again.`;
   }

@@ -259,6 +259,23 @@ export interface MadeDocuments {
   read: { place: string | null; work_mode: string | null; kind: string; language: string | null; hours_per_week: number | null; must_haves: number }
 }
 
+/** One application asked for by hand: a job of the job list or an address, and a made set of documents or the user's own PDFs. */
+export interface ApplyInput {
+  job?: string
+  posting?: { company: string; title: string; url: string }
+  documents: { made: string } | { cv: { content: string }; letter?: { content: string } }
+}
+
+export interface AskedApplication {
+  id: string
+  company: string
+  title: string
+  url: string
+  state: string
+  why: string | null
+  warnings: string[]
+}
+
 /** A posting the user pastes; what is left out is read from its text. */
 export interface PastedPosting {
   company: string
@@ -296,6 +313,8 @@ export const core = {
   hideJob: (id: string, hidden: boolean) => give("hide_found_job", { id, hidden }),
   savedSearches: () => give<{ profile: { searches: SavedSearch[] } }>("get_profile").then((p) => p.profile.searches),
   saveSearch: (name: string, filters: JobFilters) => give<{ id: string }>("save_search", { name, filters }),
+  applyToJob: (input: ApplyInput) => give<{ id: string; already: boolean; warnings: string[] }>("apply_to_job", { ...input }),
+  askedApplications: () => give<{ applications: AskedApplication[] }>("list_asked_applications").then((a) => a.applications),
   makeDocuments: (from: { posting: PastedPosting } | { job: string }, letter: boolean) => give<{ id: string }>("make_documents", { ...from, letter }),
   madeDocuments: (job?: string) => give<{ made: MadeDocuments[] }>("list_made_documents", job ? { job } : {}).then((a) => a.made),
   madeDocument: (id: string, file: string) => give<{ content: string }>("get_made_document", { id, file }),

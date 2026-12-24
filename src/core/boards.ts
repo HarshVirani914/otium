@@ -91,10 +91,11 @@ export function jobsHeldByBoards(db: DatabaseSync, boards: Boards, at: string): 
   });
 }
 
-/** Whether an application asked for by hand is under way or can go on now; one that only waits for a board, for hours perhaps, is not. */
+/** Whether an application asked for by hand is under way or can go on now; one that waits for a board, for hours perhaps, or for something to be fixed is not. */
 export function askedAtWork(db: DatabaseSync, places: Places, now: Date): boolean {
   const open = askedUnderWay(db);
   if (open.length === 0) return false;
   const waiting = new Set(jobsHeldByBoards(db, boardsOf(places), now.toISOString()).map((w) => w.jobId));
-  return open.some((id) => !waiting.has(id));
+  const stuck = db.prepare("SELECT 1 FROM core_jobs WHERE number = ? AND state = 'retrying' AND retry_at IS NULL");
+  return open.some((id) => !waiting.has(id) && !stuck.get(Number(id.slice(4))));
 }
