@@ -16,8 +16,9 @@
 #   scripts/otium.sh up [--until HH:MM]
 #       Start the pipeline, the browser and the review UI and write the Hermes profile. The Mac is kept awake for as long as a run runs, at any
 #       hour; --until HH:MM keeps it awake until then as well.
-#   scripts/otium.sh run live|dry
-#       Start a run through Hermes in the background (after `up`); its output goes to
+#   scripts/otium.sh run live|dry|asked
+#       Start a run through Hermes in the background (after `up`); `asked` starts no run and
+#       only works the applications you asked for by hand. Its output goes to
 #       runs/services/hermes.log. Or start it from Hermes.app in the otium profile.
 #   scripts/otium.sh ensure    `up` when the stack is not running; a scheduled start (set_schedule)
 #       does this first.
@@ -34,8 +35,8 @@
 #       On-demand start: launchd holds the ports (8930, 8932, 4100, 6090) and the
 #       first connection to one, a Hermes.app chat in the otium profile or the
 #       review UI, starts the stack (`up --on-demand`); it stops itself after
-#       AUTOPILOT_IDLE_DOWN_MINUTES (default 60) with no request, no run running and no
-#       Hermes. Nothing of ours runs while it is down. The services then listen 10000
+#       AUTOPILOT_IDLE_DOWN_MINUTES (default 60) with no request, no run running, no
+#       application asked for by hand under way and no Hermes. Nothing of ours runs while it is down. The services then listen 10000
 #       ports higher, behind launchd. `down` stops them until the next connection;
 #       uninstall removes the launchd jobs.
 #   scripts/otium.sh acceptance [--live] [--yes] [--agent hermes|claude|codex|antigravity|opencode] [--model M] [--effort E]
@@ -613,11 +614,13 @@ cmd_run() {
   case "$mode" in
     live) message="Start a live run now." ;;
     dry) message="Start a dry run now." ;;
+    asked) message="The user asked for applications by hand: work the tasks next_task hands you, without starting a run, until none is left." ;;
     *) usage ;;
   esac
   set_stack
   svc_pid pipeline >/dev/null || die "the pipeline is not running: otium start first"
   start_svc hermes "$root" hermes -p "$profile" chat -Q -s otium-run -q "$message"
+  [ "$mode" = asked ] && { echo "Hermes works the applications you asked for; follow it in runs/services/hermes.log or the dashboard."; return; }
   echo "Started a $mode run through Hermes; follow it in runs/services/hermes.log or the dashboard."
 }
 

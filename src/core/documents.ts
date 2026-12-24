@@ -112,8 +112,9 @@ export async function pagesOf(file: string, content: Buffer): Promise<number> {
   try {
     return (await readablePdf(file, file, content)).getPageCount();
   } catch (error) {
-    if (!(error instanceof DocumentsError)) throw error;
-    throw new Refusal(`${file} cannot be used: ${error.message}`);
+    if (error instanceof DocumentsError) throw new Refusal(`${file} cannot be used: ${error.message}`);
+    // A file cut off half way opens, and only fails once its pages are looked up.
+    throw new Refusal(`${file} cannot be read as a PDF: it is damaged or not complete.`);
   }
 }
 

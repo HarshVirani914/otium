@@ -132,6 +132,10 @@ export interface GatePage {
   label: string | null;
   /** Whether the page asks for a password: a sign-in or sign-up form, whose own "Submit" sends no application. */
   signIn: boolean;
+  /** The names of the buttons the page shows. */
+  buttons: string[];
+  /** The browser session the call comes from: each agent has its own. */
+  session: string;
 }
 
 /** Asked before an agent's call is passed on, with the page the proxy last read: a refusal, or null. */
@@ -139,11 +143,12 @@ export type SubmitGate = (name: string, args: Record<string, unknown>, page: Gat
 
 const PASSWORD_LABEL = /password|passwort|kennwort/i;
 
-function gatePage(page: Page, args: Record<string, unknown>): GatePage {
+function gatePage(page: Page, args: Record<string, unknown>, session: string): GatePage {
   const target = args["target"] ?? args["ref"];
   const element = typeof target === "string" ? page.elements.get(target) : undefined;
-  const signIn = [...page.elements.values()].some((e) => e.role === "textbox" && PASSWORD_LABEL.test(e.name));
-  return { url: page.url, label: element ? `${element.name} ${element.text}`.trim() : null, signIn };
+  const elements = [...page.elements.values()];
+  const signIn = elements.some((e) => e.role === "textbox" && PASSWORD_LABEL.test(e.name));
+  return { url: page.url, label: element ? `${element.name} ${element.text}`.trim() : null, signIn, buttons: elements.filter((e) => e.role === "button").map((e) => e.name || e.text), session };
 }
 
 export class BrowserProxy {
@@ -205,6 +210,11 @@ export class BrowserProxy {
     const last = this.#lastTab;
     if (!last || last.session !== this.#session?.id || Date.now() - last.at > TAB_FRESH_MS) return null;
     return last.tab;
+  }
+
+  /** The agent session the pipeline's own page calls run in; null when none is open. */
+  currentSession(): string | null {
+    return this.#session?.id ?? null;
   }
 
   async listen(port: number, host: string): Promise<string> {
@@ -370,7 +380,7 @@ export class BrowserProxy {
     const kept = await this.#keptTabRefusal(session, name, args);
     if (kept) return refuse(res, [request], kept);
     // Last of the checks, so that a click recorded as sent is one nothing else refuses.
-    const submitRefusal = this.#submit(name, args, gatePage(seen.page, args));
+    const submitRefusal = this.#submit(name, args, gatePage(seen.page, args, session.id));
     if (submitRefusal) return refuse(res, [request], submitRefusal);
     if (name === "browser_take_screenshot") {
       const probe = await this.#call(session, "browser_evaluate", { function: CHECK_PROBE });

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react"
 
 import { errorText } from "@/components/frame"
 import { core, type MadeDocuments } from "@/core/api"
+import { Apply, ApplyToListed } from "@/core/asked-applications"
 import { said } from "@/core/found-words"
 import { LABELS } from "@/core/job-documents"
 import { openPdf } from "@/lib/open-pdf"
@@ -93,8 +94,16 @@ export function Made({ made, onChange }: { made: MadeDocuments; onChange: () => 
   )
 }
 
-/** The documents of a job of the job list, or the offer to make them. */
-export function DocumentsOfJob({ job }: { job: string }) {
+/** Applying with a set made from a pasted posting; one without a link to the posting has nowhere to go. */
+export function ApplyWithMade({ made }: { made: MadeDocuments }) {
+  const [asked, setAsked] = useState(false)
+  if (made.state !== "ready" || !made.url) return null
+  if (asked) return <p role="status" className="text-sm">Otium is applying. <a className="underline" href="#today">See how far it is</a></p>
+  return <Apply company={made.company} target={{}} made={made} onAsked={async () => setAsked(true)} />
+}
+
+/** The documents of a job of the job list, or the offer to make them, and applying with them or the user's own. */
+export function DocumentsOfJob({ job, company, urls, applied }: { job: string; company: string; urls: string[]; applied: boolean }) {
   const list = usePoll(() => core.madeDocuments(job), RELOAD_MS)
   const [letter, setLetter] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -110,7 +119,7 @@ export function DocumentsOfJob({ job }: { job: string }) {
     }
   }
   return (
-    <section aria-label="CV and letter" className="flex flex-col gap-2 border-y py-4">
+    <section aria-label="Documents and applying" className="flex flex-col gap-3 border-y py-4">
       {made ? (
         <Made made={made} onChange={list.refresh} />
       ) : (
@@ -121,6 +130,7 @@ export function DocumentsOfJob({ job }: { job: string }) {
           {error ? <p role="alert" className="text-destructive">{error}</p> : null}
         </>
       )}
+      <ApplyToListed job={job} company={company} urls={urls} applied={applied} made={made?.state === "ready" ? made : undefined} />
     </section>
   )
 }

@@ -8,8 +8,14 @@ import type { Check, CheckContext } from "./preflight/check.ts";
 import type { PreflightPlaces } from "./preflight/preflight.ts";
 import { environmentOf } from "../settings/environment.ts";
 import { profile } from "./preflight/profile.ts";
+import { readProfile } from "../profile/store.ts";
 
 const CAUSES: readonly Check[] = [profile];
+
+/** An application asked for by hand needs the profile itself, and neither the saved searches nor the availability a run needs. */
+const ASKED_CAUSES: readonly Check[] = [{ ...profile, run: ({ paths }) => void readProfile(paths.dataDir) }];
+
+const causesOf = (asked: boolean): readonly Check[] => (asked ? ASKED_CAUSES : CAUSES);
 
 const WAITING = "waiting for: ";
 
@@ -37,13 +43,13 @@ const fails = (check: Check, context: CheckContext): boolean => {
 };
 
 /** Why a job is parked after a failure: the first cause that does not hold, else the failure itself. */
-export function causeOf(context: CheckContext, failure: string): string {
-  const cause = CAUSES.find((check) => fails(check, context));
+export function causeOf(context: CheckContext, failure: string, asked: boolean): string {
+  const cause = causesOf(asked).find((check) => fails(check, context));
   return cause ? `${WAITING}${cause.name}` : failure;
 }
 
 /** Whether what a job waits for is there now; false for a job that waits for no named cause. */
-export function fixed(context: CheckContext, why: string): boolean {
-  const check = CAUSES.find((c) => why === `${WAITING}${c.name}`);
+export function fixed(context: CheckContext, why: string, asked: boolean): boolean {
+  const check = causesOf(asked).find((c) => why === `${WAITING}${c.name}`);
   return check !== undefined && !fails(check, context);
 }

@@ -19,6 +19,8 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).toStri
 export interface FakeBrowser extends PageBrowser {
   /** The page the browser shows from now on: its HTML, and its accessibility snapshot as browser_snapshot's YAML. */
   show(url: string, html?: string, tree?: string, frames?: string[]): void;
+  /** The agent session the page is in; null until a test names one. */
+  session: string | null;
 }
 
 export function fakeBrowser(): FakeBrowser {
@@ -35,6 +37,10 @@ export function fakeBrowser(): FakeBrowser {
     },
     scrub: async (text) => text,
     currentTab: () => (page.url === "about:blank" ? null : { url: page.url, title: "Application" }),
+    session: null,
+    currentSession(): string | null {
+      return this.session;
+    },
   };
 }
 

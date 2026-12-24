@@ -8,7 +8,6 @@ import { z } from "zod";
 
 import { normaliseCompany, sameRole } from "../jobs/dedupe.ts";
 import { nameCore } from "../jobs/dedupe.ts";
-import { attemptOf, proofLevelOf } from "./attempts.ts";
 import { appendEvent, eventsOf } from "./events.ts";
 import { OLD_STORES, type OldRow, type OldStore, type Reading } from "./old-stores.ts";
 import { Refusal } from "./refusal.ts";
@@ -369,12 +368,12 @@ function dueOf(db: DatabaseSync, job: LedgerJob, { today, followUpDays }: Remind
   return due;
 }
 
-/** Every application, the one changed last first, each with why it is due, if it is. */
-export function applications(db: DatabaseSync, reminders: Reminders): Application[] {
+/** Every application, the one changed last first, each with why it is due, if it is; `proofLevel` says how sure the proof kept of one is. */
+export function applications(db: DatabaseSync, reminders: Reminders, proofLevel: (jobId: string) => Application["proofLevel"]): Application[] {
   return ledgerJobs(db)
     .filter((j) => isApplication(j.status))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || Number(b.id.slice(4)) - Number(a.id.slice(4)))
-    .map((j) => ({ ...j, due: dueOf(db, j, reminders), proofLevel: proofLevelOf(attemptOf(db, j.id).proof) }));
+    .map((j) => ({ ...j, due: dueOf(db, j, reminders), proofLevel: proofLevel(j.id) }));
 }
 
 const FIELDS = { contacts: ["contacts", "job_contacts_changed"], notes: ["notes", "job_notes_changed"], followUp: ["follow_up", "job_follow_up_changed"], deadline: ["deadline", "job_deadline_changed"] } as const;

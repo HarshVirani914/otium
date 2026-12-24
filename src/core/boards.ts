@@ -9,8 +9,10 @@ import { z } from "zod";
 import { loadPipelineConfig, SITES, type PipelineConfig, type Site, type WarningKind } from "../pacing/config.ts";
 import { PacingError, PERIOD_MS, SiteLimits, type SiteView } from "../pacing/limits.ts";
 import { Settings } from "../settings/store.ts";
+import { askedUnderWay } from "../applying/asked.ts";
 import type { Places } from "./command.ts";
 import { Refusal } from "./refusal.ts";
+import { WORKED } from "./sourcing-store.ts";
 
 export interface Boards {
   pacing: PipelineConfig;
@@ -65,15 +67,15 @@ const stoppedWhy = ({ site, stopped }: SiteView): string => `${site} is stopped 
 const fullWhy = ({ site, applications }: SiteView): string =>
   applications.freeAt ? `${site} takes no more applications until ${applications.freeAt} (${applications.used} of ${applications.cap} in 24 hours)` : `${site} takes no applications: its cap is ${applications.cap}`;
 
-/** The newest run's jobs whose next task a board's stop or cap holds back, with why and until when. */
+/** The jobs of the newest run, and those asked for by hand, whose next task a board's stop or cap holds back, with why and until when. */
 export function jobsHeldByBoards(db: DatabaseSync, boards: Boards, at: string): z.infer<typeof waitingJobShape>[] {
   const queued = db
     .prepare(
       `SELECT t.job, t.kind, CASE t.kind WHEN 'apply' THEN u.site ELSE json_extract(p.posting, '$.source') END AS site
        FROM core_tasks t
-       JOIN core_postings p ON p.run = t.run AND p.job = t.job AND p.outcome = 'selected'
+       JOIN ${WORKED} p ON p.run IS t.run AND p.job = t.job
        LEFT JOIN core_routes u ON u.job = t.job
-       WHERE t.run = (SELECT MAX(number) FROM core_runs) AND t.state = 'queued' AND t.kind IN ('apply', 'route')
+       WHERE (t.run IS NULL OR t.run = (SELECT MAX(number) FROM core_runs)) AND t.state = 'queued' AND t.kind IN ('apply', 'route')
        ORDER BY t.job`,
     )
     .all() as { job: number; kind: string; site: string | null }[];
@@ -87,4 +89,13 @@ export function jobsHeldByBoards(db: DatabaseSync, boards: Boards, at: string): 
       return view.stopped || full ? [{ jobId: `job-${job}`, why: view.stopped ? stoppedWhy(view) : fullWhy(view) }] : [];
     });
   });
+}
+
+/** Whether an application asked for by hand is under way or can go on now; one that waits for a board, for hours perhaps, or for something to be fixed is not. */
+export function askedAtWork(db: DatabaseSync, places: Places, now: Date): boolean {
+  const open = askedUnderWay(db);
+  if (open.length === 0) return false;
+  const waiting = new Set(jobsHeldByBoards(db, boardsOf(places), now.toISOString()).map((w) => w.jobId));
+  const stuck = db.prepare("SELECT 1 FROM core_jobs WHERE number = ? AND state = 'retrying' AND retry_at IS NULL");
+  return open.some((id) => !waiting.has(id) && !stuck.get(Number(id.slice(4))));
 }

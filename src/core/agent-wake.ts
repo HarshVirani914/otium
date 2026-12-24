@@ -1,5 +1,6 @@
 // Wakes the chosen agent when work waits that an agent could take and nobody is there to take
-// it: a run is open, no agent holds a lease and none has asked for a task for a while. Owns that
+// it: a run is open or the user asked for an application by hand, no agent holds a lease and none
+// has asked for a task for a while. Owns that
 // decision, the quiet time after each attempt and its record, and the guard a manual start uses
 // against a second agent; starting the process is schedule.ts's startAgent.
 // Settings: see docs/reference.md.
@@ -20,8 +21,11 @@ import { nextQueued } from "./tasks.ts";
 /** The harness the user picked to start, by id: a registry harness with a run capability, or Hermes. */
 export type AgentHarness = string;
 
+/** What an agent is started for: a run that sends applications, one that stops before Submit, or only what the user asked for by hand. */
+export type AgentMode = "live" | "dry" | "asked";
+
 /** Starts a harness headless with the environment the settings give. It rejects when the start fails; what it returns names the log. */
-export type LaunchAgent = (harness: AgentHarness, dryRun: boolean, env: Record<string, string | undefined>) => void | { log: string } | Promise<void | { log: string }>;
+export type LaunchAgent = (harness: AgentHarness, mode: AgentMode, env: Record<string, string | undefined>) => void | { log: string } | Promise<void | { log: string }>;
 
 /** What the core knows of its agents: when one last gave a command, and when this process began, which is when a restarted service starts counting a quiet agent. */
 export interface AgentActivity {
@@ -89,29 +93,49 @@ function failedInARow(db: DatabaseSync): number {
   return n;
 }
 
-/** One look at the open run; starts the picked agent at most once per cooldown. Reads the settings only once work waits. */
+/**
+ * Whether an application asked for by hand should start an agent now: somebody just asked for it, so
+ * it waits neither for the quiet time a run's agent gets nor for the cooldown of an agent that came
+ * and went. An agent that called within the last minute takes it itself, and one that was started
+ * and has not called yet gets the cooldown to do so.
+ */
+function askedNow(activity: AgentActivity, last: number | null, at: number, s: AgentSettings): boolean {
+  const call = activity.lastCall?.getTime() ?? null;
+  if (call !== null && at - call < FLOOR_MS) return false;
+  return last === null || at - last >= s.cooldownMs || (call !== null && call >= last);
+}
+
+/** One look at the work that waits; starts the picked agent at most once per cooldown for a run. Reads the settings only once work waits. */
 export function wakeAgent(db: DatabaseSync, places: SourcingPlaces, now: () => Date, agent: AgentPlaces): () => Promise<void> {
   return async () => {
-    const run = latestRun(db);
-    if (run?.status !== "running" || run.paused) return;
-    const number = Number(run.id.slice(4));
-    const held = (db.prepare("SELECT (SELECT COUNT(*) FROM core_tasks WHERE run = ? AND state = 'held') + (SELECT COUNT(*) FROM core_portal_reads WHERE run = ? AND state = 'held') AS n").get(number, number) as { n: number }).n;
+    const latest = latestRun(db);
+    const run = latest?.status === "running" && !latest.paused ? latest : null;
+    const asked = db.prepare("SELECT 1 FROM core_tasks WHERE run IS NULL AND state IN ('queued', 'held')").get() !== undefined;
+    if (!run && !asked) return;
+    const number = run ? Number(run.id.slice(4)) : null;
+    const { held } = db
+      .prepare("SELECT (SELECT COUNT(*) FROM core_tasks WHERE (run IS NULL OR run = ?) AND state = 'held') + (SELECT COUNT(*) FROM core_portal_reads WHERE run = ? AND state = 'held') AS held")
+      .get(number, number) as { held: number };
     if (held > 0) return;
     const s = agentSettings(places);
     const { harness } = s;
-    if (s.wakeMs === 0 || !harness || harness === "none") return;
+    if (!harness || harness === "none") return;
     const at = now();
-    const quiet = agent.activity.lastCall ?? agent.activity.since;
-    if (at.getTime() - quiet.getTime() < s.wakeMs) return;
     const last = lastAttempt(db);
-    if (last !== null && at.getTime() - last < s.cooldownMs) return;
+    const quiet = agent.activity.lastCall ?? agent.activity.since;
+    const forRun = run !== null && s.wakeMs > 0 && at.getTime() - quiet.getTime() >= s.wakeMs && (last === null || at.getTime() - last >= s.cooldownMs);
+    const forAsked = asked && askedNow(agent.activity, last, at.getTime(), s);
+    if (!forRun && !forAsked) return;
     // Only now, when the rest holds, is the claim question asked: it reads the boards' limits.
-    if (!nextQueued(db, number, boardsHeld(boardsOf(places), at.toISOString()), at.toISOString()) && !readClaimable(db, run.id)) return;
-    const mode = run.dryRun ? "dry" : "live";
+    const boards = boardsHeld(boardsOf(places), at.toISOString());
+    const wanted = forAsked && nextQueued(db, null, boards, at.toISOString()) !== undefined;
+    if (!wanted && !(forRun && (nextQueued(db, number, boards, at.toISOString()) || readClaimable(db, run.id)))) return;
+    const mode: AgentMode = run ? (run.dryRun ? "dry" : "live") : "asked";
+    const why = wanted ? "an application you asked for was waiting and no agent was there" : `${run?.id} had work waiting and no agent asked for it for ${ago(s.wakeMs)}`;
     // The attempt is recorded first, so that a start that throws still waits out the cooldown.
-    record(db, "agent_started", harness, "pipeline", `${run.id} had work waiting and no agent asked for it for ${ago(s.wakeMs)}`, `${harness} ${mode}`, at);
+    record(db, "agent_started", harness, "pipeline", why, `${harness} ${mode}`, at);
     try {
-      await agent.launch(harness, run.dryRun, s.env);
+      await agent.launch(harness, mode, s.env);
     } catch (error) {
       record(db, "agent_start_failed", harness, "pipeline", errorMessage(error), `${harness} ${mode}`, at);
       if (failedInARow(db) === TOLD_AFTER) record(db, "agent_wont_start", harness, "pipeline", errorMessage(error), `${harness} ${mode}`, at);

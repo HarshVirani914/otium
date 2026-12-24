@@ -7,7 +7,7 @@ import { errorText } from "@/components/frame"
 import { Skeleton } from "@/components/ui/skeleton"
 import { core } from "@/core/api"
 import { dayOf } from "@/core/found-words"
-import { Made, RELOAD_MS, summaryOf } from "@/core/made-documents"
+import { ApplyWithMade, Made, RELOAD_MS, summaryOf } from "@/core/made-documents"
 import { usePoll } from "@/lib/use-poll"
 import { Button } from "@/ui/button"
 import { Check, PickField } from "@/ui/choices"
@@ -54,7 +54,7 @@ export function MakeCvPage() {
   }
 
   return (
-    <Page title="Make a CV" about="A CV and cover letter for any job, written from your approved base CV. Nothing is sent.">
+    <Page title="Make a CV" about="A CV and cover letter for any job, written from your approved base CV. Nothing is sent until you ask for it.">
       <form
         aria-label="The posting"
         className="flex flex-col gap-4"
@@ -90,6 +90,7 @@ export function MakeCvPage() {
           <Fold key={made.id} open={made.id === asked} title={`${made.title}, ${made.company}`} aside={dayOf(made.made_at ?? made.asked_at)}>
             <p className="mb-3 text-sm text-muted-foreground">{summaryOf(made)}</p>
             <Made made={made} onChange={list.refresh} />
+            <div className="mt-3"><ApplyWithMade made={made} /></div>
           </Fold>
         ))}
       </section>

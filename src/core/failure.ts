@@ -5,9 +5,11 @@
 
 import type { DatabaseSync } from "node:sqlite";
 
+import { isAsked } from "../applying/asked.ts";
 import { causeOf, MODEL_WAIT } from "./causes.ts";
 import type { CheckContext } from "./preflight/check.ts";
 import { latestRun } from "./runs.ts";
+import { runNumber, WORKED } from "./sourcing-store.ts";
 import type { Change } from "./change.ts";
 import { parkFailed, park } from "./stages.ts";
 
@@ -16,8 +18,9 @@ export const RETRY_AFTER_MS = [60_000, 5 * 60_000, 15 * 60_000] as const;
 
 /** Parks a job whose stage failed, with the cause, and says when it is tried again. */
 export function failJob(c: Change, jobId: string, failure: string, context: CheckContext): void {
-  if (latestRun(c.db)?.paused) return park({ ...c, reason: MODEL_WAIT }, jobId, "retrying", MODEL_WAIT);
-  const cause = causeOf(context, failure);
+  const asked = isAsked(c.db, jobId);
+  if (!asked && latestRun(c.db)?.paused) return park({ ...c, reason: MODEL_WAIT }, jobId, "retrying", MODEL_WAIT);
+  const cause = causeOf(context, failure, asked);
   if (cause !== failure) return park({ ...c, reason: cause }, jobId, "retrying", cause);
   const delay = (failures: number): number | undefined => RETRY_AFTER_MS[failures - 1];
   parkFailed(
@@ -31,13 +34,13 @@ export function failJob(c: Change, jobId: string, failure: string, context: Chec
   );
 }
 
-/** The retrying jobs of a run whose next try is due. */
-export function dueRetries(db: DatabaseSync, runId: string, at: string): { id: string; why: string }[] {
+/** The retrying jobs of a run, or of what was asked for by hand (null), whose next try is due. */
+export function dueRetries(db: DatabaseSync, runId: string | null, at: string): { id: string; why: string }[] {
   const rows = db
     .prepare(
-      `SELECT j.number, j.why FROM core_jobs j JOIN core_postings p ON p.job = j.number AND p.outcome = 'selected'
-       WHERE p.run = ? AND j.state = 'retrying' AND j.retry_at <= ? ORDER BY j.retry_at, j.number`,
+      `SELECT j.number, j.why FROM core_jobs j JOIN ${WORKED} p ON p.job = j.number
+       WHERE p.run IS ? AND j.state = 'retrying' AND j.retry_at <= ? ORDER BY j.retry_at, j.number`,
     )
-    .all(Number(runId.slice(4)), at) as { number: number; why: string }[];
+    .all(runNumber(runId), at) as { number: number; why: string }[];
   return rows.map((r) => ({ id: `job-${r.number}`, why: r.why }));
 }

@@ -62,6 +62,83 @@ test("before a clearance, a click on a control that sends the application is ref
   assert.equal(core.submitClick("browser_click", click("e4"), at(page)), null);
 });
 
+test("no application is sent by an agent that holds no apply task, nor on another page than the cleared one", async (t) => {
+  const { give, core, browser } = await applyingCore(t);
+  const page = "https://job-boards.greenhouse.io/mockco/jobs/1001";
+  // The agent of a stopped run may still have its form open: what it sends would never be recorded.
+  assert.match(core.submitClick("browser_click", click("e1"), at(page)) ?? "", /no application of yours/i);
+  assert.equal(core.submitClick("browser_click", click("e1"), at(page, "Next")), null);
+  assert.equal(core.submitClick("browser_click", click("e1"), at(page, "Submit", true)), null);
+  const task = (await give("next_task"))["task"];
+  browser.show(task.applyUrl);
+  await give("ready_to_submit", { task_id: task.id, submit_ref: "e1" });
+  // The same ref on another agent's page is another application's button.
+  assert.match(core.submitClick("browser_click", click("e1"), at("https://other.example/apply")) ?? "", /not the page that was cleared/);
+  assert.equal(core.submitClick("browser_click", click("e1"), at(task.applyUrl)), null);
+});
+
+test("a clearance is for the browser session it was given in, before the click and after it", async (t) => {
+  const { give, core, browser } = await applyingCore(t);
+  const task = (await give("next_task"))["task"];
+  browser.show(task.applyUrl);
+  browser.session = "mine";
+  await give("ready_to_submit", { task_id: task.id, submit_ref: "e1" });
+  const from = (session: string | null, url = task.applyUrl as string) => core.submitClick("browser_click", click("e1"), { ...at(url), session });
+  assert.match(from("another agent's") ?? "", /not the browser session that was cleared/);
+  assert.match(from(null) ?? "", /not the browser session that was cleared/);
+  assert.equal(from("mine"), null);
+  // Once the application is sent, another agent's form is still another application.
+  assert.match(from("another agent's", "https://other.example/apply") ?? "", /not the browser session/);
+  assert.equal(from("mine", confirmationOf(task.applyUrl)), null);
+});
+
+test("while an application is under way, only the browser session that opened its form can send or clear one", async (t) => {
+  const { give, core, browser } = await applyingCore(t);
+  const task = (await give("next_task"))["task"];
+  browser.show(task.applyUrl);
+  const by = (session: string, name: string, args: Record<string, unknown>, buttons = ["Submit application"]) => core.submitClick(name, args, { url: "https://other.example/apply", label: null, signIn: false, buttons, session });
+  // Nobody has opened the form yet, so a page that can send one is not known to be this task's.
+  assert.match(by("another agent's", "browser_press_key", { key: "Enter" }) ?? "", /click/i);
+  assert.equal(by("mine", "browser_navigate", { url: task.applyUrl }), null);
+  for (const [name, args] of [
+    ["browser_press_key", { key: "Enter" }],
+    ["browser_press_key", { key: "Control+Enter" }],
+    ["browser_press_key", { key: "NumpadEnter" }],
+    ["browser_press_key", { key: "Space" }],
+    ["browser_type", { target: "e3", text: "x", submit: true }],
+    ["browser_type", { target: "e3", text: "x\n", slowly: true }],
+  ] as const) {
+    assert.match(by("another agent's", name, args) ?? "", /another agent/, JSON.stringify(args));
+    assert.equal(by("mine", name, args), null, "normal while filling in its own form");
+  }
+  assert.equal(by("another agent's", "browser_press_key", { key: "Enter" }, ["Search"]), null);
+  // The browser was last used by the other agent, so what is on its page is not this form.
+  browser.session = "another agent's";
+  await assert.rejects(give("ready_to_submit", { task_id: task.id, submit_ref: "e1" }), /another agent used the browser/i);
+  browser.session = "mine";
+  await give("ready_to_submit", { task_id: task.id, submit_ref: "e1" });
+  assert.equal(core.submitClick("browser_click", click("e1"), { ...at(task.applyUrl), session: "mine" }), null);
+  assert.match(by("mine", "browser_press_key", { key: "Enter" }) ?? "", /already clicked/);
+});
+
+test("an agent that finds the form open already works it from there", async (t) => {
+  const { give, core } = await applyingCore(t);
+  const task = (await give("next_task"))["task"];
+  const page = (session: string) => ({ url: task.applyUrl as string, label: null, signIn: false, buttons: ["Submit application"], session });
+  assert.equal(core.submitClick("browser_press_key", { key: "Enter" }, page("mine")), null);
+  assert.match(core.submitClick("browser_press_key", { key: "Enter" }, page("another agent's")) ?? "", /another agent/);
+});
+
+test("with no application under way, Enter is not pressed on a page that can send one", async (t) => {
+  const { core } = await applyingCore(t);
+  const form = { ...at("https://other.example/apply", null), buttons: ["Attach", "Submit application"] };
+  assert.match(core.submitClick("browser_press_key", { key: "Enter" }, form) ?? "", /no application of yours/i);
+  assert.match(core.submitClick("browser_type", { target: "e3", text: "x", submit: true }, form) ?? "", /no application of yours/i);
+  assert.equal(core.submitClick("browser_press_key", { key: "Tab" }, form), null);
+  assert.equal(core.submitClick("browser_type", { target: "e3", text: "x" }, form), null);
+  assert.equal(core.submitClick("browser_press_key", { key: "Enter" }, { ...form, buttons: ["Search"] }), null);
+});
+
 test("a lease that runs out after the clearance but before the click sends the job back to be applied again", async (t) => {
   const { give, pass, jobId, core } = await applyingCore(t);
   const first = (await give("next_task"))["task"];
@@ -140,5 +217,6 @@ test("the browser proxy asks before it passes a click on, and a refused click ne
   assert.deepEqual(fake.clicked, ["e2"]);
   const clicks = asked.filter(([name]) => name === "browser_click");
   assert.deepEqual(clicks.map(([, args, page]) => [args["target"], page.url, page.signIn]), [["e2", "https://careers.example.com/apply", false], ["e2", "https://careers.example.com/apply", false]]);
+  assert.ok(clicks.every(([, , page]) => page.session !== null && page.session === proxy.currentSession() && page.buttons.includes("Submit application")), "and whose session it is, and what the page can send");
   assert.ok(clicks.every(([, , page]) => /Submit application/.test(page.label ?? "")), "the proxy tells the gate what the clicked control says");
 });

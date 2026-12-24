@@ -74,6 +74,8 @@ comes to need you and a submitted application are said above the prompt.
 | `get_made_documents` | `id` | How far one set is, its base CV, the keywords it covers, the problems found, and what the posting did not state |
 | `get_made_document` (yours only) | `id`, `file` | One of its PDFs |
 | `make_documents_again` | `id` | Writes a set anew; the earlier one stays until the new one is there, and stays when writing fails |
+| `apply_to_job` (yours only) | `documents`: `made` (a set of `make_documents`) or `cv` and optionally `letter` (your own PDFs); `posting` (`url`, `company`, `title`; `place`, `kind`, `language` optional) or `job` (of the job list), left out for a set that names its job | Applies to one job in the background with those documents, in the order asked, also with no run open. Refused, saying what is missing, without an agent to start, a profile with your name, email and phone, or answers; refused when the ledger has the role. Asking again returns the same application |
+| `list_asked_applications` (yours only) | none | The applications asked for this way: where each stands, why one waits, and what your saved searches would have left it out for |
 | `remove_made_documents` (yours only) | `id` | Deletes a set with its files |
 | `add_application` | `company`, `role`, `url`, `status`, `reason` | Adds an application you made yourself; refused when the ledger has the role |
 | `run_retention` (yours only) | none | Deletes the artefacts that are due, and says which |
@@ -581,14 +583,22 @@ ref to the browser; until then it refuses every other action on the page, and af
 click on the same control on the same page. Before a clearance it refuses a click on a control
 whose label says it sends the application ("Submit", "Send application", "Absenden", "Bewerbung
 abschicken"; not "Apply" or "Bewerben", and not on a page that asks for a password), so that click
-cannot happen unrecorded. Enter and scripts are not judged by label. An attempt that ends without a report (a lease that
+cannot happen unrecorded. The task belongs to the browser session that opened its form: from any
+other session, such as the agent of a stopped run, neither a click nor a key that can send an
+application is passed on, and with no apply task held nobody's is. The task's own agent may press
+Enter while it fills in the form. An attempt that ends without a report (a lease that
 runs out, a run closed or replaced while stopped) sends the job back to `staged` when no click was
 sent, and to `needs_you` when one was. `record_submission` takes the proof through the browser proxy and
 records its level (`proof.level`, strong or medium) with what showed it (`proof.by`, `proof.evidence`): the
 page or one of its frames must be on the job's own site. Only then does `done` take the job to
 `applied`, which writes the tracker row as Submitted. Once Submit was cleared, the job is never
 cleared again, and a task that fails goes to `needs_you` rather than being retried. Proofs are saved
-in `{AUTOPILOT_PROOF}/core/{run}/{job}/`.
+in `{AUTOPILOT_PROOF}/core/{run}/{job}/`, or `core/asked/{job}/` for one asked for by hand.
+
+An application asked for by hand (`apply_to_job`) takes the same path with the same checks. It is
+handed out before a run's jobs, also when no run is open or the run is stopped or dry, and is always
+sent for real. The same role cannot be applied to twice: asking and a run both look in the ledger and
+enter the role there in one write that excludes any other.
 
 Not yet in the core: applying on job boards (such a job waits in needs you to be applied to by
 hand), portal accounts and verification mail, and a confirmation mail as proof.

@@ -39,7 +39,6 @@ const ALLOWED: Record<Part, Part[]> = {
 
 /** Breaks that a later issue ends: "file -> imported file", by issue. */
 const KNOWN: Record<string, string[]> = {
-  "#407 Apply keeps its own applications": ["core/easy-apply.ts -> core/runs.ts", "core/ledger.ts -> core/attempts.ts", "settings/definitions.ts -> answers/personal.ts"],
   "#408 A command is handed only what its module has": [
     "core/command.ts -> applying/page.ts",
     "core/command.ts -> core/model-watch.ts",

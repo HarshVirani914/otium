@@ -78,7 +78,7 @@ function toolkit<U>(stage: AgentStage<U>): Toolkit<U> {
           const started = steps.start(change, task, stage.read(places), input as never);
           const key = busyKey(places.dataDir, task);
           busy.set(key, c.name);
-          return { started, key, scope: { run: task.runId, job: task.jobId } };
+          return { started, key, scope: { ...(task.runId !== null && { run: task.runId }), job: task.jobId } };
         },
         // Freed here, so that a command that fails leaves the task usable; `finish` follows at once.
         work: ({ started, key, scope }) => withModelScope(scope, () => steps.work(started)).finally(() => busy.delete(key)),
@@ -202,7 +202,7 @@ export const TASK_COMMANDS: readonly Command[] = [
       const read = claimRead(change, holder);
       const task = read ? handRead(read, before.portals()) : handNext(change, holder, before.user, before.context, boardsHeld(before.boards, change.at));
       const run = latestRun(change.db);
-      const state = run ? sourcingState(change.db, run.id) : null;
+      const state = run?.status === "running" ? sourcingState(change.db, run.id) : "done";
       return { task, sourcing: state === null || state === "sourcing", paused: run?.paused ?? null, waiting: jobsHeldByBoards(change.db, before.boards, change.at) };
     },
   }),

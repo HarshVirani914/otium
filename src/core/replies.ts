@@ -16,7 +16,7 @@ import { domainNamesCompany, key, matchApplication, type Sent } from "../replies
 import { Settings } from "../settings/store.ts";
 import { transaction } from "./db.ts";
 import { applications, appliedAt, keepFiles, keepNotes, ledgerJob, rivalsOf, setChannel, type LedgerJob, updateApplication } from "./ledger.ts";
-import { attemptOf, keepAttempt, type Proof } from "./attempts.ts";
+import { attemptOf, keepAttempt, proofLevelIn, type Proof } from "./attempts.ts";
 import { routeOf } from "./routes.ts";
 import { advance, handBackJob, retryAgain, unconfirmedToUser } from "./stages.ts";
 import { checkContext } from "./causes.ts";
@@ -239,7 +239,7 @@ function waited(db: DatabaseSync, places: SourcingPlaces, mailbox: Mailbox, now:
   const waiting = unproven(db);
   const unsure = new Set(waiting.map((j) => j.id));
   // An unconfirmed job is Submitted in the ledger too; it is read as unconfirmed, once.
-  const sent = applications(db, { today: now.toISOString().slice(0, 10), followUpDays: 1 })
+  const sent = applications(db, { today: now.toISOString().slice(0, 10), followUpDays: 1 }, proofLevelIn(db))
     .filter((job) => RANK[job.status] !== undefined && !unsure.has(job.id))
     .map((job) => expected(job, appliedAt(db, job), false));
   return [...sent, ...waiting.map((j) => expected(ledgerJob(db, j.id), j.submittedAt, true))]

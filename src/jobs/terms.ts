@@ -23,6 +23,9 @@ export const CURRENCIES = ["EUR", "USD", "GBP", "CHF"] as const;
 /** The kind of employment, as the saved searches name it. */
 export type RoleType = "working-student" | "internship" | "part-time" | "full-time" | "contract";
 
+/** The kind as an application's documents and form answers name it. */
+export const ROLE_TYPE_OF: Record<RoleType, (typeof JD_ENUMS.roleType)[number]> = { "working-student": "werkstudent", internship: "internship", "part-time": "part-time", "full-time": "full-time", contract: "freelance" };
+
 /** The kind a title names, full-time when it names none. Read from the title only: descriptions mention student programmes in boilerplate. */
 export function roleType(p: { title: string }): RoleType {
   if (/\b(contract|contractor|freelance)\b/i.test(p.title)) return "contract";

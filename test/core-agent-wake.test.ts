@@ -5,13 +5,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import type { AgentMode } from "../src/core/agent-wake.ts";
 import type { CoreNotice, ModelWatch } from "../src/core/core.ts";
 import { openCoreDatabase } from "../src/core/db.ts";
 import { eventsOf } from "../src/core/events.ts";
 import { setSetting } from "./core-apply-kit.ts";
 import { tailoringCore, type TaskKit } from "./core-tasks-kit.ts";
 
-type Launch = [string, boolean];
+type Launch = [string, AgentMode];
 
 async function wakeKit(t: Parameters<typeof tailoringCore>[0], extra: { model?: ModelWatch; launch?: () => void; set?: Record<string, unknown> } = {}): Promise<{ kit: TaskKit; launched: Launch[]; told: CoreNotice[] }> {
   const launched: Launch[] = [];
@@ -19,8 +20,8 @@ async function wakeKit(t: Parameters<typeof tailoringCore>[0], extra: { model?: 
   const kit = await tailoringCore(t, {
     model: extra.model,
     notify: (n) => void told.push(n),
-    launchAgent: (harness, dryRun) => {
-      launched.push([harness, dryRun]);
+    launchAgent: (harness, mode) => {
+      launched.push([harness, mode]);
       extra.launch?.();
     },
   });
@@ -54,7 +55,7 @@ test("an agent is started once when a task waits with no lease, and again only a
   assert.deepEqual(launched, [], "an agent asked recently enough");
   kit.pass(2);
   await looks(kit);
-  assert.deepEqual(launched, [["claude", false]]);
+  assert.deepEqual(launched, [["claude", "live"]]);
   const [event] = attempts(kit);
   assert.equal(event?.who, "pipeline");
   assert.equal(event?.change.to, "claude live");
@@ -74,7 +75,7 @@ test("a dry run is started dry", async (t) => {
   await kit.sourced();
   kit.pass(4);
   await looks(kit);
-  assert.deepEqual(launched, [["claude", true]]);
+  assert.deepEqual(launched, [["claude", "dry"]]);
 });
 
 test("no agent is started while a lease is held; it is once the lease is given up", async (t) => {
@@ -117,7 +118,7 @@ test("the setting is read live: a change after the core is open, and 0 or no age
   assert.deepEqual(none.launched, [], "no agent is picked");
   setSetting(none.kit.data, "agent.start", "codex");
   await looks(none.kit);
-  assert.deepEqual(none.launched, [["codex", false]], "the pick made after the core opened counts");
+  assert.deepEqual(none.launched, [["codex", "live"]], "the pick made after the core opened counts");
 
   const off = await wakeKit(t, { set: { "agent.wake_minutes": 0 } });
   off.kit.pass(30);

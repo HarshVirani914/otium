@@ -47,9 +47,16 @@ export interface Attempt {
   /** The task the counted pages belong to; another task counts afresh. */
   task: string;
   steps: string[];
+  /** The address of the form the task was handed out with, and the browser session that opened it: the task's own agent. */
+  formUrl: string | null;
+  session: string | null;
   /** When ready_to_submit cleared the job, and the snapshot ref of the Submit control it named. */
   clearedAt: string | null;
   submitRef: string | null;
+  /** The page the agent was on when it was cleared; null when the browser proxy had not seen one. */
+  clearedPage: string | null;
+  /** The browser session it was cleared in, the only one whose click may send it. */
+  clearedSession: string | null;
   /** When the browser proxy sent the click on that control to the browser; recorded before it is sent. */
   submitClickedAt: string | null;
   /** The page the click was sent on: a second click on the same control there is refused. */
@@ -64,13 +71,16 @@ export interface Attempt {
   leftTab: LeftTab | null;
 }
 
-const NONE: Attempt = { task: "", steps: [], clearedAt: null, submitRef: null, submitClickedAt: null, submitPage: null, dryRun: null, proof: null, answers: [], unanswered: [], leftTab: null };
+const NONE: Attempt = { task: "", steps: [], formUrl: null, session: null, clearedAt: null, submitRef: null, clearedPage: null, clearedSession: null, submitClickedAt: null, submitPage: null, dryRun: null, proof: null, answers: [], unanswered: [], leftTab: null };
 
 /** What is recorded for a job, empty before anything is. */
 export function attemptOf(db: DatabaseSync, jobId: string): Attempt {
   const row = db.prepare("SELECT attempt FROM core_applications WHERE job = ? ORDER BY run DESC LIMIT 1").get(Number(jobId.slice(4))) as { attempt: string | null } | undefined;
   return row?.attempt ? { ...NONE, ...(JSON.parse(row.attempt) as Partial<Attempt>) } : NONE;
 }
+
+/** How sure the proof kept of a job is; null when there is none. */
+export const proofLevelIn = (db: DatabaseSync) => (jobId: string): "strong" | "medium" | null => proofLevelOf(attemptOf(db, jobId).proof);
 
 export function keepAttempt(db: DatabaseSync, jobId: string, attempt: Attempt): void {
   db.prepare("UPDATE core_applications SET attempt = ? WHERE job = ?").run(JSON.stringify(attempt), Number(jobId.slice(4)));

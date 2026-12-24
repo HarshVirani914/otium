@@ -19,7 +19,8 @@ import { z } from "zod";
 import { isDiversityQuestion, lookupAnswer, normalise } from "../../answers/bank.ts";
 import { CONTROLS, consentOf, isMotivationQuestion, isTicked, kindOf, type Control } from "../../answers/kinds.ts";
 import { problemsOfWrittenText } from "./tailor.ts";
-import { fieldNamed, FORM_LANGS, PERSONAL_FIELDS, personalField, ROLE_TYPES, type FormLang, type PersonalField, type RoleType } from "../../answers/personal.ts";
+import { fieldNamed, PERSONAL_FIELDS, type PersonalField } from "../../profile/personal-fields.ts";
+import { FORM_LANGS, personalField, ROLE_TYPES, type FormLang, type RoleType } from "../../answers/personal.ts";
 import { answersOf } from "../answers.ts";
 import { resolveValue, VALUE_SOURCES, type WrittenValue } from "../../answers/resolve.ts";
 import type { Mail } from "../../accounts/mail.ts";
@@ -107,7 +108,7 @@ async function readByModel(places: Places, prompt: string): Promise<string> {
 function current(db: DatabaseSync, task: Task): Attempt {
   const attempt = attemptOf(db, task.jobId);
   // A clearance is the task's own: another task clears afresh before its click.
-  return attempt.task === task.id ? attempt : { ...attempt, task: task.id, steps: [], clearedAt: null, submitRef: null };
+  return attempt.task === task.id ? attempt : { ...attempt, task: task.id, steps: [], formUrl: null, session: null, clearedAt: null, submitRef: null, clearedPage: null, clearedSession: null };
 }
 
 /** What the job's staging pass recorded. */
@@ -153,6 +154,9 @@ function refusing<T>(work: () => T): T {
   }
 }
 
+/** Whether the task stops before Submit: a dry run's does, an application the user asked for never. */
+const isDry = (db: DatabaseSync, task: Task): boolean => task.runId !== null && findRun(db, task.runId).dryRun;
+
 function handBackNote(db: DatabaseSync, jobId: string): string | null {
   const note = eventsOf(db, { kind: "job", id: jobId }).findLast((e) => e.kind === "job_handed_back")?.reason;
   return note === undefined || note === "no reason given" ? null : note;
@@ -169,10 +173,12 @@ function handOut(c: Change, task: Task, form: Form): z.infer<typeof handed> {
   const roleType = typeof fm["role_type"] === "string" ? (fm["role_type"] as RoleType) : undefined;
   const details = refusing(() => applicationDetailsOf(readProfile(form.paths.dataDir)));
   const personal = PERSONAL_FIELDS.map((field) => {
-    if (form.withheld.includes(field)) return { field, status: "withheld", value: null };
+    // A form of address needs the form's language: when nobody told the posting's, the agent asks for the field with it.
+    if (form.withheld.includes(field) || (field === "salutation" && !language)) return { field, status: "withheld", value: null };
     const v = personalField(details, { field, required: false, lang: language, roleType });
     return { field, status: v.status, value: v.value };
   });
+  keepAttempt(c.db, task.jobId, { ...current(c.db, task), formUrl: applyUrl });
   return {
     title: posting.title,
     company: posting.company,
@@ -182,7 +188,7 @@ function handOut(c: Change, task: Task, form: Form): z.infer<typeof handed> {
     runbook: { ...runbook },
     documents: { ...staging },
     personal,
-    dryRun: findRun(c.db, task.runId).dryRun,
+    dryRun: isDry(c.db, task),
     submitClickedAt: attemptOf(c.db, task.jobId).submitClickedAt,
     openTab: attemptOf(c.db, task.jobId).leftTab,
     note: handBackNote(c.db, task.jobId),
@@ -314,14 +320,18 @@ async function review(started: ReturnType<typeof startReview> & { submitRef: str
  */
 function clearToSubmit(c: Change, task: Task, form: Form, submitRef: string): Clearance {
   const attempt = mayClear(c, task, form);
-  if (findRun(c.db, task.runId).dryRun) {
+  if (isDry(c.db, task)) {
     keepAttempt(c.db, task.jobId, { ...attempt, dryRun: task.runId });
     return { submit: false, dryRun: true, clearedAt: null };
+  }
+  const session = form.browser?.currentSession?.() ?? null;
+  if (attempt.session !== null && session !== attempt.session) {
+    throw new Refusal(`Not cleared: another agent used the browser since you did. Take a snapshot of the form of job ${task.jobId} and call ready_to_submit again with the ref it shows; if your browser session is a new one, open ${attempt.formUrl} first.`);
   }
   // An application made on a board counts against its cap and pacing once, at its first clearance.
   const site = routeOf(c.db, task.jobId)?.site;
   if (site && attempt.clearedAt === null) useBoard(form.boards, c.at, site, "apply");
-  keepAttempt(c.db, task.jobId, { ...attempt, clearedAt: c.at, submitRef });
+  keepAttempt(c.db, task.jobId, { ...attempt, clearedAt: c.at, submitRef, clearedPage: form.browser?.currentTab?.()?.url ?? null, clearedSession: session });
   return { submit: true, dryRun: false, clearedAt: c.at };
 }
 
@@ -355,7 +365,7 @@ function startProof(c: Change, task: Task, form: Form): Proving {
     browser: form.browser,
     runbook,
     applyUrl,
-    folder: resolve(form.proofDir, "core", task.runId, task.jobId),
+    folder: resolve(form.proofDir, "core", task.runId ?? "asked", task.jobId),
     jobId: task.jobId,
     company: ledgerJob(c.db, task.jobId).company,
     submitted: new Date(submitClickedAt),
@@ -420,7 +430,7 @@ async function takeProof(p: Proving): Promise<Proof> {
 /** A sent application is written to the tracker with the move; a dry run's ends where it started. */
 function finish(c: Change, task: Task): { produced: Record<string, unknown>; back?: string } {
   const attempt = attemptOf(c.db, task.jobId);
-  if (attempt.dryRun === task.runId) return { produced: {}, back: "dry run: stopped before Submit" };
+  if (task.runId !== null && attempt.dryRun === task.runId) return { produced: {}, back: "dry run: stopped before Submit" };
   if (!attempt.proof) throw new Refusal(`Job ${task.jobId} is not applied yet: ${attempt.submitClickedAt ? "record_submission has recorded no proof" : "ready_to_submit has not cleared it"}.`);
   trackSent(c, task.jobId, attempt.proof);
   return { produced: { system: staged(c.db, task.jobId).system, submitClickedAt: attempt.submitClickedAt, proof: attempt.proof, answers: attempt.answers } };
@@ -442,7 +452,7 @@ export const apply: AgentStage<Form> = {
   idle: (db, runId, jobId) => attemptOf(db, jobId).dryRun === runId,
   release: (db, jobId) => {
     const attempt = attemptOf(db, jobId);
-    if (attempt.clearedAt !== null) keepAttempt(db, jobId, { ...attempt, clearedAt: null, submitRef: null });
+    if (attempt.clearedAt !== null) keepAttempt(db, jobId, { ...attempt, clearedAt: null, submitRef: null, clearedPage: null, clearedSession: null });
   },
   waitsFor: "unconfirmed",
   mustAsk: (db, jobId) => {

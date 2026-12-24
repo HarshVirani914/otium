@@ -4,7 +4,8 @@
 // work is in the module a handler calls.
 
 import { artefactFolders, retentionShape, sweep } from "./retention.ts";
-import { join, resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 
 import { z } from "zod";
@@ -19,6 +20,7 @@ import { siteOfUrl } from "../boards/sites.ts";
 import { boardsHeld, boardsOf, jobsHeldByBoards } from "./boards.ts";
 import { carryOver } from "./carry.ts";
 import { ANSWER_COMMANDS } from "./answer-commands.ts";
+import { proofLevelIn } from "./attempts.ts";
 import { JOB_ACCOUNT_COMMANDS } from "./job-accounts.ts";
 import { JOB_DOCUMENT_COMMANDS } from "./job-documents.ts";
 import { changing, reading, working, type Command, type Hints, type Places } from "./command.ts";
@@ -26,9 +28,10 @@ import { agentBusy, agentSettings } from "./agent-wake.ts";
 import { appendEvent, eventShape, eventsOf } from "./events.ts";
 import { BASE_CV_COMMANDS } from "../basecv/commands.ts";
 import { PROFILE_COMMANDS } from "../profile/commands.ts";
+import { keptProfile } from "../profile/store.ts";
 import { checkFolder, exportTables, writeExport } from "./export.ts";
 import { addDocument, documentListShape, documentOf, exportDocuments, hasDocuments, incoming, listDocuments, pagesOf, perLanguageShape, readForSeed, removeDocument, restoreDocument, seedDocuments, setBuilt, setDocument, setOrder } from "./documents.ts";
-import { addByHand, applicationShape, applications, APPLICATION_STATUSES, updateApplication, importOldStores, importShape, imports, jobShape, ledgerJob, ledgerJobs, reportShape } from "./ledger.ts";
+import { addByHand, applicationShape, applications, APPLICATION_STATUSES, updateApplication, importOldStores, importShape, imports, jobShape, ledgerJob, ledgerJobs, reportShape, type Name } from "./ledger.ts";
 import { DAYS, readSchedule, removeSchedule, hermesTarget, setSchedule, type Schedule } from "./schedule.ts";
 import { harnessConnects, listHarnesses, skillsStillUsed } from "./harnesses.ts";
 import { HARNESSES } from "../harnesses/index.ts";
@@ -44,11 +47,14 @@ import { moduleShape, moduleStates } from "./modules.ts";
 import { JOB_LIST_COMMANDS } from "../search/commands.ts";
 import { foundJob } from "../search/find.ts";
 import { madeCommands } from "../tailoring/commands.ts";
+import { madeDocuments, madeFile } from "../tailoring/made.ts";
 import type { GivenPosting } from "../tailoring/read-posting.ts";
+import { applyCommands, type MadeSet } from "../applying/commands.ts";
+import type { AskedPosting } from "../applying/asked.ts";
 import { systemEvents } from "./system-events.ts";
 import { readRunHistory, type Reading } from "./old-stores.ts";
 import { Refusal } from "./refusal.ts";
-import { DROP_CAUSES, dropJob, handBackJob, jobRecord, jobsWaiting, recordShape, retryJob, skipJob, waitingShape } from "./stages.ts";
+import { addSourced, advance, DROP_CAUSES, dropJob, handBackJob, jobRecord, jobsWaiting, recordShape, retryJob, skipJob, waitingShape } from "./stages.ts";
 import { shownShape, showingOf, showTab } from "./show-tab.ts";
 import { shareShape, sharesEdit, sharesInput, sharesOf } from "./shares.ts";
 import { addBoard, findBoard, listedBoards, previewBoard, previewShape, removeBoard } from "./own-boards.ts";
@@ -129,6 +135,42 @@ function postingOfFound(db: DatabaseSync, id: string, at: Date): GivenPosting | 
   return { company, title, text: found.text, ...(links[0] && { url: links[0].url }), ...(place && { place }) };
 }
 
+/**
+ * A job of the job list as Apply takes one. The company's own page is applied at before any other,
+ * and a job board only when nothing else lists the job: a board's applications are capped.
+ */
+function listedJob(db: DatabaseSync, id: string, at: Date): AskedPosting | null {
+  const profile = keptProfile(db)?.profile;
+  const found = foundJob(db, id, profile?.searches ?? [], at);
+  if (!found) return null;
+  const { company, title, place, links, kind, language } = found.job;
+  const boards: readonly string[] = [...SITES, "bundesagentur"];
+  const link = links.find((l) => l.companyPage) ?? links.find((l) => !boards.includes(l.source)) ?? links[0];
+  if (!found.open || !link) throw new Refusal(`${title} at ${company} is no longer open.`);
+  // A job that fits one search is one the user is looking for, whatever the others say.
+  const warnings = found.fits.some((f) => f.reason === null) ? [] : [...new Set(found.fits.flatMap((f) => (f.reason ? [f.reason] : [])))];
+  return { url: link.url, source: link.source, company, title, text: found.text, kind, language, warnings, ...(place && { place }) };
+}
+
+/** Documents made for a posting as Apply takes them; refused until they are there. */
+function madeSet(db: DatabaseSync, dataDir: string, id: string): MadeSet {
+  const made = madeDocuments(db, dataDir, id);
+  if (made.state !== "ready") throw new Refusal(`${id} is not ready: ${made.failure ?? "the documents are still being written"}.`);
+  const cv = madeFile(db, dataDir, id, "cv.pdf");
+  const letter = made.files.some((f) => f.file === "cover-letter.pdf") ? madeFile(db, dataDir, id, "cover-letter.pdf") : null;
+  const html = join(dirname(cv), "cover-letter.html");
+  const { company, title, url, read, job } = made;
+  return { cv, letter, letterHtml: letter && existsSync(html) ? html : null, job, posting: url === "" ? null : { url, company, title, kind: read.kind, language: read.language, warnings: [], ...(read.place && { place: read.place }) } };
+}
+
+/** Puts a role the user asked for into the pipeline, past scoring and selection, which asking replaces. */
+function enterAsked(change: Change, role: Name): string {
+  const id = addSourced(change, role, { produced: { askedFor: true } });
+  advance(change, id, "scored", { produced: { why: "asked for by hand, so not scored" } });
+  advance(change, id, "selected", { produced: { why: "asked for by hand" } });
+  return id;
+}
+
 const describeSchedule = (s: Schedule): string => `${s.harness} ${s.dryRun ? "dry" : "live"} ${s.days.join(",")} ${s.time}`;
 
 export const COMMANDS: readonly Command[] = [
@@ -137,6 +179,12 @@ export const COMMANDS: readonly Command[] = [
   ...BASE_CV_COMMANDS,
   ...JOB_DOCUMENT_COMMANDS,
   ...madeCommands(postingOfFound),
+  ...applyCommands({
+    enter: enterAsked,
+    listed: listedJob,
+    made: madeSet,
+    waiting: (db, places, at) => jobsHeldByBoards(db, boardsOf(places), at.toISOString()),
+  }),
   ...JOB_ACCOUNT_COMMANDS,
   changing({
     name: "start_run",
@@ -473,7 +521,7 @@ export const COMMANDS: readonly Command[] = [
     givenBy: "both",
     input: z.strictObject({}),
     output: z.strictObject({ applications: z.array(applicationShape) }),
-    handle: (db, _input, places, now) => ({ applications: applications(db, remindersFor(places.dataDir, now)) }),
+    handle: (db, _input, places, now) => ({ applications: applications(db, remindersFor(places.dataDir, now), proofLevelIn(db)) }),
   }),
   changing({
     name: "update_application",
@@ -775,7 +823,7 @@ export const COMMANDS: readonly Command[] = [
       if (busy) throw new Refusal(busy);
       return { harness: input.harness, dryRun: input.dry_run, env: settings.env };
     },
-    work: async (started, places) => (await places.agent?.launch(started.harness, started.dryRun, started.env)) ?? null,
+    work: async (started, places) => (await places.agent?.launch(started.harness, started.dryRun ? "dry" : "live", started.env)) ?? null,
     finish: (change, input, _started, result) => {
       appendEvent(change.db, { subject: { kind: "harness", id: input.harness }, kind: "agent_started", who: change.who, reason: change.reason, change: { from: null, to: `${input.harness} ${input.dry_run ? "dry" : "live"}` }, at: change.at });
       return { harness: input.harness, log: result?.log ?? "" };

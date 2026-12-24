@@ -32,6 +32,8 @@ import type { Who } from "./events.ts";
 import { Refusal } from "./refusal.ts";
 import { latestRun, type Run } from "./runs.ts";
 import type { Change } from "./change.ts";
+import { askedAtWork } from "./boards.ts";
+import { askedHeld } from "./tasks.ts";
 import { makingDocuments } from "../tailoring/made.ts";
 
 export { Refusal } from "./refusal.ts";
@@ -59,6 +61,10 @@ export interface Core {
   latestRun(): Run | null;
   /** Whether a CV asked for is waiting or being written. */
   makingDocuments(): boolean;
+  /** Whether an application asked for by hand is under way or can go on now; one that only waits for a job board's cap is not. */
+  askedAtWork(): boolean;
+  /** Whether an agent holds a task the user asked for by hand. */
+  askedHeld(): boolean;
   /** The Easy Apply an agent has in hand, for the browser guard; null otherwise. */
   easyApplyHold(): EasyApplyHold | null;
   /** The browser tabs left for the user, which the browser proxy keeps the agent from closing or leaving. */
@@ -110,7 +116,7 @@ async function launched(started: ReturnType<typeof startAgent>): Promise<{ log: 
 export function openCore(dataDir: string, now: () => Date = () => new Date(), options: CoreOptions = {}): Core {
   const db = openCoreDatabase(dataDir);
   const activity: AgentActivity = { lastCall: null, since: now() };
-  const launch: LaunchAgent = options.launchAgent ?? ((harness, dryRun, env) => launched(startAgent(harness, dryRun, dataDir, env, LAUNCHER, options.harnesses)));
+  const launch: LaunchAgent = options.launchAgent ?? ((harness, mode, env) => launched(startAgent(harness, mode, dataDir, env, LAUNCHER, options.harnesses)));
   const places = {
     dataDir,
     stateDb: options.stateDb ?? "runs/state.db",
@@ -158,6 +164,8 @@ export function openCore(dataDir: string, now: () => Date = () => new Date(), op
     },
     latestRun: () => latestRun(db),
     makingDocuments: () => makingDocuments(db),
+    askedAtWork: () => askedAtWork(db, places, now()),
+    askedHeld: () => askedHeld(db),
     leftTabs: () => heldTabs(db),
     easyApplyHold: () => easyApplyHold(db, places.env["AUTOPILOT_STAGING"] || "runs/staging"),
     submitClick: (name, args, page) => {

@@ -116,11 +116,17 @@ CV and a model, and no run, agent or saved search.
 
 **Made documents**:
 A CV and letter the user asked for, for a job of the job list or a posting they pasted. Kept in
-`tailored/`, apart from the applications; nothing is applied to with them.
+`tailored/`, apart from the applications; nothing is applied to with them until the user asks.
 _Avoid_: draft, application
 
 **Apply**:
 The module that fills in and sends one application with given documents, and keeps its proof.
+
+**Asked application**:
+An application the user asked for by hand, with an address and documents. It is worked before a
+run's jobs, needs no run, is not scored and does not count in a run's number; the ledger, the
+boards' caps, the answers and the proof bind it like any other.
+_Avoid_: manual application (one the user made themselves and only recorded)
 
 **Autopilot**:
 What connects the three modules: it takes the best new jobs through tailoring and applying by

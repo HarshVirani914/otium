@@ -393,7 +393,7 @@ function Detail({ id, onHide }: { id: string | null; onHide: (job: FoundJob, hid
               </div>
             ))}
           </dl>
-          <DocumentsOfJob key={job.id} job={job.id} />
+          <DocumentsOfJob key={job.id} job={job.id} company={job.company} urls={job.links.map((l) => l.url)} applied={job.application !== null} />
           <Button className="self-start" onClick={() => onHide(job, !job.hidden)}>{job.hidden ? "Show this job again" : "Hide this job"}</Button>
           <p className="border-t pt-4 leading-6 break-words whitespace-pre-line">{shown.text || "This source gave no text. Open the job to read it."}</p>
         </>

@@ -9,6 +9,7 @@ import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, rea
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
+import type { AgentMode } from "./agent-wake.ts";
 import { Refusal } from "./refusal.ts";
 import { harnessFor, targetOf, type Target } from "./plugins.ts";
 import { HARNESSES, type HarnessDefinition } from "../harnesses/index.ts";
@@ -55,21 +56,23 @@ function places(dataDir: string, env: Env) {
 const quote = (word: string): string => `'${word.replaceAll("'", `'\\''`)}'`;
 
 /**
- * What the harness is asked: the same words every night, naming no model. A started agent gets a
+ * What the harness is asked: the same words at every start of a kind, naming no model. A started agent gets a
  * worker id of its own, so that it never shares a lease with another session of the same client.
  */
-function prompt(dryRun: boolean, worker?: string): string {
+function prompt(mode: AgentMode, worker?: string): string {
   const own = worker ? ` Your worker id is ${worker}: pass it as worker on every task command.` : "";
-  return `Use the ${SKILL} skill. Start ${dryRun ? "a dry run (start_run with dry_run true), so nothing is ever submitted" : "a run"} and work it, or work the one that is open, until the skill says to end your session. Leave the run open unless the user told you to close it.${own}`;
+  if (mode === "asked") return `Use the ${SKILL} skill. The user asked for applications by hand: work the tasks next_task hands you, without starting a run, until none is left, then end your session.${own}`;
+  const dryRun = mode === "dry";
+  return `Use the ${SKILL} skill. Start ${dryRun ? "a dry run (start_run with dry_run true), so nothing of the run is ever submitted" : "a run"} and work it, or work the one that is open, until the skill says to end your session. Leave the run open unless the user told you to close it.${own}`;
 }
 
 /** The words that start the agent: the harness's own command line, or the launcher for Hermes. */
-function startWords(harness: HarnessDefinition | null, t: Target, dryRun: boolean, p: ReturnType<typeof places>, worker?: string): string {
-  const words = harness ? (harness.run as NonNullable<HarnessDefinition["run"]>).commandLine(t, prompt(dryRun, worker)) : ["/bin/bash", p.launcher, "run", dryRun ? "dry" : "live"];
+function startWords(harness: HarnessDefinition | null, t: Target, mode: AgentMode, p: ReturnType<typeof places>, worker?: string): string {
+  const words = harness ? (harness.run as NonNullable<HarnessDefinition["run"]>).commandLine(t, prompt(mode, worker)) : ["/bin/bash", p.launcher, "run", mode];
   return words.map(quote).join(" ");
 }
 
-function wrapperText(harness: HarnessDefinition | null, t: Target, dryRun: boolean, p: ReturnType<typeof places>, worker?: string): string {
+function wrapperText(harness: HarnessDefinition | null, t: Target, mode: AgentMode, p: ReturnType<typeof places>, worker?: string): string {
   // A scheduled start may find the services down; a start by hand or by the service never does.
   // The token is read after they are up, because the first start makes it.
   const up = worker ? "" : `/bin/bash ${quote(p.launcher)} ensure >> "$dir/run.log" 2>&1 && `;
@@ -80,7 +83,7 @@ echo "--- $(date '+%Y-%m-%d %H:%M:%S') start" >> "$dir/run.log"
 ${up}{
   : "\${AUTOPILOT_PIPELINE_TOKEN:=$(/usr/bin/security find-generic-password -a "$USER" -s otium.pipeline-token -w 2>/dev/null)}"
   export AUTOPILOT_PIPELINE_TOKEN
-  ${startWords(harness, t, dryRun, p, worker)} >> "$dir/run.log" 2>&1
+  ${startWords(harness, t, mode, p, worker)} >> "$dir/run.log" 2>&1
 }
 code=$?
 ${worker ? "" : `printf '{"at":"%s","exit":%d}\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$code" > "$dir/last-start.json"
@@ -162,7 +165,7 @@ export async function setSchedule(harness: HarnessDefinition | null, t: Target, 
   const p = places(t.dataDir, t.env);
   mkdirSync(p.folder, { recursive: true });
   mkdirSync(dirname(p.plist), { recursive: true });
-  writeFileSync(p.wrapper(t.harness), wrapperText(harness, t, dryRun, p));
+  writeFileSync(p.wrapper(t.harness), wrapperText(harness, t, dryRun ? "dry" : "live", p));
   chmodSync(p.wrapper(t.harness), 0o755);
   // One schedule at a time: the script of any other harness it once started is left behind otherwise.
   for (const name of readdirSync(p.folder)) if (/^run-[a-z0-9-]+\.sh$/.test(name) && name !== `run-${t.harness}.sh`) rmSync(join(p.folder, name), { force: true });
@@ -202,19 +205,19 @@ export async function removeSchedule(dataDir: string, env: Env): Promise<Schedul
  * the launcher (`otium run`), which owns its profile. `exited` settles with the exit code, or
  * 127 when the process could not start. Refused when the harness is not found.
  */
-export function startAgent(harness: string, dryRun: boolean, dataDir: string, env: Env, launcher: string, known: readonly HarnessDefinition[] = HARNESSES): { harness: string; log: string; worker: string | null; exited: Promise<number> } {
+export function startAgent(harness: string, mode: AgentMode, dataDir: string, env: Env, launcher: string, known: readonly HarnessDefinition[] = HARNESSES): { harness: string; log: string; worker: string | null; exited: Promise<number> } {
   const p = places(dataDir, env);
   mkdirSync(p.folder, { recursive: true });
   let args: string[];
   let worker: string | null = null;
   if (harness === "hermes") {
-    args = [launcher, "run", dryRun ? "dry" : "live"];
+    args = [launcher, "run", mode];
   } else {
     const definition = harnessFor(harness, "run", known, ["hermes"]);
     const target = targetOf(definition, dataDir, env);
     worker = `auto-${randomBytes(3).toString("hex")}`;
     const script = join(p.folder, `start-${harness}-${worker}.sh`);
-    writeFileSync(script, wrapperText(definition, target, dryRun, p, worker));
+    writeFileSync(script, wrapperText(definition, target, mode, p, worker));
     chmodSync(script, 0o755);
     args = [script];
   }

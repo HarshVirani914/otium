@@ -11,6 +11,8 @@ export interface PageBrowser {
   scrub(text: string): Promise<string>;
   /** The page the agent's browser showed last, or null when none is known; read at once, from what the proxy last saw. */
   currentTab?(): { url: string; title: string } | null;
+  /** The agent session the page is read in; null when none is open. */
+  currentSession?(): string | null;
 }
 
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);

@@ -227,7 +227,7 @@ const frozenRun: HealthCheck = {
     const hours = hoursSetting(env, "AUTOPILOT_HEALTH_STUCK_HOURS", 12);
     if (now.getTime() - Date.parse(run.updatedAt) < hours * 3_600_000) return ok(`${run.id} is stopped, for less than ${hours} hours.`);
     const marks = FROZEN.map(() => "?").join(", ");
-    const jobs = (db.prepare(`SELECT number, state FROM core_jobs WHERE state IN (${marks}) ORDER BY number`).all(...FROZEN) as { number: number; state: string }[]).map((r) => `job-${r.number} (${r.state})`);
+    const jobs = (db.prepare(`SELECT number, state FROM core_jobs WHERE state IN (${marks}) AND number NOT IN (SELECT job FROM asked_applications) ORDER BY number`).all(...FROZEN) as { number: number; state: string }[]).map((r) => `job-${r.number} (${r.state})`);
     if (jobs.length === 0) return ok(`${run.id} is stopped with no job left half done.`);
     return warn(`${run.id} has been stopped since ${run.updatedAt} with ${jobs.length} job${jobs.length === 1 ? "" : "s"} left half done: ${jobs.join(", ")}.`);
   },

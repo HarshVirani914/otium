@@ -2,6 +2,7 @@
 // application folder, and when it is tailored. Owns the application table, and is the core's
 // only way into the tailoring modules, which do the CV and letter work.
 
+import { folderName } from "../../jobs/folder-name.ts";
 import { userPaths } from "../../config/data-dir.ts";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -13,11 +14,12 @@ import type { DataPaths } from "../../config/data-dir.ts";
 import { activeDealbreakers, DEALBREAKER_WORDS, DEALBREAKERS, type Dealbreaker } from "../../discovery/filters.ts";
 import { type Logistics } from "../../profile/logistics.ts";
 import { researchBudget, type ResearchBudget } from "../research.ts";
-import { applyingFor, logisticsOf } from "../../profile/facts.ts";
-import { loadSearch, type SearchConfig } from "../../discovery/search.ts";
+import { logisticsOf } from "../../profile/facts.ts";
+import type { SearchConfig } from "../../discovery/search.ts";
+import { searchOf } from "../search-of.ts";
 import { Settings } from "../../settings/store.ts";
 import { BRIEF_ABOUT, companyBrief, type BriefPoint } from "../../tailoring/brief.ts";
-import { folderName, frontMatterFor, writeJobPosting, type ParsedPosting } from "../../tailoring/application.ts";
+import { frontMatterFor, writeJobPosting, type ParsedPosting } from "../../tailoring/application.ts";
 import { JD_ENUMS } from "../../jobs/terms.ts";
 import { CV_COMMANDS, runChain, runCv, unfinished, type ChainResult, type CvCommand, type CvResult, type CvRunner } from "../../tailoring/cv.ts";
 import { FIT_STATUSES, FitError, recordFit, VERDICTS, type FitRecord, type Judgement, type Verdict } from "../../tailoring/fit.ts";
@@ -56,14 +58,14 @@ export interface Applying {
   models: Models;
 }
 
-/** The user data a tailoring command reads, as a run sees it; refused when the profile cannot be read. */
+/** The user data a tailoring command reads, as a run sees it; refused when the profile cannot be read. It needs no saved search: an agent that only applies has none. */
 export function applyingPlaces(places: Places): Applying {
   const settings = Settings.open(places.dataDir);
   try {
     const env = environmentOf(places, settings);
     const paths = userPaths(places.dataDir, env);
     const profile = readProfile(places.dataDir);
-    return { paths, logistics: logisticsOf(profile), profile, search: loadSearch(settings, applyingFor(profile)), runner: runnerOf(paths.dataDir, env), research: researchBudget(settings), models: modelsOf(places, settings), stagingDir: env["AUTOPILOT_STAGING"] || "runs/staging" };
+    return { paths, logistics: logisticsOf(profile), profile, search: searchOf(settings, places.dataDir), runner: runnerOf(paths.dataDir, env), research: researchBudget(settings), models: modelsOf(places, settings), stagingDir: env["AUTOPILOT_STAGING"] || "runs/staging" };
   } catch (error) {
     throw new Refusal(errorMessage(error));
   } finally {
@@ -88,7 +90,13 @@ const handed = z.strictObject({
   research: z.strictObject({ pages: z.number(), minutes: z.number() }),
 });
 
-const numbers = (t: Task): [run: number, job: number] => [Number(t.runId.slice(4)), Number(t.jobId.slice(4))];
+/** The run of a tailor task: only a run's jobs are written for here. */
+function runOf(t: Task): string {
+  if (t.runId === null) throw new Error(`task ${t.id} belongs to no run`);
+  return t.runId;
+}
+
+const numbers = (t: Task): [run: number, job: number] => [Number(runOf(t).slice(4)), Number(t.jobId.slice(4))];
 
 /** The job's application folder in this run, made at the first claim. */
 function folderOf(c: Change, task: Task, dataDir: string, company: string, title: string, urls: string[]): string {
@@ -161,7 +169,7 @@ function refusing<T>(work: () => T): T {
 function recordPosting(c: Change, task: Task, applying: Applying, read: ParsedPosting, coverLetter: boolean): { path: string; frontMatter: Record<string, unknown>; intake: Intake } {
   const { posting } = postingOfJob(c.db, task.runId, task.jobId);
   const { folder } = applicationOf(c, task);
-  const intake = intakeFor({ runStartedAt: findRun(c.db, task.runId).startedAt, logistics: applying.logistics, postingLanguage: read.posting_language, coverLetter, contact: read.contact });
+  const intake = intakeFor({ runStartedAt: findRun(c.db, runOf(task)).startedAt, logistics: applying.logistics, postingLanguage: read.posting_language, coverLetter, contact: read.contact });
   const frontMatter = frontMatterFor(posting, read, intake);
   writeJobPosting(join(applying.paths.dataDir, "applications", folder), frontMatter, posting);
   keep(c, task, "front_matter", frontMatter);
@@ -250,7 +258,7 @@ function recordFitRows(c: Change, task: Task, applying: Applying, input: { judge
 function handOut(c: Change, task: Task, applying: Applying): z.infer<typeof handed> {
   const { posting, score } = postingOfJob(c.db, task.runId, task.jobId);
   const folder = folderOf(c, task, applying.paths.dataDir, posting.company, posting.title, [posting.applyUrl]);
-  const intake = intakeFor({ runStartedAt: findRun(c.db, task.runId).startedAt, logistics: applying.logistics, postingLanguage: "en", coverLetter: true, contact: null });
+  const intake = intakeFor({ runStartedAt: findRun(c.db, runOf(task)).startedAt, logistics: applying.logistics, postingLanguage: "en", coverLetter: true, contact: null });
   return {
     title: posting.title,
     company: posting.company,
@@ -352,6 +360,7 @@ const chainOutput = z.strictObject({
 
 export const tailor: AgentStage<Applying> = {
   kind: "tailor",
+  writes: true,
   takes: ["checked_open"],
   reaches: "tailored",
   needsOpen: true,

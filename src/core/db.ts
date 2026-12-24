@@ -414,6 +414,48 @@ const MIGRATIONS: string[] = [
     made_at TEXT
   );
   CREATE UNIQUE INDEX made_documents_job ON made_documents (job) WHERE job IS NOT NULL;`,
+  // The applications the user asked for by hand, in the order they are worked. Their tasks and
+  // application records belong to no run, so both tables take a row without one.
+  `CREATE TABLE asked_applications (
+    number INTEGER PRIMARY KEY AUTOINCREMENT,
+    job INTEGER NOT NULL UNIQUE REFERENCES core_jobs(number),
+    posting TEXT NOT NULL,
+    warnings TEXT NOT NULL,
+    asked_at TEXT NOT NULL
+  );
+  CREATE TABLE tasks_next (
+    number INTEGER PRIMARY KEY AUTOINCREMENT,
+    run INTEGER REFERENCES core_runs(number),
+    job INTEGER NOT NULL REFERENCES core_jobs(number),
+    kind TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('queued', 'held', 'done', 'failed', 'expired', 'cancelled')),
+    holder TEXT,
+    expires_at TEXT
+  );
+  INSERT INTO tasks_next (number, run, job, kind, state, holder, expires_at) SELECT number, run, job, kind, state, holder, expires_at FROM core_tasks;
+  DROP TABLE core_tasks;
+  ALTER TABLE tasks_next RENAME TO core_tasks;
+  CREATE UNIQUE INDEX core_tasks_one_per_job ON core_tasks (job) WHERE state IN ('queued', 'held');
+  CREATE UNIQUE INDEX core_tasks_one_per_holder ON core_tasks (holder) WHERE state = 'held';
+  CREATE TABLE applications_next (
+    run INTEGER REFERENCES core_runs(number),
+    job INTEGER NOT NULL REFERENCES core_jobs(number),
+    folder TEXT NOT NULL UNIQUE,
+    front_matter TEXT,
+    intake TEXT,
+    fit TEXT,
+    commands TEXT NOT NULL DEFAULT '[]',
+    proposals TEXT NOT NULL DEFAULT '[]',
+    attempt TEXT,
+    written TEXT,
+    brief TEXT,
+    PRIMARY KEY (run, job)
+  );
+  INSERT INTO applications_next (run, job, folder, front_matter, intake, fit, commands, proposals, attempt, written, brief)
+    SELECT run, job, folder, front_matter, intake, fit, commands, proposals, attempt, written, brief FROM core_applications;
+  DROP TABLE core_applications;
+  ALTER TABLE applications_next RENAME TO core_applications;
+  CREATE UNIQUE INDEX core_applications_asked ON core_applications (job) WHERE run IS NULL;`,
 ];
 
 /** One write transaction; the lock is taken first so a check and its change cannot be split by another process. */

@@ -61,7 +61,7 @@ export interface Staging {
   warnings?: string[];
   /** Every staged document merged in anlagen.order, for a portal with one upload slot. */
   anlagen: { name: string; path: string; pages: number; order: string[] };
-  /** The approved letter as text, for a portal with a text field; null when the job takes no letter. */
+  /** The approved letter as text, for a portal with a text field; null when the job takes no letter, or the user gave it as a PDF only. */
   letter: LetterText | null;
 }
 
@@ -76,6 +76,8 @@ export interface StagedJob {
   language: Language;
   roleType: string;
   coverLetter: boolean;
+  /** True when the user gave the documents: a letter of theirs may be a PDF only, so it has no text for a portal's text field. */
+  given?: boolean;
 }
 
 /** Stages one application's uploads, replacing what was staged for the job; throws DocumentsError for a config or document that cannot be used. */
@@ -144,7 +146,8 @@ export async function stageFiles(config: StagingConfig & { dataDir: string }, jo
   const clash = names.find((n, i) => names.indexOf(n) !== i);
   if (clash) throw new DocumentsError(`Two staged files of job ${jobId} would both be named ${clash}; give them different names on the Documents page.`);
 
-  const letter = coverLetter ? letterText(join(appDir, "cover-letter.html")) : null;
+  const letterHtml = join(appDir, "cover-letter.html");
+  const letter = coverLetter && !(job.given && !existsSync(letterHtml)) ? letterText(letterHtml) : null;
 
   // Merge in the configured order.
   const order = rules.order.filter((id) => picked.some((d) => d.id === id));

@@ -84,7 +84,7 @@ test("a stopped run hands out nothing and refuses its tasks; resumed, the holder
   const { give } = await tailoringCore(t);
   const task = (await give("next_task"))["task"];
   await give("stop_run");
-  await assert.rejects(give("next_task"), { message: "No run is running." });
+  assert.equal((await give("next_task"))["task"], null);
   await assert.rejects(give("renew_task", { task_id: task.id }), { message: "Run run-1 is stopped, not running." });
   await give("resume_run");
   assert.equal((await give("next_task"))["task"].id, task.id);
