@@ -16,7 +16,7 @@ import type { Places } from "./command.ts";
 import { Refusal } from "./refusal.ts";
 import { WORKED } from "./lanes.ts";
 import { readingPortal } from "./portal-reads.ts";
-import type { Held } from "./tasks.ts";
+import { heldNow, type Held } from "./tasks.ts";
 
 export interface Boards {
   pacing: PipelineConfig;
@@ -105,8 +105,9 @@ export function atWork(db: DatabaseSync, places: Places, now: Date): boolean {
   const boards = boardsOf(places);
   const at = now.toISOString();
   const goesOn = isWorking(db) && waitsFor(db, boards.pacing, at) === null;
-  // One an agent is applying to is finished even when Autopilot is switched off or its day is over.
-  const open = [...asked, ...own.filter((t) => goesOn || t.state === "applying").map((t) => t.job)];
+  // One an agent is applying to is finished even when Autopilot is switched off or its day is over; one that only waits to be tried again is not.
+  const applying = new Set(heldNow(db).flatMap((h) => (h.kind === "apply" ? [h.jobId] : [])));
+  const open = [...asked, ...own.filter((t) => goesOn || applying.has(t.job)).map((t) => t.job)];
   const waiting = new Set(jobsHeldByBoards(db, boards, at).map((w) => w.jobId));
   const stuck = db.prepare("SELECT 1 FROM core_jobs WHERE number = ? AND state = 'retrying' AND retry_at IS NULL");
   return open.some((id) => !waiting.has(id) && !stuck.get(Number(id.slice(4))));

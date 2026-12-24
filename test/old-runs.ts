@@ -65,6 +65,8 @@ export interface OldJob {
   posting: object;
   /** When its Submit was clicked. */
   sentAt?: string;
+  /** It is applying, and its task waits for an agent to try again. */
+  waiting?: boolean;
   /** The runs that had it in their batch; the newest one unless given. */
   runs?: number[];
 }
@@ -109,8 +111,8 @@ export function seedOldRuns(data: string, jobs: OldJob[]): void {
       }
       const attempt = job.sentAt ? JSON.stringify({ submitClickedAt: job.sentAt, clearedAt: job.sentAt }) : null;
       if (job.state !== "checked_open") db.prepare("INSERT INTO core_applications (run, job, folder, attempt) VALUES (2, ?, ?, ?)").run(n, `old-${n}`, attempt);
-      if (job.state === "applying") db.prepare("INSERT INTO core_tasks (run, job, kind, state, holder, expires_at) VALUES (2, ?, 'apply', 'held', ?, ?)").run(n, `agent:old-${n}`, "2026-11-10T20:30:00.000Z");
-      else if (job.state === "checked_open" || job.state === "staged") db.prepare("INSERT INTO core_tasks (run, job, kind, state) VALUES (2, ?, ?, 'queued')").run(n, job.state === "staged" ? "apply" : "tailor");
+      if (job.state === "applying" && !job.waiting) db.prepare("INSERT INTO core_tasks (run, job, kind, state, holder, expires_at) VALUES (2, ?, 'apply', 'held', ?, ?)").run(n, `agent:old-${n}`, "2026-11-10T20:30:00.000Z");
+      else if (job.waiting || job.state === "checked_open" || job.state === "staged") db.prepare("INSERT INTO core_tasks (run, job, kind, state) VALUES (2, ?, ?, 'queued')").run(n, job.state === "checked_open" ? "tailor" : "apply");
     });
     db.exec("COMMIT");
   } finally {
