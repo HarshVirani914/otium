@@ -112,6 +112,9 @@ export function listMade(db: DatabaseSync, dataDir: string, job?: string): Made[
   return rows.map((r) => madeOf(dataDir, r));
 }
 
+/** Whether any documents are waiting to be written or being written. */
+export const makingDocuments = (db: DatabaseSync): boolean => db.prepare("SELECT 1 FROM made_documents WHERE state IN ('waiting', 'writing') LIMIT 1").get() !== undefined;
+
 /** The path of one of their PDFs; refused when they have no such file. */
 export function madeFile(db: DatabaseSync, dataDir: string, id: string, file: string): string {
   const path = pdfsOfRow(dataDir, rowOf(db, id)).get(file);

@@ -299,3 +299,8 @@ test("the judge's model being unset does not stop the documents", async (t) => {
   assert.equal(made.state, "ready");
   assert.match(made.problems.join(), /nobody read it/);
 });
+
+test("headings written as a company speaks are told apart: what it asks for, and what it offers", () => {
+  const read = readPosting({ company: "Acme GmbH", title: "Softwareentwickler", text: "Dein Spielfeld\n- Du entwickelst Dienste\n\nDamit punktest Du bei uns\n- Erfahrung mit Java\n\nDamit punkten wir bei Dir\n- 30 Tage Urlaub" });
+  assert.deepEqual([read.responsibilities, read.must_haves], [["Du entwickelst Dienste"], ["Erfahrung mit Java"]]);
+});

@@ -50,10 +50,10 @@ type Section = "tasks" | "must" | "nice" | "other";
 
 // The first that matches decides, so that "What we offer" is not read as what is asked for.
 const HEADINGS: [Section, RegExp][] = [
-  ["other", /we offer|our offer|benefits|perks|wir bieten|bieten wir|unser angebot|about (?:us|the company)|who we are|über uns|wer wir sind|how to apply|bewirb|bewerbung|contact|kontakt|salary|gehalt|equal opportunit/i],
+  ["other", /we offer|our offer|benefits|perks|wir bieten|bieten wir|punkten wir|unser angebot|about (?:us|the company)|who we are|über uns|wer wir sind|how to apply|bewirb|bewerbung|contact|kontakt|salary|gehalt|equal opportunit/i],
   ["nice", /nice[- ]to[- ]have|bonus points|plus points|preferred|von vorteil|wünschenswert|pluspunkte/i],
-  ["tasks", /\btasks\b|responsibilit|what you(?:'|’)?(?:ll| will)? (?:be )?do|your (?:role|job|mission|impact)|the role|aufgaben|erwartet dich|dich erwartet|deine rolle|tätigkeit|das machst du/i],
-  ["must", /requirement|qualifi|your (?:profile|skills|experience)|what you(?:'|’)?(?:ll)? (?:bring|need|have)|you bring|who you are|about you|must[- ]haves?|we(?:'|’)?re looking for|we expect|profil\b|anforderung|voraussetzung|bringst du mit|du mitbringst|bringen sie mit|sie mitbringen|zeichnet dich aus|wir erwarten|wir uns wünschen/i],
+  ["tasks", /\btasks\b|responsibilit|what you(?:'|’)?(?:ll| will)? (?:be )?do|your (?:role|job|mission|impact)|the role|aufgaben|erwartet dich|dich erwartet|deine rolle|tätigkeit|das machst du|bewegen kannst|spielfeld|(?:deine|ihre) mission/i],
+  ["must", /requirement|qualifi|your (?:profile|skills|experience)|what you(?:'|’)?(?:ll)? (?:bring|need|have)|you bring|who you are|about you|must[- ]haves?|we(?:'|’)?re looking for|we expect|profil\b|anforderung|voraussetzung|bringst du mit|du mitbringst|bringen sie mit|sie mitbringen|zeichnet dich aus|wir erwarten|wir uns wünschen|punktest du|zu uns passen/i],
 ];
 
 const BULLET = /^(?:[-–—*•·●▪◦‣✓✔➤►]|\d{1,2}[.)])\s*(\S.*)$/;
