@@ -68,7 +68,7 @@ export function Apply({ company, target, made, onAsked }: { company: string; tar
   return (
     <div className="flex flex-col gap-3 text-sm">
       {own ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex flex-wrap gap-x-10 gap-y-3">
           <PdfField name="Your CV (PDF)" onPick={setCv} />
           <PdfField name="Your cover letter (PDF), if you want one" onPick={setLetter} />
         </div>
