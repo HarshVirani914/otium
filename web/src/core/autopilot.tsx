@@ -104,7 +104,7 @@ export function AutopilotSection() {
           <Rows label="Jobs Autopilot took">
             {a.jobs.map((j) => {
               const [stand, dot] = standOf(j.state)
-              return <Row key={j.id} title={j.company} detail={j.title} status={<Status tone={dot}>{j.rehearsed ? "Practised, not sent" : stand}</Status>} onOpen={() => setOpen(j.id)} />
+              return <Row key={j.id} title={j.company} detail={j.title} status={<Status tone={dot}>{j.rehearsed && a.practice ? "Practised, not sent" : stand}</Status>} onOpen={() => setOpen(j.id)} />
             })}
           </Rows>
         </Fold>
