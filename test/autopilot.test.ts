@@ -7,7 +7,7 @@ import { test } from "node:test";
 
 import type { CoreNotice, ModelWatch } from "../src/core/core.ts";
 import { openCoreDatabase } from "../src/core/db.ts";
-import { clickSubmit, confirmationOf } from "./core-apply-kit.ts";
+import { clickSubmit, confirmationOf, setSetting } from "./core-apply-kit.ts";
 import { autopilotKit, DAY, HOUR, type AutopilotKit } from "./autopilot-kit.ts";
 
 const ON = { on: true, reason: "go" };
@@ -345,4 +345,74 @@ test("a job that needs the user waits for them, and goes on when it is handed ba
   assert.deepEqual((await kit.give("list_needs_you")).jobs.map((j: any) => j.job.id), [task.jobId]);
   await kit.give("hand_back_job", { job_id: task.jobId, reason: "solved" });
   assert.deepEqual(await kit.work(), [task.company]);
+});
+
+test("search and apply now is refused while a run is open or something needed is missing", async (t) => {
+  const without = await autopilotKit(t, { base: false });
+  await assert.rejects(without.give("search_and_apply_now"), /No base CV is approved/);
+  assert.equal((await without.state()).now, false);
+  const kit = await autopilotKit(t);
+  kit.inDb((db) => db.prepare("INSERT INTO core_runs (status, dry_run, left_out, started_at, updated_at) VALUES ('running', 0, '[]', ?, ?)").run("2026-11-16T07:00:00.000Z", "2026-11-16T07:00:00.000Z"));
+  await assert.rejects(kit.give("search_and_apply_now"), /run-1 is open/);
+});
+
+test("no job is taken while the judge cannot be reached, and it goes on by itself once it can", async (t) => {
+  // Every letter is judged before it is sent, so a job taken without the judge would only end with the user.
+  const kit = await autopilotKit(t, { set: { "models.judge": "local", "models.local_model": "any", "models.local_api": "http://127.0.0.1:9/v1" } });
+  await kit.give("set_autopilot", ON);
+  kit.find({});
+  await kit.until(async () => /judge model/.test((await kit.state()).waits ?? ""), "the reason");
+  assert.deepEqual((await kit.state()).jobs, []);
+  const { createServer } = await import("node:http");
+  const server = createServer((_req, res) => res.end("{}")).listen(0, "127.0.0.1");
+  t.after(() => server.close());
+  await new Promise((done) => server.once("listening", done));
+  setSetting(kit.data, "models.local_api", `http://127.0.0.1:${(server.address() as { port: number }).port}/v1`);
+  kit.pass(6);
+  await kit.until(async () => (await kit.taken()).length === 1, "the job");
+  assert.equal((await kit.state()).waits, null);
+});
+
+test("jobs that wait for a board's cap leave room for the others", async (t) => {
+  const kit = await autopilotKit(t, { set: { "pipeline.autopilot.at_a_time": 1, "pipeline.caps.linkedin.applications": 0 } });
+  await kit.give("set_autopilot", ON);
+  kit.find({ company: "Easy AG" });
+  const task = await kit.task("tailor");
+  await kit.tailor(task);
+  // Only an agent that follows a posting finds it applies on the board, so its route is written here.
+  kit.inDb((db) => db.prepare("INSERT INTO core_routes (job, site, pages, url, system) VALUES (?, 'linkedin', 1, 'https://www.linkedin.com/jobs/view/1', 'linkedin_easy_apply')").run(Number(task.jobId.slice(4))));
+  await kit.looks();
+  kit.find({ company: "Next AG" });
+  await kit.until(async () => (await kit.taken()).includes("Next AG"), "the next job");
+});
+
+test("an agent works Autopilot's jobs after a run was stopped, and the browser is open to it", async (t) => {
+  const kit = await autopilotKit(t);
+  kit.inDb((db) => db.prepare("INSERT INTO core_runs (status, dry_run, left_out, started_at, updated_at) VALUES ('stopped', 0, '[]', ?, ?)").run("2026-11-16T07:00:00.000Z", "2026-11-16T07:00:00.000Z"));
+  await kit.give("set_autopilot", ON);
+  kit.find({});
+  await kit.task("tailor");
+  assert.equal(kit.core.heldOutsideRuns(), true);
+});
+
+test("switching without saying what, and settings that name no day, are refused", async (t) => {
+  const kit = await autopilotKit(t);
+  await assert.rejects(kit.give("set_autopilot", { reason: "?" }), /on or practice/);
+  const { Settings } = await import("../src/settings/store.ts");
+  const settings = Settings.open(kit.data);
+  t.after(() => settings.close());
+  assert.throws(() => settings.set("pipeline.autopilot.days", ["mon", "someday"], "test"), /someday/);
+});
+
+test("every switch, wait and round is in the event log with who did it", async (t) => {
+  const kit = await autopilotKit(t);
+  await kit.give("set_autopilot", { ...ON, practice: true });
+  await kit.give("set_autopilot", { practice: false, reason: "for real" });
+  await kit.give("set_autopilot", { on: false, reason: "stop" });
+  const events = kit.inDb((db) => db.prepare("SELECT who, reason, change FROM core_events WHERE subject_kind = 'autopilot' ORDER BY id").all()) as { who: string; reason: string; change: string }[];
+  assert.deepEqual(events.map((e) => [e.who, e.reason, JSON.parse(e.change)]), [
+    ["cli", "go", { from: "off", to: "practice" }],
+    ["cli", "for real", { from: "practice", to: "on" }],
+    ["cli", "stop", { from: "on", to: "off" }],
+  ]);
 });

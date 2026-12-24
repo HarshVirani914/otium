@@ -374,6 +374,39 @@ as a whole; a board an advert links to is not trusted to be the employer's. A na
 another company's board: its jobs are filtered like any others. `list_sources` names the job that brought a board in (`foundBy`),
 and one you remove does not come back by itself.
 
+### Autopilot
+
+Autopilot applies to the good new jobs of the job list by itself, with no run. It is off until the
+user switches it on (`set_autopilot`, or Today in the dashboard), stays as it was over a restart, and
+no agent can switch it. While it is off nothing is scored, written or applied to.
+
+While it is on, it scores the open jobs that fit a saved search set to show and apply, and takes the
+best that reach `pipeline.autopilot.min_score`, `at_a_time` of them side by side. A job goes the way
+every other goes: open check, documents, gate, application, proof. Where a job has the company's own
+page, that is the link it applies to; a portal's own form is used when there is nothing else, within
+the portal's caps. A job without its posting's text is passed over until the text is read.
+
+- **The daily number** (`pipeline.autopilot.daily`) counts the applications of Autopilot and of runs
+  sent in the last 24 hours, and the jobs Autopilot has under way. A job that ends without an
+  application gives its place back.
+- **A daily share** belongs to a saved search. Until `evening_hour` a search takes no more than its
+  share, and searches without one take what the shares leave; from then on the rest is anyone's.
+- **Days**: on a day that is off nothing is taken or moved on, and Search goes on reading.
+- **Practice** (`set_autopilot --practice true`) does everything up to Submit and sends nothing. It
+  counts towards the daily number. Switched back, the jobs it practised on are applied to, once each.
+- **When something is missing** (a base CV, the writer or judge model, the agent), no job is taken,
+  the jobs it has wait, and `get_autopilot` says why in `waits`. It goes on by itself.
+- **Switched off**, nothing new starts and an application being filled in is taken back. One whose
+  Submit was already clicked is finished with its proof.
+- **While a run is open** Autopilot waits.
+
+`search_and_apply_now` reads the sources that are due and then works as if Autopilot were on, on any
+day, until no good job is left or the daily number is reached. Shares do not hold it back once the
+sources are read. `set_autopilot --on false` ends it.
+
+A role is applied to once: the ledger is asked and written in one step, whichever of Autopilot, a run
+or the user comes first.
+
 ### Source switches and health
 
 The sources are the company boards of the settings, the ones Otium added and the Agentur für Arbeit
@@ -593,7 +626,8 @@ records its level (`proof.level`, strong or medium) with what showed it (`proof.
 page or one of its frames must be on the job's own site. Only then does `done` take the job to
 `applied`, which writes the tracker row as Submitted. Once Submit was cleared, the job is never
 cleared again, and a task that fails goes to `needs_you` rather than being retried. Proofs are saved
-in `{AUTOPILOT_PROOF}/core/{run}/{job}/`, or `core/asked/{job}/` for one asked for by hand.
+in `{AUTOPILOT_PROOF}/core/{run}/{job}/`, or `core/asked/{job}/` for one asked for by hand and
+`core/autopilot/{job}/` for one Autopilot took.
 
 An application asked for by hand (`apply_to_job`) takes the same path with the same checks. It is
 handed out before a run's jobs, also when no run is open or the run is stopped or dry, and is always

@@ -1,4 +1,4 @@
-// Today, the dashboard's home: where the newest run's postings went, its jobs with how far each
+// Today, the dashboard's home: Autopilot's switch, where the newest run's postings went, its jobs with how far each
 // got, and those it skipped, by reason. A job's history and decisions are in its panel.
 
 import { useState } from "react"
@@ -6,6 +6,7 @@ import { Progress, ProgressIndicator, ProgressTrack } from "@ui-sdk/react/progre
 
 import { core, type Board } from "@/core/api"
 import { AskedApplications } from "@/core/asked-applications"
+import { AutopilotSection } from "@/core/autopilot"
 import { JobDetail } from "@/core/job-sheet"
 import { PostingLink } from "@/core/posting-link"
 import { RunControls } from "@/core/run-controls"
@@ -86,6 +87,7 @@ export function TodayPage() {
     <Page wide title="Today" about={data ? runLine(data) : "Loading"}>
       {board.error ? <NoticeAlert notice={{ tone: "error", title: "Could not load the run", text: board.error }} /> : null}
       {!data && !board.error ? <Skeleton className="h-64" /> : null}
+      <AutopilotSection />
       {data ? <RunControls run={data.run} onChanged={board.refresh} /> : null}
       {data?.run ? (
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">

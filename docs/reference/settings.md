@@ -152,6 +152,19 @@ decides by it and by the checks of what was built:
 | `search.rate_limit.parallel_boards` | 4 | Boards read at once. Boards on different hosts are read at once; boards sharing a host are read in turn. |
 | `search.rate_limit.details_max_age_days` | 7 | Reuse a detail for (days). How long a SmartRecruiters or Workday detail is reused before it is read again. |
 
+### Autopilot
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `pipeline.autopilot.daily` | 15 | Applications a day. The most applications Autopilot sends in any 24 hours; a run's count too. What you ask for by hand does not count. |
+| `pipeline.autopilot.at_a_time` | 3 | Jobs worked on side by side. How many jobs are written for and applied to at the same time; the next best is taken when one is done. |
+| `pipeline.autopilot.min_score` | 0.6 | Lowest score. Jobs that score below this, from 0 to 1, are never applied to by themselves. |
+| `pipeline.autopilot.days` | mon to fri | Days. The days applications go out on. Jobs are found every day. |
+| `pipeline.autopilot.evening_hour` | 18 | Hand over unused shares at (hour). From this hour in your time zone, what a saved search's daily share has not used goes to the other searches. |
+
+Whether Autopilot is on, and practice mode, are not settings: `set_autopilot` switches them. A
+search's daily share is part of the saved search, on the Profile page.
+
 ### A run
 
 | Key | Default | What it does |

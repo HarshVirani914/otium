@@ -130,8 +130,22 @@ _Avoid_: manual application (one the user made themselves and only recorded)
 
 **Autopilot**:
 What connects the three modules: it takes the best new jobs through tailoring and applying by
-itself, within the user's limits. The only part that knows all three.
+itself, within the user's limits. The only part that knows all three. Off until the user switches
+it on.
 _Avoid_: orchestrator (its loop in the code)
+
+**Daily number**:
+The most applications Autopilot sends in any 24 hours.
+_Avoid_: quota, batch size (a run's)
+
+**Daily share**:
+The part of the daily number one saved search may use; what it leaves goes to the others in the
+evening.
+
+**Practice**:
+Autopilot doing everything up to Submit and sending nothing. A practised job is still applied to
+once, when practice ends.
+_Avoid_: dry run (a run's)
 
 **Job list**:
 Every job Search has found, once, with all its links, kept outside any run. A job leaves it when no

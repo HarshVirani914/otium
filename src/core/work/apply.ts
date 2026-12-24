@@ -549,7 +549,7 @@ export const apply: AgentStage<Form> = {
         idempotent: true,
         openWorld: true,
         title: "Clear to submit",
-        description: "Call right before Submit, with submit_ref: the ref of the real Submit button in your latest snapshot. submit true: click that ref with browser_click now, once; until then every other action on the page is refused. If the page changed, call it again with the new ref. false: a dry run; do not click, report the task done. On Easy Apply call it on the review step, which must show the job's own CV. An application on a job board counts against its cap and pacing here.",
+        description: "Call right before Submit, with submit_ref: the ref of the real Submit button in your latest snapshot. submit true: click that ref with browser_click now, once; until then every other action on the page is refused. If the page changed, call it again with the new ref. false: a dry run or practice; do not click, report the task done. On Easy Apply call it on the review step, which must show the job's own CV. An application on a job board counts against its cap and pacing here.",
         input: { submit_ref: z.string().trim().min(1).max(40) },
         output: z.strictObject({ submit: z.boolean(), dryRun: z.boolean(), clearedAt: z.string().nullable() }),
       },
