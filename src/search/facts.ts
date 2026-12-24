@@ -3,7 +3,8 @@
 // never guessed, except the kind, which is full-time unless the title names another.
 
 import { levelOf, type Level } from "../discovery/filters.ts";
-import { germanRequirement } from "../discovery/german.ts";
+import { requiredGerman } from "../jobs/german.ts";
+import { languageOf, workModeIn } from "../jobs/stated.ts";
 import { roleType, type CURRENCIES, type GermanLevel, type LANGUAGES, type PAY_PERIODS, type RoleType, type WORK_MODES } from "../jobs/terms.ts";
 
 export interface Salary {
@@ -25,34 +26,14 @@ export interface Facts {
 }
 
 export function factsOf(p: { title: string; location: string; description: string }): Facts {
-  const german = germanRequirement(p.description);
   return {
     kind: roleType(p),
     level: levelOf(p),
     workMode: workModeIn(`${p.location} ${p.title}`),
     language: languageOf(p.description),
-    german: german.required && german.confidence >= 0.7 ? german.level : null,
+    german: requiredGerman(p.description),
     salary: salaryIn(p.description),
   };
-}
-
-function workModeIn(where: string): Facts["workMode"] {
-  if (/\bhybrid\b/i.test(where)) return "hybrid";
-  if (/\b(remote|home ?office|work from home)\b/i.test(where)) return "remote";
-  if (/\b(on[- ]?site|vor ort|präsenz)\b/i.test(where)) return "onsite";
-  return null;
-}
-
-const GERMAN_WORDS = /\b(und|der|die|das|wir|du|dich|sie|für|mit|bist|sind|dein|deine|ihre|unser|unsere|eine|einen|oder|auf|bei)\b/gi;
-const ENGLISH_WORDS = /\b(and|the|we|you|your|our|for|with|are|will|is|to|of|an|or|on|join|looking)\b/gi;
-
-/** The language most of the small words are in; null for a text too short or too mixed to tell. */
-function languageOf(text: string): Facts["language"] {
-  const start = text.slice(0, 4000);
-  const de = start.match(GERMAN_WORDS)?.length ?? 0;
-  const en = start.match(ENGLISH_WORDS)?.length ?? 0;
-  if (Math.max(de, en) < 5) return null;
-  return de >= en * 2 ? "de" : en >= de * 2 ? "en" : null;
 }
 
 const CURRENCY = String.raw`(?:€|eur(?:o)?\b|\$|usd\b|£|gbp\b|chf\b)`;

@@ -399,6 +399,21 @@ const MIGRATIONS: string[] = [
   `,
   // Every source is read by this machine, so a run has no state of a set collected elsewhere to keep.
   "ALTER TABLE core_sourcing DROP COLUMN collection",
+  // The CVs and letters made on request. `folder` holds the documents in use, `writing` the ones being written.
+  `CREATE TABLE made_documents (
+    number INTEGER PRIMARY KEY AUTOINCREMENT,
+    job TEXT,
+    posting TEXT NOT NULL,
+    letter INTEGER NOT NULL,
+    state TEXT NOT NULL,
+    failure TEXT,
+    folder TEXT,
+    writing TEXT,
+    result TEXT,
+    asked_at TEXT NOT NULL,
+    made_at TEXT
+  );
+  CREATE UNIQUE INDEX made_documents_job ON made_documents (job) WHERE job IS NOT NULL;`,
 ];
 
 /** One write transaction; the lock is taken first so a check and its change cannot be split by another process. */

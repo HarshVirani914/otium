@@ -15,7 +15,7 @@ type Part = "search" | "tailor" | "apply" | "shared" | "autopilot" | "app";
 /** Where each folder or file belongs; the longest path that matches decides. */
 const PARTS: Record<Part, string[]> = {
   search: ["discovery", "search", "core/sources", "core/portal-searches.ts", "core/search-of.ts", "core/shares.ts", "core/source-state.ts", "core/own-boards.ts"],
-  tailor: ["tailoring", "cv", "basecv", "core/letter.ts", "core/research.ts"],
+  tailor: ["tailoring", "cv", "basecv", "core/research.ts"],
   apply: ["accounts/site.ts", "applying", "answers", "replies", "core/answers.ts", "core/answer-commands.ts", "core/attempts.ts", "core/easy-apply.ts", "core/routes.ts", "core/system.ts"],
   shared: [
     "accounts", "boards", "config", "documents", "files", "harnesses", "jobs", "model-proxy", "pacing", "profile", "secrets", "settings", "util",

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, before, describe, test, type TestContext } from "node:test";
 
-import { germanRequirement } from "../src/discovery/german.ts";
+import { germanRequirement } from "../src/jobs/german.ts";
 import { logisticsOf, skillsOf } from "../src/profile/facts.ts";
 import { scorePosting, type ScoreBreakdown } from "../src/discovery/scoring.ts";
 import { loadSearch } from "../src/discovery/search.ts";

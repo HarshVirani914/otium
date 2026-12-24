@@ -7,7 +7,6 @@ import { join } from "node:path";
 
 import { stringify } from "yaml";
 
-import type { Posting } from "../jobs/posting.ts";
 import type { Contact, Intake } from "./intake.ts";
 import { JD_ENUMS } from "../jobs/terms.ts";
 
@@ -24,7 +23,7 @@ const DROPPED_WORDS = new Set([
 /** Gender markers in German job titles: (m/w/d), w/m/x, (all genders) and similar. */
 const GENDER = /\((?:[mwfdx]\s*\/\s*){1,3}[mwfdx]\)|\b(?:[mwfdx]\s*\/\s*){2,3}[mwfdx]\b|\((?:all genders?|alle geschlechter|gn\*?)\)|\*innen\b|:innen\b/gi;
 
-/** What the agent reads from the posting (see the tailoring skill's job-posting reference). */
+/** What an agent or read-posting.ts reads from the posting (see the tailoring skill's job-posting reference). */
 export interface ParsedPosting {
   company?: string | undefined;
   role?: string | undefined;
@@ -91,8 +90,16 @@ function transliterate(text: string): string {
     .replace(/[̀-ͯ]/g, "");
 }
 
-/** The front matter of job_posting.md: the agent's reading of the posting plus the intake answers. */
-export function frontMatterFor(posting: Posting, parsed: ParsedPosting, intake: Intake): Record<string, unknown> {
+/** What a posting says of itself, wherever it came from. */
+export interface PostingText {
+  company: string;
+  title: string;
+  applyUrl: string;
+  description: string;
+}
+
+/** The front matter of job_posting.md: the reading of the posting plus the intake answers. */
+export function frontMatterFor(posting: Omit<PostingText, "description">, parsed: ParsedPosting, intake: Intake): Record<string, unknown> {
   const fm: Record<string, unknown> = {
     company: parsed.company ?? posting.company,
     role: parsed.role ?? posting.title,
@@ -128,7 +135,7 @@ export function frontMatterFor(posting: Posting, parsed: ParsedPosting, intake: 
 }
 
 /** Writes job_posting.md: the front matter, then the posting's text as discovery stored it. */
-export function writeJobPosting(appDir: string, frontMatter: Record<string, unknown>, posting: Posting): string {
+export function writeJobPosting(appDir: string, frontMatter: Record<string, unknown>, posting: Pick<PostingText, "description">): string {
   mkdirSync(appDir, { recursive: true });
   const file = join(appDir, "job_posting.md");
   // The CV commands read it with js-yaml (YAML 1.1), which turns a bare 2026-11-29 into a Date:

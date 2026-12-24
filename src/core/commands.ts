@@ -5,6 +5,7 @@
 
 import { artefactFolders, retentionShape, sweep } from "./retention.ts";
 import { join, resolve } from "node:path";
+import type { DatabaseSync } from "node:sqlite";
 
 import { z } from "zod";
 
@@ -28,7 +29,6 @@ import { PROFILE_COMMANDS } from "../profile/commands.ts";
 import { checkFolder, exportTables, writeExport } from "./export.ts";
 import { addDocument, documentListShape, documentOf, exportDocuments, hasDocuments, incoming, listDocuments, pagesOf, perLanguageShape, readForSeed, removeDocument, restoreDocument, seedDocuments, setBuilt, setDocument, setOrder } from "./documents.ts";
 import { addByHand, applicationShape, applications, APPLICATION_STATUSES, updateApplication, importOldStores, importShape, imports, jobShape, ledgerJob, ledgerJobs, reportShape } from "./ledger.ts";
-import { letterOf, paragraphShape } from "./letter.ts";
 import { DAYS, readSchedule, removeSchedule, hermesTarget, setSchedule, type Schedule } from "./schedule.ts";
 import { harnessConnects, listHarnesses, skillsStillUsed } from "./harnesses.ts";
 import { HARNESSES } from "../harnesses/index.ts";
@@ -42,6 +42,9 @@ import { environmentOf } from "../settings/environment.ts";
 import { modelUsage, usageShape } from "./model-usage.ts";
 import { moduleShape, moduleStates } from "./modules.ts";
 import { JOB_LIST_COMMANDS } from "../search/commands.ts";
+import { foundJob } from "../search/find.ts";
+import { madeCommands } from "../tailoring/commands.ts";
+import type { GivenPosting } from "../tailoring/read-posting.ts";
 import { systemEvents } from "./system-events.ts";
 import { readRunHistory, type Reading } from "./old-stores.ts";
 import { Refusal } from "./refusal.ts";
@@ -118,6 +121,14 @@ const scheduleShape = z.strictObject({
   lastStart: z.strictObject({ at: z.string(), ok: z.boolean(), exit: z.number().int(), log: z.string() }).nullable(),
 });
 
+/** A job of the job list as Tailor takes a posting. */
+function postingOfFound(db: DatabaseSync, id: string, at: Date): GivenPosting | null {
+  const found = foundJob(db, id, [], at);
+  if (!found) return null;
+  const { company, title, place, links } = found.job;
+  return { company, title, text: found.text, ...(links[0] && { url: links[0].url }), ...(place && { place }) };
+}
+
 const describeSchedule = (s: Schedule): string => `${s.harness} ${s.dryRun ? "dry" : "live"} ${s.days.join(",")} ${s.time}`;
 
 export const COMMANDS: readonly Command[] = [
@@ -125,6 +136,7 @@ export const COMMANDS: readonly Command[] = [
   ...PROFILE_COMMANDS,
   ...BASE_CV_COMMANDS,
   ...JOB_DOCUMENT_COMMANDS,
+  ...madeCommands(postingOfFound),
   ...JOB_ACCOUNT_COMMANDS,
   changing({
     name: "start_run",
@@ -564,15 +576,6 @@ export const COMMANDS: readonly Command[] = [
     input: z.strictObject({ job_id: jobId }),
     output: recordShape,
     handle: (db, input) => jobRecord(db, input.job_id),
-  }),
-  reading({
-    name: "get_letter",
-    title: "A job's cover letter",
-    description: "The paragraphs of a job's cover letter.",
-    givenBy: "both",
-    input: z.strictObject({ job_id: jobId }),
-    output: z.strictObject({ jobId: z.string(), paragraphs: z.array(paragraphShape) }),
-    handle: (db, input, places) => letterOf(db, places, input.job_id),
   }),
   onJob("skip_job", "Skip a job", "Pass on a job. It is not worked on again.", { destructive: true, idempotent: true }, skipJob),
   onJob("retry_job", "Retry a job", "Send a retrying job on from the stage where it stopped.", { destructive: false, idempotent: true }, retryJob),
