@@ -239,6 +239,37 @@ export interface SavedSearch {
   filters?: JobFilters
 }
 
+/** A CV and letter made on request, apart from any application. */
+export interface MadeDocuments {
+  id: string
+  job: string | null
+  company: string
+  title: string
+  url: string
+  letter: boolean
+  state: "waiting" | "writing" | "ready" | "failed"
+  failure: string | null
+  asked_at: string
+  made_at: string | null
+  folder: string | null
+  files: { file: string; bytes: number }[]
+  base: { id: string; version: number } | null
+  keywords: { asked: string[]; found: string[] } | null
+  problems: string[]
+  read: { place: string | null; work_mode: string | null; kind: string; language: string | null; hours_per_week: number | null; must_haves: number }
+}
+
+/** A posting the user pastes; what is left out is read from its text. */
+export interface PastedPosting {
+  company: string
+  title: string
+  text: string
+  url?: string
+  place?: string
+  kind?: string
+  language?: string
+}
+
 export type RunCommand = "stop_run" | "resume_run" | "close_run"
 export type JobCommand = "skip_job" | "hand_back_job" | "retry_job"
 export const DROP_CAUSES = ["other", "already_applied", "posting_closed", "no_way_to_apply", "duplicate"] as const
@@ -265,6 +296,11 @@ export const core = {
   hideJob: (id: string, hidden: boolean) => give("hide_found_job", { id, hidden }),
   savedSearches: () => give<{ profile: { searches: SavedSearch[] } }>("get_profile").then((p) => p.profile.searches),
   saveSearch: (name: string, filters: JobFilters) => give<{ id: string }>("save_search", { name, filters }),
+  makeDocuments: (from: { posting: PastedPosting } | { job: string }, letter: boolean) => give<{ id: string }>("make_documents", { ...from, letter }),
+  madeDocuments: (job?: string) => give<{ made: MadeDocuments[] }>("list_made_documents", job ? { job } : {}).then((a) => a.made),
+  madeDocument: (id: string, file: string) => give<{ content: string }>("get_made_document", { id, file }),
+  makeAgain: (id: string) => give("make_documents_again", { id }),
+  removeMade: (id: string) => give("remove_made_documents", { id }),
   sources: () => give<{ sources: SourceState[]; shares: Share[] }>("list_sources"),
   setShares: (input: { preset?: "germany"; shares?: Partial<Record<ShareKind, number>>; budgets?: Partial<Record<ShareKind, number | null>> }) => give("set_shares", input),
   setSource: (source: string, on: boolean) => give("set_source", { source, on }),

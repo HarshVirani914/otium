@@ -1,6 +1,6 @@
 // Jobs: the job list searched by hand, like any job portal. Every filter is in the address, so a
 // search can be reopened and Back undoes one. The filtering, the counts and the saved searches
-// are the commands'; nothing here depends on a run, a model or a CV.
+// are the commands'; only making a CV for a job needs a model and a base CV.
 
 import { EyeIcon, EyeOffIcon, SearchIcon } from "lucide-react"
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { core, type FoundJob, type FoundJobs, type JobFilter, type SavedSearch } from "@/core/api"
 import { datedAs, dayOf, FILTER_WORDS, payOf, said } from "@/core/found-words"
 import { addressOf, changed, filterCount, viewOf, type JobFilters, type JobView, type OpenFact } from "@/core/job-filters"
+import { DocumentsOfJob } from "@/core/made-documents"
 import { usePoll } from "@/lib/use-poll"
 import { Button } from "@/ui/button"
 import { Check, Checks, PickField } from "@/ui/choices"
@@ -392,6 +393,7 @@ function Detail({ id, onHide }: { id: string | null; onHide: (job: FoundJob, hid
               </div>
             ))}
           </dl>
+          <DocumentsOfJob key={job.id} job={job.id} />
           <Button className="self-start" onClick={() => onHide(job, !job.hidden)}>{job.hidden ? "Show this job again" : "Hide this job"}</Button>
           <p className="border-t pt-4 leading-6 break-words whitespace-pre-line">{shown.text || "This source gave no text. Open the job to read it."}</p>
         </>

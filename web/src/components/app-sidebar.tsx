@@ -1,7 +1,7 @@
 // The dashboard's navigation: the pages in one flat list, Settings at the foot, above a line
 // that says what the run is doing.
 
-import { BriefcaseIcon, InboxIcon, SearchIcon, SlidersHorizontalIcon, SunriseIcon, UserRoundIcon, type LucideIcon } from "lucide-react"
+import { BriefcaseIcon, FilePlusIcon, InboxIcon, SearchIcon, SlidersHorizontalIcon, SunriseIcon, UserRoundIcon, type LucideIcon } from "lucide-react"
 
 import type { Run } from "@/core/api"
 import {
@@ -22,6 +22,7 @@ const ICONS: Record<Route["view"], LucideIcon> = {
   today: SunriseIcon,
   jobs: SearchIcon,
   "needs-you": InboxIcon,
+  "make-cv": FilePlusIcon,
   applications: BriefcaseIcon,
   profile: UserRoundIcon,
   settings: SlidersHorizontalIcon,

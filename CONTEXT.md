@@ -111,7 +111,13 @@ model, no agent and no base CV.
 _Avoid_: discovery, sourcing (the code's older words for it)
 
 **Tailor**:
-The module that writes a CV and a cover letter for a posting.
+The module that writes a CV and a cover letter for a posting. It needs a profile, an approved base
+CV and a model, and no run, agent or saved search.
+
+**Made documents**:
+A CV and letter the user asked for, for a job of the job list or a posting they pasted. Kept in
+`tailored/`, apart from the applications; nothing is applied to with them.
+_Avoid_: draft, application
 
 **Apply**:
 The module that fills in and sends one application with given documents, and keeps its proof.
