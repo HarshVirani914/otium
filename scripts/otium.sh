@@ -16,7 +16,7 @@
 #   scripts/otium.sh up [--until HH:MM]
 #       Start the pipeline, the browser and the review UI and write the Hermes profile. The Mac is kept awake for as long as a run runs, at any
 #       hour; --until HH:MM keeps it awake until then as well.
-#   scripts/otium.sh run live|dry
+#   scripts/otium.sh run live|dry|asked
 #       Start a run through Hermes in the background (after `up`); its output goes to
 #       runs/services/hermes.log. Or start it from Hermes.app in the otium profile.
 #   scripts/otium.sh ensure    `up` when the stack is not running; a scheduled start (set_schedule)
@@ -613,11 +613,13 @@ cmd_run() {
   case "$mode" in
     live) message="Start a live run now." ;;
     dry) message="Start a dry run now." ;;
+    asked) message="The user asked for applications by hand: work the tasks next_task hands you, without starting a run, until none is left." ;;
     *) usage ;;
   esac
   set_stack
   svc_pid pipeline >/dev/null || die "the pipeline is not running: otium start first"
   start_svc hermes "$root" hermes -p "$profile" chat -Q -s otium-run -q "$message"
+  [ "$mode" = asked ] && { echo "Hermes works the applications you asked for; follow it in runs/services/hermes.log or the dashboard."; return; }
   echo "Started a $mode run through Hermes; follow it in runs/services/hermes.log or the dashboard."
 }
 

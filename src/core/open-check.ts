@@ -14,7 +14,7 @@ import { transaction } from "./db.ts";
 import { failJob } from "./failure.ts";
 import type { CheckContext } from "./preflight/check.ts";
 import type { Change } from "./change.ts";
-import { postingOfJob } from "./sourcing-store.ts";
+import { postingOfJob, runNumber, WORKED } from "./sourcing-store.ts";
 import { advance, dropJob, jobRecord, markOpen } from "./stages.ts";
 
 /** How old a read of a posting may be and still count as fresh enough not to check it is open. */
@@ -30,25 +30,26 @@ export function passAsFresh(c: Change, jobId: string, posting: Pick<Posting, "la
   return true;
 }
 
-/** The jobs of a run's batch that wait for tailoring on a read that is too old. A held task is left alone. */
-function stale(db: DatabaseSync, runId: string, at: Date): string[] {
+/** The jobs of a run's batch, or those asked for by hand (null), that wait for their documents on a read that is too old. A held task is left alone. */
+function stale(db: DatabaseSync, runId: string | null, at: Date): string[] {
   const rows = db
     .prepare(
-      `SELECT j.number FROM core_jobs j JOIN core_postings p ON p.job = j.number AND p.outcome = 'selected'
-       WHERE p.run = ? AND j.state IN ('selected', 'checked_open') AND (j.open_at IS NULL OR j.open_at < ?)
+      `SELECT j.number FROM core_jobs j JOIN ${WORKED} p ON p.job = j.number
+       WHERE p.run IS ? AND j.state IN ('selected', 'checked_open') AND (j.open_at IS NULL OR j.open_at < ?)
        AND NOT EXISTS (SELECT 1 FROM core_tasks t WHERE t.job = j.number AND t.state = 'held')
-       ORDER BY p.score DESC, j.number`,
+       ORDER BY p.score DESC, p.asked, j.number`,
     )
-    .all(Number(runId.slice(4)), freshSince(at)) as { number: number }[];
+    .all(runNumber(runId), freshSince(at)) as { number: number }[];
   return rows.map((r) => `job-${r.number}`);
 }
 
 export type OpenCheckPlaces = CheckContext & { runbooksDir: string };
 
 /** Asks whether one job's posting is open: a closed one is dropped, any other answer lets the job go on. */
-async function checkOne(db: DatabaseSync, places: OpenCheckPlaces, runId: string, jobId: string, change: (reason: string) => Change): Promise<void> {
+async function checkOne(db: DatabaseSync, places: OpenCheckPlaces, runId: string | null, jobId: string, change: (reason: string) => Change): Promise<void> {
   const { posting } = postingOfJob(db, runId, jobId);
-  if (jobRecord(db, jobId).progress?.state === "selected" && transaction(db, () => passAsFresh(change("read recently"), jobId, posting))) return;
+  // Nobody has read the page of a job asked for by hand, so it is always asked.
+  if (runId !== null && jobRecord(db, jobId).progress?.state === "selected" && transaction(db, () => passAsFresh(change("read recently"), jobId, posting))) return;
   // A portal's page is only opened in the browser, under its pacing; the application page is the check.
   if (siteOfUrl(posting.applyUrl, applyOrigins(places.env))) {
     return transaction(db, () => {
@@ -72,8 +73,8 @@ async function checkOne(db: DatabaseSync, places: OpenCheckPlaces, runId: string
 
 const waits = (db: DatabaseSync, jobId: string): boolean => ["selected", "checked_open"].includes(jobRecord(db, jobId).progress?.state ?? "");
 
-/** Checks every stale job of the run's batch; one whose check fails is parked and the others go on. */
-export async function checkStale(db: DatabaseSync, places: OpenCheckPlaces, runId: string, now: () => Date, signal: AbortSignal): Promise<void> {
+/** Checks every stale job of the run's batch, or of those asked for by hand (null); one whose check fails is parked and the others go on. */
+export async function checkStale(db: DatabaseSync, places: OpenCheckPlaces, runId: string | null, now: () => Date, signal: AbortSignal): Promise<void> {
   for (const jobId of stale(db, runId, now())) {
     if (signal.aborted) return;
     const change = (reason: string): Change => ({ db, who: "pipeline", reason, at: now().toISOString() });

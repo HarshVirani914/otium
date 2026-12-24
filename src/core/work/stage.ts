@@ -52,6 +52,8 @@ export interface AgentStage<U = unknown> {
   claimedAs?: Stage;
   /** True when only one task of the stage may be held at a time, such as work in the one browser. */
   exclusive?: boolean;
+  /** True when the work writes the application's documents, which an application asked for by hand brings along. */
+  writes?: boolean;
   /** True when a task is handed out only for a posting recently known to be open. */
   needsOpen?: boolean;
   /** How to do the work, as the agent asking for a task is told. */

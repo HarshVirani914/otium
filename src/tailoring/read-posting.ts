@@ -5,7 +5,7 @@
 
 import { isWish, requiredGerman } from "../jobs/german.ts";
 import { languageOf, leastWeeklyHours, statedDurationMonths, workModeIn } from "../jobs/stated.ts";
-import { roleType, type LANGUAGES, type RoleType, type WORK_MODES } from "../jobs/terms.ts";
+import { ROLE_TYPE_OF, roleType, type LANGUAGES, type RoleType, type WORK_MODES } from "../jobs/terms.ts";
 import type { ParsedPosting } from "./application.ts";
 
 /** A posting as the user gives it; what they say of its place, kind or language stands over what its text says. */
@@ -29,8 +29,6 @@ export interface Reading {
   /** How many must-haves were found; none means their heading was not recognised. */
   must_haves: number;
 }
-
-const KINDS: Record<RoleType, ParsedPosting["role_type"]> = { "working-student": "werkstudent", internship: "internship", "part-time": "part-time", "full-time": "full-time", contract: "freelance" };
 
 const PLACE_LINE = /^(?:location|office location|place of work|arbeitsort|standort|einsatzort|dienstort|ort)\s*:\s*(\S.*)$/i;
 const WORK_MODE_WORDS = /\b(?:hybrid|remote|home ?office|on[- ]?site|vor ort|work from home)\b/gi;
@@ -93,7 +91,7 @@ export function readPosting(given: GivenPosting): ParsedPosting {
   return {
     city: read.place ?? "",
     work_mode: read.work_mode === "onsite" ? "on-site" : (read.work_mode ?? "unknown"),
-    role_type: KINDS[read.kind],
+    role_type: ROLE_TYPE_OF[read.kind],
     hours_per_week: read.hours_per_week,
     start: null,
     // A permanent job's months are its trial period or the experience it asks for.

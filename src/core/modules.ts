@@ -5,6 +5,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
+import { applyNeeds } from "../applying/needs.ts";
 import { approvedBases } from "../basecv/store.ts";
 import { keptProfile } from "../profile/store.ts";
 import { latestHealth } from "./preflight/health.ts";
@@ -34,7 +35,8 @@ export function moduleStates(db: DatabaseSync, places: PreflightPlaces, now: Dat
   const health = latestHealth(db);
   return MODULES.map((module) => {
     const lacks: ModuleState["lacks"] = [];
-    if (!profile) lacks.push({ what: "No profile is kept yet.", fix: "Fill it in on the Profile page." });
+    if (module === "apply") lacks.push(...applyNeeds(db, places.dataDir));
+    else if (!profile) lacks.push({ what: "No profile is kept yet.", fix: "Fill it in on the Profile page." });
     else if (module === "search" && !profile.searches.some((s) => s.enabled)) lacks.push({ what: "No saved search is switched on.", fix: "Add or switch one on under Searches on the Profile page." });
     if (module === "tailor" && approvedBases(db).length === 0) lacks.push({ what: "No base CV is approved.", fix: "Draft and approve one on the Profile page, under CVs." });
     for (const c of preflight) if (CHECKS[module].preflight.includes(c.name) && !c.ok) lacks.push({ what: `${c.name}: ${c.detail ?? "missing"}`, fix: c.fix ?? "" });

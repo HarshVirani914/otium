@@ -28,7 +28,10 @@ const FIRST = at("1001");
 const SECOND = at("1003", "Junior AI Engineer");
 const CLOSED = at("1002", "AI Research Intern");
 
-async function alone(t: TestContext, options: { agent?: string } = {}) {
+/** The answer every form asks for, so that the bank is not empty. */
+const NOTICE = { question: "What is your notice period?", answer: "none" };
+
+async function alone(t: TestContext, options: { agent?: string; answers?: boolean } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "otium-apply-"));
   const data = join(dir, "data");
   makeReady(data, false);
@@ -56,6 +59,7 @@ async function alone(t: TestContext, options: { agent?: string } = {}) {
     rmSync(dir, { recursive: true, force: true });
   });
   const give = (name: string, input: Record<string, unknown> = {}): Promise<any> => core.give(name, input, "cli");
+  if (options.answers !== false) await give("save_answer", NOTICE);
   return {
     data,
     site,
@@ -177,7 +181,7 @@ test("hand-started applications wait in the order they were asked for", async (t
   assert.equal(task.jobId, second.id);
   assert.equal((await kit.give("list_asked_applications")).applications[0].state, "applying");
   // The browser takes one application at a time.
-  assert.equal((await kit.give("next_task", { worker: "b" }).catch(() => ({ task: null }))).task, null);
+  assert.equal((await kit.agent("next_task", { worker: "b" })).task, null, "one application at a time");
   await kit.agent("report_task", { task_id: task.id, outcome: "needs_you", reason: "a CAPTCHA" });
   assert.equal((await kit.agent("next_task")).task.jobId, first.id);
 });
@@ -185,6 +189,7 @@ test("hand-started applications wait in the order they were asked for", async (t
 test("one asked for while a run works goes first and leaves the run's number as it is", async (t) => {
   const kit = await tailoringCore(t, { batch: 2 });
   setSetting(kit.data, "agent.start", "claude");
+  await kit.give("save_answer", NOTICE, "cli");
   const selected = async (): Promise<number> => (await kit.give("get_status"))["sourcing"].selected;
   assert.equal(await selected(), 2);
   const { id } = await kit.give("apply_to_job", { posting: { url: "https://jobs.example.com/77", company: "Elsewhere GmbH", title: "Data Engineer" }, documents: { cv: CV } }, "cli");
@@ -199,6 +204,7 @@ test("one asked for while a run works goes first and leaves the run's number as 
 test("a job a run already works on is not applied to a second time by hand", async (t) => {
   const kit = await tailoringCore(t, { batch: 1 });
   setSetting(kit.data, "agent.start", "claude");
+  await kit.give("save_answer", NOTICE, "cli");
   const [job] = (await kit.give("list_ledger"))["jobs"];
   await assert.rejects(kit.give("apply_to_job", { posting: { url: job.url, company: job.company, title: job.role }, documents: { cv: CV } }, "cli"), new RegExp(`already.*${job.id}`, "s"));
 });
@@ -211,9 +217,11 @@ test("a posting that is closed is dropped before an agent sees it", async (t) =>
 });
 
 test("what is missing is named before anything starts", async (t) => {
-  const kit = await alone(t, { agent: "none" });
+  const kit = await alone(t, { agent: "none", answers: false });
   await assert.rejects(kit.give("apply_to_job", { posting: FIRST, documents: { cv: CV } }), /agent/i);
   setSetting(kit.data, "agent.start", "claude");
+  await assert.rejects(kit.give("apply_to_job", { posting: FIRST, documents: { cv: CV } }), /answers/i);
+  await kit.give("save_answer", NOTICE);
   await assert.rejects(kit.give("apply_to_job", { posting: FIRST, documents: {} }), /CV/);
   const text = join(kit.data, "cv.pdf");
   writeFileSync(text, "not a PDF");

@@ -140,10 +140,22 @@ export function storedPosting(db: DatabaseSync, id: string): Posting | undefined
   return row ? (JSON.parse(row.posting) as Posting) : undefined;
 }
 
-/** The posting a job of a run's batch was selected from, with its score; refused when the run did not select it. */
-export function postingOfJob(db: DatabaseSync, runId: string, jobId: string): { posting: Posting; score: number | null; breakdown: ScoreBreakdown | null } {
-  const row = db.prepare("SELECT posting, score, breakdown FROM core_postings WHERE run = ? AND job = ? AND outcome = 'selected'").get(numberOf(runId), Number(jobId.slice(4))) as { posting: string; score: number | null; breakdown: string | null } | undefined;
-  if (!row) throw new Refusal(`${runId} has no posting for ${jobId}.`);
+/**
+ * The postings worked on, as a table to join: what each run selected, and what the user asked for
+ * by hand, whose run is NULL and which are taken in the order asked. Match its run with IS.
+ */
+export const WORKED = `(
+  SELECT run, job, posting, score, breakdown, 0 AS asked FROM core_postings WHERE outcome = 'selected'
+  UNION ALL SELECT NULL, job, posting, NULL, NULL, number FROM asked_applications
+)`;
+
+/** A run's number for a query on WORKED or the tasks; null for work that belongs to no run. */
+export const runNumber = (runId: string | null): number | null => (runId === null ? null : numberOf(runId));
+
+/** The posting a job was selected from, with its score, or was asked for with (run null, no score); refused when there is none. */
+export function postingOfJob(db: DatabaseSync, runId: string | null, jobId: string): { posting: Posting; score: number | null; breakdown: ScoreBreakdown | null } {
+  const row = db.prepare(`SELECT posting, score, breakdown FROM ${WORKED} WHERE run IS ? AND job = ?`).get(runNumber(runId), Number(jobId.slice(4))) as { posting: string; score: number | null; breakdown: string | null } | undefined;
+  if (!row) throw new Refusal(`${runId ?? "What was asked for by hand"} has no posting for ${jobId}.`);
   return { posting: JSON.parse(row.posting) as Posting, score: row.score, breakdown: row.breakdown ? (JSON.parse(row.breakdown) as ScoreBreakdown) : null };
 }
 

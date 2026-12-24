@@ -72,6 +72,9 @@ export function attemptOf(db: DatabaseSync, jobId: string): Attempt {
   return row?.attempt ? { ...NONE, ...(JSON.parse(row.attempt) as Partial<Attempt>) } : NONE;
 }
 
+/** How sure the proof kept of a job is; null when there is none. */
+export const proofLevelIn = (db: DatabaseSync) => (jobId: string): "strong" | "medium" | null => proofLevelOf(attemptOf(db, jobId).proof);
+
 export function keepAttempt(db: DatabaseSync, jobId: string, attempt: Attempt): void {
   db.prepare("UPDATE core_applications SET attempt = ? WHERE job = ?").run(JSON.stringify(attempt), Number(jobId.slice(4)));
 }

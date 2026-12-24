@@ -36,12 +36,17 @@ export function countRoutePage(db: DatabaseSync, jobId: string): number {
   return row.pages;
 }
 
+/** Changes one field of the posting a job is worked from, whether a run selected it or the user asked for it. */
+function setInPosting(db: DatabaseSync, jobId: string, path: "$.applyUrl" | "$.description", value: string): void {
+  for (const table of ["core_postings", "asked_applications"]) db.prepare(`UPDATE ${table} SET posting = json_set(posting, '${path}', ?) WHERE job = ?`).run(value, numberOf(jobId));
+}
+
 /** Records where a job is applied to; its posting applies there from now on. */
 export function keepRoute(db: DatabaseSync, jobId: string, route: Route): void {
   db.prepare(
     "INSERT INTO core_routes (job, system, url, site) VALUES (?, ?, ?, ?) ON CONFLICT (job) DO UPDATE SET system = excluded.system, url = excluded.url, site = excluded.site",
   ).run(numberOf(jobId), route.system, route.url, route.site);
-  db.prepare("UPDATE core_postings SET posting = json_set(posting, '$.applyUrl', ?) WHERE job = ?").run(route.url, numberOf(jobId));
+  setInPosting(db, jobId, "$.applyUrl", route.url);
 }
 
 /** Another job still under way that is applied to on this page, if any: by its route, or by what its posting links to. */
@@ -51,7 +56,8 @@ export function appliedElsewhere(db: DatabaseSync, jobId: string, same: (page: {
       `SELECT j.number AS job, '' AS source, r.url AS url FROM core_routes r JOIN core_jobs j ON j.number = r.job
        WHERE r.url IS NOT NULL AND j.number <> ?1 AND j.state NOT IN ('skipped', 'closed')
        UNION ALL
-       SELECT j.number, json_extract(p.posting, '$.source'), json_extract(p.posting, '$.applyUrl') FROM core_postings p JOIN core_jobs j ON j.number = p.job
+       SELECT j.number, json_extract(p.posting, '$.source'), json_extract(p.posting, '$.applyUrl')
+       FROM (SELECT job, posting FROM core_postings UNION ALL SELECT job, posting FROM asked_applications) p JOIN core_jobs j ON j.number = p.job
        WHERE j.number <> ?1 AND j.state NOT IN ('skipped', 'closed')`,
     )
     .all(numberOf(jobId)) as { job: number; source: string; url: string }[];
@@ -61,7 +67,7 @@ export function appliedElsewhere(db: DatabaseSync, jobId: string, same: (page: {
 
 /** Replaces the board's description of a job with the employer's own. */
 export function keepDescription(db: DatabaseSync, jobId: string, description: string): void {
-  db.prepare("UPDATE core_postings SET posting = json_set(posting, '$.description', ?) WHERE job = ?").run(description, numberOf(jobId));
+  setInPosting(db, jobId, "$.description", description);
 }
 
 /** The system a job is applied on: its route's, else what its posting says. */

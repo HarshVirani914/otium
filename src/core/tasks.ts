@@ -10,6 +10,7 @@ import { appendEvent, type Who } from "./events.ts";
 import { anyReadOverdue, cancelReads, expireReads, renewReads } from "./portal-reads.ts";
 import { Refusal } from "./refusal.ts";
 import { latestRun } from "./runs.ts";
+import { WORKED } from "./sourcing-store.ts";
 import type { Change } from "./change.ts";
 import { backToStaged, park, parkUnconfirmed } from "./stages.ts";
 import type { AgentStage } from "./work/stage.ts";
@@ -26,7 +27,8 @@ type TaskState = "queued" | "held" | "done" | "failed" | "expired" | "cancelled"
 
 export interface Task {
   id: string;
-  runId: string;
+  /** Null for an application the user asked for by hand, which belongs to no run. */
+  runId: string | null;
   jobId: string;
   /** The stage whose work it is. */
   kind: string;
@@ -34,10 +36,10 @@ export interface Task {
   expiresAt: string;
 }
 
-type Row = { number: number; run: number; job: number; kind: string; state: TaskState; holder: string | null; expires_at: string | null };
+type Row = { number: number; run: number | null; job: number; kind: string; state: TaskState; holder: string | null; expires_at: string | null };
 
 const idOf = (number: number): string => `task-${number}`;
-const toTask = (r: Row, expiresAt: string): Task => ({ id: idOf(r.number), runId: `run-${r.run}`, jobId: `job-${r.job}`, kind: r.kind, expiresAt });
+const toTask = (r: Row, expiresAt: string): Task => ({ id: idOf(r.number), runId: r.run === null ? null : `run-${r.run}`, jobId: `job-${r.job}`, kind: r.kind, expiresAt });
 const leaseFrom = (at: string): string => new Date(Date.parse(at) + LEASE_MS).toISOString();
 
 /** The name a task is held under: the agent, and its worker where one harness runs several. */
@@ -69,22 +71,25 @@ function readable(posting: string): Posting | undefined {
 
 /**
  * Brings a job's task in step with the job: one is queued while the job waits for a stage an
- * agent works and is in the open run's batch, and an open one is cancelled once it does not.
+ * agent works and is in the open run's batch or was asked for by hand, and an open one is
+ * cancelled once it does not.
  */
 export function syncTask(c: Change, jobId: string): void {
   const job = Number(jobId.slice(4));
   const state = (c.db.prepare("SELECT state FROM core_jobs WHERE number = ?").get(job) as { state: string } | undefined)?.state ?? "unknown";
   const run = latestRun(c.db);
-  const number = run ? Number(run.id.slice(4)) : 0;
-  const row = c.db.prepare("SELECT posting FROM core_postings WHERE run = ? AND job = ? AND outcome = 'selected'").get(number, job) as { posting: string } | undefined;
+  const worked = c.db.prepare(`SELECT posting FROM ${WORKED} WHERE run IS ? AND job = ?`);
+  const asked = worked.get(null, job) as { posting: string } | undefined;
+  const number = asked ? null : run ? Number(run.id.slice(4)) : 0;
+  const row = asked ?? (worked.get(number, job) as { posting: string } | undefined);
   const posting = row && readable(row.posting);
-  const stage = stageFor(state, (s) => s.wants === undefined || (posting !== undefined && s.wants(c.db, jobId, posting)));
+  const stage = stageFor(state, (s) => !(asked && s.writes) && (s.wants === undefined || (posting !== undefined && s.wants(c.db, jobId, posting))));
   const kind = stage?.kind;
   const [open] = openTasks(c.db, "job = ?", job);
   if (open && open.kind === kind) return;
   if (open) close(c, open, "cancelled", "task_cancelled", `${idOf(open.number)}: the job is ${state}`);
-  if (kind === undefined || !run || run.status === "closed" || row === undefined) return;
-  if (stage?.idle?.(c.db, run.id, jobId)) return;
+  if (kind === undefined || row === undefined) return;
+  if (!asked && (!run || run.status === "closed" || stage?.idle?.(c.db, run.id, jobId))) return;
   c.db.prepare("INSERT INTO core_tasks (run, job, kind, state) VALUES (?, ?, ?, 'queued')").run(number, job, kind);
 }
 
@@ -128,14 +133,14 @@ export function cancelTasks(c: Change, runId: string): void {
 
 // A stopped run's tasks cannot be renewed and a paused run's agents have no model, so no lease
 // runs out until the run goes on.
-const heldNow = "SELECT t.* FROM core_tasks t JOIN core_runs r ON r.number = t.run WHERE r.status = 'running' AND r.paused IS NULL AND t.state = 'held'";
+const heldNow = "SELECT t.* FROM core_tasks t LEFT JOIN core_runs r ON r.number = t.run WHERE (t.run IS NULL OR (r.status = 'running' AND r.paused IS NULL)) AND t.state = 'held'";
 const silent = (db: DatabaseSync, at: string): Row[] => db.prepare(`${heldNow} AND t.expires_at <= ?`).all(at) as Row[];
 
 // Counted from the claim, or from the last resume so that a night stopped is not held against the agent.
 const endless = (db: DatabaseSync, at: string): Row[] =>
   db
     .prepare(
-      `${heldNow} AND (SELECT max(e.at) FROM core_events e WHERE e.kind = 'run_resumed' OR (e.kind = 'task_claimed' AND e.reason LIKE 'task-' || t.number || ' claimed %')) <= ?`,
+      `${heldNow} AND (SELECT max(e.at) FROM core_events e WHERE (e.kind = 'run_resumed' AND t.run IS NOT NULL) OR (e.kind = 'task_claimed' AND e.reason LIKE 'task-' || t.number || ' claimed %')) <= ?`,
     )
     .all(new Date(Date.parse(at) - MAX_HELD_MS).toISOString()) as Row[];
 
@@ -161,7 +166,7 @@ export function expireTasks(c: Change): void {
   for (const r of overdue(c.db, c.at)) {
     const stuck = !late.has(r.number);
     close(pipeline, r, "expired", "task_expired", stuck ? `${idOf(r.number)}: worked for over an hour without finishing` : `${idOf(r.number)}: the lease of ${r.holder} ran out`);
-    const { times } = c.db.prepare("SELECT count(*) AS times FROM core_tasks WHERE run = ? AND job = ? AND kind = ? AND state = 'expired'").get(r.run, r.job, r.kind) as { times: number };
+    const { times } = c.db.prepare("SELECT count(*) AS times FROM core_tasks WHERE run IS ? AND job = ? AND kind = ? AND state = 'expired'").get(r.run, r.job, r.kind) as { times: number };
     const why = `the ${r.kind} step did not finish${stuck ? " within an hour" : ` ${times} times`}, so it was set aside`;
     // A job whose Submit click may have been sent goes to the user however often it timed out.
     if (settleJob(pipeline, `job-${r.job}`, `${idOf(r.number)} ran out of time`)) continue;
@@ -176,56 +181,86 @@ function renew(c: Change, r: Row): Task {
   return toTask(r, expiresAt);
 }
 
-/** The queued task of a run that may be handed out now, best-scored first; the one place that says what a board stop, a one-at-a-time stage or a stale open check holds back. */
-export function nextQueued(db: DatabaseSync, runNumber: number, boards: { stopped: string[]; full: string[] }, at: string): Row | undefined {
+// The tasks in an agent's hands: a stopped run's agent is off the pages, so its tasks are in nobody's way.
+const AT_WORK = "SELECT 1 FROM core_tasks h LEFT JOIN core_runs hr ON hr.number = h.run WHERE h.state = 'held' AND (h.run IS NULL OR hr.status = 'running')";
+
+/** The queued task of a run that may be handed out now, best-scored first, or of those asked for by hand (null) in the order asked; the one place that says what a board stop, a one-at-a-time stage or a stale open check holds back. */
+export function nextQueued(db: DatabaseSync, run: number | null, boards: { stopped: string[]; full: string[] }, at: string): Row | undefined {
   // Stages that run one at a time, and those whose work needs a posting known to be open.
   const alone = AGENT_STAGES.filter((s) => s.exclusive).map((s) => s.kind);
   const open = AGENT_STAGES.filter((s) => s.needsOpen).map((s) => s.kind);
   return db
     .prepare(
       `SELECT t.* FROM core_tasks t
-       JOIN core_postings p ON p.run = t.run AND p.job = t.job AND p.outcome = 'selected'
+       JOIN ${WORKED} p ON p.run IS t.run AND p.job = t.job
        JOIN core_jobs j ON j.number = t.job
-       WHERE t.run = ? AND t.state = 'queued'
-       AND NOT (t.kind IN (SELECT value FROM json_each(?)) AND EXISTS (SELECT 1 FROM core_tasks h WHERE h.state = 'held' AND h.kind = t.kind))
-       AND NOT (t.kind IN ('apply', 'route') AND EXISTS (SELECT 1 FROM core_portal_reads r WHERE r.state = 'held'))
-       AND NOT (t.kind IN ('apply', 'route') AND EXISTS (SELECT 1 FROM core_tasks h WHERE h.state = 'held' AND h.kind IN ('apply', 'route')))
+       WHERE t.run IS ? AND t.state = 'queued'
+       AND NOT (t.kind IN (SELECT value FROM json_each(?)) AND EXISTS (${AT_WORK} AND h.kind = t.kind))
+       AND NOT (t.kind IN ('apply', 'route') AND EXISTS (SELECT 1 FROM core_portal_reads r JOIN core_runs rr ON rr.number = r.run WHERE r.state = 'held' AND rr.status = 'running'))
+       AND NOT (t.kind IN ('apply', 'route') AND EXISTS (${AT_WORK} AND h.kind IN ('apply', 'route')))
        AND NOT (t.kind = 'apply' AND EXISTS (SELECT 1 FROM core_routes u WHERE u.job = t.job AND u.site IN (SELECT value FROM json_each(?))))
        AND NOT (t.kind = 'route' AND json_extract(p.posting, '$.source') IN (SELECT value FROM json_each(?)))
        AND NOT (t.kind IN (SELECT value FROM json_each(?)) AND (j.open_at IS NULL OR j.open_at < ?))
-       ORDER BY p.score DESC, t.number LIMIT 1`,
+       ORDER BY p.score DESC, p.asked, t.number LIMIT 1`,
     )
-    .get(runNumber, JSON.stringify(alone), JSON.stringify(boards.full), JSON.stringify(boards.stopped), JSON.stringify(open), freshSince(new Date(at))) as Row | undefined;
+    .get(run, JSON.stringify(alone), JSON.stringify(boards.full), JSON.stringify(boards.stopped), JSON.stringify(open), freshSince(new Date(at))) as Row | undefined;
 }
 
-/** The task `holder` holds, or the best-scored queued one, which it then holds; null when none waits or the run is paused. Refused while no run is running. */
+/** Whether an agent holds a task the user asked for by hand. */
+export const askedHeld = (db: DatabaseSync): boolean => db.prepare("SELECT 1 FROM core_tasks WHERE run IS NULL AND state = 'held'").get() !== undefined;
+
+/**
+ * Takes the tasks a stopped run left with its agent back, so that the browser and `holder` are free
+ * for what the user asked for: only one application is ever under way. A job whose Submit was
+ * clicked waits for its confirmation; every other one is worked again when the run goes on.
+ */
+function takeBack(c: Change, holder: string): void {
+  const left = c.db
+    .prepare("SELECT t.* FROM core_tasks t JOIN core_runs r ON r.number = t.run WHERE t.state = 'held' AND r.status = 'stopped' AND (t.kind IN ('apply', 'route') OR t.holder = ?) ORDER BY t.number")
+    .all(holder) as Row[];
+  const pipeline: Change = { ...c, who: "pipeline" };
+  for (const r of left) {
+    const why = `run-${r.run} is stopped, and an application asked for by hand goes on`;
+    close(pipeline, r, "cancelled", "task_cancelled", `${idOf(r.number)}: ${why}`);
+    settleJob(pipeline, `job-${r.job}`, why);
+    syncTask(pipeline, `job-${r.job}`);
+  }
+}
+
+/**
+ * The task `holder` holds, or the next one, which it then holds: what the user asked for by hand
+ * first, in the order asked, then the running run's best-scored. Null when none waits, no run is
+ * running or it is paused.
+ */
 export function claimTask(c: Change, holder: string, boards: { stopped: string[]; full: string[] }): Task | null {
   expireTasks(c);
   const run = latestRun(c.db);
-  if (run?.status !== "running") throw new Refusal("No run is running.");
-  if (run.paused) return null;
-  const number = Number(run.id.slice(4));
+  const working = run?.status === "running" && !run.paused ? Number(run.id.slice(4)) : null;
   const [held] = c.db.prepare("SELECT * FROM core_tasks WHERE state = 'held' AND holder = ?").all(holder) as Row[];
-  if (held) return renew(c, held);
-  const next = nextQueued(c.db, number, boards, c.at);
+  if (held && (held.run === null || held.run === working)) return renew(c, held);
+  const asked = nextQueued(c.db, null, boards, c.at);
+  // A task of a stopped or paused run stays with its agent, unless the user's own applications need the agent.
+  if (held && !(asked && run?.status === "stopped")) return null;
+  if (asked) takeBack(c, holder);
+  const next = asked ?? (working === null ? undefined : nextQueued(c.db, working, boards, c.at));
   if (!next) return null;
   c.db.prepare("UPDATE core_tasks SET state = 'held', holder = ? WHERE number = ?").run(holder, next.number);
   event(c, next, "task_claimed", "held", `${idOf(next.number)} claimed by ${holder}`);
   return renew(c, next);
 }
 
-/** The task a command is about, with its lease renewed; refused unless `holder` holds it, it is current and its run is running. */
+/** The task a command is about, with its lease renewed; refused unless `holder` holds it, it is current and its run, if it has one, is running. */
 export function heldTask(c: Change, taskId: string, holder: string): Task {
   const number = /^task-(\d+)$/.exec(taskId)?.[1];
   const r = number ? (c.db.prepare("SELECT * FROM core_tasks WHERE number = ?").get(Number(number)) as Row | undefined) : undefined;
   if (!r) throw new Refusal(`There is no task ${taskId}.`);
   const run = latestRun(c.db);
-  const own = `run-${r.run}`;
-  const waiting = run?.id === own && (run.status === "stopped" || run.paused !== null);
+  const own = r.run === null ? null : `run-${r.run}`;
+  const waiting = own !== null && run?.id === own && (run.status === "stopped" || run.paused !== null);
   const state: TaskState = !waiting && r.state === "held" && (r.expires_at as string) <= c.at ? "expired" : r.state;
   if (state === "held" && r.holder !== holder) throw new Refusal(`Task ${taskId} is held by ${r.holder}, not ${holder}.`);
   if (state !== "held") throw new Refusal(`Task ${taskId} is ${state} and no longer current. Ask next_task for one.`);
-  if (run?.id !== own || run.status !== "running") throw new Refusal(`Run ${own} is ${run?.id === own ? run.status : "closed"}, not running.`);
+  if (own !== null && (run?.id !== own || run.status !== "running")) throw new Refusal(`Run ${own} is ${run?.id === own ? run.status : "closed"}, not running.`);
   return renew(c, r);
 }
 

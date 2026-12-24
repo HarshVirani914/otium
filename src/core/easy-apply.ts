@@ -9,12 +9,12 @@ import type { EasyApplyHold } from "../boards/guard.ts";
 import { readStaging } from "../documents/stage-files.ts";
 import { attemptOf } from "./attempts.ts";
 import { routeOf } from "./routes.ts";
-import { latestRun } from "./runs.ts";
 
-/** The held apply task's Easy Apply; null with no running run, no such task or another system. */
+/** The held apply task's Easy Apply; null with no such task, one of a run that is not running, or another system. */
 export function easyApplyHold(db: DatabaseSync, stagingDir: string): EasyApplyHold | null {
-  if (latestRun(db)?.status !== "running") return null;
-  const held = db.prepare("SELECT job FROM core_tasks WHERE state = 'held' AND kind = 'apply'").get() as { job: number } | undefined;
+  const held = db
+    .prepare("SELECT t.job FROM core_tasks t LEFT JOIN core_runs r ON r.number = t.run WHERE t.state = 'held' AND t.kind = 'apply' AND (t.run IS NULL OR r.status = 'running')")
+    .get() as { job: number } | undefined;
   if (!held) return null;
   const jobId = `job-${held.job}`;
   const route = routeOf(db, jobId);

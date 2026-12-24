@@ -3,6 +3,7 @@
 // Owns their table and their folders under tailored/ in the user data directory. Nothing here
 // applies to a job, and a run knows nothing of them.
 
+import { folderName } from "../jobs/folder-name.ts";
 import { mkdirSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
@@ -18,7 +19,7 @@ import { JOB_TYPES } from "../profile/profile.ts";
 import { environmentOf } from "../settings/environment.ts";
 import { Settings } from "../settings/store.ts";
 import { errorMessage } from "../util/error.ts";
-import { folderName, frontMatterFor, writeJobPosting } from "./application.ts";
+import { frontMatterFor, writeJobPosting } from "./application.ts";
 import { runCv } from "./cv.ts";
 import { intakeFor } from "./intake.ts";
 import { filesOf, fileShape, pdfsIn } from "./pdfs.ts";

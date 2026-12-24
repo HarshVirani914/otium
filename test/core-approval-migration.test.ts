@@ -19,7 +19,8 @@ function seedBefore(data: string): void {
   const db = new DatabaseSync(join(data, "otium.db"));
   try {
     db.exec(`
-      DELETE FROM core_migrations WHERE number >= (SELECT MAX(number) - 6 FROM core_migrations);
+      DELETE FROM core_migrations WHERE number >= (SELECT MAX(number) - 7 FROM core_migrations);
+      DROP TABLE asked_applications;
       DROP TABLE made_documents;
       ALTER TABLE core_sourcing ADD COLUMN collection TEXT;
       DROP TABLE core_base_cvs;

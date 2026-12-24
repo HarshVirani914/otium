@@ -12,7 +12,8 @@ import {
   type AnswerEntry,
   type AnswerMatch,
 } from "./bank.ts";
-import { personalField, type FormLang, type PersonalField, type RoleType } from "./personal.ts";
+import { personalField, type FormLang, type RoleType } from "./personal.ts";
+import type { PersonalField } from "../profile/personal-fields.ts";
 
 /** Where a written value came from; written means the agent wrote it for a question the bank lacks. */
 export const VALUE_SOURCES = ["answers", "profile", "rule", "story", "document", "written"] as const;
