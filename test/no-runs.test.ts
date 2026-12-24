@@ -53,6 +53,15 @@ test("while Autopilot is off, what a run left waits where it stood and no agent 
   assert.deepEqual(await Promise.all(["job-1", "job-2", "job-3"].map((id) => stateOf(kit, id))), ["checked_open", "staged", "staged"]);
 });
 
+test("an application that only waits for an agent is no work while Autopilot is off, so no browser is opened for it", async (t) => {
+  const kit = await kitWith(t, [old("Again GmbH", "applying", { waiting: true }), old("Written GmbH", "staged")]);
+  await kit.looks();
+  assert.equal(await stateOf(kit, "job-1"), "applying");
+  assert.equal(kit.core.atWork(), false);
+  await kit.give("set_autopilot", ON);
+  assert.equal(kit.core.atWork(), true);
+});
+
 test("an agent still applying when the update came is never cleared to submit while Autopilot is off", async (t) => {
   const kit = await autopilotKit(t);
   await kit.give("set_autopilot", ON);

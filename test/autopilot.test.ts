@@ -247,10 +247,11 @@ test("switched off after Submit, the application finishes its proof and nothing 
   await kit.agent("ready_to_submit", { task_id: task.id, submit_ref: "e1" });
   clickSubmit(kit.core, task.applyUrl);
   await kit.give("set_autopilot", { on: false, reason: "stop" });
+  assert.equal(kit.core.atWork(), true, "the browser stays for the proof");
   kit.browser.show(confirmationOf(task.applyUrl));
   await kit.agent("record_submission", { task_id: task.id });
   assert.equal((await kit.agent("report_task", { task_id: task.id, outcome: "done" })).progress.state, "applied");
-  assert.deepEqual([await kit.work(), (await kit.sent()).length], [[], 1]);
+  assert.deepEqual([await kit.work(), (await kit.sent()).length, kit.core.atWork()], [[], 1, false]);
 });
 
 test("search and apply now works without the switch, on any day, until nothing is left", async (t) => {
