@@ -50,6 +50,8 @@ export interface Attempt {
   /** When ready_to_submit cleared the job, and the snapshot ref of the Submit control it named. */
   clearedAt: string | null;
   submitRef: string | null;
+  /** The page the agent was on when it was cleared; null when the browser proxy had not seen one. */
+  clearedPage: string | null;
   /** When the browser proxy sent the click on that control to the browser; recorded before it is sent. */
   submitClickedAt: string | null;
   /** The page the click was sent on: a second click on the same control there is refused. */
@@ -64,7 +66,7 @@ export interface Attempt {
   leftTab: LeftTab | null;
 }
 
-const NONE: Attempt = { task: "", steps: [], clearedAt: null, submitRef: null, submitClickedAt: null, submitPage: null, dryRun: null, proof: null, answers: [], unanswered: [], leftTab: null };
+const NONE: Attempt = { task: "", steps: [], clearedAt: null, submitRef: null, clearedPage: null, submitClickedAt: null, submitPage: null, dryRun: null, proof: null, answers: [], unanswered: [], leftTab: null };
 
 /** What is recorded for a job, empty before anything is. */
 export function attemptOf(db: DatabaseSync, jobId: string): Attempt {

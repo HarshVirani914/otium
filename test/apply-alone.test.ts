@@ -9,11 +9,13 @@ import { basename, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { openCore, type Core } from "../src/core/core.ts";
+import { openCore, type Core, type CoreOptions } from "../src/core/core.ts";
 import { openCoreDatabase, transaction } from "../src/core/db.ts";
 import { startMockSite } from "../src/mock-site/server.ts";
+import { takeFound, type FoundPosting } from "../src/search/job-list.ts";
 import { keptProfile, saveProfile } from "../src/profile/store.ts";
-import { clickSubmit, fakeBrowser, setSetting } from "./core-apply-kit.ts";
+import { baseWriter, seedApprovedBase } from "./approved-base.ts";
+import { clickSubmit, FAKE_CV, fakeBrowser, setSetting } from "./core-apply-kit.ts";
 import { makeReady } from "./core-kit.ts";
 import { tailoringCore } from "./core-tasks-kit.ts";
 import { fakePdf } from "./fake-pdf.ts";
@@ -31,12 +33,12 @@ const CLOSED = at("1002", "AI Research Intern");
 /** The answer every form asks for, so that the bank is not empty. */
 const NOTICE = { question: "What is your notice period?", answer: "none" };
 
-async function alone(t: TestContext, options: { agent?: string; answers?: boolean } = {}) {
+async function alone(t: TestContext, options: { agent?: string; answers?: boolean; /** Keeps the example's saved searches. */ searches?: boolean; launchAgent?: CoreOptions["launchAgent"] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "otium-apply-"));
   const data = join(dir, "data");
   makeReady(data, false);
   const db = openCoreDatabase(data);
-  transaction(db, () => {
+  if (!options.searches) transaction(db, () => {
     const { profile, version } = keptProfile(db)!;
     saveProfile({ db, who: "cli", reason: "no searches", at: NOW }, { ...profile, searches: [] }, version);
   });
@@ -51,7 +53,7 @@ async function alone(t: TestContext, options: { agent?: string; answers?: boolea
     AUTOPILOT_PROOF: join(dir, "proof"),
   };
   let clock = Date.parse(NOW);
-  const open = (): Core => openCore(data, () => new Date(clock), { env, stateDb: join(dir, "state.db"), browser });
+  const open = (): Core => openCore(data, () => new Date(clock), { env, stateDb: join(dir, "state.db"), browser, launchAgent: options.launchAgent });
   let core = open();
   t.after(async () => {
     core.close();
@@ -61,8 +63,11 @@ async function alone(t: TestContext, options: { agent?: string; answers?: boolea
   const give = (name: string, input: Record<string, unknown> = {}): Promise<any> => core.give(name, input, "cli");
   if (options.answers !== false) await give("save_answer", NOTICE);
   return {
+    dir,
     data,
+    env,
     site,
+    orchestrate: () => core.orchestrate(20),
     browser,
     give,
     agent: (name: string, input: Record<string, unknown> = {}): Promise<any> => core.give(name, input, "agent:a"),
@@ -227,4 +232,87 @@ test("what is missing is named before anything starts", async (t) => {
   writeFileSync(text, "not a PDF");
   await assert.rejects(kit.give("apply_to_job", { posting: FIRST, documents: { cv: { path: text } } }), /not a PDF/);
   assert.deepEqual((await kit.give("list_ledger")).jobs, []);
+});
+
+/** Puts jobs into the job list as a source's read does. */
+function find(kit: Alone, ...postings: Partial<FoundPosting>[]): void {
+  const db = openCoreDatabase(kit.data);
+  const full = postings.map((p, i) => ({ id: `p${i}`, source: "greenhouse", sourceId: String(i), board: "mockco", company: "MockCo", title: FIRST.title, location: "Berlin", description: "", postedAt: NOW, applyUrl: FIRST.url, contentHash: String(i), ...p }) as FoundPosting);
+  transaction(db, () => takeFound(db, { postings: full, complete: null }, NOW));
+  db.close();
+}
+
+test("a job of the job list is applied to on the company's own page, not the job board's", async (t) => {
+  const kit = await alone(t);
+  find(kit, { source: "linkedin", board: "linkedin", location: "Berlin, Germany", applyUrl: "https://www.linkedin.com/jobs/view/1" }, {});
+  const [job] = (await kit.give("search_jobs")).jobs;
+  assert.equal(job.links.length, 2);
+  const { id, warnings } = await kit.give("apply_to_job", { job: job.id, documents: { cv: CV } });
+  assert.deepEqual(warnings, []);
+  assert.equal((await kit.give("list_asked_applications")).applications[0].url, FIRST.url);
+  await kit.settle(id, "staged");
+  assert.equal((await kit.agent("next_task")).task.system, "greenhouse");
+  await assert.rejects(kit.give("apply_to_job", { job: "found-99", documents: { cv: CV } }), /no job found-99/);
+});
+
+test("what the saved searches would leave out is a warning, not a refusal", async (t) => {
+  const kit = await alone(t, { searches: true });
+  find(kit, { title: "Head of Sales", location: "Tokyo, Japan" });
+  const [job] = (await kit.give("search_jobs")).jobs;
+  const { id, warnings } = await kit.give("apply_to_job", { job: job.id, documents: { cv: CV } });
+  assert.ok(warnings.length > 0);
+  assert.deepEqual((await kit.give("list_asked_applications")).applications.map((a: any) => [a.id, a.warnings]), [[id, warnings]]);
+});
+
+test("a set Tailor made is sent as it is, with the letter's text for a text field", async (t) => {
+  const kit = await alone(t);
+  seedApprovedBase(kit.data);
+  Object.assign(kit.env, { AUTOPILOT_CV_SCRIPT: FAKE_CV, AUTOPILOT_CLAUDE_COMMAND: baseWriter(kit.dir, kit.data) });
+  const { id: made } = await kit.give("make_documents", { posting: { ...FIRST, text: "We build services in Python. Your profile: experience with Python and English." } });
+  await assert.rejects(kit.give("apply_to_job", { documents: { made } }), /not ready/);
+  const halt = kit.orchestrate();
+  for (const end = Date.now() + 20_000; Date.now() < end && (await kit.give("get_made_documents", { id: made })).made.state !== "ready"; ) await sleep(20);
+  await halt();
+  const { id } = await kit.give("apply_to_job", { documents: { made } });
+  await kit.settle(id, "staged");
+  const { task } = await kit.agent("next_task");
+  assert.deepEqual([task.applyUrl.endsWith("/mockco/jobs/1001"), task.documents.documents.map((d: any) => d.id)], [true, ["cv", "cover-letter"]]);
+  assert.match(task.documents.letter.text, /Kind regards/);
+  await assert.rejects(kit.give("apply_to_job", { documents: { made, cv: CV } }), /not both/);
+});
+
+test("an agent is started for what was asked, though no run is open, and not while one is there", async (t) => {
+  const launched: unknown[] = [];
+  const kit = await alone(t, { launchAgent: (harness, mode) => void launched.push([harness, mode]) });
+  const { id } = await kit.give("apply_to_job", { posting: FIRST, documents: { cv: CV } });
+  await kit.settle(id, "staged");
+  const looks = async (): Promise<void> => {
+    const halt = kit.orchestrate();
+    await sleep(250);
+    await halt();
+  };
+  await looks();
+  assert.deepEqual(launched, [["claude", "asked"]], "at once, and once");
+  const { task } = await kit.agent("next_task");
+  await kit.agent("report_task", { task_id: task.id, outcome: "needs_you", reason: "a CAPTCHA" });
+  // Handed back, it is worked again by the agent that is still there, or by a new one once that has gone.
+  await kit.give("hand_back_job", { job_id: id, reason: "solved" });
+  await looks();
+  assert.equal(launched.length, 1, "an agent called within the last minute");
+  kit.pass(2);
+  await looks();
+  assert.equal(launched.length, 2);
+  assert.equal((await kit.agent("next_task")).task.jobId, id);
+});
+
+test("an application that failed for a reason of its own is tried again, whatever the profile's searches are", async (t) => {
+  const kit = await alone(t);
+  const { id } = await kit.give("apply_to_job", { posting: FIRST, documents: { cv: CV } });
+  await kit.settle(id, "staged");
+  const { task } = await kit.agent("next_task");
+  await kit.agent("report_task", { task_id: task.id, outcome: "failed", reason: "the page would not load" });
+  assert.equal((await kit.give("get_job", { job_id: id })).progress.why, "the page would not load");
+  kit.pass(2);
+  await kit.settle(id, "applying");
+  assert.equal((await kit.agent("next_task")).task.jobId, id);
 });

@@ -62,6 +62,21 @@ test("before a clearance, a click on a control that sends the application is ref
   assert.equal(core.submitClick("browser_click", click("e4"), at(page)), null);
 });
 
+test("no application is sent by an agent that holds no apply task, nor on another page than the cleared one", async (t) => {
+  const { give, core, browser } = await applyingCore(t);
+  const page = "https://job-boards.greenhouse.io/mockco/jobs/1001";
+  // The agent of a stopped run may still have its form open: what it sends would never be recorded.
+  assert.match(core.submitClick("browser_click", click("e1"), at(page)) ?? "", /no application of yours/i);
+  assert.equal(core.submitClick("browser_click", click("e1"), at(page, "Next")), null);
+  assert.equal(core.submitClick("browser_click", click("e1"), at(page, "Submit", true)), null);
+  const task = (await give("next_task"))["task"];
+  browser.show(task.applyUrl);
+  await give("ready_to_submit", { task_id: task.id, submit_ref: "e1" });
+  // The same ref on another agent's page is another application's button.
+  assert.match(core.submitClick("browser_click", click("e1"), at("https://other.example/apply")) ?? "", /not the page that was cleared/);
+  assert.equal(core.submitClick("browser_click", click("e1"), at(task.applyUrl)), null);
+});
+
 test("a lease that runs out after the clearance but before the click sends the job back to be applied again", async (t) => {
   const { give, pass, jobId, core } = await applyingCore(t);
   const first = (await give("next_task"))["task"];

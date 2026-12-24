@@ -102,7 +102,7 @@ function failedInARow(db: DatabaseSync): number {
 function askedNow(activity: AgentActivity, last: number | null, at: number, s: AgentSettings): boolean {
   const call = activity.lastCall?.getTime() ?? null;
   if (call !== null && at - call < FLOOR_MS) return false;
-  return last === null || at - last >= s.cooldownMs || (call !== null && call > last);
+  return last === null || at - last >= s.cooldownMs || (call !== null && call >= last);
 }
 
 /** One look at the work that waits; starts the picked agent at most once per cooldown for a run. Reads the settings only once work waits. */

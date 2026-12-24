@@ -107,7 +107,7 @@ export const applyCommands = (kit: ApplyKit): readonly Command[] => [
     name: "list_asked_applications",
     title: "Applications asked for by hand",
     description: "The applications asked for with apply_to_job, in the order they are worked: where each stands, why one waits, and what your saved searches would have left it out for.",
-    givenBy: "both",
+    givenBy: "user",
     input: z.strictObject({}),
     output: z.strictObject({ applications: z.array(askedShape) }),
     handle: (db, _input, places, now) => ({ applications: listAsked(db, kit.waiting(db, places, now)) }),

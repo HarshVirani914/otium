@@ -100,6 +100,8 @@ const USER_REFUSALS: [command: string, input: Record<string, unknown>][] = [
   ["list_harnesses", { verbose: true }],
   ["check_harness", { harness: "nobody" }],
   ["get_schedule", { verbose: true }],
+  ["apply_to_job", { documents: {} }],
+  ["list_asked_applications", { verbose: true }],
   ["show_tab", { job_id: "job-9" }],
   ["hide_found_job", { id: "found-999", hidden: true }],
   ["save_search", { name: "Parity", filters: {} }],
