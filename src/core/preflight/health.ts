@@ -13,15 +13,14 @@ import { z } from "zod";
 
 import type { MailSource } from "../../accounts/mail.ts";
 import { loadPipelineConfig } from "../../pacing/config.ts";
-import { CV_SCRIPT } from "../work/tailor.ts";
+import { CV_SCRIPT } from "../../tailoring/cv.ts";
 import { Settings } from "../../settings/store.ts";
 import { errorMessage } from "../../util/error.ts";
 import { transaction } from "../db.ts";
 import { appendEvent } from "../events.ts";
-import { CUSTOM_HARNESS, toolsProblem } from "../../agents/models.ts";
+import { CUSTOM_HARNESS } from "../../agents/models.ts";
 import { harnessById } from "../../harnesses/index.ts";
-import { locate } from "../../harnesses/locate.ts";
-import { customHarness, modelChoice, type Role } from "../model-call.ts";
+import { modelChoice, roleProblem, type Role } from "../model-call.ts";
 import type { ModelWatch } from "../model-watch.ts";
 import { latestRun } from "../runs.ts";
 import type { PreflightPlaces } from "./preflight.ts";
@@ -178,12 +177,8 @@ const roleModel = (role: Role, name: string, required: boolean, label: string): 
   async run({ env, settings }) {
     const { provider } = modelChoice(settings, role);
     if (provider === "lisa" || provider === "local") return endpointAnswers(String(settings.get(provider === "local" ? "models.local_api" : "model.api")));
-    const harness = provider === CUSTOM_HARNESS ? customHarness(settings) : harnessById(provider);
-    if (!harness?.prompt) return fail(provider === CUSTOM_HARNESS ? "The custom harness has no command yet." : `No harness called ${provider} can answer a prompt.`);
-    const unallowed = toolsProblem(provider, (key) => settings.get(key));
-    if (unallowed) return fail(unallowed);
-    const found = locate(harness, env);
-    return "missing" in found ? fail(`${harness.label} is not found on this computer (looked for ${found.missing}). Install it, then try again.`) : ok(`${harness.label} is installed.`);
+    const problem = roleProblem(role, { settings, env });
+    return problem ? fail(problem) : ok(`${provider === CUSTOM_HARNESS ? "The custom harness" : (harnessById(provider)?.label ?? provider)} is installed.`);
   },
 });
 

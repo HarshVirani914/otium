@@ -7,9 +7,10 @@ import { NoticeAlert } from "@/components/frame"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { core } from "@/core/api"
+import { openPdf } from "@/lib/open-pdf"
 import { usePoll } from "@/lib/use-poll"
 
-const LABELS: Record<string, string> = { "cv.pdf": "CV", "cover-letter.pdf": "Cover letter" }
+export const LABELS: Record<string, string> = { "cv.pdf": "CV", "cover-letter.pdf": "Cover letter" }
 
 export function JobDocuments({ jobId }: { jobId: string }) {
   const list = usePoll(() => core.jobDocuments(jobId), 10_000)
@@ -22,8 +23,7 @@ export function JobDocuments({ jobId }: { jobId: string }) {
     setBusy(file)
     try {
       const { content } = await core.jobDocument(jobId, file)
-      const bytes = Uint8Array.from(atob(content), (c) => c.charCodeAt(0))
-      window.open(URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })), "_blank", "noopener")
+      openPdf(content)
       setFailure(null)
     } catch (error) {
       setFailure(error instanceof Error ? error.message : String(error))

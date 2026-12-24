@@ -209,9 +209,10 @@ hold, or full-time for a part-time profile is refused.
 
 #### Tailoring from a base CV
 
-Once at least one [base CV](../../CONTEXT.md) is approved, `select` writes the
-documents from the base alone (`src/tailoring/from-base.ts`); with none approved nothing
-is written. Code shortlists the bases by the posting's title and words (three at
+One path writes every CV and letter (`src/tailoring/write.ts`): an automatic application's
+`select`, the documents made on request, `otium cv write` and the eval. Once at least one
+[base CV](../../CONTEXT.md) is approved, it writes the documents from the base alone
+(`src/tailoring/from-base.ts`); with none approved nothing is written. Code shortlists the bases by the posting's title and words (three at
 most). The writer chooses one by id, arranges its bullets by id, writes a headline, a summary and
 the letter. Code takes every CV line from the base, never from the model, and refuses:
 
@@ -229,7 +230,14 @@ writer may only frame a real gap. The keywords the posting asks for, and those t
 are recorded on the job (`written.keywords`). When code finds nothing wrong, the judge role reads
 CV and letter against the base and the posting. One rewrite lists the problems; if they remain,
 the job goes to needs you with them. Claude calls per job: the writer once, plus the rewrite; the
-judge only when `models.judge` is set to Claude (the default is LISA).
+judge only when `models.judge` is set to Claude (the default is LISA). A judge that cannot answer
+is named as a problem and costs no rewrite.
+
+Documents made on request (`make_documents`, the dashboard's Make a CV page and any job of the job
+list) differ in two things: code reads the posting (`src/tailoring/read-posting.ts`) where a run has
+an agent read it, and no company brief is given. They are kept in `tailored/` of the user data
+directory until the user removes them. A set half written when Otium stops is not written again by
+itself, since each write costs model calls.
 
 #### One writer
 

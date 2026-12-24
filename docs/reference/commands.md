@@ -69,6 +69,12 @@ comes to need you and a submitted application are said above the prompt.
 | `get_reply` | `reply_id` | Reads one reply's subject and text from the mailbox now (none is stored; cut at 6000 characters) |
 | `settle_reply` | `reply_id`, `job_id`, `reason` | You or the agent: places a reply on an application, or on none without `job_id`; the agent reads the mail with `get_reply` first |
 | `get_letter` | `job_id` | The paragraphs of a job's cover letter |
+| `make_documents` | `posting` (`company`, `title`, `text`; `url`, `place`, `kind`, `language` optional) or `job` (of the job list); `letter` (default true) | Writes a CV and letter for any posting from your approved base CVs, in the background, and applies to nothing. Refused, saying what is missing, without a profile, an approved base CV or a writer model. A job of the list has one set at a time |
+| `list_made_documents` | `job` (optional) | The CVs and letters made this way, newest first |
+| `get_made_documents` | `id` | How far one set is, its base CV, the keywords it covers, the problems found, and what the posting did not state |
+| `get_made_document` (yours only) | `id`, `file` | One of its PDFs |
+| `make_documents_again` | `id` | Writes a set anew; the earlier one stays until the new one is there, and stays when writing fails |
+| `remove_made_documents` (yours only) | `id` | Deletes a set with its files |
 | `add_application` | `company`, `role`, `url`, `status`, `reason` | Adds an application you made yourself; refused when the ledger has the role |
 | `run_retention` (yours only) | none | Deletes the artefacts that are due, and says which |
 | `export_data` | `folder` | Writes the ledger and the events to a folder as JSON and CSV |

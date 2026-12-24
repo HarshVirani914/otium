@@ -145,10 +145,8 @@ const COMMANDS: Record<string, Command> = {
   },
   write: async (dataDir, args) => {
     const { app } = application(dataDir, args);
-    // Loaded here alone: the writer needs the core, which the other commands do not. The list
-    // goes first, since the stages import one another through the task queue.
-    await import("../core/work/list.ts");
-    const { writeByHand } = await import("../core/work/tailor.ts");
+    // Loaded here alone: the writer needs the database and the models, which the other commands do not.
+    const { writeByHand } = await import("../tailoring/write.ts");
     return writeByHand({ dataDir, env: process.env }, basename(app));
   },
   build: async (dataDir, args) => {

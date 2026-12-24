@@ -1,44 +1,39 @@
-// The PDFs written for one job, for the user to open: the list from the job's application
-// folder and one file's bytes. Owns those two commands and the rule that only a PDF directly
-// inside that folder is served; it changes nothing.
+// What was written for one job, to be read: its PDFs from the application folder, one file's bytes
+// and the letter's paragraphs. Owns those commands; it changes nothing.
 
-import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
+import { readLetter, type Paragraph } from "../tailoring/letter.ts";
+import { filesOf, fileShape, pdfsIn } from "../tailoring/pdfs.ts";
+import { errorMessage } from "../util/error.ts";
 import { reading, type Command, type Places } from "./command.ts";
 import { Refusal } from "./refusal.ts";
 import { ledgerJob } from "./ledger.ts";
 import { jobRecord } from "./stages.ts";
 import { applicationFor, applyingPlaces } from "./work/tailor.ts";
 
-const PDF = /^[\w.-]+\.pdf$/i;
-const order = (name: string): number => (name === "cv.pdf" ? 0 : name === "cover-letter.pdf" ? 1 : 2);
-
-/** The real paths of the job's PDFs by name, the CV and the letter first; none before it is tailored. */
+/** The real paths of the job's PDFs by name; none before it is tailored. */
 function pdfsOf(db: DatabaseSync, places: Places, jobId: string): Map<string, string> {
   jobRecord(db, jobId);
   // The ledger row keeps the folder after the run's record is gone, so an old job still shows its documents.
   const folder = applicationFor(db, jobId)?.folder ?? ledgerJob(db, jobId).folder.replace(/^applications\//, "");
-  if (!folder) return new Map();
-  const base = join(applyingPlaces(places).paths.dataDir, "applications");
-  let dir: string;
-  let names: string[];
+  return folder ? pdfsIn(join(applyingPlaces(places).paths.dataDir, "applications"), folder) : new Map();
+}
+
+/** A job's cover letter; refused when it has none or it cannot be read. */
+function letterOf(db: DatabaseSync, places: Places, jobId: string): { jobId: string; paragraphs: Paragraph[] } {
+  const application = applicationFor(db, jobId);
+  let paragraphs: Paragraph[] | null = null;
   try {
-    dir = realpathSync(join(base, folder));
-    if (dirname(dir) !== realpathSync(base)) return new Map();
-    names = readdirSync(dir);
-  } catch {
-    return new Map();
+    if (application) paragraphs = readLetter(places.dataDir, application.folder);
+  } catch (error) {
+    throw new Refusal(`The letter of ${jobId} cannot be read: ${errorMessage(error)}`);
   }
-  const found = new Map<string, string>();
-  for (const name of names.filter((n) => PDF.test(n)).sort((a, b) => order(a) - order(b) || a.localeCompare(b))) {
-    const real = realpathSync(join(dir, name));
-    // A link that leads elsewhere is not the job's document.
-    if (dirname(real) === dir && statSync(real).isFile()) found.set(name, real);
-  }
-  return found;
+  if (!paragraphs) throw new Refusal(`Job ${jobId} has no cover letter.`);
+  return { jobId, paragraphs };
 }
 
 const jobId = z.string().regex(/^job-\d+$/, "a job id, such as job-3");
@@ -50,8 +45,8 @@ export const JOB_DOCUMENT_COMMANDS: readonly Command[] = [
     description: "The PDFs written for a job: its CV, its cover letter and any other in its application folder.",
     givenBy: "user",
     input: z.strictObject({ job_id: jobId }),
-    output: z.strictObject({ files: z.array(z.strictObject({ file: z.string(), bytes: z.number().int() })) }),
-    handle: (db, input, places) => ({ files: [...pdfsOf(db, places, input.job_id)].map(([file, path]) => ({ file, bytes: statSync(path).size })) }),
+    output: z.strictObject({ files: z.array(fileShape) }),
+    handle: (db, input, places) => ({ files: filesOf(pdfsOf(db, places, input.job_id)) }),
   }),
   reading({
     name: "get_job_document",
@@ -65,5 +60,14 @@ export const JOB_DOCUMENT_COMMANDS: readonly Command[] = [
       if (!path) throw new Refusal(`${input.job_id} has no document ${input.file}.`);
       return { file: input.file, content: readFileSync(path).toString("base64") };
     },
+  }),
+  reading({
+    name: "get_letter",
+    title: "A job's cover letter",
+    description: "The paragraphs of a job's cover letter.",
+    givenBy: "both",
+    input: z.strictObject({ job_id: z.string().describe("The job, for example job-3.") }),
+    output: z.strictObject({ jobId: z.string(), paragraphs: z.array(z.strictObject({ index: z.number().int(), heading: z.string(), text: z.string() })) }),
+    handle: (db, input, places) => letterOf(db, places, input.job_id),
   }),
 ];

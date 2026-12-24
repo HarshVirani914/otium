@@ -11,7 +11,8 @@
 // passes, a foreign city or country is filtered, and a location naming no known place
 // passes on to scoring.
 
-import { exceedsLevel, germanRequirement } from "./german.ts";
+import { exceedsLevel, germanRequirement } from "../jobs/german.ts";
+import { leastWeeklyHours, statedDurationMonths } from "../jobs/stated.ts";
 import { earliestStart, startOfDay, type Logistics } from "../profile/logistics.ts";
 import { placesIn } from "./places.ts";
 import type { NormalisedPosting, Posting } from "../jobs/posting.ts";
@@ -282,15 +283,6 @@ export function statedStart(text: string): Date | null {
   return null;
 }
 
-/** The fixed duration in months the posting names, or null. */
-export function statedDurationMonths(text: string): number | null {
-  const m =
-    /(?:for|duration|dauer|für|zeitraum|period of|at least|mindestens|minimum(?: of)?)\s*:?\s*(?:a\s+)?(?:period of\s+)?(?:at least\s+|mindestens\s+)?(\d{1,2})\s*(?:months?|monate?n?)(?![\p{L}])/iu.exec(text) ??
-    /\b(\d{1,2})[- ]?(?:months?|monats?)[- ](?:internship|praktikum|contract|position|role)/iu.exec(text);
-  const months = m ? Number(m[1]) : null;
-  return months && months > 0 && months <= 36 ? months : null;
-}
-
 function startDateReason(p: NormalisedPosting, l: Logistics, now: Date): string | null {
   const start = statedStart(p.description);
   const earliest = earliestStart(l, now);
@@ -315,21 +307,6 @@ function studyEndReason(p: NormalisedPosting, l: Logistics, now: Date): string |
 }
 
 // --- weekly hours -----------------------------------------------------------------
-
-const HOURS_RANGE = String.raw`(\d{1,2})(?:\s*(?:-|–|to|bis)\s*\d{1,2})?`;
-const HOURS_PATTERNS = [
-  new RegExp(String.raw`${HOURS_RANGE}\s*(?:h|hrs?|hours?|stunden|std\.?)\s*(?:/|per|a|pro|in der|die)\s*(?:week|wk|woche|w)(?![\p{L}])`, "giu"),
-  new RegExp(String.raw`${HOURS_RANGE}[- ](?:hour|stunden)[- ](?:week|woche)`, "giu"),
-];
-const UPPER_BOUND = /(?:up to|bis zu|max(?:imum|imal|\.)?(?: of)?|höchstens|no more than)\s*$/i;
-
-/** The fewest weekly hours the posting asks for, or null when it names none; "up to 20 hours" asks for none. */
-export function leastWeeklyHours(text: string): number | null {
-  const asked = HOURS_PATTERNS.flatMap((pattern) => [...text.matchAll(pattern)])
-    .filter((m) => !UPPER_BOUND.test(text.slice(Math.max(0, m.index - 20), m.index)))
-    .map((m) => Number(m[1]));
-  return asked.length > 0 ? Math.min(...asked) : null;
-}
 
 function hoursReason(p: NormalisedPosting, s: SearchConfig): string | null {
   const hours = leastWeeklyHours(`${p.title}\n${p.description}`);

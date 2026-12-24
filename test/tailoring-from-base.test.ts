@@ -161,6 +161,7 @@ test("the judge's problems are fixed by the one rewrite, and when they stay the 
 test("a judge that cannot answer holds the job: nobody read it", async (t) => {
   const s = setup(t, [GOOD], ["not json"]);
   assert.ok((await s.run()).problems.some((p) => /nobody read it/.test(p)));
+  assert.equal(s.calls.writer.length, 1, "the writer is not asked again: it cannot fix what nobody read");
 });
 
 test("the judge is shown the base and the posting, and is never the writer: separate asks", async (t) => {

@@ -108,6 +108,8 @@ core = openCore(data.dataDir, now, {
   notify: announceCore(notifier, links),
 });
 const running = (): boolean => core?.latestRun()?.status === "running";
+/** Work this process would cut off by going down. */
+const busy = (): boolean => running() || (core?.makingDocuments() ?? false);
 const browserProfile = env["AUTOPILOT_BROWSER_PROFILE"] ?? "runs/browser-profile";
 if (upstream) new BrowserAnchor(upstream, { running, waiting: () => (core?.leftTabs().length ?? 0) > 0, up: () => profileInUse(browserProfile) !== null }).start();
 const idleDown = env["AUTOPILOT_IDLE_DOWN_SECONDS"]
@@ -115,7 +117,7 @@ const idleDown = env["AUTOPILOT_IDLE_DOWN_SECONDS"]
   : Number(env["AUTOPILOT_IDLE_DOWN_MINUTES"] || 0) * 60_000;
 if (idleDown > 0 && env["AUTOPILOT_ACTIVITY_FILE"] && env["AUTOPILOT_IDLE_DOWN_COMMAND"]) {
   watchIdleDown({
-    running,
+    running: busy,
     activityFile: env["AUTOPILOT_ACTIVITY_FILE"],
     idleMs: idleDown,
     hermesPidFiles: (env["AUTOPILOT_HERMES_PID_FILES"] ?? "").split(",").filter(Boolean),
@@ -123,7 +125,7 @@ if (idleDown > 0 && env["AUTOPILOT_ACTIVITY_FILE"] && env["AUTOPILOT_IDLE_DOWN_C
     checkMs: Math.min(60_000, Math.max(200, idleDown / 4)),
   });
 }
-if (env["AUTOPILOT_KEEP_AWAKE"] === "1") watchAwake(running, Number(env["AUTOPILOT_KEEP_AWAKE_CHECK_MS"]) || undefined);
+if (env["AUTOPILOT_KEEP_AWAKE"] === "1") watchAwake(busy, Number(env["AUTOPILOT_KEEP_AWAKE_CHECK_MS"]) || undefined);
 core.recordService("service_started", "The service started.");
 // This process is the one that stays up, so runs are worked on here.
 const stopOrchestrating = core.orchestrate(Number(env["AUTOPILOT_CORE_TICK_MS"]) || 1000);

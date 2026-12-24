@@ -106,6 +106,26 @@ export function customHarness(settings: CallDeps["settings"]): HarnessDefinition
   };
 }
 
+/**
+ * Why a role's model cannot be asked at all, or null: a harness that is not installed or not allowed,
+ * an endpoint without an address or model. Asks nothing, so whether it answers or is signed in shows only on a call.
+ */
+export function roleProblem(role: Role, deps: Pick<CallDeps, "settings" | "env" | "harnesses">): string | null {
+  const known = deps.harnesses ?? HARNESSES;
+  const { provider, model } = modelChoice(deps.settings, role, known);
+  if (provider === "lisa" || provider === "local") {
+    const local = provider === "local";
+    if (!deps.settings.get(local ? "models.local_api" : "model.api")) return `No address is set for ${local ? "the local model server" : "LISA"}.`;
+    return model ? null : `No model is named for ${local ? "the local model server" : "LISA"}.`;
+  }
+  const harness = provider === CUSTOM_HARNESS ? customHarness(deps.settings) : harnessById(provider, known);
+  if (!harness?.prompt) return provider === CUSTOM_HARNESS ? "The custom harness has no command yet." : `No harness called ${provider} can answer a prompt.`;
+  const unallowed = toolsProblem(provider, (key) => deps.settings.get(key), known);
+  if (unallowed) return unallowed;
+  const found = locate(harness, deps.env);
+  return "missing" in found ? `${harness.label} is not found on this computer (looked for ${found.missing}). Install it, then try again.` : null;
+}
+
 /** Sends `prompt` to the role's model and returns its answer; throws a ModelCallError saying why not. */
 export async function callModel(role: Role, prompt: string, deps: CallDeps): Promise<string> {
   const choice = modelChoice(deps.settings, role);

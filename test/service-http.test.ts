@@ -2,7 +2,7 @@
 // listening on a port, called as an MCP client with the bearer token, and refused without it.
 
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,6 +12,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
+import { seedApprovedBase } from "./approved-base.ts";
 import { startCore } from "./core-kit.ts";
 import { PipelineHarness } from "./harness.ts";
 
@@ -222,4 +223,24 @@ test("on-demand: requests mark the stack in use; with no run running and no Herm
   await quiet.start();
   for (let i = 0; i < 60 && !existsSync(idle); i++) await sleep(100);
   assert.ok(existsSync(idle), "the stack stopped itself");
+});
+
+test("on-demand: the stack stays up while documents asked for are being written", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "autopilot-idle-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const marker = join(dir, "down");
+  const release = join(dir, "release");
+  const slow = join(dir, "slow-writer.sh");
+  writeFileSync(slow, `#!/bin/bash\ncat >/dev/null\nwhile [ ! -e '${release}' ]; do sleep 0.1; done\nexit 1\n`);
+  chmodSync(slow, 0o755);
+  const kit = await startCore(t, {
+    seed: seedApprovedBase,
+    env: { AUTOPILOT_ACTIVITY_FILE: join(dir, "activity"), AUTOPILOT_IDLE_DOWN_SECONDS: "1", AUTOPILOT_IDLE_DOWN_COMMAND: `touch '${marker}'`, AUTOPILOT_HERMES_PID_FILES: join(dir, "hermes.pid"), AUTOPILOT_CLAUDE_COMMAND: slow },
+  });
+  assert.equal((await kit.mcp.give("make_documents", { posting: { company: "Acme GmbH", title: "AI Engineer", text: "Python" } })).refused, null);
+  await sleep(2500);
+  assert.equal(existsSync(marker), false, "nothing is stopped while they are written");
+  writeFileSync(release, "");
+  for (let i = 0; i < 100 && !existsSync(marker); i++) await sleep(100);
+  assert.ok(existsSync(marker), "the stack stopped itself afterwards");
 });

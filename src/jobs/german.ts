@@ -9,7 +9,7 @@
 // wins. Confidence says how clearly the wording names a level: a CEFR code is clear,
 // "sehr gute Deutschkenntnisse" (B2 or C1 in practice) is not.
 
-import { GERMAN_LEVELS, type GermanLevel } from "../jobs/terms.ts";
+import { GERMAN_LEVELS, type GermanLevel } from "./terms.ts";
 
 export interface GermanRequirement {
   /** null when the posting names no German level. */
@@ -95,3 +95,12 @@ function readClause(clause: string): GermanRequirement | null {
   if (!best) return null;
   return { level: best.level, confidence: best.confidence, required: !WISH.test(clause), evidence: clause };
 }
+
+/** The German level a text requires, when it names one clearly; null otherwise. */
+export function requiredGerman(text: string): GermanLevel | null {
+  const german = germanRequirement(text);
+  return german.required && german.confidence >= 0.7 ? german.level : null;
+}
+
+/** Whether a requirement is only a wish ("von Vorteil", "a plus"). */
+export const isWish = (text: string): boolean => WISH.test(text);

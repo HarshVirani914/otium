@@ -7,6 +7,7 @@ import { usePoll } from "@/lib/use-poll"
 import { ApplicationsPage } from "@/pages/applications"
 import { BaseCvsPage } from "@/pages/base-cvs"
 import { JobsPage } from "@/pages/jobs"
+import { MakeCvPage } from "@/pages/make-cv"
 import { ProfilePage } from "@/pages/profile"
 import { SettingsPage } from "@/pages/settings"
 import { TodayPage } from "@/pages/today"
@@ -66,6 +67,7 @@ export function App() {
         <div className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-8" style={{ viewTransitionName: "main" }}>
           {route.view === "today" ? <TodayPage /> : null}
           {route.view === "jobs" ? <JobsPage hash={hash} /> : null}
+          {route.view === "make-cv" ? <MakeCvPage /> : null}
           {route.view === "needs-you" ? <CoreNeedsYou jobs={waiting.data?.jobs ?? null} error={waiting.error} focus={focus} onDecided={waiting.refresh} /> : null}
           {route.view === "applications" ? <ApplicationsPage /> : null}
           {route.view === "profile" ? (

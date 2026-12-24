@@ -14,6 +14,7 @@ import { sweepWhenDue } from "./retention.ts";
 import { latestRun } from "./runs.ts";
 import { sourceRun, type SourcingPlaces } from "./sourcing.ts";
 import { backgroundReader } from "../search/reading.ts";
+import { documentsWriter } from "../tailoring/made.ts";
 import { wakeAgent } from "./agent-wake.ts";
 import { sourcingState } from "./sourcing-store.ts";
 import { summariseWhenEnded } from "./summary.ts";
@@ -54,6 +55,7 @@ export function orchestrate(db: DatabaseSync, places: SourcingPlaces, now: () =>
   const ended = Promise.all([
     loop("sourcing", source),
     loop("search", async () => reader.tick()),
+    loop("documents", documentsWriter(db, places, now, halt.signal)),
     loop("release", () => releaseJobs(db, places, now, halt.signal)),
     loop("summary", summariseWhenEnded(db, places, now)),
     loop("retention", sweepWhenDue(db, places, now)),

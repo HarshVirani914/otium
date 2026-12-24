@@ -9,9 +9,7 @@ import { parseArgs } from "node:util";
 
 import { dataPaths } from "../config/data-dir.ts";
 import { openCoreDatabase } from "../core/db.ts";
-// The stages import one another through the task queue, and only entering by their list loads in order.
-import "../core/work/list.ts";
-import { evidenceOf, writeForPostingFromBase, type Evidence as Kept } from "../core/work/tailor.ts";
+import { evidenceOf, letterFor, type Evidence as Kept } from "../tailoring/write.ts";
 import { evalDir, letterText, loadCases, loadEvidence, type Case } from "./cases.ts";
 import { check, type Checks } from "./checks.ts";
 import { batchPrompt, DIMENSIONS, judgePrompt, parseBatch, parseVerdict, runJudge, type Verdict } from "./judge.ts";
@@ -69,7 +67,7 @@ function baseStep(): Writer {
     db.close();
   }
   if (evidence.bases.length === 0) throw new Error("no base CV is approved; draft and approve one on the Profile page first");
-  return (c) => writeForPostingFromBase({ dataDir, env: process.env }, evidence, c.posting, { judge: !values["no-step-judge"], brief: c.brief });
+  return (c) => letterFor({ dataDir, env: process.env }, evidence, c.posting, { judge: !values["no-step-judge"], brief: c.brief });
 }
 
 /** Writes letters/{system}.md for every case that has none, with the writer's plan beside it. */

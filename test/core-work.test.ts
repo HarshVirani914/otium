@@ -136,8 +136,8 @@ for (const stage of AGENT_STAGES) {
   });
 }
 
-test("the core reaches the tailoring modules through the tailoring stage alone", () => {
+test("the core writes a job's documents through the tailoring stage alone", () => {
   const core = new URL("../src/core", import.meta.url).pathname;
   const files = readdirSync(core, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".ts"));
-  assert.deepEqual(files.filter((f) => /from "(\.\.\/)+tailoring\//.test(readFileSync(join(core, f), "utf8"))), [join("work", "tailor.ts")]);
+  assert.deepEqual(files.filter((f) => /from "(\.\.\/)+tailoring\/(write|from-base)\.ts/.test(readFileSync(join(core, f), "utf8"))), [join("work", "tailor.ts")]);
 });

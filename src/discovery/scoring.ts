@@ -7,7 +7,7 @@
 
 import { ageDays, levelOf } from "./filters.ts";
 import { roleType, type RoleType } from "../jobs/terms.ts";
-import { germanRequirement, type GermanRequirement } from "./german.ts";
+import { germanRequirement, type GermanRequirement } from "../jobs/german.ts";
 import type { Logistics } from "../profile/logistics.ts";
 import type { Posting } from "../jobs/posting.ts";
 import type { SearchConfig } from "./search.ts";

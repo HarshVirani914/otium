@@ -1,11 +1,12 @@
 // The dashboard's pages, and the views inside Profile and Settings. The address's hash names
 // both, so a link or a reload keeps the place; earlier addresses still lead somewhere sensible.
 
-export type Route = { id: string; view: "today" | "jobs" | "needs-you" | "applications" | "profile" | "settings"; tab?: string; label: string }
+export type Route = { id: string; view: "today" | "jobs" | "make-cv" | "needs-you" | "applications" | "profile" | "settings"; tab?: string; label: string }
 
 export const ROUTES: Route[] = [
   { id: "today", view: "today", label: "Today" },
   { id: "jobs", view: "jobs", label: "Jobs" },
+  { id: "make-cv", view: "make-cv", label: "Make a CV" },
   { id: "needs-you", view: "needs-you", label: "Needs you" },
   { id: "applications", view: "applications", label: "Applications" },
   { id: "profile", view: "profile", label: "Profile" },

@@ -32,6 +32,7 @@ import type { Who } from "./events.ts";
 import { Refusal } from "./refusal.ts";
 import { latestRun, type Run } from "./runs.ts";
 import type { Change } from "./change.ts";
+import { makingDocuments } from "../tailoring/made.ts";
 
 export { Refusal } from "./refusal.ts";
 export type { Who } from "./events.ts";
@@ -56,6 +57,8 @@ export interface Core {
   give(name: string, input: unknown, who: Who): Promise<Record<string, unknown>>;
   /** The newest run, or null before the first. */
   latestRun(): Run | null;
+  /** Whether a CV asked for is waiting or being written. */
+  makingDocuments(): boolean;
   /** The Easy Apply an agent has in hand, for the browser guard; null otherwise. */
   easyApplyHold(): EasyApplyHold | null;
   /** The browser tabs left for the user, which the browser proxy keeps the agent from closing or leaving. */
@@ -154,6 +157,7 @@ export function openCore(dataDir: string, now: () => Date = () => new Date(), op
       return transaction(db, () => command.output.parse(command.handle(change(at), value, before)));
     },
     latestRun: () => latestRun(db),
+    makingDocuments: () => makingDocuments(db),
     leftTabs: () => heldTabs(db),
     easyApplyHold: () => easyApplyHold(db, places.env["AUTOPILOT_STAGING"] || "runs/staging"),
     submitClick: (name, args, page) => {

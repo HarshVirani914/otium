@@ -1,5 +1,5 @@
 // Runs the CV commands as a black box (ADR 0001): `node src/cv/main.ts
-// {command} applications/{app}` in the user data directory, and reports the exit code,
+// {command} {folder}` in the user data directory, and reports the exit code,
 // what the command printed and the files in the application folder it wrote. A
 // subprocess, so a build that hangs (it starts Chromium) can be killed on its timeout.
 
@@ -45,8 +45,8 @@ export interface CvRunner {
 /** The repository's own CV program. */
 export const CV_SCRIPT = fileURLToPath(new URL("../cv/main.ts", import.meta.url));
 
-export async function runCv(runner: CvRunner, command: CvCommand, app: string): Promise<CvResult> {
-  const rel = join("applications", app);
+/** Runs one CV command on a folder, given relative to the data directory. */
+export async function runCv(runner: CvRunner, command: CvCommand, rel: string): Promise<CvResult> {
   const appDir = join(runner.dataDir, rel);
   const before = snapshot(appDir);
   const args = [runner.cvScript, command, rel];
