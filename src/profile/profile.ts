@@ -103,6 +103,8 @@ export const savedSearchShape = z.strictObject({
   levels: z.array(z.enum(LEVELS)).max(5).default([]),
   /** Null uses the freshness setting. */
   postedWithinDays: z.number().int().min(1).max(365).nullable().default(null),
+  /** How many of Autopilot's daily applications are kept for this search; null takes what the shares leave. */
+  dailyShare: z.number().int().min(0).max(100).nullable().default(null),
   /** Only for a search saved from the job list: its jobs are the ones these filters leave, and nothing else above decides. It never applies. */
   filters: jobFiltersShape.optional(),
 });

@@ -276,6 +276,18 @@ export interface AskedApplication {
   warnings: string[]
 }
 
+/** Whether Otium applies by itself, and how its day stands. */
+export interface Autopilot {
+  on: boolean
+  practice: boolean
+  answered: boolean
+  now: boolean
+  waits: string | null
+  daily: { limit: number; used: number }
+  shares: { search: string; name: string; share: number | null; used: number }[]
+  jobs: { id: string; company: string; title: string; search: string; state: string; score: number; takenAt: string; rehearsed: boolean }[]
+}
+
 /** A posting the user pastes; what is left out is read from its text. */
 export interface PastedPosting {
   company: string
@@ -314,6 +326,9 @@ export const core = {
   savedSearches: () => give<{ profile: { searches: SavedSearch[] } }>("get_profile").then((p) => p.profile.searches),
   saveSearch: (name: string, filters: JobFilters) => give<{ id: string }>("save_search", { name, filters }),
   applyToJob: (input: ApplyInput) => give<{ id: string; already: boolean; warnings: string[] }>("apply_to_job", { ...input }),
+  autopilot: () => give<Autopilot>("get_autopilot"),
+  setAutopilot: (to: { on?: boolean; practice?: boolean }) => give("set_autopilot", to),
+  searchAndApplyNow: () => give("search_and_apply_now"),
   askedApplications: () => give<{ applications: AskedApplication[] }>("list_asked_applications").then((a) => a.applications),
   makeDocuments: (from: { posting: PastedPosting } | { job: string }, letter: boolean) => give<{ id: string }>("make_documents", { ...from, letter }),
   madeDocuments: (job?: string) => give<{ made: MadeDocuments[] }>("list_made_documents", job ? { job } : {}).then((a) => a.made),

@@ -26,7 +26,7 @@ export function SettingsPage({ tab }: { tab?: string }) {
         {section.id === "sources" ? <SourcesPage /> : null}
         {section.id === "applying" ? (
           <>
-            <TopicsForm topics={["A run"]} />
+            <TopicsForm topics={["Autopilot", "A run"]} />
             <div className="border-b">
               <Fold title="How CVs and letters are written">
                 <div className="flex flex-col gap-6">

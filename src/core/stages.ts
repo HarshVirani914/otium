@@ -24,7 +24,7 @@ export const SIDE_STATES = ["needs_you", "retrying", "unconfirmed", "closed", "s
 type SideState = (typeof SIDE_STATES)[number];
 /** The side states any stage may move to; unconfirmed is only for a job whose Submit was clicked. */
 const ASIDE = ["needs_you", "retrying", "closed", "skipped"] as const;
-const STATES = [...STAGES, ...SIDE_STATES] as const;
+export const STATES = [...STAGES, ...SIDE_STATES] as const;
 export type State = (typeof STATES)[number];
 
 /**

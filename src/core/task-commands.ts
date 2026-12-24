@@ -5,11 +5,12 @@
 import { applyOrigins } from "../applying/runbook.ts";
 import { siteOfUrl } from "../boards/sites.ts";
 import { Settings } from "../settings/store.ts";
-import { boardsHeld, boardsOf, jobsHeldByBoards, useBoard, waitingJobShape } from "./boards.ts";
+import { boardsOf, heldBack, jobsHeldByBoards, useBoard, waitingJobShape } from "./boards.ts";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { z } from "zod";
 
+import { autopilotOf } from "./autopilot-state.ts";
 import { checkContext } from "./causes.ts";
 import { changing, working, type Command, type Places } from "./command.ts";
 import { isolated } from "./db.ts";
@@ -24,7 +25,7 @@ import type { Change } from "./change.ts";
 import { sourcingState } from "./sourcing-store.ts";
 import { advance, backToStaged, dropJob, jobRecord, park, recordShape, type JobRecord } from "./stages.ts";
 import { withModelScope } from "./model-scope.ts";
-import { claimTask, heldTask, holderOf, holdBack, reportTask, syncTask, type Task } from "./tasks.ts";
+import { claimTask, heldTask, holderOf, holdBack, reportTask, syncTask, type Held, type Task } from "./tasks.ts";
 import { AGENT_STAGES, stageOf } from "./work/list.ts";
 import type { AgentStage, Toolkit } from "./work/stage.ts";
 
@@ -158,7 +159,7 @@ function unhandable(c: Change, task: Task, failure: string, context: CheckContex
 }
 
 /** The next task as it is handed to the agent; a job whose task cannot be handed out is parked and the next one taken. */
-function handNext(c: Change, holder: string, user: ReadonlyMap<string, unknown>, context: CheckContext, held: ReturnType<typeof boardsHeld>): object | null {
+function handNext(c: Change, holder: string, user: ReadonlyMap<string, unknown>, context: CheckContext, held: Held): object | null {
   for (;;) {
     const task = claimTask(c, holder, held);
     if (!task) return null;
@@ -200,10 +201,10 @@ export const TASK_COMMANDS: readonly Command[] = [
       const holder = holderOf(change.who, input.worker);
       // Portals first: the batch's shares wait on what they give.
       const read = claimRead(change, holder);
-      const task = read ? handRead(read, before.portals()) : handNext(change, holder, before.user, before.context, boardsHeld(before.boards, change.at));
+      const task = read ? handRead(read, before.portals()) : handNext(change, holder, before.user, before.context, heldBack(change.db, before.boards, change.at));
       const run = latestRun(change.db);
       const state = run?.status === "running" ? sourcingState(change.db, run.id) : "done";
-      return { task, sourcing: state === null || state === "sourcing", paused: run?.paused ?? null, waiting: jobsHeldByBoards(change.db, before.boards, change.at) };
+      return { task, sourcing: state === null || state === "sourcing", paused: run?.status === "running" ? run.paused : autopilotOf(change.db).paused, waiting: jobsHeldByBoards(change.db, before.boards, change.at) };
     },
   }),
   working({

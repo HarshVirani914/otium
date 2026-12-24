@@ -90,13 +90,10 @@ const handed = z.strictObject({
   research: z.strictObject({ pages: z.number(), minutes: z.number() }),
 });
 
-/** The run of a tailor task: only a run's jobs are written for here. */
-function runOf(t: Task): string {
-  if (t.runId === null) throw new Error(`task ${t.id} belongs to no run`);
-  return t.runId;
-}
+const numbers = (t: Task): [run: number | null, job: number] => [t.runId === null ? null : Number(t.runId.slice(4)), Number(t.jobId.slice(4))];
 
-const numbers = (t: Task): [run: number, job: number] => [Number(runOf(t).slice(4)), Number(t.jobId.slice(4))];
+/** The day the letter's dates are counted from: a run writes all of its letters for the day it started. */
+const writtenOn = (c: Change, t: Task): string => (t.runId === null ? c.at : findRun(c.db, t.runId).startedAt);
 
 /** The job's application folder in this run, made at the first claim. */
 function folderOf(c: Change, task: Task, dataDir: string, company: string, title: string, urls: string[]): string {
@@ -169,7 +166,7 @@ function refusing<T>(work: () => T): T {
 function recordPosting(c: Change, task: Task, applying: Applying, read: ParsedPosting, coverLetter: boolean): { path: string; frontMatter: Record<string, unknown>; intake: Intake } {
   const { posting } = postingOfJob(c.db, task.runId, task.jobId);
   const { folder } = applicationOf(c, task);
-  const intake = intakeFor({ runStartedAt: findRun(c.db, runOf(task)).startedAt, logistics: applying.logistics, postingLanguage: read.posting_language, coverLetter, contact: read.contact });
+  const intake = intakeFor({ runStartedAt: writtenOn(c, task), logistics: applying.logistics, postingLanguage: read.posting_language, coverLetter, contact: read.contact });
   const frontMatter = frontMatterFor(posting, read, intake);
   writeJobPosting(join(applying.paths.dataDir, "applications", folder), frontMatter, posting);
   keep(c, task, "front_matter", frontMatter);
@@ -258,7 +255,7 @@ function recordFitRows(c: Change, task: Task, applying: Applying, input: { judge
 function handOut(c: Change, task: Task, applying: Applying): z.infer<typeof handed> {
   const { posting, score } = postingOfJob(c.db, task.runId, task.jobId);
   const folder = folderOf(c, task, applying.paths.dataDir, posting.company, posting.title, [posting.applyUrl]);
-  const intake = intakeFor({ runStartedAt: findRun(c.db, runOf(task)).startedAt, logistics: applying.logistics, postingLanguage: "en", coverLetter: true, contact: null });
+  const intake = intakeFor({ runStartedAt: writtenOn(c, task), logistics: applying.logistics, postingLanguage: "en", coverLetter: true, contact: null });
   return {
     title: posting.title,
     company: posting.company,

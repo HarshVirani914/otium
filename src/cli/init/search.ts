@@ -66,7 +66,7 @@ export async function stepSearch(w: Wizard): Promise<void> {
     const rest = profile.profile.searches.filter((x) => x.id !== "setup");
     profile.profile.searches = [
       ...rest,
-      { id: "setup", name: "My search", enabled: true, mode: "show-and-apply" as const, queries: [...en, ...de].slice(0, MOST_QUERIES), keywords: [...en, ...de], excluded: own?.excluded ?? [], places: own?.places ?? [profile.str("about.city")].filter(Boolean), country, remote: true, workplace: [], jobTypes: types, levels: own?.levels ?? [], postedWithinDays: own?.postedWithinDays ?? null },
+      { id: "setup", name: "My search", enabled: true, mode: "show-and-apply" as const, queries: [...en, ...de].slice(0, MOST_QUERIES), keywords: [...en, ...de], excluded: own?.excluded ?? [], places: own?.places ?? [profile.str("about.city")].filter(Boolean), country, remote: true, workplace: [], jobTypes: types, levels: own?.levels ?? [], postedWithinDays: own?.postedWithinDays ?? null, dailyShare: own?.dailyShare ?? null },
     ];
     profile.save();
   }

@@ -140,22 +140,38 @@ export function storedPosting(db: DatabaseSync, id: string): Posting | undefined
   return row ? (JSON.parse(row.posting) as Posting) : undefined;
 }
 
+/** Whose work a job is: a run's (by its id), Autopilot's, or an application the user asked for by hand. */
+export type Lane = string;
+export const ASKED = "asked";
+export const AUTOPILOT = "autopilot";
+
 /**
- * The postings worked on, as a table to join: what each run selected, and what the user asked for
- * by hand, whose run is NULL and which are taken in the order asked. Match its run with IS.
+ * The postings worked on, as a table to join, each with its lane: what each run selected, what
+ * Autopilot took and what the user asked for by hand, taken in the order asked. The run of the
+ * last two is NULL, so match runs with IS.
  */
 export const WORKED = `(
-  SELECT run, job, posting, score, breakdown, 0 AS asked FROM core_postings WHERE outcome = 'selected'
-  UNION ALL SELECT NULL, job, posting, NULL, NULL, number FROM asked_applications
+  SELECT 'run-' || run AS lane, run, job, posting, score, breakdown, 0 AS asked FROM core_postings WHERE outcome = 'selected'
+  UNION ALL SELECT '${ASKED}', NULL, job, posting, NULL, NULL, number FROM asked_applications
+  UNION ALL SELECT '${AUTOPILOT}', NULL, job, posting, score, breakdown, 0 FROM autopilot_jobs
 )`;
 
-/** A run's number for a query on WORKED or the tasks; null for work that belongs to no run. */
-export const runNumber = (runId: string | null): number | null => (runId === null ? null : numberOf(runId));
+/** The lane of a job that belongs to no run; null for one only runs worked. */
+export function laneOutsideRuns(db: DatabaseSync, jobId: string): typeof ASKED | typeof AUTOPILOT | null {
+  const row = db.prepare(`SELECT lane FROM ${WORKED} WHERE run IS NULL AND job = ?`).get(Number(jobId.slice(4))) as { lane: typeof ASKED | typeof AUTOPILOT } | undefined;
+  return row?.lane ?? null;
+}
 
-/** The posting a job was selected from, with its score, or was asked for with (run null, no score); refused when there is none. */
+/** The run whose lane it is; null for the two outside runs. */
+export const runOfLane = (lane: Lane): string | null => (lane === ASKED || lane === AUTOPILOT ? null : lane);
+
+/** A run's number for a query on WORKED or the tasks; null for work that belongs to no run. */
+const runNumber = (runId: string | null): number | null => (runId === null ? null : numberOf(runId));
+
+/** The posting a job is worked from, with its score: a run's, or (run null) Autopilot's or the one asked for by hand, which has no score. Refused when there is none. */
 export function postingOfJob(db: DatabaseSync, runId: string | null, jobId: string): { posting: Posting; score: number | null; breakdown: ScoreBreakdown | null } {
   const row = db.prepare(`SELECT posting, score, breakdown FROM ${WORKED} WHERE run IS ? AND job = ?`).get(runNumber(runId), Number(jobId.slice(4))) as { posting: string; score: number | null; breakdown: string | null } | undefined;
-  if (!row) throw new Refusal(`${runId ?? "What was asked for by hand"} has no posting for ${jobId}.`);
+  if (!row) throw new Refusal(`${runId ?? "Work outside a run"} has no posting for ${jobId}.`);
   return { posting: JSON.parse(row.posting) as Posting, score: row.score, breakdown: row.breakdown ? (JSON.parse(row.breakdown) as ScoreBreakdown) : null };
 }
 

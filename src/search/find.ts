@@ -8,7 +8,9 @@ import { z } from "zod";
 import { APPLIED_STATUSES, TRACKER_STATUSES } from "../core/statuses.ts";
 import { ledgerJobs, ledgerMatcher } from "../core/ledger.ts";
 import { DEFAULT_FRESHNESS_DAYS } from "../discovery/queries.ts";
-import { normaliseCity, normaliseCompany, plain } from "../jobs/dedupe.ts";
+import { mergeKey, normaliseCity, normaliseCompany, plain } from "../jobs/dedupe.ts";
+import type { Posting, PostingSource } from "../jobs/posting.ts";
+import { SITES } from "../pacing/config.ts";
 import { CURRENCIES, GERMAN_LEVELS, LANGUAGES, PAY_PERIODS, WORK_MODES } from "../jobs/terms.ts";
 import { FOUND_IN, jobFiltersShape, JOB_TYPES, LEVELS, OPEN_FACTS, type JobFilters, type SavedSearch } from "../profile/profile.ts";
 import type { Salary } from "./facts.ts";
@@ -283,6 +285,35 @@ function linksOf(db: DatabaseSync, number: number): Card["links"] {
   const links = rows.flatMap((l) => [{ source: l.source, url: l.url, companyPage: l.company_page === 1 }, ...(l.page_url ? [{ source: l.source, url: l.page_url, companyPage: false }] : [])]);
   const once = links.filter((l, i) => links.findIndex((x) => x.url === l.url) === i);
   return once.sort((a, b) => Number(b.companyPage) - Number(a.companyPage));
+}
+
+const PORTALS: readonly string[] = [...SITES, "bundesagentur"];
+
+/** Where to apply: the company's own page, else a page off the portals, else what there is. */
+export const linkToApply = (links: Card["links"]): Card["links"][number] | undefined => links.find((l) => l.companyPage) ?? links.find((l) => !PORTALS.includes(l.source)) ?? links[0];
+
+/** The open jobs, hidden ones left out, that fit any of these searches and that the ledger does not have, each with the searches it fits. `content` changes with the posting. */
+export function fittingJobs(db: DatabaseSync, searches: SavedSearch[], keepDays: number, now: Date): { number: number; content: string | null; searches: string[] }[] {
+  const sources = sourcesOf(db);
+  const applications = applicationsOf(db);
+  const from = new Map(searches.map((s) => [s.id, daysAgo(now, s.postedWithinDays ?? DEFAULT_FRESHNESS_DAYS)]));
+  const rows = db.prepare("SELECT number, company, title, dated, content, fits FROM found_jobs WHERE closed = 0 AND hidden = 0 AND fits IS NOT NULL AND last_seen >= ?").all(daysAgo(now, keepDays)) as { number: number; company: string; title: string; dated: string; content: string | null; fits: string }[];
+  return rows.flatMap((r) => {
+    if (!sources.has(r.number)) return [];
+    const fits = (JSON.parse(r.fits) as Fit[]).filter((f) => f.reason === null && r.dated >= (from.get(f.search) ?? "~")).map((f) => f.search);
+    return fits.length > 0 && applications(r) === null ? [{ number: r.number, content: r.content, searches: fits }] : [];
+  });
+}
+
+/** An open job of the list as the posting to apply to; null when no source has it any more. */
+export function foundPosting(db: DatabaseSync, number: number): Posting | null {
+  const row = rowOf(db, number);
+  const link = row && linkToApply(linksOf(db, number));
+  if (!row || !link) return null;
+  const { id, board } = db.prepare("SELECT id, board FROM found_links WHERE job = ? AND gone = 0 AND (url = ? OR page_url = ?)").get(number, link.url, link.url) as { id: string; board: string };
+  const { body } = db.prepare("SELECT body FROM found_text WHERE rowid = ?").get(number) as { body: string };
+  const posting = { id, source: link.source as PostingSource, sourceId: id, board, company: row.company, title: row.title, location: row.place, description: body, postedAt: row.posted_at, applyUrl: link.url, contentHash: "" };
+  return { ...posting, firstSeen: row.first_seen, lastSeen: row.last_seen, mergeKey: mergeKey(posting), canonicalId: null, removedAt: null };
 }
 
 /** One job of the list, also one that left it, with its text and how it fits each saved search; null when there is none. */

@@ -27,7 +27,7 @@ interface Profile {
   availability: { startDate: string; hoursPerWeek: string; enrolled: boolean; studentUntil: string; fullTimeNow: boolean; places: string[]; willRelocate: boolean; workPermit: string; permitSummary: string }
   forms: { street: string; postalCode: string; city: string; country: string; nationality: string; salutation: string; dateOfBirth: string; salary: string }
 }
-interface Search { id: string; name: string; enabled: boolean; mode: "show" | "show-and-apply"; queries: string[]; keywords: string[]; excluded: string[]; places: string[]; country: string; remote: boolean; workplace: string[]; jobTypes: string[]; levels: string[]; postedWithinDays: number | null; filters?: JobFilters }
+interface Search { id: string; name: string; enabled: boolean; mode: "show" | "show-and-apply"; queries: string[]; keywords: string[]; excluded: string[]; places: string[]; country: string; remote: boolean; workplace: string[]; jobTypes: string[]; levels: string[]; postedWithinDays: number | null; dailyShare: number | null; filters?: JobFilters }
 interface Answer { version: number; profile: Profile }
 
 const give = (command: string, input: object = {}) => post<Answer>(`/api/commands/${command}`, input)
@@ -164,7 +164,7 @@ export function ProfilePage() {
             items={draft.searches}
             onChange={(v) => set("searches", v)}
             add="Add a search"
-            blank={() => ({ id: "", name: "", enabled: true, mode: "show", queries: [], keywords: [], excluded: [], places: [], country: draft.forms.country, remote: false, workplace: [], jobTypes: [], levels: [], postedWithinDays: null })}
+            blank={() => ({ id: "", name: "", enabled: true, mode: "show", queries: [], keywords: [], excluded: [], places: [], country: draft.forms.country, remote: false, workplace: [], jobTypes: [], levels: [], postedWithinDays: null, dailyShare: null })}
             title={(s) => s.name || "New search"}
             detail={(s) => (s.enabled ? s.jobTypes.join(", ") || "any kind of job" : "off")}
           >
@@ -195,6 +195,7 @@ export function ProfilePage() {
                 <TagField name="Places" values={s.places} onChange={(places) => change({ places })} className={wide} />
                 <TextField name="Country" value={s.country} onChange={(country) => change({ country })} />
                 <TextField name="Posted within (days)" value={s.postedWithinDays === null ? "" : String(s.postedWithinDays)} onChange={(v) => change({ postedWithinDays: v.trim() === "" ? null : Number(v) })} placeholder="30" />
+                {s.mode === "show-and-apply" ? <TextField name="Applications a day" type="number" value={s.dailyShare === null ? "" : String(s.dailyShare)} onChange={(v) => change({ dailyShare: v.trim() === "" ? null : Number(v) })} hint="Its share of Autopilot's daily number. Empty takes what the other searches leave" /> : null}
                 <div className="flex items-end">
                   <SwitchField name="Remote roles open to the country" checked={s.remote} onChange={(remote) => change({ remote })} />
                 </div>

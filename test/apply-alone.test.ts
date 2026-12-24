@@ -297,7 +297,7 @@ test("an agent is started for what was asked, though no run is open, and not whi
     await halt();
   };
   await looks();
-  assert.deepEqual(launched, [["claude", "asked"]], "at once, and once");
+  assert.deepEqual(launched, [["claude", "tasks"]], "at once, and once");
   const { task } = await kit.agent("next_task");
   await kit.agent("report_task", { task_id: task.id, outcome: "needs_you", reason: "a CAPTCHA" });
   // Handed back, it is worked again by the agent that is still there, or by a new one once that has gone.
@@ -313,11 +313,11 @@ test("an agent is started for what was asked, though no run is open, and not whi
 test("an application that is only tried again when something is fixed does not keep the service awake", async (t) => {
   const kit = await alone(t);
   const { id } = await kit.give("apply_to_job", { posting: FIRST, documents: { cv: CV } });
-  assert.equal(kit.core.askedAtWork(), true);
+  assert.equal(kit.core.atWork(), true);
   const db = openCoreDatabase(kit.data);
   db.prepare("UPDATE core_jobs SET state = 'retrying', stopped_at = 'staged', why = 'waiting for: the browser', retry_at = NULL WHERE number = ?").run(Number(id.slice(4)));
   db.close();
-  assert.equal(kit.core.askedAtWork(), false);
+  assert.equal(kit.core.atWork(), false);
 });
 
 test("an application that failed for a reason of its own is tried again, whatever the profile's searches are", async (t) => {
@@ -327,7 +327,7 @@ test("an application that failed for a reason of its own is tried again, whateve
   const { task } = await kit.agent("next_task");
   await kit.agent("report_task", { task_id: task.id, outcome: "failed", reason: "the page would not load" });
   assert.equal((await kit.give("get_job", { job_id: id })).progress.why, "the page would not load");
-  assert.equal(kit.core.askedAtWork(), true, "its next try is due soon");
+  assert.equal(kit.core.atWork(), true, "its next try is due soon");
   kit.pass(2);
   await kit.settle(id, "applying");
   assert.equal((await kit.agent("next_task")).task.jobId, id);

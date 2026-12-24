@@ -614,13 +614,13 @@ cmd_run() {
   case "$mode" in
     live) message="Start a live run now." ;;
     dry) message="Start a dry run now." ;;
-    asked) message="The user asked for applications by hand: work the tasks next_task hands you, without starting a run, until none is left." ;;
+    tasks) message="Applications wait outside a run: work the tasks next_task hands you, without starting a run, until none is left." ;;
     *) usage ;;
   esac
   set_stack
   svc_pid pipeline >/dev/null || die "the pipeline is not running: otium start first"
   start_svc hermes "$root" hermes -p "$profile" chat -Q -s otium-run -q "$message"
-  [ "$mode" = asked ] && { echo "Hermes works the applications you asked for; follow it in runs/services/hermes.log or the dashboard."; return; }
+  [ "$mode" = tasks ] && { echo "Hermes works the applications that wait; follow it in runs/services/hermes.log or the dashboard."; return; }
   echo "Started a $mode run through Hermes; follow it in runs/services/hermes.log or the dashboard."
 }
 

@@ -456,6 +456,30 @@ const MIGRATIONS: string[] = [
   DROP TABLE core_applications;
   ALTER TABLE applications_next RENAME TO core_applications;
   CREATE UNIQUE INDEX core_applications_asked ON core_applications (job) WHERE run IS NULL;`,
+  // Autopilot: its switch, off until the user turns it on, and the jobs it took from the list.
+  // `now_since` is set while the user asked for a round without the switch; `paused` and `lacking`
+  // say what the work waits for. A found job may leave the list later, so nothing refers to it.
+  `CREATE TABLE autopilot (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    is_on INTEGER NOT NULL DEFAULT 0,
+    practice INTEGER NOT NULL DEFAULT 0,
+    now_since TEXT,
+    paused TEXT,
+    lacking TEXT,
+    answered_at TEXT,
+    changed_at TEXT
+  );
+  INSERT INTO autopilot (id) VALUES (1);
+  CREATE TABLE autopilot_jobs (
+    number INTEGER PRIMARY KEY AUTOINCREMENT,
+    job INTEGER NOT NULL UNIQUE REFERENCES core_jobs(number),
+    found INTEGER NOT NULL UNIQUE,
+    search TEXT NOT NULL,
+    posting TEXT NOT NULL,
+    score REAL NOT NULL,
+    breakdown TEXT NOT NULL,
+    taken_at TEXT NOT NULL
+  );`,
 ];
 
 /** One write transaction; the lock is taken first so a check and its change cannot be split by another process. */

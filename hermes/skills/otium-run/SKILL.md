@@ -14,9 +14,10 @@ the dashboard. A run may start at any hour.
 
 ## 1. Start or resume
 
-**When the user asked for applications by hand** (your prompt says so), start, resume and close no
-run: go to section 2 and work what `next_task` hands you until there is none. These tasks also come
-first while a run is open, with no `runId` to look for.
+**When applications wait outside a run** (your prompt says so), start, resume and close no run: go to
+section 2 and work what `next_task` hands you until there is none. They are the jobs Autopilot took
+and those the user asked for by hand; the latter also come first while a run is open. Such a task has
+no `runId` to look for. Never switch Autopilot on or off.
 
 1. `get_status`. A `running` run is carried on; a `stopped` one is resumed with `resume_run`;
    otherwise start one with `start_run`.
@@ -120,7 +121,7 @@ enter; when the page requires one, `get_personal_field` with the reason hands it
    once; until then every other action on the page is refused (if the page changed, snapshot
    and call `ready_to_submit` again with the new ref). Before it, a click on a button that sends
    the application ("Submit", "Absenden", ...) is refused. Keep the page open, `record_submission`,
-   then `report_task` done. When it says this is a dry run, do not click; report done. Go by its answer, not by the run: an application the user asked for by hand is sent during a dry run too. When
+   then `report_task` done. When it says this is a dry run or practice, do not click; report done. Go by its answer, not by the run or by Autopilot's practice mode: an application the user asked for by hand is always sent. When
    `record_submission` finds no proof, report needs_you with what the page showed: the
    pipeline keeps the job as sent and waits for its confirmation mail before it asks the user.
    If the page after Submit, or the portal, says the application must be confirmed by e-mail

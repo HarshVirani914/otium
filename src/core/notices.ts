@@ -22,6 +22,7 @@ export type CoreNotice =
   | ({ kind: "needs_you" } & NoticeJob)
   | { kind: "run_stopped"; dryRun: boolean; reason: string | null; counts: { applied: number; needsYou: number } }
   | { kind: "run_paused"; reason: string }
+  | { kind: "autopilot_paused"; reason: string }
   | { kind: "agent_wont_start"; harness: string; reason: string };
 
 export type Notify = (notice: CoreNotice) => void;
@@ -68,7 +69,7 @@ function untold(db: DatabaseSync): CoreNotice[] {
       const job = waitingJob(db, row.subject_id);
       if (job) notices.push({ kind: "needs_you", ...job });
     }
-    if (row.kind === "run_paused") notices.push({ kind: "run_paused", reason: row.reason });
+    if (row.kind === "run_paused" || row.kind === "autopilot_paused") notices.push({ kind: row.kind, reason: row.reason });
     if (row.kind === "agent_wont_start") notices.push({ kind: "agent_wont_start", harness: row.subject_id, reason: row.reason });
     if (row.kind === "run_stopped") {
       const stopped = runStopped(db, row.reason);

@@ -9,7 +9,7 @@ import { fieldNamed, PERSONAL_FIELDS } from "../profile/personal-fields.ts";
 import { SITES } from "../boards/sites.ts";
 import { DEFAULT_LIMITS } from "./host-limits.ts";
 import { GERMAN_LEVELS } from "../jobs/terms.ts";
-import { DEFAULT_PIPELINE_CONFIG } from "../pacing/config.ts";
+import { DEFAULT_PIPELINE_CONFIG, WEEKDAYS } from "../pacing/config.ts";
 import { AGENT_KINDS } from "../review/agents.ts";
 import type { DocumentName } from "./source.ts";
 
@@ -32,6 +32,7 @@ export const TOPICS = [
   "Scoring and selection",
   "Dealbreakers and match",
   "Discovery limits",
+  "Autopilot",
   "A run",
   "Caps and pacing",
   "Notifications",
@@ -192,6 +193,17 @@ export const DEFINITIONS: readonly SettingDef[] = [
   doc("pipeline", "max_rounds", { type: "int", min: 1, max: 1000 }, "A run", "Search rounds", "Discovery rounds a run may have: once applying drains a round, the next reads the boards again.", DEFAULT_PIPELINE_CONFIG.maxRounds),
   doc("pipeline", "timezone", { type: "text", placeholder: "Europe/Berlin" }, "A run", "Time zone", "The time zone clock times (a daily start, quiet hours) are read in.", DEFAULT_PIPELINE_CONFIG.timezone),
 
+  doc("pipeline", "autopilot.daily", { type: "int", min: 1, max: 100 }, "Autopilot", "Applications a day", "The most applications Autopilot sends in any 24 hours. What you ask for by hand does not count.", DEFAULT_PIPELINE_CONFIG.autopilot.daily),
+  doc("pipeline", "autopilot.at_a_time", { type: "int", min: 1, max: 10 }, "Autopilot", "Jobs worked on side by side", "How many jobs are written for and applied to at the same time; the next best is taken when one is done.", DEFAULT_PIPELINE_CONFIG.autopilot.atATime),
+  doc("pipeline", "autopilot.min_score", { type: "number", min: 0, max: 1 }, "Autopilot", "Lowest score", "Jobs that score below this, from 0 to 1, are never applied to by themselves.", DEFAULT_PIPELINE_CONFIG.autopilot.minScore),
+  doc("pipeline", "autopilot.days", { type: "terms" }, "Autopilot", "Days", `The days applications go out on: ${WEEKDAYS.join(", ")}. Jobs are found every day.`, DEFAULT_PIPELINE_CONFIG.autopilot.days, {
+    check: (value) => {
+      const unknown = (value as string[]).filter((day) => !(WEEKDAYS as readonly string[]).includes(day));
+      return unknown.length === 0 ? null : `${unknown.join(", ")}: not a day. Use ${WEEKDAYS.join(", ")}.`;
+    },
+  }),
+  doc("pipeline", "autopilot.evening_hour", { type: "int", min: 0, max: 23 }, "Autopilot", "Hand over unused shares at (hour)", "From this hour in your time zone, what a saved search's daily share has not used goes to the other searches.", DEFAULT_PIPELINE_CONFIG.autopilot.eveningHour),
+
   doc("pipeline", "unconfirmed.recheck_minutes", { type: "int", min: 5, max: 30 }, "A run", "Look for an unconfirmed job's mail every (minutes)", "A job whose Submit was clicked but nothing proves yet: how often the mailbox is read for its confirmation, at most every 30 minutes as for all mail.", DEFAULT_PIPELINE_CONFIG.unconfirmed.recheckMinutes),
   doc("pipeline", "unconfirmed.window_hours", { type: "int", min: 1, max: 336 }, "A run", "Wait for a confirmation (hours)", "How long an unconfirmed job waits for its confirmation mail before it goes to you.", DEFAULT_PIPELINE_CONFIG.unconfirmed.windowHours),
   doc("pipeline", "tracker.follow_up_days", { type: "int", min: 1, max: 365 }, "A run", "Follow up after (days)", "An application with no reply and no follow-up date asks for one after this many days.", DEFAULT_PIPELINE_CONFIG.followUpDays),
@@ -230,7 +242,7 @@ export const DEFINITIONS: readonly SettingDef[] = [
   env("agent.command", "AUTOPILOT_AGENT_COMMAND", { type: "text" }, "Agent", "Agent command", "The command the agent starts with, when not on the usual path.", "", { restart: false, cliOnly: true }),
 
   env("agent.start", "AUTOPILOT_AGENT_START", { type: "choice", options: ["none", ...HARNESSES.filter((h) => h.run).map((h) => h.id), "hermes"] }, "Agent", "Agent the dashboard starts", "Started by the Start buttons, and by the service when work waits and no agent asks for it. None means you start the agent yourself.", "none", { restart: false }),
-  env("agent.wake_minutes", "AUTOPILOT_AGENT_WAKE_MINUTES", { type: "int", min: 0, max: 1440 }, "Agent", "Start the agent after (minutes)", "While a run is open and a task waits, the service starts the agent above once no agent has asked for work for this long. 0 never starts one.", 3, { restart: false }),
+  env("agent.wake_minutes", "AUTOPILOT_AGENT_WAKE_MINUTES", { type: "int", min: 0, max: 1440 }, "Agent", "Start the agent after (minutes)", "While a run is open or Autopilot works and a task waits, the service starts the agent above once no agent has asked for work for this long. 0 never starts one.", 3, { restart: false }),
   env("agent.cooldown_minutes", "AUTOPILOT_AGENT_COOLDOWN_MINUTES", { type: "int", min: 1, max: 1440 }, "Agent", "Wait between starts (minutes)", "After the agent is started, the service waits this long before it starts one again.", 10, { restart: false }),
 
   env("model.api", "AUTOPILOT_MODEL_API", { type: "text", placeholder: "https://openrouter.ai/api/v1" }, "Model", "Endpoint", "An OpenAI-compatible endpoint. The key is in the Keychain.", "", { secretOf: "model-key", check: (v) => httpUrl(v, false) }),

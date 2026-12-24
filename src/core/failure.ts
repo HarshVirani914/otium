@@ -5,21 +5,25 @@
 
 import type { DatabaseSync } from "node:sqlite";
 
-import { isAsked } from "../applying/asked.ts";
+import { autopilotOf } from "./autopilot-state.ts";
 import { causeOf, MODEL_WAIT } from "./causes.ts";
 import type { CheckContext } from "./preflight/check.ts";
 import { latestRun } from "./runs.ts";
-import { runNumber, WORKED } from "./sourcing-store.ts";
+import { ASKED, AUTOPILOT, laneOutsideRuns, WORKED, type Lane } from "./sourcing-store.ts";
 import type { Change } from "./change.ts";
 import { parkFailed, park } from "./stages.ts";
 
 /** How long after each failure of a stage it is tried again; one more failure and it is left parked. */
 export const RETRY_AFTER_MS = [60_000, 5 * 60_000, 15 * 60_000] as const;
 
+/** Whether the model a lane's work needs is away; what was asked for by hand never waits for it. */
+export const waitsForModel = (db: DatabaseSync, lane: Lane | null): boolean => lane !== ASKED && (lane === AUTOPILOT ? autopilotOf(db).paused : (latestRun(db)?.paused ?? null)) !== null;
+
 /** Parks a job whose stage failed, with the cause, and says when it is tried again. */
 export function failJob(c: Change, jobId: string, failure: string, context: CheckContext): void {
-  const asked = isAsked(c.db, jobId);
-  if (!asked && latestRun(c.db)?.paused) return park({ ...c, reason: MODEL_WAIT }, jobId, "retrying", MODEL_WAIT);
+  const lane = laneOutsideRuns(c.db, jobId);
+  const asked = lane === ASKED;
+  if (!asked && waitsForModel(c.db, lane)) return park({ ...c, reason: MODEL_WAIT }, jobId, "retrying", MODEL_WAIT);
   const cause = causeOf(context, failure, asked);
   if (cause !== failure) return park({ ...c, reason: cause }, jobId, "retrying", cause);
   const delay = (failures: number): number | undefined => RETRY_AFTER_MS[failures - 1];
@@ -34,13 +38,13 @@ export function failJob(c: Change, jobId: string, failure: string, context: Chec
   );
 }
 
-/** The retrying jobs of a run, or of what was asked for by hand (null), whose next try is due. */
-export function dueRetries(db: DatabaseSync, runId: string | null, at: string): { id: string; why: string }[] {
+/** The retrying jobs of a lane whose next try is due. */
+export function dueRetries(db: DatabaseSync, lane: Lane, at: string): { id: string; why: string }[] {
   const rows = db
     .prepare(
       `SELECT j.number, j.why FROM core_jobs j JOIN ${WORKED} p ON p.job = j.number
-       WHERE p.run IS ? AND j.state = 'retrying' AND j.retry_at <= ? ORDER BY j.retry_at, j.number`,
+       WHERE p.lane = ? AND j.state = 'retrying' AND j.retry_at <= ? ORDER BY j.retry_at, j.number`,
     )
-    .all(runNumber(runId), at) as { number: number; why: string }[];
+    .all(lane, at) as { number: number; why: string }[];
   return rows.map((r) => ({ id: `job-${r.number}`, why: r.why }));
 }

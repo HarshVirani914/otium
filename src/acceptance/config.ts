@@ -33,6 +33,7 @@ export const ACCEPTANCE_SEARCH: SavedSearch = {
   jobTypes: [],
   levels: [],
   postedWithinDays: 365,
+  dailyShare: null,
 };
 
 /**

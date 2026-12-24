@@ -18,8 +18,10 @@ export function announceCore(notifier: ChatNotifier, links: ChatLinks): Notify {
         });
       case "run_paused":
         return notifier.post(`Run paused: ${notice.reason}\nDashboard: ${links.review}\n`, { title: "Run paused", message: notice.reason, jobId: null });
+      case "autopilot_paused":
+        return notifier.post(`Autopilot waits: ${notice.reason}. It goes on by itself.\nDashboard: ${links.review}\n`, { title: "Autopilot waits", message: notice.reason, jobId: null });
       case "agent_wont_start":
-        return notifier.post(`Otium could not start ${notice.harness} to work the open run: ${notice.reason}\nDashboard: ${links.review}\n`, { title: "No agent could be started", message: notice.reason, jobId: null });
+        return notifier.post(`Otium could not start ${notice.harness} to work the jobs that wait: ${notice.reason}\nDashboard: ${links.review}\n`, { title: "No agent could be started", message: notice.reason, jobId: null });
     }
   };
 }

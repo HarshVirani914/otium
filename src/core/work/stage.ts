@@ -65,8 +65,8 @@ export interface AgentStage<U = unknown> {
   handOut(change: Change, task: Task, user: U): Record<string, unknown>;
   /** What the finished work produced; refused until the work is done. `back` says why the job returns to where it waited instead of moving on. */
   finish(change: Change, task: Task): { produced: Record<string, unknown>; back?: string };
-  /** True when this run has nothing more to do on a job that is in one of the stage's states. */
-  idle?(db: DatabaseSync, runId: string, jobId: string): boolean;
+  /** True when this run, or (null) the work outside runs, has nothing more to do on a job that is in one of the stage's states. */
+  idle?(db: DatabaseSync, runId: string | null, jobId: string): boolean;
   /** Why a job whose work failed must not be tried again, if it must not: it goes to the user, or (with waitsFor) waits first. */
   mustAsk?(db: DatabaseSync, jobId: string): string | null;
   /** Where a job mustAsk holds back goes instead of the user: unconfirmed, to wait for the confirmation mail. */

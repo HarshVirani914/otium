@@ -46,7 +46,8 @@ import { environmentOf } from "../../settings/environment.ts";
 import { Refusal } from "../refusal.ts";
 import { findRun } from "../runs.ts";
 import type { Change } from "../change.ts";
-import { postingOfJob } from "../sourcing-store.ts";
+import { ASKED, AUTOPILOT, laneOutsideRuns, postingOfJob } from "../sourcing-store.ts";
+import { autopilotOf } from "../autopilot-state.ts";
 import type { Task } from "../tasks.ts";
 import type { AgentStage } from "./stage.ts";
 
@@ -155,7 +156,8 @@ function refusing<T>(work: () => T): T {
 }
 
 /** Whether the task stops before Submit: a dry run's does, an application the user asked for never. */
-const isDry = (db: DatabaseSync, task: Task): boolean => task.runId !== null && findRun(db, task.runId).dryRun;
+const isDry = (db: DatabaseSync, task: Pick<Task, "runId" | "jobId">): boolean =>
+  task.runId !== null ? findRun(db, task.runId).dryRun : autopilotOf(db).practice && laneOutsideRuns(db, task.jobId) === AUTOPILOT;
 
 function handBackNote(db: DatabaseSync, jobId: string): string | null {
   const note = eventsOf(db, { kind: "job", id: jobId }).findLast((e) => e.kind === "job_handed_back")?.reason;
@@ -321,7 +323,7 @@ async function review(started: ReturnType<typeof startReview> & { submitRef: str
 function clearToSubmit(c: Change, task: Task, form: Form, submitRef: string): Clearance {
   const attempt = mayClear(c, task, form);
   if (isDry(c.db, task)) {
-    keepAttempt(c.db, task.jobId, { ...attempt, dryRun: task.runId });
+    keepAttempt(c.db, task.jobId, { ...attempt, dryRun: task.runId ?? AUTOPILOT });
     return { submit: false, dryRun: true, clearedAt: null };
   }
   const session = form.browser?.currentSession?.() ?? null;
@@ -331,7 +333,7 @@ function clearToSubmit(c: Change, task: Task, form: Form, submitRef: string): Cl
   // An application made on a board counts against its cap and pacing once, at its first clearance.
   const site = routeOf(c.db, task.jobId)?.site;
   if (site && attempt.clearedAt === null) useBoard(form.boards, c.at, site, "apply");
-  keepAttempt(c.db, task.jobId, { ...attempt, clearedAt: c.at, submitRef, clearedPage: form.browser?.currentTab?.()?.url ?? null, clearedSession: session });
+  keepAttempt(c.db, task.jobId, { ...attempt, dryRun: null, clearedAt: c.at, submitRef, clearedPage: form.browser?.currentTab?.()?.url ?? null, clearedSession: session });
   return { submit: true, dryRun: false, clearedAt: c.at };
 }
 
@@ -365,7 +367,7 @@ function startProof(c: Change, task: Task, form: Form): Proving {
     browser: form.browser,
     runbook,
     applyUrl,
-    folder: resolve(form.proofDir, "core", task.runId ?? "asked", task.jobId),
+    folder: resolve(form.proofDir, "core", task.runId ?? laneOutsideRuns(c.db, task.jobId) ?? ASKED, task.jobId),
     jobId: task.jobId,
     company: ledgerJob(c.db, task.jobId).company,
     submitted: new Date(submitClickedAt),
@@ -430,7 +432,7 @@ async function takeProof(p: Proving): Promise<Proof> {
 /** A sent application is written to the tracker with the move; a dry run's ends where it started. */
 function finish(c: Change, task: Task): { produced: Record<string, unknown>; back?: string } {
   const attempt = attemptOf(c.db, task.jobId);
-  if (task.runId !== null && attempt.dryRun === task.runId) return { produced: {}, back: "dry run: stopped before Submit" };
+  if (attempt.dryRun === (task.runId ?? AUTOPILOT) && isDry(c.db, task)) return { produced: {}, back: task.runId === null ? "practice: stopped before Submit" : "dry run: stopped before Submit" };
   if (!attempt.proof) throw new Refusal(`Job ${task.jobId} is not applied yet: ${attempt.submitClickedAt ? "record_submission has recorded no proof" : "ready_to_submit has not cleared it"}.`);
   trackSent(c, task.jobId, attempt.proof);
   return { produced: { system: staged(c.db, task.jobId).system, submitClickedAt: attempt.submitClickedAt, proof: attempt.proof, answers: attempt.answers } };
@@ -449,7 +451,7 @@ export const apply: AgentStage<Form> = {
   read: formPlaces,
   handOut,
   finish,
-  idle: (db, runId, jobId) => attemptOf(db, jobId).dryRun === runId,
+  idle: (db, runId, jobId) => attemptOf(db, jobId).dryRun === (runId ?? AUTOPILOT) && isDry(db, { runId, jobId }),
   release: (db, jobId) => {
     const attempt = attemptOf(db, jobId);
     if (attempt.clearedAt !== null) keepAttempt(db, jobId, { ...attempt, clearedAt: null, submitRef: null, clearedPage: null, clearedSession: null });
@@ -547,7 +549,7 @@ export const apply: AgentStage<Form> = {
         idempotent: true,
         openWorld: true,
         title: "Clear to submit",
-        description: "Call right before Submit, with submit_ref: the ref of the real Submit button in your latest snapshot. submit true: click that ref with browser_click now, once; until then every other action on the page is refused. If the page changed, call it again with the new ref. false: a dry run; do not click, report the task done. On Easy Apply call it on the review step, which must show the job's own CV. An application on a job board counts against its cap and pacing here.",
+        description: "Call right before Submit, with submit_ref: the ref of the real Submit button in your latest snapshot. submit true: click that ref with browser_click now, once; until then every other action on the page is refused. If the page changed, call it again with the new ref. false: a dry run or practice; do not click, report the task done. On Easy Apply call it on the review step, which must show the job's own CV. An application on a job board counts against its cap and pacing here.",
         input: { submit_ref: z.string().trim().min(1).max(40) },
         output: z.strictObject({ submit: z.boolean(), dryRun: z.boolean(), clearedAt: z.string().nullable() }),
       },
