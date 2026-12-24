@@ -22,7 +22,7 @@ export type HarnessRow = {
   /** A harness of the registry, `hermes`, or `custom` once the user has set a program. */
   harness: string;
   label: string;
-  /** What Otium can do with it: `prompt` (answer a model role's prompt), `plugin` (install Otium's plugin), `run` (start it headless for a run). */
+  /** What Otium can do with it: `prompt` (answer a model role's prompt), `plugin` (install Otium's plugin), `run` (start it headless to work). */
   capabilities: string[];
   found: boolean;
   command: string | null;

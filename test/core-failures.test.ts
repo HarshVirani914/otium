@@ -1,6 +1,6 @@
-// What a failure does to a run: the job is tried again after a wait and then left parked, the
+// What a failure does: the job is tried again after a wait and then left parked, the
 // other jobs go on, a fixed cause lets every job waiting for it go on, and only an unreachable
-// model pauses the run.
+// model pauses Autopilot.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -21,6 +21,8 @@ async function until(kit: TaskKit, holds: () => Promise<boolean>): Promise<void>
   }
 }
 
+/** Why Autopilot waits, or null. */
+const waits = async (kit: TaskKit): Promise<string | null> => (await kit.give("get_autopilot"))["waits"];
 const progress = async (kit: TaskKit, jobId: string): Promise<Record<string, any>> => (await kit.give("get_job", { job_id: jobId }))["progress"];
 const eventsOfKind = (record: Record<string, any>, kind: string): string[] => record["events"].filter((e: any) => e.kind === kind).map((e: any) => e.reason);
 
@@ -33,7 +35,6 @@ test("a failed job is tried again after longer and longer waits, then left parke
   await fail(kit, task, "the posting page would not load");
   const other = (await kit.give("next_task"))["task"];
   assert.notEqual(other.jobId, jobId);
-  assert.equal((await kit.give("get_status"))["run"].status, "running");
   for (const minutes of [1, 5, 15]) {
     kit.pass(minutes);
     await until(kit, async () => (await progress(kit, jobId))["state"] === "checked_open");
@@ -75,17 +76,16 @@ test("a job whose task cannot be handed out is parked and the next one handed ou
   assert.match(record["why"], /^the task could not be handed out: /);
 });
 
-test("an unreachable model pauses the run, which goes on when it answers again", async (t) => {
+test("an unreachable model pauses Autopilot, which goes on when it answers again", async (t) => {
   let state: ReturnType<ModelWatch["state"]> = "up";
   let asked = 0;
   const model: ModelWatch = { state: () => state, error: () => (state === "down" ? "connection refused" : null), check: async () => void asked++ };
   const kit = await tailoringCore(t, { model });
   const task = (await kit.give("next_task"))["task"];
   state = "down";
-  const run = async () => (await kit.give("get_status"))["run"];
-  await until(kit, async () => (await run()).paused !== null);
-  assert.deepEqual([(await run()).status, (await run()).paused], ["running", "the model is unreachable: connection refused"]);
-  assert.deepEqual(await kit.give("next_task", { worker: "second" }), { task: null, sourcing: false, paused: "the model is unreachable: connection refused", waiting: [] });
+  await until(kit, async () => (await waits(kit)) !== null);
+  assert.match((await waits(kit)) ?? "", /the model is unreachable: connection refused/);
+  assert.deepEqual(await kit.give("next_task", { worker: "second" }), { task: null, paused: "the model is unreachable: connection refused", waiting: [] });
   kit.pass(120);
   await fail(kit, task, "the model did not answer");
   assert.equal((await progress(kit, task.jobId))["why"], "waiting for: model");
@@ -93,20 +93,20 @@ test("an unreachable model pauses the run, which goes on when it answers again",
   assert.equal(held["state"], "retrying");
   state = "up";
   await until(kit, async () => (await progress(kit, task.jobId))["state"] === "checked_open");
-  assert.equal((await run()).paused, null);
-  const kinds = (await kit.give("get_status"))["events"].map((e: any) => e.kind);
-  assert.deepEqual(kinds.slice(-2), ["run_paused", "run_unpaused"]);
+  assert.equal(await waits(kit), null);
+  const kinds = (await kit.give("list_events", { subject: "autopilot" }, "cli"))["events"].map((e: any) => e.kind);
+  assert.deepEqual(kinds.slice(-2), ["autopilot_paused", "autopilot_resumed"]);
   assert.ok(asked > 0);
 });
 
-test("no lease runs out while the run is paused", async (t) => {
+test("no lease runs out while Autopilot is paused", async (t) => {
   let state: ReturnType<ModelWatch["state"]> = "up";
   const kit = await tailoringCore(t, { batch: 1, model: { state: () => state, error: () => null, check: async () => undefined } });
   const task = (await kit.give("next_task"))["task"];
   state = "down";
-  await until(kit, async () => (await kit.give("get_status"))["run"].paused !== null);
+  await until(kit, async () => (await waits(kit)) !== null);
   kit.pass(120);
   state = "up";
-  await until(kit, async () => (await kit.give("get_status"))["run"].paused === null);
+  await until(kit, async () => (await waits(kit)) === null);
   assert.equal((await kit.give("renew_task", { task_id: task.id }))["task_id"], task.id);
 });

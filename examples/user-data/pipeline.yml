@@ -2,11 +2,10 @@
 # read on every call.
 # These are the spec's values; a key left out takes the same value.
 
-# The time zone clock times in the settings (a daily start, quiet hours) are read in. A run itself
-# can start at any hour; nothing stops one by the clock.
+# The time zone clock times in the settings (a daily start, quiet hours) are read in.
 timezone: Europe/Berlin
 
-# Per-site caps over the last 24 hours, whenever a run starts. views are
+# Per-site caps over the last 24 hours. views are
 # job pages, searches are search results pages, applications are applications.
 # null means no cap. Applications count on the board itself only: LinkedIn's Easy Apply
 # (used only when a posting has no company page) and the boards' own forms, counted at
@@ -43,9 +42,4 @@ accounts:
   address: jobs@example.com   # an address in the mailbox the pipeline reads; "" makes no accounts
   reserve: null
 
-# Discovery rounds in one run (#87). Discovery stops as soon as batch_size jobs are
-# selected; once applying has drained a round's jobs, start_round reads the boards again
-# (sources left unread first) for new postings only. Rounds end when one selects nothing,
-# the boards' application caps are used up, or after this many rounds.
-max_rounds: 4
 

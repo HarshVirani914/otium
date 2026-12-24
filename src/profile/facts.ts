@@ -31,7 +31,7 @@ export function logisticsOf(p: Profile): Logistics {
 
 /**
  * The logistics with nothing assumed where the profile does not answer, so that an open question rules no job out:
- * the job list is of use before the profile is filled in. A run needs the answers and reads logisticsOf.
+ * the job list is of use before the profile is filled in. Applying needs the answers and reads logisticsOf.
  */
 export function answeredLogisticsOf(p: Profile): Logistics {
   const a = p.availability;
@@ -102,5 +102,5 @@ export function applicationDetailsOf(p: Profile): Record<string, unknown> {
   };
 }
 
-/** The profile with only the searches a run may apply for. */
+/** The profile with only the searches Autopilot may apply for. */
 export const applyingFor = (p: Profile): Profile => ({ ...p, searches: p.searches.filter((s) => s.mode === "show-and-apply") });

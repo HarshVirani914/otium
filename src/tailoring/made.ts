@@ -1,7 +1,7 @@
 // The CVs and letters made on request, for a posting the user gave or a job of the job list: asking
 // for them, writing them one after the other in the background, making them again and removing them.
 // Owns their table and their folders under tailored/ in the user data directory. Nothing here
-// applies to a job, and a run knows nothing of them.
+// applies to a job, and Autopilot knows nothing of them.
 
 import { folderName } from "../jobs/folder-name.ts";
 import { mkdirSync, rmSync } from "node:fs";
@@ -170,7 +170,7 @@ async function write(db: DatabaseSync, places: WriterPlaces, folder: string, pos
   const evidence = evidenceOf(db);
   if (evidence.bases.length === 0) throw new Error(NO_BASE);
   const read = readPosting(posting);
-  const intake = intakeFor({ runStartedAt: at, logistics: answeredLogisticsOf(evidence.own), postingLanguage: read.posting_language, coverLetter: letter, contact: null });
+  const intake = intakeFor({ at, logistics: answeredLogisticsOf(evidence.own), postingLanguage: read.posting_language, coverLetter: letter, contact: null });
   const frontMatter = frontMatterFor({ company: posting.company, title: posting.title, applyUrl: posting.url ?? "" }, read, intake);
   writeJobPosting(join(dataDir, folder), frontMatter, { description: posting.text });
 

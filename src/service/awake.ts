@@ -1,6 +1,6 @@
-// Keeps the Mac awake while a run is running, by holding `caffeinate`.
+// Keeps the Mac awake while applications are worked on, by holding `caffeinate`.
 // `-w` ties it to this process so a crash lets the Mac sleep too; `-s` holds only on AC power.
-// Asks its caller whether one is; it does not end or pause a run.
+// Asks its caller whether there is such work; it starts and ends none.
 // Settings: see docs/reference.md.
 
 import { spawn, type ChildProcess } from "node:child_process";
@@ -40,7 +40,7 @@ export function watchAwake(running: () => boolean, checkMs = CHECK_MS): () => vo
       });
       child.unref();
     } catch (error) {
-      // A locked database is not the end of the run: keep what is held and look again.
+      // A locked database does not mean the work is over: keep what is held and look again.
       problem(error);
     }
   };

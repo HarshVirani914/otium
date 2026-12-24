@@ -25,7 +25,7 @@ export function CoreNeedsYou({ jobs, error, focus, onDecided }: { jobs: Waiting[
   const [open, setOpen] = useState(focus)
   const [busy, setBusy] = useState<string | null>(null)
   const [notice, setNotice] = useState<Notice>(null)
-  const [decided, setDecided] = useState(false)
+  const [decided, setDecided] = useState<string | null>(null)
   const accounts = usePoll(allAccounts, 10_000)
   const item = jobs?.find((j) => j.job.id === open)
   useEffect(() => {
@@ -36,7 +36,7 @@ export function CoreNeedsYou({ jobs, error, focus, onDecided }: { jobs: Waiting[
     setBusy(`${command}:${item.job.id}`)
     try {
       await core.decide(command, item.job.id, note)
-      setDecided(command !== "skip_job")
+      setDecided(command === "skip_job" ? null : item.job.id)
       setNotice({ tone: "info", title: said, text: `${item.job.company}, ${item.job.role}` })
       setOpen(null)
     } catch (error) {
@@ -51,7 +51,7 @@ export function CoreNeedsYou({ jobs, error, focus, onDecided }: { jobs: Waiting[
     <Page wide title="Needs you" about={jobs && jobs.length > 0 ? `${jobs.length} ${jobs.length === 1 ? "job waits" : "jobs wait"} for you` : "Jobs that wait for your decision"}>
       {error ? <NoticeAlert notice={{ tone: "error", title: "Could not load the jobs waiting for you", text: error }} /> : null}
       <NoticeAlert notice={notice} />
-      {decided && notice?.tone === "info" ? <WaitingForAgent /> : null}
+      {decided && notice?.tone === "info" ? <WaitingForAgent job={decided} /> : null}
       {jobs === null && !error ? <Skeleton className="h-40" /> : null}
       {jobs?.length === 0 ? (
         <Nothing title="Nothing needs you">A job comes here when it cannot be finished without you, such as a CAPTCHA, a login or a question your answers do not cover. Your Mac shows a notification.</Nothing>

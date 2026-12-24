@@ -14,16 +14,12 @@
 #
 # Usage:
 #   scripts/otium.sh up [--until HH:MM]
-#       Start the pipeline, the browser and the review UI and write the Hermes profile. The Mac is kept awake for as long as a run runs, at any
-#       hour; --until HH:MM keeps it awake until then as well.
-#   scripts/otium.sh run live|dry|asked
-#       Start a run through Hermes in the background (after `up`); `asked` starts no run and
-#       only works the applications you asked for by hand. Its output goes to
-#       runs/services/hermes.log. Or start it from Hermes.app in the otium profile.
-#   scripts/otium.sh ensure    `up` when the stack is not running; a scheduled start (set_schedule)
-#       does this first.
-#   scripts/otium.sh stop      Stop the run now, as the dashboard's Stop button does:
-#       no more tasks and no browser until the run is resumed.
+#       Start the pipeline, the browser and the review UI and write the Hermes profile. The Mac is kept awake
+#       while applications are worked on, at any hour; --until HH:MM keeps it awake until then as well.
+#   scripts/otium.sh work
+#       Start Hermes in the background (after `up`) to work the tasks that wait. Its output goes to
+#       runs/services/hermes.log. Or ask for it in Hermes.app in the otium profile.
+#   scripts/otium.sh ensure    `up` when the stack is not running; what a schedule (set_schedule) runs.
 #   scripts/otium.sh vault     Print the vault's accounts (site, email, password),
 #       decrypted with the Keychain key; the review UI never shows passwords.
 #   scripts/otium.sh vault set-default [--email E] | set SITE [--email E] | list
@@ -35,21 +31,21 @@
 #       On-demand start: launchd holds the ports (8930, 8932, 4100, 6090) and the
 #       first connection to one, a Hermes.app chat in the otium profile or the
 #       review UI, starts the stack (`up --on-demand`); it stops itself after
-#       AUTOPILOT_IDLE_DOWN_MINUTES (default 60) with no request, no run running, no
-#       application asked for by hand under way and no Hermes. Nothing of ours runs while it is down. The services then listen 10000
+#       AUTOPILOT_IDLE_DOWN_MINUTES (default 60) with no request, no application
+#       under way and no Hermes, and never while Autopilot is on. Nothing of ours runs while it is down. The services then listen 10000
 #       ports higher, behind launchd. `down` stops them until the next connection;
 #       uninstall removes the launchd jobs.
 #   scripts/otium.sh acceptance [--live] [--yes] [--agent hermes|claude|codex|antigravity|opencode] [--model M] [--effort E]
 #       The acceptance run (docs/acceptance.md): processes of their own on other ports, the
 #       mock application site and a fake Mailflare, fresh state and a scratch copy of the
-#       user data directory under runs/acceptance. Starts the run through Hermes on the real model endpoint
-#       (dry unless --live; live submits to the mock site only), waits for it, then runs
+#       user data directory under runs/acceptance. Switches that stack's Autopilot on (in practice
+#       unless --live; live submits to the mock site only), starts Hermes on the real model endpoint, waits for it, then runs
 #       acceptance-check; it states the time and cost first and asks to continue on a terminal
 #       (--yes skips the question); a live run then goes on with the user's morning (acceptance-morning)
-#       and checks again. Review on 6091. --agent starts the run in that agent instead of Hermes,
-#       with the dashboard's own launch code (src/acceptance/launch.ts); Antigravity and OpenCode
+#       and checks again. Review on 6091. --agent starts that agent instead of Hermes,
+#       with the shared launch code (src/acceptance/launch.ts); Antigravity and OpenCode
 #       are started by you in the agent itself (the launcher waits and then checks). --model and
-#       --effort apply to Claude Code and Codex; the same choice runs the morning's apply-only run.
+#       --effort apply to Claude Code and Codex; the same choice works the morning.
 #   scripts/otium.sh acceptance verify <result.json>
 #       Maintainers: adds a passed full live run's result (runs/acceptance-results/) to verified.json.
 #   scripts/otium.sh acceptance-check [--stage morning]
@@ -546,7 +542,7 @@ keep_awake() {
   mkdir -p "$runs"
   nohup caffeinate -i -m -s -t "$secs" >/dev/null 2>&1 &
   echo "$!" >"$runs/caffeinate.pid"
-  echo "Keeping the Mac awake until $1 ($((secs / 60)) minutes) and past it until the run completes; plug it in, -s only holds on AC power."
+  echo "Keeping the Mac awake until $1 ($((secs / 60)) minutes) and past it while applications are worked on; plug it in, -s only holds on AC power."
 }
 
 # --- Commands --------------------------------------------------------------------------
@@ -588,15 +584,15 @@ cmd_up() {
   start_review
   wait_up review "http://127.0.0.1:$p_review/"
   # An on-demand start leaves the profile alone (a Hermes chat is already using it), but
-  # still refreshes the skill copies, so edits to the run skill arrive with the next run.
+  # still refreshes the skill copies, so edits to the skill arrive with the next agent.
   if [ "$on_demand" = 0 ]; then install_profile; else copy_skills; fi
   forget_secrets
 
   if [ -n "$until" ]; then keep_awake "$until"; fi
   cat <<EOF
 Running (logs in runs/services).
-  Start the run: otium run dry   (then otium run live when the drafts look right; or in Hermes.app, profile otium)
-  Review (needs-you queue, Stop): http://127.0.0.1:$f_review/
+  Autopilot: choose on the dashboard whether Otium applies by itself, practises first, or waits for you.
+  Dashboard: http://127.0.0.1:$f_review/
   Browser: the Chrome window Playwright opened on this Mac.
 EOF
 }
@@ -608,24 +604,12 @@ cmd_ensure() {
   svc_pid pipeline >/dev/null || cmd_up
 }
 
-cmd_run() {
-  local mode="${1:-}" message
-  [ $# -le 1 ] || usage
-  case "$mode" in
-    live) message="Start a live run now." ;;
-    dry) message="Start a dry run now." ;;
-    tasks) message="Applications wait outside a run: work the tasks next_task hands you, without starting a run, until none is left." ;;
-    *) usage ;;
-  esac
+cmd_work() {
+  [ $# -eq 0 ] || usage
   set_stack
   svc_pid pipeline >/dev/null || die "the pipeline is not running: otium start first"
-  start_svc hermes "$root" hermes -p "$profile" chat -Q -s otium-run -q "$message"
-  [ "$mode" = tasks ] && { echo "Hermes works the applications that wait; follow it in runs/services/hermes.log or the dashboard."; return; }
-  echo "Started a $mode run through Hermes; follow it in runs/services/hermes.log or the dashboard."
-}
-
-cmd_stop() {
-  (cd "$root" && AUTOPILOT_STATE_DB="$runs/state.db" node src/cli/main.ts stop_run)
+  start_svc hermes "$root" hermes -p "$profile" chat -Q -s otium-run -q "Work the tasks next_task hands you until none is left, then end your session."
+  echo "Hermes works the tasks that wait; follow it in runs/services/hermes.log or the dashboard."
 }
 
 # The key goes to age through a file descriptor, never argv; the entries go to this terminal only.
@@ -673,7 +657,7 @@ cmd_status() {
     elif [ -f "$services/$name.pid" ]; then echo "  exited   $name (see runs/services/$name.log)"; fi
   done
   if pid="$(caffeinate_pid)"; then echo "Mac kept awake (caffeinate pid $pid)."
-  elif pid="$(svc_pid pipeline)" && pid="$(pgrep -P "$pid" -x caffeinate)"; then echo "Mac kept awake until the run completes (caffeinate pid $pid)."
+  elif pid="$(svc_pid pipeline)" && pid="$(pgrep -P "$pid" -x caffeinate)"; then echo "Mac kept awake while applications are worked on (caffeinate pid $pid)."
   else echo "Mac not kept awake."; fi
   cmd_on_demand status
 }
@@ -749,7 +733,7 @@ ANSWERS
 MOCK_SITE="http://127.0.0.1:4319"
 MOCK_MAILFLARE_KEY="acceptance-mailflare-key"
 
-# Where a run's result is kept; the rest of a passed run is removed.
+# Where an acceptance run's result is kept; the rest of a passed one is removed.
 RESULTS="$runs/acceptance-results"
 
 # What the result record says ran the night (result.ts); set by cmd_acceptance, empty values left out.
@@ -779,7 +763,7 @@ cmd_acceptance() {
     echo "A live acceptance run takes about 30 to 60 minutes and uses your agent's quota or paid tokens"
     echo "(${agent}${model:+ with $model}, about an hour of model calls). Nothing real is applied to: every posting is on the mock site."
   else
-    echo "A dry acceptance run takes about 20 minutes and uses your agent's quota or paid tokens."
+    echo "An acceptance run in practice takes about 20 minutes and uses your agent's quota or paid tokens."
   fi
   if [ "$yes" != 1 ] && [ -t 0 ]; then
     local answer
@@ -836,16 +820,16 @@ Acceptance processes are up (the real ones are untouched).
   Review: http://127.0.0.1:$p_review/   Mock site: $MOCK_SITE/__mock/submissions
   Scratch user data and state: $state
 EOF
-  if [ "$live" = 1 ]; then
-    message="Start a live run now. This is the acceptance run: every posting is on the mock application site, so submit for real."
-  else
-    message="Start a dry run now. This is the acceptance run against the mock application site."
-  fi
+  message="Work the tasks next_task hands you until none is left, then end your session. This is the acceptance run: every posting is on the mock application site"
+  if [ "$live" = 1 ]; then message="$message, so submit for real when ready_to_submit says so."; else message="$message, and Autopilot practises, so nothing is submitted."; fi
+  # The switch the user has on the dashboard; from here on this stack takes the mock jobs by itself.
+  (cd "$root" && AUTOPILOT_DATA="$stack_data" AUTOPILOT_STATE_DB="$state/state.db" node src/cli/main.ts set_autopilot --on true --practice "$([ "$live" = 1 ] && echo false || echo true)" --reason "the acceptance run") ||
+    die "Autopilot could not be switched on in the acceptance stack"
   # Keeps the Mac awake while the agent works, until this script exits.
   (caffeinate -i -m -s -w $$ >/dev/null 2>&1 &)
   log="$state/$agent-$(date +%Y%m%d-%H%M%S).log"
-  echo "Starting the $([ "$live" = 1 ] && echo live || echo dry) run through ${agent}; its answer goes to $log."
-  acceptance_agent "$message" "$log"
+  echo "Starting ${agent} for the $([ "$live" = 1 ] && echo live || echo practice) acceptance run; its answer goes to $log."
+  acceptance_until_done "$message" "$log"
   ACCEPT_META=(--agent "$agent" --started "$started")
   local version commit
   version="$(${agent/antigravity/agy} --version 2>/dev/null | head -n 1 || true)"
@@ -859,7 +843,7 @@ EOF
     [ -n "$effort" ] && ACCEPT_META+=(--effort "$effort")
   fi
   ACCEPT_META+=(--keep-dir "$RESULTS" --answer "$log")
-  # The night's verdict first, then (live only: a dry run flags nothing) the user's morning
+  # The night's verdict first, then (live only: practice flags nothing) the user's morning
   # and the verdict after the same agent resumed.
   local rc=0
   echo; echo "== The night =="
@@ -867,28 +851,46 @@ EOF
   if [ "$live" = 1 ]; then
     echo; echo "== The morning: the user acts, the same agent resumes =="
     cmd_acceptance_morning || rc=1
-    acceptance_agent "Start a live run now. This is the acceptance run's morning: jobs the user handed back carry over to it; submit for real." "$state/$agent-morning-$(date +%Y%m%d-%H%M%S).log"
+    acceptance_until_done "Work the tasks next_task hands you until none is left, then end your session. This is the acceptance run's morning: the user handed jobs back; submit for real when ready_to_submit says so." "$state/$agent-morning-$(date +%Y%m%d-%H%M%S).log"
     cmd_acceptance_check --stage morning || rc=1
   fi
   acceptance_finish "$rc"
   return "$rc"
 }
 
-# Arguments: the message, the file its answer goes to. Runs the chosen agent with the core
-# run's skill until it ends.
+# Arguments: the message, the file its answer goes to. An agent ends when nothing waits for it,
+# also while Otium still reads a source or writes a CV, so it is started again while work is left,
+# as the service does with the user's own agent.
+acceptance_until_done() {
+  local round left
+  for round in 1 2 3 4 5 6 7 8; do
+    acceptance_agent "$1" "$2"
+    left=1
+    # Two minutes for Otium's own work to turn into a task or into nothing.
+    for _ in $(seq 1 24); do
+      left="$(cd "$root" && AUTOPILOT_DATA="$stack_data" AUTOPILOT_BOARD_SESSIONS="$state/board-sessions.json" AUTOPILOT_STATE_DB="$state/state.db" node src/acceptance/left.ts 2>/dev/null || echo none)"
+      [ "$left" = working ] || break
+      sleep 5
+    done
+    [ "$left" = task ] || break
+  done
+}
+
+# Arguments: the message, the file its answer goes to. Runs the chosen agent with the
+# otium-run skill until it ends.
 acceptance_agent() {
   local message="$1" log="$2" rc_launch
   if [ "$agent" = hermes ]; then
-    (cd "$root" && hermes -p "$profile" chat -Q -s otium-run -q "$message") 2>&1 | tee "$log" || true
+    (cd "$root" && hermes -p "$profile" chat -Q -s otium-run -q "$message") 2>&1 | tee -a "$log" || true
     return 0
   fi
   rc_launch=0
   (cd "$root" && AUTOPILOT_AGENT_COMMAND="${AUTOPILOT_AGENT_COMMAND:-}" AUTOPILOT_PIPELINE_MCP_URL="http://127.0.0.1:$f_pipeline/mcp" PLAYWRIGHT_MCP_URL="http://127.0.0.1:$f_proxy/mcp" \
     AUTOPILOT_PIPELINE_TOKEN="$ACCEPTANCE_TOKEN" \
-    node src/acceptance/launch.ts --agent "$agent" ${model:+--model "$model"} ${effort:+--effort "$effort"} --dir "$state/agent" --message "$message") 2>&1 | tee "$log" || true
+    node src/acceptance/launch.ts --agent "$agent" ${model:+--model "$model"} ${effort:+--effort "$effort"} --dir "$state/agent" --message "$message") 2>&1 | tee -a "$log" || true
   rc_launch="${PIPESTATUS[0]}"
   if [ "$rc_launch" = 3 ]; then
-    echo "Start the run in ${agent} now (the stack is up: pipeline 127.0.0.1:$f_pipeline/mcp, browser 127.0.0.1:$f_proxy). Say: $message"
+    echo "Ask ${agent} for the work now (the stack is up: pipeline 127.0.0.1:$f_pipeline/mcp, browser 127.0.0.1:$f_proxy). Say: $message"
     if [ -t 0 ]; then read -r -p "Press Enter when the agent has finished: " _; fi
   fi
 }
@@ -936,7 +938,7 @@ cmd_acceptance_check() {
 }
 
 # The user's morning through the dashboard's core commands: it solves, answers and hands
-# jobs back; the acceptance run then starts the same agent again.
+# jobs back; the same agent is then started again.
 cmd_acceptance_morning() {
   set_stack acceptance
   (cd "$root" && node src/acceptance/morning.ts --site "$MOCK_SITE" --review "http://127.0.0.1:$p_review/" --data "$stack_data" --out "$state/morning.json")
@@ -1023,9 +1025,8 @@ cmd_migrate() {
 case "${1:-}" in
   migrate) cmd_migrate ;;
   up) shift; cmd_up "$@" ;;
-  run) shift; cmd_run "$@" ;;
+  work) shift; cmd_work "$@" ;;
   ensure) shift; cmd_ensure "$@" ;;
-  stop) cmd_stop ;;
   vault) shift; cmd_vault "$@" ;;
   down) cmd_down ;;
   status) cmd_status ;;

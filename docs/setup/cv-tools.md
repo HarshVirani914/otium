@@ -41,6 +41,6 @@ reads, and `otium skills remove` takes them out again:
 
 `claude` is Claude Code (`~/.claude/skills`); `agents` is `~/.agents/skills`, read by Codex,
 Antigravity, OpenCode and other agents that follow the Agent Skills standard. They are separate from the
-`tailor` and `otium-run` skills that drive the overnight pipeline, so both sets can be installed.
+`tailor` and `otium-run` skills that drive the pipeline, so both sets can be installed.
 
 Then open your agent and say: "Apply to this job: <link or text>".

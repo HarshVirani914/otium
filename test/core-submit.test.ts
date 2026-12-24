@@ -166,30 +166,6 @@ test("a lease that runs out after the click keeps the job as sent, waiting for i
   assert.match(record["progress"].why, /Submit was clicked/);
 });
 
-test("a new run closes a stopped one: its job cleared but not clicked is applied again in the new run", async (t) => {
-  const { give, jobId } = await applyingCore(t);
-  const task = (await give("next_task"))["task"];
-  await give("ready_to_submit", { task_id: task.id, submit_ref: "e1" });
-  await give("stop_run");
-  const started = await give("start_run");
-  assert.equal(started["run"].id, "run-2");
-  const again = (await give("next_task"))["task"];
-  assert.deepEqual([again.kind, again.jobId], ["apply", jobId]);
-  assert.notEqual(again.id, task.id);
-});
-
-test("closing a stopped run keeps a job whose Submit was clicked as sent, waiting for its confirmation", async (t) => {
-  const { give, jobId, core } = await applyingCore(t);
-  const task = (await give("next_task"))["task"];
-  await give("ready_to_submit", { task_id: task.id, submit_ref: "e1" });
-  clickSubmit(core);
-  await give("stop_run");
-  await give("close_run");
-  const record = await give("get_job", { job_id: jobId });
-  assert.equal(record["progress"].state, "unconfirmed");
-  assert.match(record["progress"].why, /Submit was clicked/);
-});
-
 const fake = new FakeBrowser();
 before(() => fake.start());
 after(() => fake.close());
@@ -198,7 +174,7 @@ afterEach(() => fake.reset());
 test("the browser proxy asks before it passes a click on, and a refused click never reaches the browser", async (t) => {
   const asked: [string, Record<string, unknown>, GatePage][] = [];
   let refuse: string | null = null;
-  const proxy = new BrowserProxy(fake.origin, async () => [], null, () => null, NO_FOCUS_KEEPER, () => [], (name, args, page) => (asked.push([name, args, page]), refuse));
+  const proxy = new BrowserProxy(fake.origin, async () => [], null, NO_FOCUS_KEEPER, () => [], (name, args, page) => (asked.push([name, args, page]), refuse));
   const url = await proxy.listen(0, "127.0.0.1");
   t.after(() => proxy.close());
   const client = new Client({ name: "agent", version: "0" });

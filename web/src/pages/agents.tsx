@@ -16,9 +16,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { core, type HarnessRow, type ScheduleRow } from "@/core/api"
-import { Choice } from "@/components/choice"
 import { TimePicker } from "@/components/time-picker"
-import { Switch } from "@/components/ui/switch"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { usePoll } from "@/lib/use-poll"
 
@@ -29,8 +27,6 @@ const ABOUT: Record<string, string> = {
   codex: "Copies the skills otium-run and apply to ~/.agents/skills and adds two servers with codex mcp add. Nothing else of Codex is changed.",
   opencode: "Copies the skills otium-run and apply to ~/.agents/skills and shows the entry to add to your opencode.json, which Otium does not write.",
 }
-
-const KINDS: Record<string, string> = { run_started: "started a run", run_stopped: "stopped a run", run_resumed: "resumed a run", run_closed: "closed a run" }
 
 export function AgentsPage() {
   const list = usePoll(core.harnesses, 15000)
@@ -55,7 +51,7 @@ export function AgentsPage() {
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <p className="text-sm text-muted-foreground">The agents on this Mac that can work a run. Installing adds Otium's skills and tools to that agent, nothing else.</p>
+      <p className="text-sm text-muted-foreground">The agents on this Mac that can work for Otium. Installing adds Otium's skills and tools to that agent, nothing else.</p>
       <NoticeAlert notice={notice ?? (list.error ? { tone: "error", title: "Could not look at your agents", text: list.error } : null)} />
       {!list.data && !list.error ? <Skeleton className="h-64" /> : null}
       <div className="grid gap-4 md:grid-cols-2">
@@ -63,57 +59,41 @@ export function AgentsPage() {
           <HarnessCard key={h.harness} h={h} busy={busy === h.harness} checked={checked[h.harness]} act={(work) => act(h.harness, work)} onChecked={(c) => setChecked((all) => ({ ...all, [h.harness]: c }))} />
         ))}
       </div>
-      {list.data ? <SchedulePanel harnesses={list.data.harnesses} act={act} /> : null}
+      {list.data ? <SchedulePanel act={act} /> : null}
     </div>
   )
 }
 
 const WEEK = [["mon", "Mon"], ["tue", "Tue"], ["wed", "Wed"], ["thu", "Thu"], ["fri", "Fri"], ["sat", "Sat"], ["sun", "Sun"]] as const
 
-/** Which harness starts a run by itself, on which days and when; launchd does the starting. */
-function SchedulePanel({ harnesses, act }: { harnesses: HarnessRow[]; act: (harness: string, work: () => Promise<string | void>) => Promise<void> }) {
+/** On which days and when the Mac starts Otium by itself; launchd does the starting. */
+function SchedulePanel({ act }: { act: (harness: string, work: () => Promise<string | void>) => Promise<void> }) {
   const schedule = usePoll(core.schedule, 15000)
-  // Hermes is started through the launcher, so it is not one of the listed harnesses.
-  const ready = [...harnesses.filter((h) => h.capabilities.includes("run") && h.found && h.installed), { harness: "hermes", label: "Hermes Agent" }]
   const now = schedule.data?.schedule ?? null
-  const [harness, setHarness] = useState("")
   const [days, setDays] = useState<string[]>(["mon", "tue", "wed", "thu", "fri"])
   const [time, setTime] = useState("22:30")
-  const [dry, setDry] = useState(true)
-  const chosen = harness || now?.harness || ready[0]?.harness || ""
   const change = (work: () => Promise<string | void>) => act("schedule", async () => { const said = await work(); await schedule.refresh(); return said })
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Start a run by itself</CardTitle>
-        <CardDescription>macOS starts the agent you pick on the days and at the time you choose, and the agent works a run. Your Mac must be awake then. A scheduled start brings the services up first.</CardDescription>
+        <CardTitle>Start Otium by itself</CardTitle>
+        <CardDescription>macOS starts Otium on the days and at the time you choose. Your Mac must be awake then. Otium then reads your job sources and, while Autopilot is on, applies.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 text-sm">
-        {now ? <Current now={now} harnesses={harnesses} /> : <p className="text-muted-foreground">No run starts by itself.</p>}
-        {ready.length === 0 ? (
-          <p className="text-muted-foreground">Install the plugin into Claude Code or Codex above first.</p>
-        ) : (
-          <div className="flex flex-wrap items-end gap-4">
-            <Choice id="schedule-agent" label="Agent" className="w-40" value={chosen} options={ready.map((h) => ({ value: h.harness, label: h.label }))} onChange={setHarness} />
-            <ToggleGroup multiple value={days} onValueChange={(v: string[]) => setDays(v)} variant="outline" aria-label="Days">
-              {WEEK.map(([id, label]) => <ToggleGroupItem key={id} value={id} className="aria-pressed:bg-primary aria-pressed:text-primary-foreground">{label}</ToggleGroupItem>)}
-            </ToggleGroup>
-            <TimePicker id="schedule-time" label="Start time" value={time} onChange={setTime} />
-            <label className="flex items-center gap-2">
-              <Switch checked={dry} onCheckedChange={setDry} aria-label="Dry run" />
-              Dry run, nothing is submitted
-            </label>
-          </div>
-        )}
+        {now ? <Current now={now} /> : <p className="text-muted-foreground">Otium starts only when you start it.</p>}
+        <div className="flex flex-wrap items-end gap-4">
+          <ToggleGroup multiple value={days} onValueChange={(v: string[]) => setDays(v)} variant="outline" aria-label="Days">
+            {WEEK.map(([id, label]) => <ToggleGroupItem key={id} value={id} className="aria-pressed:bg-primary aria-pressed:text-primary-foreground">{label}</ToggleGroupItem>)}
+          </ToggleGroup>
+          <TimePicker id="schedule-time" label="Start time" value={time} onChange={setTime} />
+        </div>
       </CardContent>
       <CardFooter className="flex flex-wrap gap-2">
-        {ready.length > 0 ? (
-          <Button disabled={days.length === 0 || !chosen} onClick={() => void change(async () => { await core.setSchedule({ harness: chosen, days, time, dry_run: dry }); return `A ${dry ? "dry " : ""}run starts ${days.join(", ")} at ${time}.` })}>
-            {now ? "Change the schedule" : "Set the schedule"}
-          </Button>
-        ) : null}
+        <Button disabled={days.length === 0} onClick={() => void change(async () => { await core.setSchedule({ days, time }); return `Otium starts ${days.join(", ")} at ${time}.` })}>
+          {now ? "Change the schedule" : "Set the schedule"}
+        </Button>
         {now ? (
-          <Confirm title="Stop starting runs by itself?" about="Removes the job from launchd. Runs you start yourself are not affected." confirm="Remove" onConfirm={() => void change(async () => { await core.removeSchedule(); return "No run starts by itself now." })}>
+          <Confirm title="Stop starting Otium by itself?" about="Removes the job from launchd. What is running now goes on." confirm="Remove" onConfirm={() => void change(async () => { await core.removeSchedule(); return "Otium no longer starts by itself." })}>
             <Button variant="outline">Remove</Button>
           </Confirm>
         ) : null}
@@ -122,16 +102,14 @@ function SchedulePanel({ harnesses, act }: { harnesses: HarnessRow[]; act: (harn
   )
 }
 
-function Current({ now, harnesses }: { now: ScheduleRow; harnesses: HarnessRow[] }) {
+function Current({ now }: { now: ScheduleRow }) {
   const last = now.lastStart
   return (
     <div className="flex flex-col gap-2">
-      <p>
-        <span className="font-medium">{harnesses.find((h) => h.harness === now.harness)?.label ?? (now.harness === "hermes" ? "Hermes Agent" : now.harness)}</span> starts a {now.dryRun ? "dry " : ""}run on {now.days.join(", ")} at {now.time}.
-      </p>
+      <p>{now.outdated ? "This schedule is from an earlier version and no longer works. Set it again." : `Otium starts on ${now.days.join(", ")} at ${now.time}.`}</p>
       {last ? (
         last.ok ? (
-          <p className="text-muted-foreground">Last start {clock(last.at)}: the agent ended normally.</p>
+          <p className="text-muted-foreground">Last start {clock(last.at)}: it went well.</p>
         ) : (
           <Alert variant="destructive">
             <AlertTitle>The last start failed ({clock(last.at)}, exit {last.exit})</AlertTitle>
@@ -157,7 +135,7 @@ function HarnessCard({ h, busy, checked, act, onChecked }: { h: HarnessRow; busy
           {h.label}
           {!h.found ? <Badge variant="outline">Not on this Mac</Badge> : h.installable ? <Badge variant={h.installed ? "secondary" : "outline"}>{h.installed ? "Plugin installed" : "Plugin not installed"}</Badge> : null}
         </CardTitle>
-        <CardDescription>{h.lastRun ? `Last worked ${clock(h.lastRun.at)}: ${KINDS[h.lastRun.kind] ?? h.lastRun.kind.replaceAll("_", " ")}.` : "Has not given Otium a command yet."}</CardDescription>
+        <CardDescription>{h.lastRun ? `Last worked ${clock(h.lastRun.at)}: ${h.lastRun.kind.replaceAll("_", " ")}.` : "Has not given Otium a command yet."}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
         {h.note ? <p className="text-muted-foreground">{h.note}</p> : null}
@@ -165,7 +143,7 @@ function HarnessCard({ h, busy, checked, act, onChecked }: { h: HarnessRow; busy
           <Alert>
             <TriangleAlertIcon />
             <AlertTitle>It has a browser tool of its own</AlertTitle>
-            <AlertDescription>{h.ownBrowsers.join(", ")}. Otium's skills say to use only Otium's browser for a job page, but the agent can still reach for its own. Remove it from this agent while it works a run.</AlertDescription>
+            <AlertDescription>{h.ownBrowsers.join(", ")}. Otium's skills say to use only Otium's browser for a job page, but the agent can still reach for its own. Remove it from this agent while it works for Otium.</AlertDescription>
           </Alert>
         ) : null}
         {checked ? (

@@ -3,7 +3,7 @@
 // records each process the launcher starts (its arguments and its AUTOPILOT_*, MAILFLARE_*,
 // MOCK_* and PLAYWRIGHT_* environment) and then stays up like a server, so the tests check
 // which process gets which Keychain secret, that no secret is printed or put on a command
-// line, and that the Mac is kept awake while a run runs.
+// line, and that the Mac is kept awake while there is work.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -38,9 +38,11 @@ printf 's3cret-%s-value\\n' "$(printf '%s' "$svc" | sed 's/[^A-Za-z0-9_]/-/g')"
 [ "$1" = -p ] && { echo 26; exit 0; }
 # The secrets ensure command makes the pipeline token in the Keychain; the stand-in Keychain already has one.
 [ "$1" = src/cli/main.ts ] && [ "$2" = secrets ] && exit 0
-[ "$2" = stop_run ] || case "$1" in src/cli/main.ts) exec "$REAL_NODE" "$@" ;; esac
+case "$1 $2" in "src/cli/main.ts set_autopilot") ;; "src/cli/main.ts "*) exec "$REAL_NODE" "$@" ;; esac
 "$REAL_NODE" -e 'const e=process.env; console.log(JSON.stringify({argv:process.argv.slice(1), cwd:process.cwd(), env:Object.fromEntries(Object.entries(e).filter(([k])=>/^(AUTOPILOT_|MAILFLARE_|MOCK_|PLAYWRIGHT_)/.test(k)))}))' -- "$@" >> "$NODE_LOG"
 case "$1" in
+  # One task waits for each line left in the file.
+  */acceptance/left.ts) [ -s "$TASKS_LEFT" ] && { echo task; sed -i "" 1d "$TASKS_LEFT"; } || echo none ;;
   */service/main.ts|*/acceptance/pipeline.ts|*/review/main.ts|*/cli.js|*/mock-site/main.ts|*/mailflare-main.ts) exec sleep 30 ;;
   */acceptance/check-main.ts) [ -n "$FAIL_CHECK" ] && exit 1 ;;
 esac
@@ -105,6 +107,7 @@ function launch(s: Setup, args: string[], env: Record<string, string> = {}) {
       HERMES_LOG: join(s.tmp, "hermes.log"),
       CAFFEINATE_LOG: join(s.tmp, "caffeinate.log"),
       KEYCHAIN_MISSING: "",
+      TASKS_LEFT: "/dev/null",
       ...env,
     },
   });
@@ -226,7 +229,7 @@ test("up starts the browser, the pipeline and the review UI as processes; only t
     assert.equal(next, token);
     assert.ok(!existsSync(join(s.repo, "runs/services/pipeline.token")), "no copy of the token is left in a file");
 
-    // The pipeline keeps the Mac awake for as long as a run runs, at any hour; up itself holds nothing.
+    // The pipeline keeps the Mac awake for as long as there is work, at any hour; up itself holds nothing.
     assert.equal(started(run.node, "src/service/main.ts").env["AUTOPILOT_KEEP_AWAKE"], "1");
     assert.equal(run.caffeinate, "");
     assert.ok(!existsSync(join(s.data, "documents")), "no documents/ folder is made: uploads live in the database");
@@ -235,22 +238,23 @@ test("up starts the browser, the pipeline and the review UI as processes; only t
   }
 });
 
-test("run starts tonight's run through Hermes in the otium profile, live or dry", () => {
+test("work starts Hermes in the otium profile on the tasks that wait", () => {
   const s = setup();
   try {
-    const before = launch(s, ["run", "live"]);
+    const before = launch(s, ["work"]);
     assert.equal(before.status, 1);
     assert.match(before.output, /otium start first/);
 
     assert.equal(launch(s, ["up"]).status, 0);
-    const run = launch(s, ["run", "live"]);
+    const run = launch(s, ["work"]);
     assert.equal(run.status, 0, run.output);
     // Hermes runs in the background: wait for its whole line.
     const logged = (): boolean => existsSync(join(s.tmp, "hermes.log")) && readFileSync(join(s.tmp, "hermes.log"), "utf8").endsWith("\n");
     for (let i = 0; i < 80 && !logged(); i++) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
     const hermes = readFileSync(join(s.tmp, "hermes.log"), "utf8").trim().split("\n").map((l) => JSON.parse(l).argv as string[]);
-    assert.deepEqual(hermes.at(-1), ["-p", "otium", "chat", "-Q", "-s", "otium-run", "-q", "Start a live run now."]);
-    assert.equal(launch(s, ["run", "tonight"]).status, 2);
+    assert.deepEqual(hermes.at(-1), ["-p", "otium", "chat", "-Q", "-s", "otium-run", "-q", "Work the tasks next_task hands you until none is left, then end your session."]);
+    assert.equal(launch(s, ["work", "tonight"]).status, 2);
+    assert.equal(launch(s, ["run", "live"]).status, 2, "there is no run to start");
   } finally {
     cleanup(s);
   }
@@ -406,21 +410,7 @@ test("up refuses to start when a user data folder or Chrome is missing", () => {
   }
 });
 
-test("stop gives the core's stop command, without reading the Keychain or stopping the processes", () => {
-  const s = setup();
-  try {
-    const run = launch(s, ["stop"], { KEYCHAIN_MISSING: Object.keys(SECRETS).join(" ") });
-    assert.equal(run.status, 0, run.output);
-    assert.equal(run.node.length, 1);
-    assert.deepEqual(run.node[0]?.argv, ["src/cli/main.ts", "stop_run"]);
-    assert.equal(run.node[0]?.env["AUTOPILOT_STATE_DB"], join(s.repo, "runs/state.db"));
-    assert.equal(run.caffeinate, "");
-  } finally {
-    cleanup(s);
-  }
-});
-
-test("acceptance --agent claude starts the night with the shared launch code and the same agent for the apply-only run", () => {
+test("acceptance --agent claude starts the agent with the shared launch code", () => {
   const s = setup();
   try {
     const run = launch(s, ["acceptance", "--agent", "claude", "--model", "opus", "--effort", "high"], { AUTOPILOT_ACCEPTANCE_KEEP: "1" });
@@ -435,6 +425,26 @@ test("acceptance --agent claude starts the night with the shared launch code and
     assert.equal(check.argv[check.argv.indexOf("--agent") + 1], "claude");
     assert.equal(check.argv[check.argv.indexOf("--model") + 1], "opus");
     assert.equal(check.argv[check.argv.indexOf("--effort") + 1], "high");
+  } finally {
+    cleanup(s);
+  }
+});
+
+test("the trial switches Autopilot on in practice, or for real with --live, and starts the agent again while a task waits", () => {
+  const s = setup();
+  try {
+    const left = join(s.tmp, "left");
+    writeFileSync(left, "one\ntwo\n");
+    const run = launch(s, ["acceptance"], { AUTOPILOT_ACCEPTANCE_KEEP: "1", TASKS_LEFT: left });
+    assert.equal(run.status, 0, run.output);
+    const practice = (calls: Call[]): string | undefined => {
+      const { argv, env } = calls.find((c) => c.argv[1] === "set_autopilot") as Call;
+      assert.equal(env["AUTOPILOT_DATA"], join(s.repo, "runs/acceptance/data"), "never on the user's own data");
+      return argv[argv.indexOf("--practice") + 1];
+    };
+    assert.equal(practice(run.node), "true");
+    assert.equal(run.hermes.filter((h) => h.includes("chat")).length, 3);
+    assert.equal(practice(launch(s, ["acceptance", "--live"], { AUTOPILOT_ACCEPTANCE_KEEP: "1" }).node), "false");
   } finally {
     cleanup(s);
   }
@@ -475,7 +485,7 @@ test("acceptance runs its own processes on other ports on a scratch copy of the 
 
     const hermes = run.hermes.find((h) => h.includes("chat")) ?? [];
     assert.deepEqual(hermes.slice(0, hermes.indexOf("-q")), ["-p", "otium-acceptance", "chat", "-Q", "-s", "otium-run"]);
-    assert.match(hermes.at(-1) ?? "", /^Start a dry run now\./);
+    assert.match(hermes.at(-1) ?? "", /^Work the tasks next_task hands you/);
     const check = started(run.node, "src/acceptance/check-main.ts");
     assert.deepEqual(check.argv.slice(1), [
       "--site", "http://127.0.0.1:4319", "--data", join(scratch, "data"), "--pipeline", join(scratch, "config/pipeline.yml"),
@@ -500,13 +510,13 @@ test("acceptance runs its own processes on other ports on a scratch copy of the 
     // kept its token is still accepted by the next run's pipeline.
     assert.equal(pipeline.env["AUTOPILOT_PIPELINE_TOKEN"], "ac".repeat(32));
     assert.equal(started(live.node, "src/acceptance/pipeline.ts").env["AUTOPILOT_PIPELINE_TOKEN"], "ac".repeat(32));
-    assert.match(live.hermes.find((h) => h.includes("chat"))?.at(-1) ?? "", /^Start a live run now\./);
+    assert.match(live.hermes.find((h) => h.includes("chat"))?.at(-1) ?? "", /^Work the tasks next_task hands you/);
     // A live run goes on with the user's morning, then checks again for that stage.
     const morning = started(live.node, "src/acceptance/morning.ts");
     assert.deepEqual(morning.argv.slice(1), ["--site", "http://127.0.0.1:4319", "--review", "http://127.0.0.1:6091/", "--data", join(scratch, "data"), "--out", join(scratch, "morning.json")]);
     const chats = live.hermes.filter((h) => h.includes("chat"));
     assert.equal(chats.length, 2, "the same agent is started again after the morning");
-    assert.match(chats[1]?.at(-1) ?? "", /handed back/);
+    assert.match(chats[1]?.at(-1) ?? "", /the user handed jobs back/);
     const checks = live.node.filter((c) => script(c).endsWith("src/acceptance/check-main.ts"));
     assert.deepEqual(checks.map((c) => c.argv.includes("--stage") ? c.argv[c.argv.indexOf("--stage") + 1] : "night"), ["night", "morning"]);
   } finally {

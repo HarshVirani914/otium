@@ -7,7 +7,8 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import { sourceKey } from "../core/sources/list.ts";
-import { loadSeeds, type BoardRef, type BoardSystem } from "../discovery/registry.ts";
+import { loadSeeds } from "../discovery/registry.ts";
+import type { BoardRef, BoardSystem } from "../jobs/boards.ts";
 import { normaliseCompany } from "../jobs/dedupe.ts";
 import type { SavedSearch } from "../profile/profile.ts";
 import type { Fit } from "./fits.ts";

@@ -8,7 +8,7 @@ import { companyPage, searchUrl, SITES, siteOfUrl, type Site } from "../boards/s
 import { applyOrigins } from "../applying/runbook.ts";
 import { titlePasses } from "../discovery/filters.ts";
 import { type Logistics } from "../profile/logistics.ts";
-import { takeFound, type FoundPosting } from "../search/job-list.ts";
+import { inList, readSince, takeFound, type FoundPosting } from "../search/job-list.ts";
 import { normalised, stableId } from "../discovery/posting.ts";
 import { logisticsOf, skillsOf } from "../profile/facts.ts";
 import { readProfile } from "../profile/store.ts";
@@ -19,17 +19,15 @@ import { PacingError, SiteLimits, type SiteView } from "../pacing/limits.ts";
 import { Settings } from "../settings/store.ts";
 import { changing, type Command, type Hints, type Places } from "./command.ts";
 import { ledgerMatcher } from "./ledger.ts";
-import { closeRead, heldRead, queuedReads, type PortalRead } from "./portal-reads.ts";
+import { closeRead, heldRead, type PortalRead } from "./portal-reads.ts";
 import { environmentOf } from "../settings/environment.ts";
 import { Refusal } from "./refusal.ts";
 import type { Change } from "./change.ts";
 import { recordRead } from "./source-state.ts";
-import { portalBatchStop, takeInPortal } from "./sourcing.ts";
-import * as store from "./sourcing-store.ts";
 import { holderOf } from "./tasks.ts";
 
 /** What the portal commands read of the user's data. */
-export interface PortalPlaces {
+export interface PortalReading {
   search: SearchConfig;
   logistics: Logistics;
   skills: string[];
@@ -39,13 +37,13 @@ export interface PortalPlaces {
 }
 
 /** Reads what a portal task needs. Throws when a setting or the profile cannot be read. */
-export function portalPlaces(places: Places): PortalPlaces {
+export function portalReading(places: Places): PortalReading {
   const settings = Settings.open(places.dataDir);
   try {
     const env = environmentOf(places, settings);
     const profile = readProfile(places.dataDir);
     return {
-      search: searchOf(settings, places.dataDir),
+      search: searchOf(settings, places.dataDir, "all"),
       logistics: logisticsOf(profile),
       skills: skillsOf(profile),
       pacing: loadPipelineConfig(settings),
@@ -57,7 +55,7 @@ export function portalPlaces(places: Places): PortalPlaces {
   }
 }
 
-function withLimits<T>(user: PortalPlaces, at: string, work: (limits: SiteLimits) => T): T {
+function withLimits<T>(user: PortalReading, at: string, work: (limits: SiteLimits) => T): T {
   const limits = new SiteLimits(user.stateDb, () => new Date(at));
   try {
     return work(limits);
@@ -76,19 +74,17 @@ export const readHandedShape = z.strictObject({
   expiresAt: z.string(),
   /** The search results pages to read, one for each query of the saved searches. */
   searches: z.array(z.strictObject({ keywords: z.string(), location: z.string(), url: z.string() })),
-  /** How many jobs the run is after. */
-  wanted: z.number(),
   /** What the user can do, to tell which titles are worth opening. */
   skills: z.array(z.string()),
 });
 
 export const READ_HOW =
-  "A read_portal task: open each search with open_portal_page first (action search), give the cards to check_portal_listings, open only the job pages it says to (open_portal_page with action view before each), hand what you read to record_portal_postings until it says stop. Read every search. If it then shows found below wanted and portalsLeft 0, search this portal again with up to five other role titles that fit the task's skills. Then report_portal. A login wall, a CAPTCHA or any other check is report_portal blocked; never log in or solve one.";
+  "A read_portal task: open each search with open_portal_page first (action search), give the cards to check_portal_listings, open only the job pages it says to (open_portal_page with action view before each), hand what you read to record_portal_postings. Read every search until its cards are all read or too old, or a cap refuses the next page. Then report_portal. A login wall, a CAPTCHA or any other check is report_portal blocked; never log in or solve one.";
 
 /** A portal read as it is handed to the agent. */
-export function handRead(read: PortalRead, user: PortalPlaces): z.infer<typeof readHandedShape> {
+export function handRead(read: PortalRead, user: PortalReading): z.infer<typeof readHandedShape> {
   const searches = user.search.queries.map((q) => ({ keywords: q.query, location: q.location, url: searchUrl(read.site, { ...q, postedWithinDays: Math.min(MOST_DAYS, q.postedWithinDays) }, user.origins) }));
-  return { id: read.id, kind: "read_portal", site: read.site, expiresAt: read.expiresAt, searches, wanted: user.search.batchSize, skills: user.skills };
+  return { id: read.id, kind: "read_portal", site: read.site, expiresAt: read.expiresAt, searches, skills: user.skills };
 }
 
 /** Portals are asked for postings at most a month old. */
@@ -97,12 +93,12 @@ const MOST_DAYS = 30;
 const taskId = z.string().describe("The portal task, for example read-3.");
 const onRead = { task_id: taskId, worker: z.string().regex(/^[A-Za-z0-9._-]{1,40}$/).optional() };
 
-function command<I extends z.ZodRawShape>(c: Hints & { name: string; title: string; description: string; input: I; output: z.ZodObject }, act: (change: Change, read: PortalRead, input: z.output<z.ZodObject<I>>, user: PortalPlaces) => object): Command {
+function command<I extends z.ZodRawShape>(c: Hints & { name: string; title: string; description: string; input: I; output: z.ZodObject }, act: (change: Change, read: PortalRead, input: z.output<z.ZodObject<I>>, user: PortalReading) => object): Command {
   return changing({
     ...c,
     givenBy: "agent",
     input: z.strictObject({ ...c.input, ...onRead }),
-    before: portalPlaces,
+    before: portalReading,
     handle: (change, input, user) => {
       const { task_id, worker } = input as unknown as { task_id: string; worker?: string };
       return act(change, heldRead(change, task_id, holderOf(change.who, worker)), input as never, user);
@@ -122,7 +118,7 @@ const posting = z.strictObject({
 
 const pages = ({ views, searchViews, nextAt }: SiteView) => ({ views, searchViews, nextAt });
 
-function record(change: Change, site: Site, runId: string, user: PortalPlaces, inputs: z.infer<typeof posting>[]): object {
+function record(change: Change, site: Site, user: PortalReading, inputs: z.infer<typeof posting>[]): object {
   const rejected: { entry: string; reason: string }[] = [];
   const read = inputs.flatMap((input): FoundPosting[] => {
     const entry = `${site} ${input.id}`;
@@ -134,20 +130,7 @@ function record(change: Change, site: Site, runId: string, user: PortalPlaces, i
     const applyUrl = companyPage(input.companyApplyUrl, user.origins).url ?? input.url;
     return [{ pageUrl: input.url, ...normalised(site, input.id, site, { company, title, location, description }, posted === null ? null : new Date(posted).toISOString(), applyUrl) }];
   });
-  takeFound(change.db, { postings: read, complete: null }, change.at);
-  takeInPortal(change, runId, user, read.map(({ pageUrl: _page, ...p }) => p));
-  const kept = new Map(store.postingEntries(change.db, runId).map((p) => [p.id, p]));
-  return {
-    postings: read.map((p) => {
-      const { outcome, reason, jobId } = kept.get(p.id) as store.PostingEntry;
-      return { id: p.sourceId, outcome, reason, jobId };
-    }),
-    rejected,
-    stop: portalBatchStop(change.db, runId, user.search),
-    found: store.foundCount(change.db, runId),
-    wanted: user.search.batchSize,
-    portalsLeft: queuedReads(change.db, runId),
-  };
+  return { added: takeFound(change.db, { postings: read, complete: null }, change.at), rejected };
 }
 
 export const PORTAL_COMMANDS: readonly Command[] = [
@@ -179,7 +162,7 @@ export const PORTAL_COMMANDS: readonly Command[] = [
         cards: input.cards.map(({ id, title, company }) => {
           const reason = !titlePasses(title, user.search)
             ? "the title does not pass the search settings"
-            : store.storedPosting(change.db, stableId(read.site, id))
+            : inList(change.db, stableId(read.site, id))
               ? "already read"
               : known({ company, role: title, url: "" })
                 ? "the ledger has this role"
@@ -195,18 +178,14 @@ export const PORTAL_COMMANDS: readonly Command[] = [
       destructive: false,
       idempotent: true,
       title: "Hand over portal postings",
-      description: "The postings you read on the portal of your task. Each is checked against the ledger, filtered and scored at once, and a good one may be selected while you read on. stop says why to stop reading.",
+      description: "The postings you read on the portal of your task. They go into the job list, where every job is once. added counts those the list did not have; rejected names the entries that were not taken, and why.",
       input: { postings: z.array(posting).min(1).max(100) },
       output: z.strictObject({
-        postings: z.array(z.strictObject({ id: z.string(), outcome: z.string(), reason: z.string().nullable(), jobId: z.string().nullable() })),
+        added: z.number(),
         rejected: z.array(z.strictObject({ entry: z.string(), reason: z.string() })),
-        stop: z.string().nullable(),
-        found: z.number().describe("Postings of the run so far that pass the search settings."),
-        wanted: z.number(),
-        portalsLeft: z.number().describe("Portals not started on."),
       }),
     },
-    (change, read, input, user) => record(change, read.site, read.runId, user, input.postings),
+    (change, read, input, user) => record(change, read.site, user, input.postings),
   ),
   command(
     {
@@ -214,7 +193,7 @@ export const PORTAL_COMMANDS: readonly Command[] = [
       destructive: false,
       idempotent: true,
       title: "Report a portal read",
-      description: "Close your portal task: done when you read what there is or were told to stop; blocked, with what blocked you and a reason, for a login wall, a checkpoint, a verification or a warning. A blocked portal is left alone for 24 hours and the others go on.",
+      description: "Close your portal task: done when you read what there is or a cap was reached; blocked, with what blocked you and a reason, for a login wall, a checkpoint, a verification or a warning. A blocked portal is left alone for 24 hours and the others go on.",
       input: { outcome: z.enum(["done", "blocked"]), block: z.enum(WARNING_KINDS).optional(), reason: z.string().trim().min(1).max(500).optional() },
       output: z.strictObject({ task_id: z.string(), outcome: z.string() }),
     },
@@ -227,9 +206,7 @@ export const PORTAL_COMMANDS: readonly Command[] = [
         error = `${block}: ${reason}`;
       }
       closeRead(change, read, input.outcome, error ?? "read");
-      const found = store.countBySource(change.db, read.runId, [...store.OUTCOMES]).find((c) => c.source === read.site)?.n ?? 0;
-      store.markSourceRead(change.db, read.runId, { key: read.site, system: read.site, board: read.site, error });
-      recordRead(change, read.site, found, error, user.search.pruneAfter);
+      recordRead(change, read.site, readSince(change.db, read.site, read.claimedAt), error, user.search.pruneAfter);
       return { task_id: read.id, outcome: input.outcome };
     },
   ),

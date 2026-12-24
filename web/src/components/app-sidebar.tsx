@@ -1,9 +1,9 @@
 // The dashboard's navigation: the pages in one flat list, Settings at the foot, above a line
-// that says what the run is doing.
+// that says what Autopilot is doing.
 
 import { BriefcaseIcon, FilePlusIcon, InboxIcon, SearchIcon, SlidersHorizontalIcon, SunriseIcon, UserRoundIcon, type LucideIcon } from "lucide-react"
 
-import type { Run } from "@/core/api"
+import type { Autopilot } from "@/core/api"
 import {
   Sidebar,
   SidebarContent,
@@ -28,7 +28,7 @@ const ICONS: Record<Route["view"], LucideIcon> = {
   settings: SlidersHorizontalIcon,
 }
 
-export function AppSidebar({ route, needsYou, run, unreachable }: { route: Route; needsYou: number; run: Run | null | undefined; unreachable: boolean }) {
+export function AppSidebar({ route, needsYou, autopilot, unreachable }: { route: Route; needsYou: number; autopilot: Autopilot | null; unreachable: boolean }) {
   const group = (routes: Route[], className?: string) => (
     <SidebarGroup className={className}>
       <SidebarMenu className="gap-0.5">
@@ -64,18 +64,18 @@ export function AppSidebar({ route, needsYou, run, unreachable }: { route: Route
         {group(ROUTES.filter((r) => r.view === "settings"), "mt-auto")}
       </SidebarContent>
       <SidebarFooter className="border-t">
-        <RunLine run={run} unreachable={unreachable} />
+        <StateLine autopilot={autopilot} unreachable={unreachable} />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   )
 }
 
-/** Whether the services answer, and what the run is doing, in one line. */
-function RunLine({ run, unreachable }: { run: Run | null | undefined; unreachable: boolean }) {
-  const running = run?.status === "running"
-  const state = unreachable ? "Not answering" : run === undefined ? "Connecting" : running ? (run.paused ? "Run paused, model unreachable" : "Run in progress") : run?.status === "stopped" ? "Run stopped" : "No run"
-  const tone = unreachable ? "bg-destructive" : run === undefined ? "bg-muted-foreground" : running && !run.paused ? "bg-primary animate-pulse motion-reduce:animate-none" : run?.paused ? "bg-warning" : "bg-muted-foreground"
+/** Whether the services answer, and whether Otium is applying, in one line. */
+function StateLine({ autopilot: a, unreachable }: { autopilot: Autopilot | null; unreachable: boolean }) {
+  const active = a !== null && (a.on || a.now)
+  const state = unreachable ? "Not answering" : a === null ? "Connecting" : !active ? "Autopilot is off" : a.waits ? "Autopilot waits" : a.practice ? "Autopilot practises" : "Autopilot is on"
+  const tone = unreachable ? "bg-destructive" : !active ? "bg-muted-foreground" : a.waits ? "bg-warning" : "bg-primary"
   return (
     <a href="#today" role="status" title="Stop everything with otium stop or the menu bar item" className="flex h-8 items-center gap-2 rounded-md px-2 text-[13px] text-muted-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring">
       <span className="grid size-4 shrink-0 place-items-center">

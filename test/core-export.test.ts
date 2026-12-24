@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 
 import { startCore } from "./core-kit.ts";
@@ -68,4 +69,12 @@ test("without a folder it goes under exports, and a folder with files in it is r
   assert.match((await mcp.give("export_data", { folder: out })).refused ?? "", /is not empty/);
   assert.match((await mcp.give("export_data", { folder: "here" })).refused ?? "", /absolute path/);
   assert.equal(readFileSync(join(out, "ledger.json"), "utf8"), "mine");
+});
+
+test("the database itself refuses to change or remove an event", async (t) => {
+  const { data } = await exporting(t);
+  const db = new DatabaseSync(join(data, "otium.db"));
+  t.after(() => db.close());
+  assert.throws(() => db.exec("UPDATE core_events SET reason = 'x'"), /never edited/);
+  assert.throws(() => db.exec("DELETE FROM core_events"), /never deleted/);
 });

@@ -28,7 +28,7 @@ export type PluginCapability = {
   note?: string;
 };
 
-/** Starting a harness headless to work a run. */
+/** Starting a harness headless to work. */
 export type RunCapability = {
   /** The command line, program first, that starts it with this prompt, naming no model. */
   commandLine(t: Target, prompt: string): string[];
@@ -78,7 +78,7 @@ export type HarnessDefinition = {
   prompt?: PromptCapability;
   /** Present when Otium's plugin can be installed into it. */
   plugin?: PluginCapability;
-  /** Present when Otium can start it headless for a run, now or on a schedule. */
+  /** Present when Otium can start it headless to work. */
   run?: RunCapability;
   detect?: DetectInfo;
 };

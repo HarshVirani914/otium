@@ -1,4 +1,4 @@
-// The session plain `otium` opens on a terminal: the run on one screen, the jobs that wait for
+// The session plain `otium` opens on a terminal: what Autopilot does on one screen, the jobs that wait for
 // the user, and the words that act on them. Owns what is shown and what a typed line does; the
 // terminal itself is session-terminal.ts, and every change goes through the core's commands.
 
@@ -42,9 +42,7 @@ const HELP = `Keys, with a number from the screen or a job id
 
 Commands (Tab completes)
   /status            the screen again (or just press Enter)
-  /run dry|live      start a run (dry stops before every Submit)
-  /stop              stop the running run
-  /resume            resume a stopped run
+  /autopilot on|practice|off   apply by itself, practise first, or stop
   /start             start the services
   /down              stop the services
   /dashboard         open the dashboard
@@ -56,7 +54,7 @@ Commands (Tab completes)
 `;
 
 /** Words the session handles by running the same words as \`otium ...\` on this terminal. */
-const HANDED_ON: Record<string, string> = { run: "run", start: "start", down: "stop", doctor: "doctor", login: "login", init: "init" };
+const HANDED_ON: Record<string, string> = { start: "start", down: "stop", doctor: "doctor", login: "login", init: "init" };
 
 const ON_JOB = {
   skip: { key: "s", command: "skip_job", done: "skipped" },
@@ -65,9 +63,7 @@ const ON_JOB = {
 } as const;
 type Act = keyof typeof ON_JOB;
 
-const OWN = ["status", "stop", "resume", "dashboard", "help", "quit", ...Object.keys(HANDED_ON), ...Object.keys(ON_JOB)];
-
-const FUNNEL = ["sourced", "selected", "tailored", "staged", "applied"] as const;
+const OWN = ["status", "autopilot", "dashboard", "help", "quit", ...Object.keys(HANDED_ON), ...Object.keys(ON_JOB)];
 
 interface Job {
   id: string;
@@ -80,12 +76,18 @@ interface Waiting {
   why: string;
 }
 interface Seen {
-  run: { id: string; status: string; dryRun: boolean; paused: string | null } | null;
-  sourcing: string | null;
-  stages: { stage: string; reached: number; jobs: { id: string; company: string }[] }[];
-  agents: { stage: string; agent: string; jobId: string | null; site?: string }[];
+  on: boolean;
+  practice: boolean;
+  /** Why nothing new is started now. */
+  waits: string | null;
+  today: { used: number; of: number };
+  agents: { agent: string; doing: string; job: string | null; about: string }[];
+  jobs: { id: string; company: string; state: string }[];
   waiting: Waiting[];
 }
+
+/** What set_autopilot is told for each word. */
+const AUTOPILOT = { on: { on: true, practice: false }, practice: { on: true, practice: true }, off: { on: false } } as const;
 
 /** The words of a line, with quoted text kept as one word. */
 const words = (text: string): string[] => [...text.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((m) => (m[1] ?? m[2] ?? m[3]) as string);
@@ -103,9 +105,9 @@ export function createSession(deps: SessionDeps): Session {
   let told: Seen | null = null;
 
   async function look(): Promise<Seen> {
-    const board = await give("get_board");
+    const a = await give("get_autopilot");
     const waiting = (await give("list_needs_you"))["jobs"] as Waiting[];
-    return { run: board["run"], sourcing: board["sourcing"], stages: board["stages"], agents: board["agents"], waiting };
+    return { on: a["on"], practice: a["practice"], waits: a["waits"], today: { used: a["daily"].used, of: a["daily"].limit }, agents: a["agents"], jobs: a["jobs"], waiting };
   }
 
   function servicesLine(): string {
@@ -114,15 +116,10 @@ export function createSession(deps: SessionDeps): Session {
     return `${accent("●")} running: ${running.join(", ")}${awake ? ", Mac kept awake" : ""}`;
   }
 
-  function runLines(seen: Seen): string[] {
-    if (!seen.run) return [`No run yet. ${accent("/run dry")} works a whole run that stops before every Submit.`];
-    const { id, status, dryRun, paused } = seen.run;
-    const names = new Map(seen.stages.flatMap((s) => s.jobs.map((j) => [j.id, j.company] as const)));
-    return [
-      `${bold(`${id} ${status}`)}${dryRun ? " (dry)" : ""}${paused ? `, paused: ${paused}` : ""}`,
-      `${FUNNEL.map((stage) => `${seen.stages.find((s) => s.stage === stage)?.reached ?? 0} ${stage}`).join(dim(" · "))}${seen.sourcing === "running" ? dim("  (still sourcing)") : ""}`,
-      ...seen.agents.map((a) => (a.jobId === null ? `  ${a.agent} is reading ${a.site}` : `  ${a.agent} is working on ${a.jobId} ${names.get(a.jobId) ?? ""}${dim(`, towards ${a.stage}`)}`)),
-    ];
+  function autopilotLines(seen: Seen): string[] {
+    const { on, practice, waits, today, agents } = seen;
+    const head = on ? `${bold(practice ? "Autopilot practises" : "Autopilot is on")}: ${today.used} of ${today.of} in the last 24 hours` : `Autopilot is off. ${accent("/autopilot practice")} does everything except send.`;
+    return [head, ...(on && waits ? [`  ${waits}`] : []), ...agents.map((a) => `  ${a.agent} is ${a.job === null ? `reading ${a.about}` : `working on ${a.job} ${a.about}`}${dim(a.job === null ? "" : ` (${a.doing})`)}`)];
   }
 
   function waitingLines(waiting: Waiting[]): string[] {
@@ -138,7 +135,7 @@ export function createSession(deps: SessionDeps): Session {
     const seen = await look();
     told = seen;
     listed = seen.waiting;
-    return [`${bold(accent("Otium"))} ${dim(`v${deps.version}`)}`, servicesLine(), "", ...runLines(seen), "", ...waitingLines(seen.waiting), "", dim("/help lists what you can type")].join("\n");
+    return [`${bold(accent("Otium"))} ${dim(`v${deps.version}`)}`, servicesLine(), "", ...autopilotLines(seen), "", ...waitingLines(seen.waiting), "", dim("/help lists what you can type")].join("\n");
   }
 
   async function news(): Promise<string | null> {
@@ -147,12 +144,12 @@ export function createSession(deps: SessionDeps): Session {
     told = now;
     if (!before) return null;
     const out: string[] = [];
-    if (now.run && (before.run?.id !== now.run.id || before.run.status !== now.run.status)) out.push(`${now.run.id} is ${now.run.status}`);
-    if (now.run?.paused && now.run.paused !== before.run?.paused) out.push(`paused: ${now.run.paused}`);
+    if (now.on !== before.on) out.push(`Autopilot is ${now.on ? "on" : "off"}`);
+    if (now.on && now.waits && now.waits !== before.waits) out.push(now.waits);
     const known = new Set(before.waiting.map((w) => w.job.id));
     const fresh = now.waiting.filter((w) => !known.has(w.job.id));
     if (fresh.length > 0) out.push(`${fresh.length === 1 ? "1 job needs you" : `${fresh.length} jobs need you`}: ${fresh.map((w) => `${w.job.company} (${w.why})`).join(", ")}. Press Enter to see.`);
-    const applied = (seen: Seen) => seen.stages.find((s) => s.stage === "applied")?.jobs ?? [];
+    const applied = (seen: Seen) => seen.jobs.filter((j) => j.state === "applied");
     const had = new Set(applied(before).map((j) => j.id));
     const sent = applied(now).filter((j) => !had.has(j.id));
     if (sent.length > 0) out.push(`applied: ${sent.map((j) => j.company).join(", ")}`);
@@ -180,11 +177,10 @@ export function createSession(deps: SessionDeps): Session {
     return `${job.company}, ${job.role}: ${done}.`;
   }
 
-  async function currentRun(command: "stop_run" | "resume_run"): Promise<string> {
-    const run = deps.core.latestRun();
-    if (!run) return "There is no run yet.";
-    const done = (await give(command, { run_id: run.id }))["run"];
-    return `${done.id} is ${done.status}.`;
+  async function autopilot(word: string | undefined): Promise<string> {
+    if (word === undefined || !(word in AUTOPILOT)) return "Say /autopilot on, /autopilot practice or /autopilot off.";
+    await give("set_autopilot", AUTOPILOT[word as keyof typeof AUTOPILOT]);
+    return word === "off" ? "Autopilot is off." : word === "practice" ? "Autopilot practises: it does everything except send." : "Autopilot is on: it sends applications by itself.";
   }
 
   async function carryOut(input: string): Promise<Answer> {
@@ -202,8 +198,7 @@ export function createSession(deps: SessionDeps): Session {
       return { text: `opened ${DASHBOARD}` };
     }
     if (name in ON_JOB) return { text: await onJob(name as Act, rest) };
-    if (name === "stop") return { text: await currentRun("stop_run") };
-    if (name === "resume") return { text: await currentRun("resume_run") };
+    if (name === "autopilot") return { text: await autopilot(rest[0]) };
     const handedOn = HANDED_ON[name];
     if (handedOn !== undefined) {
       // It says its own failures on the terminal it is lent.

@@ -24,7 +24,7 @@ german_required: fluent                  # none | A2 | B1 | B2 | C1 | C2 | fluen
 english_required: B2                     # same scale
 cv_lang: de                              # pipeline: the posting's language
 cover_letter: true                       # pipeline: true unless you passed cover_letter false
-send_date: "2026-09-22"                  # pipeline: the run's night (printed on the letter)
+send_date: "2026-09-22"                  # pipeline: the day it is written (printed on the letter)
 start_date: "2026-11-01"                 # pipeline: from the profile's earliest-start rule
 posting_language: de                     # language the JD is written in: de | en
 address: "Spaldingstraße 218, 20097 Hamburg"   # optional: company address for the letter, only as given in the JD

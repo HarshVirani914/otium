@@ -1,6 +1,6 @@
-// Preflight on the core: what refuses a run start, what only leaves a portal out of the
-// run, and that the agent tools, the dashboard's HTTP API and the CLI answer with one
-// checklist.
+// What the user's own setup and the computer lack for applying: said by the modules command with what
+// to do, the same on the agent tools, the dashboard's HTTP API and the CLI, and the health checks of
+// what lies outside Otium.
 
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -34,66 +34,51 @@ function ready(t: TestContext, env: Record<string, string> = {}) {
   return { data, sessions, give };
 }
 
-const failed = (report: Record<string, any>): string[] => report["checks"].filter((c: any) => !c.ok).map((c: any) => c.name);
+const lacksOf = async (give: (name: string) => Promise<Record<string, any>>, module: string): Promise<{ what: string; fix: string }[]> => (await give("modules"))["modules"].find((m: any) => m.module === module).lacks;
 
-test("a ready directory passes every required check and the run starts", async (t) => {
+test("a ready directory lacks nothing of the user's setup", async (t) => {
   const { give } = ready(t);
-  const report = (await give("preflight"))["preflight"];
-  assert.equal(report.ok, true);
-  assert.deepEqual(
-    report.checks.filter((c: any) => c.required).map((c: any) => [c.name, c.ok, c.fix]),
-    ["profile", "tracker", "model", "pipeline token"].map((name) => [name, true, null]),
-  );
-  assert.equal((await give("start_run"))["run"].id, "run-1");
+  assert.deepEqual(await lacksOf(give, "search"), []);
+  assert.deepEqual((await lacksOf(give, "apply")).map((l) => l.what), ["No agent is chosen to fill in the forms.", "No answers to the usual screening questions are kept yet."]);
 });
 
-const BROKEN: [what: string, check: string, breaks: (data: string) => void, env: Record<string, string>, says: RegExp][] = [
-  ["no profile is kept", "profile", (d) => hideFacts(d, true), {}, /No profile is kept yet/],
-  ["the tracker cannot be read", "tracker", (d) => (mkdirSync(join(d, "applications"), { recursive: true }), writeFileSync(join(d, "applications", "tracker.yml"), "- company: [")), {}, /tracker/],
-  ["no model is named", "model", () => undefined, { AUTOPILOT_MODEL_MODELS: "" }, /model\.models/],
-  ["the pipeline token is missing", "pipeline token", () => undefined, { AUTOPILOT_PIPELINE_TOKEN: "", AUTOPILOT_PIPELINE_TOKEN_FILE: "/nowhere/pipeline.token" }, /token/],
+const BROKEN: [what: string, breaks: (data: string) => void, env: Record<string, string>, says: RegExp][] = [
+  ["no profile is kept", (d) => hideFacts(d, true), {}, /No profile is kept yet/],
+  ["the tracker cannot be read", (d) => (mkdirSync(join(d, "applications"), { recursive: true }), writeFileSync(join(d, "applications", "tracker.yml"), "- company: [")), {}, /^tracker: /],
+  ["no model is named", () => undefined, { AUTOPILOT_MODEL_MODELS: "" }, /^model: .*model\.models/],
+  ["the pipeline token is missing", () => undefined, { AUTOPILOT_PIPELINE_TOKEN: "", AUTOPILOT_PIPELINE_TOKEN_FILE: "/nowhere/pipeline.token" }, /^pipeline token: /],
+  ["a documents.yml of an earlier version is left and nothing is uploaded", (d) => (noDocuments(d), writeFileSync(join(d, "documents.yml"), "documents: []\n")), {}, /^documents: .*documents\.yml is no longer read.*Documents page/],
 ];
 
-for (const [what, check, breaks, env, says] of BROKEN) {
-  test(`a run is refused when ${what}`, async (t) => {
+/** Takes the uploaded documents and their settings away; no command does, as their versions are kept for good. */
+function noDocuments(data: string): void {
+  const db = new DatabaseSync(join(data, "otium.db"));
+  db.exec("DROP TRIGGER core_documents_no_delete; DROP TRIGGER core_document_settings_no_delete; DELETE FROM core_documents; DELETE FROM core_document_settings");
+  db.close();
+}
+
+for (const [what, breaks, env, says] of BROKEN) {
+  test(`applying says what to do when ${what}, and Search now does not apply`, async (t) => {
     const { data, give } = ready(t, env);
+    const before = await lacksOf(ready(t).give, "apply");
     breaks(data);
-    const report = (await give("preflight"))["preflight"];
-    assert.equal(report.ok, false);
-    assert.deepEqual(failed(report).filter((n) => !n.startsWith("portal ")), [check]);
-    const found = report.checks.find((c: any) => c.name === check);
-    assert.match(`${found.detail} ${found.fix}`, says);
-    await assert.rejects(() => give("start_run"), (error: Error) => error.message.includes(`- ${check}: `));
-    assert.equal((await give("get_status"))["run"], null);
+    const found = (await lacksOf(give, "apply")).filter((l) => !before.some((b) => b.what === l.what));
+    assert.equal(found.length, 1, JSON.stringify(found));
+    assert.match(`${found[0]?.what} ${found[0]?.fix}`, says);
+    await assert.rejects(give("search_and_apply_now"));
   });
 }
 
-test("a documents.yml of an earlier version refuses a run until the documents are uploaded", async (t) => {
-  const data = mkdtempSync(join(tmpdir(), "autopilot-preflight-"));
-  t.after(() => rmSync(data, { recursive: true, force: true }));
-  makeReady(data, false);
-  writeFileSync(join(data, "documents.yml"), "documents: []\n");
-  const core = openCore(data, () => new Date(NOW), { boardSessions: join(data, "board-sessions.json"), env: { ...MODEL_ENV, AUTOPILOT_PIPELINE_TOKEN: "t".repeat(64) } });
-  t.after(() => core.close());
-  const report = (await core.give("preflight", {}, "cli") as Record<string, any>)["preflight"];
-  assert.equal(report.ok, false);
-  const found = report.checks.find((c: any) => c.name === "documents");
-  assert.match(`${found.detail} ${found.fix}`, /documents\.yml is no longer read.*Documents page/);
-  await assert.rejects(() => core.give("start_run", {}, "cli"), /- documents: /);
-});
-
-test("a documents.yml left beside uploaded documents refuses nothing", async (t) => {
+test("a documents.yml left beside uploaded documents is no problem", async (t) => {
   const { data, give } = ready(t);
   writeFileSync(join(data, "documents.yml"), "documents: []\n");
-  assert.equal((await give("preflight"))["preflight"].ok, true);
-  assert.equal((await give("start_run"))["run"].id, "run-1");
+  assert.ok(!(await lacksOf(give, "apply")).some((l) => /documents/.test(l.what)));
 });
 
-test("a portal without a logged-in session is reported and left out, and the run still starts", async (t) => {
-  // The stored settings name no job board until the user asks for one, so this one is seeded.
+test("a portal without a logged-in session is said and left out, and the others are read", async (t) => {
   const { data, sessions, give } = ready(t);
   const settings = Settings.open(data);
-  settings.apply({ set: { "search.job_boards.sites": ["linkedin", "xing", "stepstone", "indeed"] } }, "test");
+  settings.apply({ set: { "search.job_boards.sites": ["linkedin", "xing", "stepstone", "indeed"], "agent.start": "claude" } }, "test");
   settings.close();
   writeFileSync(
     sessions,
@@ -103,30 +88,19 @@ test("a portal without a logged-in session is reported and left out, and the run
       stepstone: { status: "logged-in", checkedAt: "2026-11-01T08:00:00.000Z" },
     }),
   );
-  const started = await give("start_run");
-  assert.deepEqual(started["run"].leftOut, ["xing", "stepstone", "indeed"]);
-  assert.equal(started["preflight"].ok, true);
-  assert.deepEqual(failed(started["preflight"]), ["portal xing", "portal stepstone", "portal indeed"]);
-  assert.match(started["preflight"].checks.find((c: any) => c.name === "portal xing").fix, /otium login xing/);
-  assert.deepEqual((await give("get_status"))["run"].leftOut, ["xing", "stepstone", "indeed"]);
+  const answer = await give("search_now", { sources: ["linkedin", "xing", "stepstone", "indeed"] });
+  assert.deepEqual(answer["reading"], ["linkedin"], JSON.stringify(answer));
+  assert.deepEqual(answer["leftOut"].map((l: any) => l.source), ["xing", "stepstone", "indeed"]);
+  assert.match(answer["leftOut"][0].why, /otium login xing/);
 });
 
-test("MCP, HTTP and the CLI return the same checklist and the same refusal", async (t) => {
-  const { all, data, sessions } = await startCore(t);
-  writeFileSync(sessions, JSON.stringify({ linkedin: { status: "logged-in", checkedAt: new Date().toISOString() } }));
+test("MCP, HTTP and the CLI say the same is missing", async (t) => {
+  const { all, data } = await startCore(t);
   hideFacts(data, true);
-  const lists = [];
-  const refusals = [];
-  for (const surface of all) {
-    lists.push((await surface.give("preflight")).data["preflight"]);
-    refusals.push((await surface.give("start_run")).refused);
-  }
-  assert.deepEqual(lists[0].leftOut, ["xing"]);
-  assert.equal(lists[0].ok, false);
-  assert.deepEqual(lists[1], lists[0]);
-  assert.deepEqual(lists[2], lists[0]);
-  assert.match(String(refusals[0]), /profile/);
-  assert.deepEqual(refusals, [refusals[0], refusals[0], refusals[0]]);
+  const said = [];
+  for (const surface of all) said.push((await surface.give("modules")).data["modules"]);
+  assert.match(JSON.stringify(said[0]), /No profile is kept yet/);
+  assert.deepEqual([said[1], said[2]], [said[0], said[0]]);
 });
 
 // Health: what every job depends on outside Otium. Each check is broken on its own here, over a
@@ -167,6 +141,7 @@ function healthy(t: TestContext, o: HealthOptions = {}) {
       AUTOPILOT_CHROME_APP: process.execPath,
       AUTOPILOT_CLAUDE_COMMAND: process.execPath,
       AUTOPILOT_LAUNCH_AGENTS: agents,
+      AUTOPILOT_LAUNCHCTL: "/usr/bin/true",
       ...o.env,
     },
     ...(o.mail === undefined ? {} : { mail: { source: o.mail, senders: {} } }),
@@ -208,7 +183,6 @@ test("health: every dependency present is ok, and the results are kept for healt
       ["mail reader model", "ok", false],
       ["agent model", "ok", false],
       ["scheduler", "ok", false],
-      ["stopped run", "ok", false],
     ],
   );
   assert.deepEqual(opened, [], "no mail is opened to check the mailbox");
@@ -242,37 +216,24 @@ for (const [what, name, level, options, says] of BROKEN_HEALTH) {
   });
 }
 
-test("health: two schedules installed warn, one does not", async (t) => {
-  const { agents, check } = healthy(t, { model: UP });
-  writeFileSync(join(agents, "dev.otium.core-run.plist"), "");
-  assert.match((await check("scheduler")).detail, /One schedule is installed: the core schedule/);
+test("health: a job of an earlier version is reported, one schedule is not", async (t) => {
+  const { agents, give, check } = healthy(t, { model: UP });
+  assert.match((await check("scheduler")).detail, /No schedule is set/);
+  await give("set_schedule", { days: ["mon"], time: "08:00" });
+  assert.match((await check("scheduler")).detail, /The schedule starts Otium/);
   writeFileSync(join(agents, "dev.otium.nightly.plist"), "");
-  const both = await check("scheduler");
-  assert.equal(both.level, "warn");
-  assert.match(both.detail, /the core schedule and the old nightly job/);
-  assert.match(both.fix, /set_schedule|remove_schedule/);
+  const old = await check("scheduler");
+  assert.equal(old.level, "warn");
+  assert.match(old.detail, /The old nightly job is still installed/);
+  assert.match(old.fix, /set_schedule.*remove_schedule/);
 });
 
-test("health: a run stopped past the threshold with jobs left half done is listed", async (t) => {
-  const { data, clock, give, check } = healthy(t, { model: UP });
-  const run = (await give("start_run"))["run"];
-  await give("stop_run", { run_id: run.id });
-  // No command leaves a job in applying without an agent working it, so one is seeded.
-  const db = new DatabaseSync(join(data, "otium.db"));
-  db.prepare("INSERT INTO core_ledger (number, company, role, url, status, added_at, updated_at) VALUES (900, 'Acme', 'Engineer', 'https://acme.example/jobs/1', 'Drafting', ?, ?)").run(NOW, NOW);
-  db.prepare("INSERT INTO core_jobs (number, state) VALUES (900, 'applying')").run();
-  db.close();
-  assert.match((await check("stopped run")).detail, /less than 12 hours/);
-  clock.now = new Date(Date.parse(NOW) + 13 * 3_600_000);
-  const late = await check("stopped run");
-  assert.equal(late.level, "warn");
-  assert.match(late.detail, /run-1 has been stopped since .* with 1 job left half done: job-900 \(applying\)/);
-});
-
-test("health: a missing headless shell refuses the run start once, with that reason, and the result is kept", async (t) => {
+test("health: with a missing headless shell nothing is tailored, with that reason, and the result is kept", async (t) => {
   const { give } = healthy(t, { model: UP, env: { PLAYWRIGHT_BROWSERS_PATH: "/nowhere" } });
-  await assert.rejects(() => give("start_run"), (error: Error) => /- cv browser: Playwright's headless shell .* is not installed/.test(error.message) && /npx playwright install chromium/.test(error.message));
-  assert.equal((await give("get_status"))["run"], null);
+  await give("check_health");
+  const lack = (await lacksOf(give, "tailor")).find((l) => l.what.startsWith("cv browser"));
+  assert.match(lack?.what ?? "", /Playwright's headless shell .* is not installed/);
+  assert.match(lack?.fix ?? "", /npx playwright install chromium/);
   const kept = ((await give("health"))["health"] as Record<string, any>[]).find((h) => h.name === "cv browser");
   assert.equal(kept?.level, "fail");
 });
@@ -288,7 +249,8 @@ test("health: a loop that fails over and over writes one event a minute, with th
     check: async () => undefined,
   };
   const { core, clock, give } = healthy(t, { model: broken });
-  await give("start_run");
+  // The model is watched only while Autopilot has a use for it.
+  await give("set_autopilot", { on: true, practice: true });
   const halt = core.orchestrate(5);
   t.after(halt);
   const loopEvents = async () => ((await give("health"))["events"] as Record<string, any>[]).filter((e) => e.kind === "loop_error" && e.subject.id === "loop:model watch");

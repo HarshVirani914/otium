@@ -1,13 +1,10 @@
-// Init step "nights": a test notification and the scheduled run. Reads the schedule the core
-// wrote and changes it only through the core's commands. It starts no service.
-
+// Init step "nights": a test notification and the schedule that starts Otium. Reads the schedule
+// the core wrote and changes it only through the core's commands. It starts no service.
 
 import { DAYS, readSchedule, type Day } from "../../core/schedule.ts";
 import { type Wizard, install } from "./shared.ts";
 
 const DASHBOARD = "http://127.0.0.1:6090/";
-
-const mode = (schedule: { dryRun: boolean }): "dry" | "live" => (schedule.dryRun ? "dry" : "live");
 
 /** The days of a schedule in words: every day, weekdays, weekends or the days. */
 function daysWords(days: readonly Day[]): string {
@@ -17,7 +14,7 @@ function daysWords(days: readonly Day[]): string {
   return `on ${days.join(", ")}`;
 }
 
-/** Offers a test notification and the scheduled run. */
+/** Offers a test notification and a scheduled start. */
 export async function stepNights(w: Wizard): Promise<void> {
   const { p } = w;
   const ctx = w.ctx;
@@ -44,15 +41,16 @@ export async function stepNights(w: Wizard): Promise<void> {
     p.log("warn", "terminal-notifier is not installed: notifications still appear, but a click does not open the job. Install it with `brew install terminal-notifier`.");
   }
 
-  p.section("Scheduled runs");
+  p.section("Scheduled start");
   const current = readSchedule(ctx.paths.dataDir, { HOME: ctx.system.home });
-  if (current) {
+  if (current?.outdated) p.log("warn", "Your schedule is from an earlier version and has to be set again.");
+  if (current && !current.outdated) {
     const keep = await p.select({
-      message: `A ${mode(current)} run starts ${daysWords(current.days)} at ${current.time}.`,
+      message: `Your Mac starts Otium ${daysWords(current.days)} at ${current.time}.`,
       options: [
         { value: "keep", label: "Keep it" },
-        { value: "change", label: "Change the time or mode" },
-        { value: "off", label: "Turn it off", hint: "you start each run yourself" },
+        { value: "change", label: "Change the days or time" },
+        { value: "off", label: "Turn it off", hint: "you start Otium yourself" },
       ],
     });
     if (keep === "keep") return;
@@ -62,9 +60,9 @@ export async function stepNights(w: Wizard): Promise<void> {
     }
   } else {
     const want = await p.select({
-      message: "Start a run by itself at a time you choose?",
+      message: "Have your Mac start Otium at a time you choose?",
       options: [
-        { value: "no", label: "No, I start each run myself", hint: "otium run, or Start on the dashboard" },
+        { value: "no", label: "No, I start it myself", hint: "otium start" },
         { value: "yes", label: "Yes, at a time I choose" },
       ],
     });
@@ -84,18 +82,7 @@ export async function stepNights(w: Wizard): Promise<void> {
     ],
     initial: "daily",
   });
-  const kind = await p.select<"dry" | "live">({
-    message: "Which kind of run?",
-    options: [
-      { value: "dry", label: "Dry", hint: "stops before every Submit; start here" },
-      { value: "live", label: "Live", hint: "submits applications" },
-    ],
-    initial: current ? mode(current) : "dry",
-  });
-  // The agent picked in the agents step; with none named there, the runs are Hermes's.
-  const picked = ctx.env["AUTOPILOT_AGENT"];
-  const harness = picked === "claude" || picked === "codex" ? picked : "hermes";
   const named = days === "daily" ? DAYS : DAYS.filter((d) => (d === "sat" || d === "sun") === (days === "weekends"));
-  await install(w, "node", ["src/cli/main.ts", "set_schedule", "--harness", harness, "--days", JSON.stringify(named), "--time", time.trim(), `--dry-run=${kind === "dry"}`]);
-  p.log("info", "Your Mac must be awake then (plugged in, with sleep off); a run missed while it slept starts when it wakes. Change it any time with `otium set_schedule` or on the Agents page.");
+  await install(w, "node", ["src/cli/main.ts", "set_schedule", "--days", JSON.stringify(named), "--time", time.trim()]);
+  p.log("info", "Your Mac must be awake then (plugged in, with sleep off); a start missed while it slept happens when it wakes. Otium applies by itself only while Autopilot is on (Today page). Change the schedule any time with `otium set_schedule`.");
 }

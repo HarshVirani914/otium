@@ -1,5 +1,5 @@
 // The chat message for a job that needs the user: it says where the browser is, with the link to the
-// dashboard, so they can solve it right away. Also announces a run that stopped, and owns the
+// dashboard, so they can solve it right away. Also announces an agent that could not be started, and owns the
 // channels a message goes out on. Whether the user hears it at all (silent mode) is decided by the
 // notifier these are given (src/review/quiet.ts), not here.
 //
@@ -156,19 +156,4 @@ export function needsYouMessage(event: NeedsYouEvent, links: ChatLinks): string 
 /** Tells the user a job needs them. */
 export function announceNeedsYou(notifier: ChatNotifier, links: ChatLinks, event: NeedsYouEvent): void {
   notifier.post(needsYouMessage(event, links), { title: jobName(event), message: `Needs you: ${event.reason}`, jobId: event.jobId });
-}
-
-/** What a run ended with, for announceRunStopped. */
-export interface StoppedRun {
-  dryRun: boolean;
-  stopReason: string;
-  counts: { submitted: number; needsYou: number };
-}
-
-/** A run stopped: the reason, the counts, and where to look. */
-export function announceRunStopped(notifier: ChatNotifier, links: ChatLinks, end: StoppedRun): void {
-  const head = `${end.dryRun ? "Dry run" : "Run"} stopped: ${end.stopReason}.`;
-  const { submitted, needsYou } = end.counts;
-  const counts = `${submitted} submitted, ${needsYou} need you.`;
-  notifier.post(`${head}\n${counts}\nDashboard: ${links.review}\n`, { title: head, message: counts, jobId: null });
 }

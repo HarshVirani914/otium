@@ -18,7 +18,7 @@ const AGENTS: { command: string; label: string; args: (prompt: string) => string
 export async function stepCv(w: Wizard): Promise<void> {
   const { ctx, p } = w;
   if (!ProfileDraft.read(ctx.paths.dataDir)) return;
-  // A profile.json the user wrote by hand since the last run replaces the one kept.
+  // A profile.json the user wrote by hand since the last setup replaces the one kept.
   if (ProfileDraft.importFile(ctx.paths.dataDir, true)) p.log("success", "Kept your profile.json. From now on you change the profile on the Profile page.");
   const stillExample = (): boolean => {
     const kept = ProfileDraft.read(ctx.paths.dataDir);

@@ -66,7 +66,7 @@ function lockedDown(toolsets: string[]): Config {
       // answers 503 with Retry-After. Hermes retries a call 3 times, then waits and tries
       // again in recovery cycles (15, 30, then 60 s apart, or Retry-After up to 120 s). Each
       // cycle with the model endpoint down takes about 13 minutes, so 200 cycles keep an agent waiting for
-      // the model endpoint well past a night instead of ending its turn (which stopped the browser agent).
+      // the model endpoint for well over a day instead of ending its turn (which stopped the browser agent).
       api_max_retries: 3,
       auto_recovery_cycles: AUTO_RECOVERY_CYCLES,
     },
@@ -119,7 +119,7 @@ export function jobProfile(o: JobProfileOptions): Config {
     },
     delegation: {
       max_concurrent_children: 8,
-      // Hermes stops a child after max_iterations tool calls (default 250). The browser agent applies to every job in one go, so a night needs far more.
+      // Hermes stops a child after max_iterations tool calls (default 250). The browser agent applies to one job after another in one go, which needs far more.
       max_iterations: 1000,
       oneshot_max_children: 20,
       max_spawn_depth: 1,

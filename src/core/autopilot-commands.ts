@@ -1,19 +1,21 @@
 // The commands that switch Autopilot, ask for a round now and show how it stands. Owns their
 // inputs and refusals; switching and taking jobs are their modules'.
 
+import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
 import { keptProfile } from "../profile/store.ts";
 import { askWhatIsDue } from "../search/commands.ts";
 import { configuredSources } from "../search/sources.ts";
 import { applyingSearches, lackingFor } from "./autopilot.ts";
-import { autopilotOf, isWorking, takenJobs, usedToday, waitsFor } from "./autopilot-state.ts";
+import { autopilotOf, isWorking, since, takenJobs, usedToday, waitsFor } from "./autopilot-state.ts";
 import { startRound, switchAutopilot } from "./autopilot-switch.ts";
 import { boardsOf } from "./boards.ts";
 import { changing, reading, type Command } from "./command.ts";
 import { ledgerJob } from "./ledger.ts";
+import { heldNow } from "./tasks.ts";
+import { heldReads } from "./portal-reads.ts";
 import { Refusal } from "./refusal.ts";
-import { latestRun } from "./runs.ts";
 import { STATES } from "./stages.ts";
 
 /** How many of its latest jobs are listed; the ledger has them all. */
@@ -31,15 +33,27 @@ export const autopilotShape = switchShape.extend({
   waits: z.string().nullable(),
   daily: z.strictObject({ limit: z.number(), used: z.number() }),
   shares: z.array(z.strictObject({ search: z.string(), name: z.string(), share: z.number().nullable(), used: z.number() })),
-  jobs: z.array(z.strictObject({ id: z.string(), company: z.string(), title: z.string(), search: z.string(), state: z.enum(STATES), score: z.number(), takenAt: z.string(), rehearsed: z.boolean() })),
+  /** The agents at work now, and on what: a job, or a portal. */
+  agents: z.array(z.strictObject({ agent: z.string(), doing: z.string(), job: z.string().nullable(), about: z.string() })),
+  /** When an agent last asked for anything, since the service started. */
+  lastAgentCall: z.string().nullable(),
+  jobs: z.array(z.strictObject({ id: z.string(), company: z.string(), title: z.string(), search: z.string().nullable(), state: z.enum(STATES), score: z.number().nullable(), takenAt: z.string(), rehearsed: z.boolean() })),
 });
+
+/** Who is working and on what: the tasks and portal reads agents hold. */
+function atWorkNow(db: DatabaseSync): z.infer<typeof autopilotShape>["agents"] {
+  return [
+    ...heldNow(db).map(({ holder, kind, jobId }) => ({ agent: holder, doing: kind, job: jobId, about: ledgerJob(db, jobId).company })),
+    ...heldReads(db).map(({ holder, site }) => ({ agent: holder, doing: "read_portal", job: null, about: site })),
+  ];
+}
 
 export const AUTOPILOT_COMMANDS: readonly Command[] = [
   reading({
     name: "get_autopilot",
     title: "Autopilot",
     description:
-      "Whether Autopilot applies to new jobs by itself, in practice or for real, why it waits when it does, how much of the daily number and of each saved search's share is used, and its latest jobs. A place is used by an application sent in the last 24 hours or under way.",
+      "Whether Autopilot applies to new jobs by itself, in practice or for real, why it waits when it does, how much of the daily number and of each saved search's share is used, its latest jobs, and what agents are doing now. A place is used by an application sent in the last 24 hours or under way.",
     givenBy: "both",
     input: z.strictObject({}),
     output: autopilotShape,
@@ -56,7 +70,11 @@ export const AUTOPILOT_COMMANDS: readonly Command[] = [
         waits: isWorking(db) ? waitsFor(db, pacing, at) : null,
         daily: { limit: pacing.autopilot.daily, used: used.all },
         shares: applyingSearches(keptProfile(db)?.profile).map((s) => ({ search: s.id, name: s.name, share: s.dailyShare, used: used.bySearch.get(s.id) ?? 0 })),
+        agents: atWorkNow(db),
+        lastAgentCall: places.agent?.activity.lastCall?.toISOString() ?? null,
+        // A job an earlier run ended is history: it was never Autopilot's.
         jobs: takenJobs(db)
+          .filter((t) => t.found !== null || !["applied", "skipped", "closed"].includes(t.state) || (t.sentAt ?? "") > since(at))
           .slice(0, LISTED)
           .map(({ job, search, state, score, takenAt, rehearsed }) => {
             const { company, role } = ledgerJob(db, job);
@@ -90,14 +108,12 @@ export const AUTOPILOT_COMMANDS: readonly Command[] = [
     openWorld: true,
     title: "Search and apply now",
     description:
-      "Read the sources that are due, then apply to the good jobs of the list, on any day and whether Autopilot is on or off, until none is left or the daily number is reached. Real applications are sent without asking, unless practice is on. Refused while a run is open or when something needed is missing.",
+      "Read the sources that are due, then apply to the good jobs of the list, on any day and whether Autopilot is on or off, until none is left or the daily number is reached. Real applications are sent without asking, unless practice is on. Refused when something needed is missing.",
     givenBy: "user",
     input: z.strictObject({ reason }),
     output: z.strictObject({ now: z.boolean(), reading: z.array(z.string()) }),
     before: async (places, now, db) => ({ configured: configuredSources(db, places, now), lacks: await lackingFor(db, places)(now) }),
     handle: (change, _input, { configured, lacks }) => {
-      const run = latestRun(change.db);
-      if (run?.status === "running") throw new Refusal(`${run.id} is open. Stop or close it first.`);
       if (lacks !== null) throw new Refusal(lacks);
       startRound(change);
       return { now: true, reading: askWhatIsDue(change.db, configured, change.at) };

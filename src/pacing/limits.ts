@@ -1,6 +1,6 @@
-// Per-site counters over the last 24 hours, pacing and site stops, kept in the run state database
+// Per-site counters over the last 24 hours, pacing and site stops, kept in the state database
 // so every server process sharing it sees the same counts. A cap counts the actions of the last
-// 24 hours, not a calendar day or a night, so a run that starts at any hour (or two runs a few
+// 24 hours, not a calendar day, so work that starts at any hour (or twice within a few
 // hours apart) can never take more from a board than one day's cap. The tables are this module's
 // own; it opens its own connection to the database.
 

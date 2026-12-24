@@ -3,7 +3,7 @@
 // list to its proof. Starts no run. Holds no test of its own.
 
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
@@ -37,6 +37,8 @@ export interface Options {
   base?: boolean;
   /** Settings changed before the core opens. */
   set?: Record<string, unknown>;
+  /** Changes the database before the core opens it, for what no command can make any more. */
+  seed?: (data: string) => void;
   /** Changes to the example's saved searches, by id. */
   searches?: Record<string, Partial<SavedSearch>>;
 }
@@ -77,6 +79,7 @@ export async function autopilotKit(t: TestContext, options: Options = {}) {
   };
   const open = (): Core =>
     openCore(data, () => new Date(clock), { env, stateDb: join(dir, "state.db"), boardSessions: join(dir, "board-sessions.json"), browser, launchAgent: options.launchAgent ?? (() => undefined), model: options.model, notify: options.notify });
+  options.seed?.(data);
   let core = open();
   t.after(async () => {
     core.close();
@@ -102,6 +105,11 @@ export async function autopilotKit(t: TestContext, options: Options = {}) {
       core = open();
     },
     inDb,
+    /** Records that these portals were just seen signed in, as `otium login` does. */
+    signIn(...sites: string[]): void {
+      const checkedAt = new Date(clock).toISOString();
+      writeFileSync(join(dir, "board-sessions.json"), JSON.stringify(Object.fromEntries(sites.map((site) => [site, { status: "logged-in", checkedAt }]))));
+    },
     /** Puts jobs into the job list as a source's read does now; each is a role of its own unless the test names it. */
     find(...postings: (Partial<FoundPosting> & { weak?: boolean })[]): void {
       const at = new Date(clock).toISOString();

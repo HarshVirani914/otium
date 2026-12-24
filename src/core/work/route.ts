@@ -1,12 +1,12 @@
 // The route task: before a job found on a job board is tailored, an agent follows it in the
 // browser to where it is applied to, and may take the employer's own description. A job with
-// no way to apply is dropped, so that the batch holds only jobs that can be applied to. Owns
+// no way to apply is dropped, so that only jobs that can be applied to take a place. Owns
 // the task's commands; what a page is, is decided from the page the pipeline reads itself.
 
 import { z } from "zod";
 
 import { applicationPageKind, BOARD_FORM, EASY_APPLY, LINKEDIN_POSTING_PATH, noFormYet, samePage } from "../../applying/classify-page.ts";
-import { capturePage, readOpenPage, type PageBrowser, type PageRead } from "../../applying/page.ts";
+import { capturePage, readOpenPage, type PageRead } from "../../applying/page.ts";
 import { namesPosting, samePostingIds } from "../../applying/portal.ts";
 import { applyOrigins, ApplyingError, findRunbook, GENERIC, rewrite } from "../../applying/runbook.ts";
 import { siteOfUrl, withOrigin } from "../../boards/sites.ts";
@@ -19,7 +19,8 @@ import { environmentOf } from "../../settings/environment.ts";
 import { Refusal } from "../refusal.ts";
 import type { Change } from "../change.ts";
 import { appliedElsewhere, countRoutePage, keepDescription, keepRoute, needsRoute, routeOf } from "../routes.ts";
-import { postingOfJob } from "../sourcing-store.ts";
+import { postingOfJob } from "../lanes.ts";
+import type { PageBrowser } from "../places.ts";
 import { dropJob, park } from "../stages.ts";
 import type { Task } from "../tasks.ts";
 import type { AgentStage } from "./stage.ts";
@@ -150,7 +151,7 @@ function found(c: Change, task: Task, user: Following, page: PageRead): Answer {
 }
 
 function record(c: Change, task: Task, user: Following, seen: Seen): Answer {
-  const { posting } = postingOfJob(c.db, task.runId, task.jobId);
+  const { posting } = postingOfJob(c.db, task.jobId);
   if (seen.outcome === "none") return drop(c, task, "skipped", `no way to apply: ${seen.detail}`, "no_way_to_apply");
   if (seen.outcome === "blocked") {
     const site = siteOfUrl(posting.applyUrl, user.origins);
@@ -171,7 +172,7 @@ export const route: AgentStage<Following> = {
   handed,
   read,
   handOut(c, task, user) {
-    const { posting } = postingOfJob(c.db, task.runId, task.jobId);
+    const { posting } = postingOfJob(c.db, task.jobId);
     const { title, company, location, applyUrl } = posting;
     return { title, company, location, site: siteOfUrl(applyUrl, user.origins) ?? posting.source, postingUrl: applyUrl };
   },

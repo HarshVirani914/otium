@@ -18,7 +18,7 @@ import { yamlSettings } from "./yaml-settings.ts";
 test("a store with nothing set loads as the defaults", () => {
   const settings = Settings.memory();
   assert.deepEqual(loadPipelineConfig(settings), DEFAULT_PIPELINE_CONFIG);
-  assert.equal(loadSearch(settings).batchSize, 15);
+  assert.equal(loadSearch(settings).limits.maxAttempts, 3);
   assert.deepEqual(loadSearch(settings).portals, [], "no portal is read until the user names it");
   assert.deepEqual(loadManual(settings).entries, []);
 });
@@ -41,12 +41,12 @@ test("a saved value is what the loaders read, and survives reopening the databas
 
 test("a value the loaders would refuse is refused whole, naming the problem, and nothing changes", () => {
   const settings = Settings.memory();
-  assert.throws(() => settings.apply({ set: { "search.batch_size": 20, "search.scoring.weights.angle": 0.5 } }, "test"), (e: unknown) => e instanceof SettingsError && /must sum to 1/.test(e.message));
-  assert.equal(settings.get("search.batch_size"), 15);
+  assert.throws(() => settings.apply({ set: { "search.rate_limit.max_attempts": 20, "search.scoring.weights.angle": 0.5 } }, "test"), (e: unknown) => e instanceof SettingsError && /must sum to 1/.test(e.message));
+  assert.equal(settings.get("search.rate_limit.max_attempts"), 3);
   assert.throws(() => settings.set("pipeline.pacing.max_gap_seconds", 5, "test"), /less than min_gap_seconds/);
   assert.throws(() => settings.set("pipeline.notifications.quiet_hours.start", "08:00", "test"), /must differ/);
   assert.throws(() => settings.set("pipeline.timezone", "Not/AZone", "test"), /not a known time zone/);
-  assert.throws(() => settings.set("search.batch_size", 0, "test"), /whole number from 1/);
+  assert.throws(() => settings.set("search.rate_limit.max_attempts", 0, "test"), /whole number from 1/);
   assert.throws(() => settings.set("search.nothing", 1, "test"), /is no setting/);
   // Weights that move together are accepted.
   settings.apply({ set: { "search.scoring.weights.angle": 0.2, "search.scoring.weights.must_haves": 0.4 } }, "test");
@@ -64,42 +64,42 @@ test("each change is in the history, reset puts the default back, and a restart-
   const settings = Settings.memory();
   const [change] = settings.set("model.api", "http://localhost:11434/v1", "dashboard");
   assert.deepEqual([change?.from, change?.to, change?.restart], ["", "http://localhost:11434/v1", true]);
-  assert.equal(settings.set("search.batch_size", 10, "cli")[0]?.restart, false);
-  assert.deepEqual(settings.set("search.batch_size", 10, "cli"), [], "setting the same value again changes nothing");
-  settings.reset("search.batch_size", "dashboard");
-  assert.equal(settings.get("search.batch_size"), 15);
-  const log = settings.history("search.batch_size");
-  assert.deepEqual(log.map((h) => [h.from, h.to, h.by]), [[10, 15, "dashboard"], [null, 10, "cli"]]);
-  assert.equal(settings.list().find((s) => s.def.key === "search.batch_size")?.isSet, false);
+  assert.equal(settings.set("search.rate_limit.max_attempts", 10, "cli")[0]?.restart, false);
+  assert.deepEqual(settings.set("search.rate_limit.max_attempts", 10, "cli"), [], "setting the same value again changes nothing");
+  settings.reset("search.rate_limit.max_attempts", "dashboard");
+  assert.equal(settings.get("search.rate_limit.max_attempts"), 3);
+  const log = settings.history("search.rate_limit.max_attempts");
+  assert.deepEqual(log.map((h) => [h.from, h.to, h.by]), [[10, 3, "dashboard"], [null, 10, "cli"]]);
+  assert.equal(settings.list().find((s) => s.def.key === "search.rate_limit.max_attempts")?.isSet, false);
 });
 
 test("the first start imports the files once and leaves them alone; the store is the truth afterwards", () => {
   const dir = mkdtempSync(join(tmpdir(), "otium-first-"));
   try {
     const files = { search: join(dir, "search.yml"), pipeline: join(dir, "pipeline.yml"), env: join(dir, "autopilot.env") };
-    const search = "titles:\n  en: [Python, RAG]\nbatch_size: 9\nlegacy_key: 1\n";
+    const search = "titles:\n  en: [Python, RAG]\nrate_limit:\n  max_attempts: 9\nlegacy_key: 1\n";
     writeFileSync(files.search, search);
     writeFileSync(files.pipeline, "caps:\n  linkedin:\n    views: 12\n    applications: null\nrun_window: 22:00-06:00\n");
     writeFileSync(files.env, "AUTOPILOT_AGENT=codex\nAUTOPILOT_LISA_API=https://old.example/v1\nAUTOPILOT_LISA_MODELS=a, b\nAUTOPILOT_DATA=/somewhere\n");
     const settings = Settings.memory();
     const report = firstStart(settings, files);
     assert.deepEqual(report?.ignored.sort(), ["autopilot.env: AUTOPILOT_DATA", "pipeline: run_window", "search: legacy_key", "search: titles"]);
-    assert.equal(loadSearch(settings).batchSize, 9);
+    assert.equal(loadSearch(settings).limits.maxAttempts, 9);
     assert.deepEqual([loadPipelineConfig(settings).caps.linkedin.view, loadPipelineConfig(settings).caps.linkedin.apply], [12, null]);
     assert.deepEqual(settings.env(), { AUTOPILOT_AGENT: "codex", AUTOPILOT_MODEL_API: "https://old.example/v1", AUTOPILOT_MODEL_MODELS: "a,b" });
     assert.equal(readFileSync(files.search, "utf8"), search, "the file is not changed");
 
-    settings.set("search.batch_size", 5, "dashboard");
-    writeFileSync(files.search, "batch_size: 30\n");
+    settings.set("search.rate_limit.max_attempts", 5, "dashboard");
+    writeFileSync(files.search, "rate_limit:\n  max_attempts: 30\n");
     assert.equal(firstStart(settings, files), null, "a second start imports nothing");
-    assert.equal(loadSearch(settings).batchSize, 5);
+    assert.equal(loadSearch(settings).limits.maxAttempts, 5);
 
     // A value set before the files were first seen is the user's: the import only fills in defaults.
     writeFileSync(files.search, search);
     const earlier = Settings.memory();
-    earlier.set("search.batch_size", 3, "cli");
+    earlier.set("search.rate_limit.max_attempts", 4, "cli");
     firstStart(earlier, files);
-    assert.equal(loadSearch(earlier).batchSize, 3);
+    assert.equal(loadSearch(earlier).limits.maxAttempts, 4);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -133,11 +133,11 @@ test("a value kept for a setting that is gone is left alone: nothing reads it, n
 test("a value the files hold that is refused is reported and the rest is imported", () => {
   const dir = mkdtempSync(join(tmpdir(), "otium-refused-"));
   try {
-    writeFileSync(join(dir, "search.yml"), "batch_size: 0\nearly_select_score: 0.8\n");
+    writeFileSync(join(dir, "search.yml"), "rate_limit:\n  max_attempts: 0\n  concurrency: 2\n");
     const settings = Settings.memory();
     const report = importFiles(settings, { search: join(dir, "search.yml") }, "import");
-    assert.deepEqual(report.refused.map((r) => r.key), ["search.batch_size"]);
-    assert.equal(loadSearch(settings).batchSize, 15);
+    assert.deepEqual(report.refused.map((r) => r.key), ["search.rate_limit.max_attempts"]);
+    assert.equal(loadSearch(settings).limits.maxAttempts, 3);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

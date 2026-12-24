@@ -43,3 +43,9 @@ export function eventsOf(db: DatabaseSync, subject: Event["subject"]): Event[] {
   const rows = db.prepare("SELECT * FROM core_events WHERE subject_kind = ? AND subject_id = ? ORDER BY id").all(subject.kind, subject.id) as Record<string, string>[];
   return rows.map(fromRow);
 }
+
+/** The newest events of whatever has this id, oldest first. */
+export function eventsAbout(db: DatabaseSync, id: string, most: number): Event[] {
+  const rows = db.prepare("SELECT * FROM (SELECT * FROM core_events WHERE subject_id = ? ORDER BY id DESC LIMIT ?) ORDER BY id").all(id, most) as Record<string, string>[];
+  return rows.map(fromRow);
+}

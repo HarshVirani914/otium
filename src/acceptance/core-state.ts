@@ -1,17 +1,18 @@
 // Reads what the night and the morning left in the core's state, in the shape the acceptance
-// criteria judge. Every run counts: a job handed back in the morning is worked on in a later
-// run. Reads only; judges nothing (check*.ts do).
+// criteria judge. Reads only; judges nothing (check*.ts do).
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { attemptOf } from "../core/attempts.ts";
+import { autopilotOf, takenJobs } from "../core/autopilot-state.ts";
 import { openCoreDatabase } from "../core/db.ts";
 import { ledgerJobs } from "../core/ledger.ts";
 import { routeOf } from "../core/routes.ts";
-import { latestRun } from "../core/runs.ts";
-import { postingEntries, sourcingOf } from "../core/sourcing-store.ts";
+import { postingOfJob } from "../core/lanes.ts";
+import { entryOf, portalEntry, sourceState } from "../core/source-state.ts";
 import { jobRecord, type JobRecord } from "../core/stages.ts";
+import { configuredSources } from "../search/sources.ts";
 import type { NightRecord, PipelineJob, PipelineRecord } from "./check.ts";
 
 type Progress = NonNullable<JobRecord["progress"]>;
@@ -25,7 +26,7 @@ function flagOf(why: string): string {
   return "error";
 }
 
-/** A core state in the words of the criteria: released is a job waiting for a later window. */
+/** A core state in the words of the criteria: released is a job waiting for its board's cap. */
 function stateOf({ state }: Progress): string {
   if (state === "applied") return "submitted";
   if (state === "needs_you") return "needs-you";
@@ -41,42 +42,37 @@ function reasonOf({ state, cause, why }: Progress): string | null {
   return why;
 }
 
-/** The latest run, every job that entered the stages and what the night recorded; no run before the first. */
+/** What is left to do for a job in these states: nothing, for the checker. */
+const OVER = ["submitted", "needs-you", "skipped", "failed", "released"];
+
+/** What Autopilot did, every job that entered the stages and what was recorded on the way; no run before it was ever switched on. */
 export function readPipeline(dataDir: string): PipelineRecord {
   if (!existsSync(join(dataDir, "otium.db"))) return { run: null, jobs: [] };
   const db = openCoreDatabase(dataDir);
   try {
-    const latest = latestRun(db);
-    if (!latest) return { run: null, jobs: [] };
-    const runs = Array.from({ length: Number(latest.id.slice(4)) }, (_, i) => `run-${i + 1}`);
-    const urls = new Map<string, Set<string>>();
-    for (const run of runs) for (const p of postingEntries(db, run)) if (p.jobId) urls.set(p.jobId, (urls.get(p.jobId) ?? new Set()).add(p.url));
+    const autopilot = autopilotOf(db);
+    if (autopilot.changedAt === null) return { run: null, jobs: [] };
+    const links = db.prepare("SELECT url, page_url FROM found_links WHERE job = ?");
+    const urls = new Map(
+      takenJobs(db).map((t) => [t.job, new Set([postingOfJob(db, t.job)?.posting.applyUrl, ...(t.found === null ? [] : links.all(t.found)).flatMap((l) => [l["url"], l["page_url"]])].filter((u): u is string => typeof u === "string"))]),
+    );
+
+    const configured = configuredSources(db, { dataDir, env: {}, stateDb: "" }, new Date());
+    // A portal behind a wall is left alone, as it must be: it is not a source that failed.
+    const walled = configured.portals.filter((site) => db.prepare("SELECT state FROM core_portal_reads WHERE site = ? ORDER BY number DESC LIMIT 1").get(site)?.["state"] === "blocked");
+    const sources = [...configured.portals.filter((site) => !walled.includes(site)).map(portalEntry), ...configured.sources.map(entryOf)].map((e) => sourceState(db, e, configured));
+    const unread = sources.filter((s) => s.lastReadAt === null || s.error !== null).length;
 
     const jobs: PipelineJob[] = [];
-    const night: NightRecord = {
-      discovery: runs.flatMap((run) => {
-        const s = sourcingOf(db, run);
-        if (!s) return [];
-        // A portal behind a wall is left alone, as it must be: it is not a source that failed.
-        const walled = new Set(db.prepare("SELECT site FROM core_portal_reads WHERE run = ? AND state = 'blocked'").all(Number(run.slice(4))).map((r) => r["site"]));
-        const failed = s.errors.filter((e) => !walled.has(e.board)).length;
-        const sources = s.sources - walled.size;
-        const unread = Math.max(0, s.sources - s.read) + failed;
-        return [{ sources, read: sources - unread, unread, outcome: s.state === "done" || s.state === "batch_full" ? "done" : s.state }];
-      }),
-      drafts: [],
-      formValues: [],
-    };
+    const night: NightRecord = { discovery: [{ sources: sources.length, read: sources.length - unread, unread, outcome: "done" }], drafts: [], formValues: [] };
     for (const entry of ledgerJobs(db)) {
       const { progress, stages } = jobRecord(db, entry.id);
       if (!progress) continue;
       const attempt = attemptOf(db, entry.id);
       const reached = attempt.task !== "" || attempt.submitClickedAt !== null;
-      // Nothing is applying a job of a finished run: it waits, unless Submit was clicked and nothing proves it.
-      const waits = progress.state === "applying" && latest.status === "closed" && attempt.submitClickedAt === null;
       jobs.push({
         jobId: entry.id,
-        state: waits ? "released" : stateOf(progress),
+        state: stateOf(progress),
         reason: reasonOf(progress),
         title: entry.role,
         applyUrl: reached ? (routeOf(db, entry.id)?.url ?? entry.url) : null,
@@ -84,7 +80,7 @@ export function readPipeline(dataDir: string): PipelineRecord {
         flagKind: progress.state === "needs_you" ? flagOf(progress.why ?? "") : null,
         openCheck: progress.state === "closed" ? "closed" : null,
       });
-      const row = db.prepare("SELECT fit, commands FROM core_applications WHERE job = ? ORDER BY run DESC LIMIT 1").get(Number(entry.id.slice(4))) as { fit: string | null; commands: string } | undefined;
+      const row = db.prepare("SELECT fit, commands FROM core_applications WHERE job = ?").get(Number(entry.id.slice(4))) as { fit: string | null; commands: string } | undefined;
       if (row && stages.some((s) => s.stage === "tailored")) {
         const commands = JSON.parse(row.commands) as { command: string; exitCode: number }[];
         night.drafts.push({
@@ -95,8 +91,10 @@ export function readPipeline(dataDir: string): PipelineRecord {
       }
       night.formValues.push(...attempt.answers.map((a) => ({ jobId: entry.id, field: a.field, source: a.source, ref: a.ref })));
     }
-    const run = { id: latest.id, dryRun: latest.dryRun, status: latest.status === "closed" ? "finished" : latest.status, phase: latest.status === "running" ? "applying" : latest.status };
-    // The core does not meter the model, so a run reports no tokens.
+    const over = jobs.every((j) => OVER.includes(j.state));
+    const waiting = jobs.some((j) => j.state === "released");
+    const run = { id: "Autopilot", dryRun: autopilot.practice, status: over && !waiting ? "finished" : "running", phase: "applying" };
+    // The core does not meter the model, so it reports no tokens.
     return { run, jobs, night, usage: null };
   } finally {
     db.close();

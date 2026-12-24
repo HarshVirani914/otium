@@ -1,122 +1,114 @@
-// The reading of a run's portals as work an agent holds: queued when sourcing begins, held
-// under a lease, and closed when the agent says it read the portal or was blocked, or when
-// sourcing ends without it. Owns the table of these reads and its events; it reads nothing.
+// The reading of a portal as work an agent holds: taken when the portal is due or was asked for, held
+// under a lease, and closed when the agent says it read the portal or was blocked. Owns the table of
+// these reads and its events; which portals are due is Search's to say, and it reads nothing itself.
 
 import type { DatabaseSync } from "node:sqlite";
 
 import type { Site } from "../pacing/config.ts";
+import { portalsDue, type PortalPlaces } from "../search/portals.ts";
+import { autopilotOf, isWorking } from "./autopilot-state.ts";
+import type { Change } from "./change.ts";
 import { appendEvent } from "./events.ts";
 import { Refusal } from "./refusal.ts";
-import { latestRun } from "./runs.ts";
-import type { Change } from "./change.ts";
+import { recordRead } from "./source-state.ts";
 
 const LEASE_MS = 30 * 60_000;
 
-type State = "queued" | "held" | "done" | "blocked" | "cancelled";
-type Row = { number: number; run: number; site: Site; state: State; holder: string | null; expires_at: string | null };
+type State = "held" | "done" | "blocked" | "expired" | "cancelled";
+type Row = { number: number; site: Site; state: State; holder: string; claimed_at: string; expires_at: string };
 
 export interface PortalRead {
   id: string;
-  runId: string;
   site: Site;
+  /** When the agent took it. */
+  claimedAt: string;
   expiresAt: string;
 }
 
-const numberOf = (runId: string): number => Number(runId.slice(4));
 const idOf = (number: number): string => `read-${number}`;
-const toRead = (r: Row, expiresAt: string): PortalRead => ({ id: idOf(r.number), runId: `run-${r.run}`, site: r.site, expiresAt });
+const toRead = (r: Row, expiresAt: string): PortalRead => ({ id: idOf(r.number), site: r.site, claimedAt: r.claimed_at, expiresAt });
 
-function move(c: Change, r: Row, to: State, kind: string, reason: string): void {
-  c.db.prepare("UPDATE core_portal_reads SET state = ?, holder = CASE WHEN ? = 'queued' THEN NULL ELSE holder END WHERE number = ?").run(to, to, r.number);
-  appendEvent(c.db, { subject: { kind: "source", id: r.site }, kind, who: c.who, reason, change: { from: r.state, to }, at: c.at });
+function record(c: Change, site: Site, kind: string, from: State | null, to: State, reason: string): void {
+  appendEvent(c.db, { subject: { kind: "source", id: site }, kind, who: c.who, reason, change: { from, to }, at: c.at });
 }
 
+function close(c: Change, r: Row, to: State, kind: string, reason: string): void {
+  c.db.prepare("UPDATE core_portal_reads SET state = ? WHERE number = ?").run(to, r.number);
+  record(c, r.site, kind, r.state, to, reason);
+}
+
+const leaseFrom = (at: string): string => new Date(Date.parse(at) + LEASE_MS).toISOString();
+
 function renew(c: Change, r: Row): PortalRead {
-  const expiresAt = new Date(Date.parse(c.at) + LEASE_MS).toISOString();
+  const expiresAt = leaseFrom(c.at);
   c.db.prepare("UPDATE core_portal_reads SET expires_at = ? WHERE number = ?").run(expiresAt, r.number);
   return toRead(r, expiresAt);
 }
 
-const open = (db: DatabaseSync, runId: string): Row[] =>
-  db.prepare("SELECT * FROM core_portal_reads WHERE run = ? AND state IN ('queued', 'held') ORDER BY number").all(numberOf(runId)) as Row[];
+/** The one read an agent holds, if any. */
+const held = (db: DatabaseSync): Row | undefined => db.prepare("SELECT * FROM core_portal_reads WHERE state = 'held'").get() as Row | undefined;
 
-/** Queues the reading of these portals for a run; one the run already has is left as it is. */
-export function queueReads(c: Change, runId: string, sites: Site[]): void {
-  for (const site of sites) c.db.prepare("INSERT OR IGNORE INTO core_portal_reads (run, site, state) VALUES (?, ?, 'queued')").run(numberOf(runId), site);
+/** Whether an agent is reading a portal. */
+export const readingPortal = (db: DatabaseSync): boolean => held(db) !== undefined;
+
+export function anyReadOverdue(db: DatabaseSync, at: string): boolean {
+  const r = held(db);
+  return r !== undefined && r.expires_at <= at;
 }
 
-/** Whether a portal of the run is still to be read. */
-export const readsPending = (db: DatabaseSync, runId: string): boolean => open(db, runId).length > 0;
-
-export function cancelReads(c: Change, runId: string, why: string): void {
-  for (const r of open(c.db, runId)) move(c, r, "cancelled", "portal_read_cancelled", why);
-}
-
-/** Starts the leases of a resumed run's held reads afresh. */
-export function renewReads(c: Change, runId: string): void {
-  for (const r of open(c.db, runId)) if (r.state === "held") renew(c, r);
-}
-
-const overdue = (db: DatabaseSync, at: string): Row[] =>
-  db.prepare("SELECT p.* FROM core_portal_reads p JOIN core_runs r ON r.number = p.run WHERE r.status = 'running' AND r.paused IS NULL AND p.state = 'held' AND p.expires_at <= ?").all(at) as Row[];
-
-export const anyReadOverdue = (db: DatabaseSync, at: string): boolean => overdue(db, at).length > 0;
-
+/** Closes a read whose agent went silent. The portal is due again at once, but not a second time in a row: that counts as a failed read, which waits. */
 export function expireReads(c: Change): void {
-  for (const r of overdue(c.db, c.at)) move({ ...c, who: "pipeline" }, r, "queued", "portal_read_expired", `${idOf(r.number)}: the lease of ${r.holder} ran out`);
+  const r = held(c.db);
+  if (!r || r.expires_at > c.at) return;
+  const pipeline: Change = { ...c, who: "pipeline" };
+  const before = c.db.prepare("SELECT state FROM core_portal_reads WHERE site = ? AND number < ? ORDER BY number DESC LIMIT 1").get(r.site, r.number) as { state: State } | undefined;
+  close(pipeline, r, "expired", "portal_read_expired", `${idOf(r.number)}: the lease of ${r.holder} ran out`);
+  // Only a company board can be gone for good, so when to give one up does not matter here.
+  if (before?.state === "expired") recordRead(pipeline, r.site, 0, "two agents in a row did not finish reading it", Infinity);
 }
+
+/** The portals an agent could read now, the most urgent first: those asked for and, while Autopilot works, those that are due. */
+export function readable(db: DatabaseSync, places: PortalPlaces, now: Date): Site[] {
+  return portalsDue(db, places, now, isWorking(db) && autopilotOf(db).paused === null);
+}
+
+/** Whether an application is in the browser, which a portal would be read in too. */
+const browserTaken = (db: DatabaseSync): boolean => db.prepare("SELECT 1 FROM core_tasks WHERE state = 'held' AND kind IN ('apply', 'route')").get() !== undefined;
 
 /**
- * The portal read `holder` holds, or a queued one, which it then holds. Null when none waits,
- * when the holder works a job, or while an application is in the browser. One portal is read at
- * a time, in the one browser.
+ * The portal read `holder` holds, or the most urgent of `sites`, which it then holds. Null when none
+ * waits, when the holder works a job, or while an application is in the browser. One portal is
+ * read at a time, in the one browser.
  */
-export function claimRead(c: Change, holder: string): PortalRead | null {
+export function claimRead(c: Change, holder: string, sites: () => Site[]): PortalRead | null {
   expireReads(c);
-  const run = latestRun(c.db);
-  if (run?.status !== "running" || run.paused) return null;
-  const held = c.db.prepare("SELECT * FROM core_portal_reads WHERE state = 'held'").all() as Row[];
-  const mine = held.find((r) => r.holder === holder && r.run === numberOf(run.id));
-  if (mine) return renew(c, mine);
-  if (held.length > 0) return null;
-  if (c.db.prepare("SELECT 1 FROM core_tasks WHERE state = 'held' AND (holder = ? OR kind IN ('apply', 'route'))").get(holder)) return null;
-  const next = open(c.db, run.id).find((r) => r.state === "queued");
-  if (!next) return null;
-  c.db.prepare("UPDATE core_portal_reads SET holder = ? WHERE number = ?").run(holder, next.number);
-  move(c, next, "held", "portal_read_claimed", `${idOf(next.number)} claimed by ${holder}`);
-  return renew(c, next);
+  const now = held(c.db);
+  if (now) return now.holder === holder ? renew(c, now) : null;
+  if (browserTaken(c.db) || c.db.prepare("SELECT 1 FROM core_tasks WHERE state = 'held' AND holder = ?").get(holder)) return null;
+  const [site] = sites();
+  if (site === undefined) return null;
+  const { lastInsertRowid } = c.db.prepare("INSERT INTO core_portal_reads (site, state, holder, claimed_at, expires_at) VALUES (?, 'held', ?, ?, ?)").run(site, holder, c.at, leaseFrom(c.at));
+  record(c, site, "portal_read_claimed", null, "held", `${idOf(Number(lastInsertRowid))} claimed by ${holder}`);
+  return { id: idOf(Number(lastInsertRowid)), site, claimedAt: c.at, expiresAt: leaseFrom(c.at) };
 }
 
-/** Whether a portal read could be claimed by an agent holding nothing: one queued, none held, and no application in the browser. */
-export function readClaimable(db: DatabaseSync, runId: string): boolean {
-  if (db.prepare("SELECT 1 FROM core_portal_reads WHERE state = 'held'").get()) return false;
-  if (db.prepare("SELECT 1 FROM core_tasks WHERE state = 'held' AND kind IN ('apply', 'route')").get()) return false;
-  return open(db, runId).some((r) => r.state === "queued");
-}
-
-/** The read a command is about, with its lease renewed; refused unless `holder` holds it and its run is running. */
+/** The read a command is about, with its lease renewed; refused unless `holder` holds it and it is current. */
 export function heldRead(c: Change, taskId: string, holder: string): PortalRead {
   const number = /^read-(\d+)$/.exec(taskId)?.[1];
   const r = number ? (c.db.prepare("SELECT * FROM core_portal_reads WHERE number = ?").get(Number(number)) as Row | undefined) : undefined;
   if (!r) throw new Refusal(`There is no task ${taskId}.`);
-  if (r.state === "held" && r.holder !== holder) throw new Refusal(`Task ${taskId} is held by ${r.holder}, not ${holder}.`);
-  if (r.state !== "held") throw new Refusal(`Task ${taskId} is ${r.state} and no longer current. Ask next_task for one.`);
-  const run = latestRun(c.db);
-  if (run?.id !== `run-${r.run}` || run.status !== "running") throw new Refusal(`Run run-${r.run} is not running.`);
+  const state: State = r.state === "held" && r.expires_at <= c.at ? "expired" : r.state;
+  if (state !== "held") throw new Refusal(`Task ${taskId} is ${state} and no longer current. Ask next_task for one.`);
+  if (r.holder !== holder) throw new Refusal(`Task ${taskId} is held by ${r.holder}, not ${holder}.`);
   return renew(c, r);
 }
 
 /** Closes a held read with what its holder reported. */
 export function closeRead(c: Change, read: PortalRead, to: "done" | "blocked", reason: string): void {
   const r = c.db.prepare("SELECT * FROM core_portal_reads WHERE number = ?").get(Number(read.id.slice(5))) as Row;
-  move(c, r, to, "portal_read_reported", `${read.id}: ${reason}`);
+  close(c, r, to, "portal_read_reported", `${read.id}: ${reason}`);
 }
 
-/** How many portals of the run no one has started on. */
-export const queuedReads = (db: DatabaseSync, runId: string): number => open(db, runId).filter((r) => r.state === "queued").length;
-
-/** Who is reading a portal of a run now. */
-export const readers = (db: DatabaseSync, runId: string): { site: Site; holder: string }[] =>
-  open(db, runId)
-    .filter((r) => r.state === "held")
-    .map((r) => ({ site: r.site, holder: r.holder as string }));
+/** The portals agents read now. */
+export const heldReads = (db: DatabaseSync): { holder: string; site: string }[] =>
+  (db.prepare("SELECT holder, site FROM core_portal_reads WHERE state = 'held'").all() as { holder: string; site: string }[]).map(({ holder, site }) => ({ holder, site }));

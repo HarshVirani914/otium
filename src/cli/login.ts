@@ -1,7 +1,7 @@
 // `otium login [board ...]`: the login preflight. Opens the agent's Chrome profile in
 // a visible window, looks at each job board's account page, and for a board that is signed
 // out waits while the user signs in by hand (the autopilot never logs in). The result of each
-// board goes to runs/board-sessions.json, which doctor, the dashboard and the run read.
+// board goes to runs/board-sessions.json, which doctor, the dashboard and Search read.
 //
 // The page driving is behind BoardPage so the loop is tested without a browser;
 // src/cli/login-browser.ts is the Playwright adapter.
@@ -38,7 +38,7 @@ export interface LoginOptions {
 export interface LoginResult {
   site: Site;
   status: SessionStatus;
-  /** The user signed in during this run. */
+  /** The user signed in during this check. */
   signedIn: boolean;
 }
 

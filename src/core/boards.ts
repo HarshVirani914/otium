@@ -9,11 +9,13 @@ import { z } from "zod";
 import { loadPipelineConfig, SITES, type PipelineConfig, type Site, type WarningKind } from "../pacing/config.ts";
 import { PacingError, PERIOD_MS, SiteLimits, type SiteView } from "../pacing/limits.ts";
 import { Settings } from "../settings/store.ts";
+import { portalsDue } from "../search/portals.ts";
 import { askedUnderWay } from "../applying/asked.ts";
 import { isWorking, underWay, waitsFor } from "./autopilot-state.ts";
 import type { Places } from "./command.ts";
 import { Refusal } from "./refusal.ts";
-import { WORKED } from "./sourcing-store.ts";
+import { WORKED } from "./lanes.ts";
+import { readingPortal } from "./portal-reads.ts";
 import type { Held } from "./tasks.ts";
 
 export interface Boards {
@@ -70,15 +72,15 @@ const stoppedWhy = ({ site, stopped }: SiteView): string => `${site} is stopped 
 const fullWhy = ({ site, applications }: SiteView): string =>
   applications.freeAt ? `${site} takes no more applications until ${applications.freeAt} (${applications.used} of ${applications.cap} in 24 hours)` : `${site} takes no applications: its cap is ${applications.cap}`;
 
-/** The jobs of the newest run, of Autopilot and those asked for by hand, whose next task a board's stop or cap holds back, with why and until when. */
+/** The jobs of Autopilot and those asked for by hand whose next task a board's stop or cap holds back, with why and until when. */
 export function jobsHeldByBoards(db: DatabaseSync, boards: Boards, at: string): z.infer<typeof waitingJobShape>[] {
   const queued = db
     .prepare(
       `SELECT t.job, t.kind, CASE t.kind WHEN 'apply' THEN u.site ELSE json_extract(p.posting, '$.source') END AS site
        FROM core_tasks t
-       JOIN ${WORKED} p ON p.run IS t.run AND p.job = t.job
+       JOIN ${WORKED} p ON p.job = t.job
        LEFT JOIN core_routes u ON u.job = t.job
-       WHERE (t.run IS NULL OR t.run = (SELECT MAX(number) FROM core_runs)) AND t.state = 'queued' AND t.kind IN ('apply', 'route')
+       WHERE t.state = 'queued' AND t.kind IN ('apply', 'route')
        ORDER BY t.job`,
     )
     .all() as { job: number; kind: string; site: string | null }[];
@@ -94,8 +96,9 @@ export function jobsHeldByBoards(db: DatabaseSync, boards: Boards, at: string): 
   });
 }
 
-/** Whether an application outside a run, Autopilot's or one asked for by hand, is under way and can go on now; one that waits for a board, for hours perhaps, or for something to be fixed cannot. */
+/** Whether an agent reads a portal or an application is under way and can go on now; one that waits for a board, for hours perhaps, or for something to be fixed cannot. */
 export function atWork(db: DatabaseSync, places: Places, now: Date): boolean {
+  if (readingPortal(db) || portalsDue(db, places, now, false).length > 0) return true;
   const asked = askedUnderWay(db);
   const own = underWay(db);
   if (asked.length + own.length === 0) return false;

@@ -6,10 +6,9 @@ Everything runs as plain processes on the Mac, started by the launcher, all on
 127.0.0.1 only; there is no Docker:
 
 ```bash
-scripts/otium.sh up        # start the processes, keep the Mac awake while a run runs
-scripts/otium.sh run live  # start a run through Hermes (or `run dry`; `run asked` only works the applications you asked for)
+scripts/otium.sh up        # start the processes, keep the Mac awake while applications are worked on
+scripts/otium.sh work      # start Hermes to work the tasks that wait
 scripts/otium.sh status    # which processes run
-scripts/otium.sh stop      # stop the run now (as the review UI's Stop button)
 scripts/otium.sh down      # stop every process; state in runs/ is kept
 scripts/otium.sh ensure    # `up` only when the stack is down
 scripts/otium.sh on-demand install   # or: let the first Hermes chat start everything (below)
@@ -19,10 +18,10 @@ scripts/otium.sh on-demand install   # or: let the first Hermes chat start every
 | --- | --- | --- |
 | `pipeline` | the pipeline MCP server over HTTP on 8930 (bearer token), its model proxy on 4100 and browser proxy on 8932; runs the CV commands (`src/cv`) | the model endpoint, Mailflare and vault keys from the Keychain, the pipeline token |
 | `browser` | Playwright MCP 0.0.86 on 8931 (selectors match visible elements only, `scripts/playwright-mcp.json`), driving the Mac's Google Chrome with a profile of its own (`runs/browser-profile`); uploads come from `runs/staging` | none |
-| `review` | the review UI on 6090 with the morning review | none |
+| `review` | the dashboard on 6090 | none |
 | Hermes | the Mac's own Hermes Agent in the `otium` profile | the pipeline token, in the profile's `.env` (0600) |
 
-Pid files and logs are in `runs/services/`; the state database, run summaries, proof,
+Pid files and logs are in `runs/services/`; the state database, proof,
 logs, staged uploads and the vault are in `runs/`. The launcher reads the model,
 Mailflare and vault secrets from the login Keychain (`security find-generic-password`)
 and exports them to the pipeline process only; each `up` also generates a random
@@ -34,13 +33,12 @@ the format), which the launcher reads for whatever the environment leaves unset,
 on-demand start by launchd gets them too.
 
 **The schedule.** `otium set_schedule` (or the Agents page) is the only scheduler. Its launchd job,
-`dev.otium.core-run`, runs `otium ensure` and then starts the picked agent. Health reports it, and
+`dev.otium.core-run`, runs `otium ensure`. Health reports it, and
 warns while the `dev.otium.nightly` job of earlier versions is still installed.
 
-The Mac is kept awake, at any hour, for as long as a run runs or an application of Autopilot or one asked for by hand can go on (`up --until HH:MM` holds it longer): the pipeline holds `caffeinate` (`AUTOPILOT_KEEP_AWAKE`, `src/pipeline/awake.ts`)
-from the run's start or resume until it finishes or is stopped, or the stack goes down.
-A run that hangs while running keeps the Mac awake until it is stopped. This works on
-power only, and does not stop the sleep that closing the lid causes.
+The Mac is kept awake, at any hour, for as long as an application of Autopilot or one asked for by hand
+can go on (`up --until HH:MM` holds it longer): the pipeline holds `caffeinate` (`AUTOPILOT_KEEP_AWAKE`,
+`src/service/awake.ts`). This works on power only, and does not stop the sleep that closing the lid causes.
 
 ### On-demand start (#105)
 
@@ -52,7 +50,7 @@ seconds; launchd runs `scripts/on-demand-relay.sh` once per connection, which st
 stack when it is down, one start at a time, and relays the bytes with `nc` to the
 service, which then listens 10000 ports higher. The stack stops itself (`down`) once no
 request reached it for `AUTOPILOT_IDLE_DOWN_MINUTES` (default 60; every request touches
-`runs/services/activity`), no run is running, Autopilot is off, no application asked for by hand can go on and no Hermes the launcher started works.
+`runs/services/activity`), Autopilot is off, no application asked for by hand can go on and no Hermes the launcher started works.
 While it is down none of its processes run (it uses about 130 MB while up). The review
 UI polls only while its tab is in view, so a tab left open does not keep it up.
 
@@ -103,7 +101,7 @@ ports (review on 6091), the mock site and a fake Mailflare, its own Chrome profi
 state, discovery reading the mock site's APIs, a Hermes profile of its own
 (`otium-acceptance`), and a scratch copy of the fictional user in
 `examples/user-data` under `runs/acceptance`. Your own data is never read and no notification
-is sent. A live run is a night, then the user's morning (solve, answer, hand back) with the
-same agent resuming. It prints pass or fail per criterion, writes a result record, and when
+is sent. With `--live` the user's part follows (solve, answer, hand back) with the
+same agent going on. It prints pass or fail per criterion, writes a result record, and when
 it passes keeps only that record in `runs/acceptance-results/`; `acceptance clean` removes
 that too. See [`docs/acceptance.md`](../acceptance.md).

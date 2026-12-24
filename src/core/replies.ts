@@ -6,7 +6,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
-import { NO_MAILBOX, type Mail, type MailSource } from "../accounts/mail.ts";
+import { NO_MAILBOX, type Mail } from "../accounts/mail.ts";
 import { readProfile } from "../profile/store.ts";
 import { fromSender, loadRunbook } from "../applying/runbook.ts";
 import { loadPipelineConfig } from "../pacing/config.ts";
@@ -22,16 +22,8 @@ import { advance, handBackJob, retryAgain, unconfirmedToUser } from "./stages.ts
 import { checkContext } from "./causes.ts";
 import { Refusal } from "./refusal.ts";
 import type { Change } from "./change.ts";
-import type { SourcingPlaces } from "./sourcing.ts";
+import type { Mailbox, Places } from "./places.ts";
 import { systemOf } from "./system.ts";
-
-/** The mailbox of the process that reads it, and sender addresses that override a runbook's. */
-export interface Mailbox {
-  source: MailSource | null;
-  senders: Partial<Record<string, string[]>>;
-  /** Reads mail as proof of a submission; absent, the model of the settings does. */
-  judge?: (prompt: string) => Promise<string>;
-}
 
 /** How far back an application is still waited on for a reply. */
 const WINDOW_DAYS = 90;
@@ -136,11 +128,11 @@ export function replyToRead(db: DatabaseSync, replyId: string): { reply: CoreRep
 const TEXT_CAP = 6000;
 
 /** Reads one mail's subject and text from the mailbox, none of it kept; refused when there is no mailbox or the mail is gone. */
-export async function readReplyMail(places: SourcingPlaces & { mail?: Mailbox | undefined }, started: { reply: CoreReply; receivedAt: string }, now: Date): Promise<{ subject: string; text: string }> {
+export async function readReplyMail(places: Places, started: { reply: CoreReply; receivedAt: string }): Promise<{ subject: string; text: string }> {
   const source = places.mail?.source;
   if (!source) throw new Refusal(NO_MAILBOX);
   const at = Date.parse(started.receivedAt);
-  const addresses = addressesOf(places, now);
+  const addresses = addressesOf(places);
   if (addresses.length === 0) throw new Refusal("No address to read the mail from: set the portal account address, or the email in your profile.");
   for (const to of addresses) {
     try {
@@ -206,13 +198,13 @@ export function settleReply(c: Change, replyId: string, jobId: string | null): C
 }
 
 /** The addresses employer mail is read from: the account address, the reserve and the user's own. */
-export function addressesOf(places: SourcingPlaces, now: Date): string[] {
+export function addressesOf(places: Places): string[] {
   const settings = Settings.open(places.dataDir);
   try {
     const { address, reserve } = loadPipelineConfig(settings).accounts;
     let own: unknown;
     try {
-      own = readProfile(checkContext(places, now).paths.dataDir).about.email;
+      own = readProfile(checkContext(places).paths.dataDir).about.email;
     } catch {
       // No readable profile: only the account addresses.
     }
@@ -225,7 +217,7 @@ export function addressesOf(places: SourcingPlaces, now: Date): string[] {
 
 type Waited = Sent & { job: LedgerJob; senders: string[]; unconfirmed: boolean; about: About };
 
-function waited(db: DatabaseSync, places: SourcingPlaces, mailbox: Mailbox, now: Date): Waited[] {
+function waited(db: DatabaseSync, places: Places, mailbox: Mailbox, now: Date): Waited[] {
   const runbooks = places.env["AUTOPILOT_RUNBOOKS"] || "runbooks";
   const earliest = new Date(now.getTime() - WINDOW_DAYS * 86_400_000).toISOString();
   const expected = (job: LedgerJob, submittedAt: string, unconfirmed: boolean): Waited => {
@@ -296,7 +288,7 @@ function take(c: Change, sent: Waited[], mail: Mail): void {
 }
 
 /** Reads the mailbox when a read was asked for or the last one is old; a failure is kept to show the user. */
-export async function readMailWhenDue(db: DatabaseSync, places: SourcingPlaces, mailbox: Mailbox | undefined, now: () => Date): Promise<void> {
+export async function readMailWhenDue(db: DatabaseSync, places: Places, mailbox: Mailbox | undefined, now: () => Date): Promise<void> {
   if (!mailbox) return;
   const state = mailState(db);
   const at = now();
@@ -307,7 +299,7 @@ export async function readMailWhenDue(db: DatabaseSync, places: SourcingPlaces, 
   let error: string | null = null;
   try {
     const sent = waited(db, places, mailbox, at);
-    const mails = await fetchMail(db, mailbox, sent, addressesOf(places, at), at);
+    const mails = await fetchMail(db, mailbox, sent, addressesOf(places), at);
     transaction(db, () => {
       const change: Change = { db, who: "pipeline", reason: "", at: now().toISOString() };
       for (const mail of mails) take(change, sent, mail);
@@ -320,7 +312,7 @@ export async function readMailWhenDue(db: DatabaseSync, places: SourcingPlaces, 
 
 const hasUnconfirmed = (db: DatabaseSync): boolean => db.prepare("SELECT 1 FROM core_jobs WHERE state = 'unconfirmed' LIMIT 1").get() !== undefined;
 
-function unconfirmedConfig(places: SourcingPlaces): { recheckMinutes: number; windowHours: number } {
+function unconfirmedConfig(places: Places): { recheckMinutes: number; windowHours: number } {
   const settings = Settings.open(places.dataDir);
   try {
     return loadPipelineConfig(settings).unconfirmed;
@@ -333,7 +325,7 @@ function unconfirmedConfig(places: SourcingPlaces): { recheckMinutes: number; wi
  * Sends to the user every unconfirmed job whose confirmation did not come within the window
  * (pipeline.unconfirmed.window_hours) after its Submit click.
  */
-export function expireUnconfirmed(db: DatabaseSync, places: SourcingPlaces, now: () => Date): void {
+export function expireUnconfirmed(db: DatabaseSync, places: Places, now: () => Date): void {
   if (!hasUnconfirmed(db)) return;
   const { windowHours } = unconfirmedConfig(places);
   const at = now();

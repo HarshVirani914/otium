@@ -2,20 +2,12 @@
 // service. The CV commands are fakes with the real command line.
 
 import assert from "node:assert/strict";
-import { baseWriter, seedApprovedBase } from "./approved-base.ts";
-import { tempDir } from "./temp.ts";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { setTimeout as sleep } from "node:timers/promises";
-
-import { parse, stringify } from "yaml";
-
-import { AGENT, startCore, type Surface } from "./core-kit.ts";
+import { autopilotService } from "./autopilot-service-kit.ts";
+import { AGENT, startCore, switchAutopilotOn, type Surface } from "./core-kit.ts";
 import { FRONT_MATTER } from "./core-tasks-kit.ts";
-import { NOW, PROFILE, SEARCH } from "./fixture-boards.ts";
-import { FixtureServer } from "./fixture-server.ts";
-
 
 const JUDGEMENTS = [{ must: "Works well in a team", status: "have", evidence: "stories/techstaunch.yml#what_i_did" }];
 const FIT = { judgements: JUDGEMENTS, verdict: "apply", reason: "fits" };
@@ -26,25 +18,11 @@ async function done(surface: Surface, command: string, input: Record<string, unk
   return answer.data;
 }
 
-/** A run with one selected job, and the task for it claimed. */
+/** One job Autopilot took, and the task for it claimed. */
 async function claimed(t: TestContext) {
-  const greenhouse = new FixtureServer();
-  const writerDir = tempDir(t, "otium-tailoring-writer-");
-  const env = { AUTOPILOT_CLAUDE_COMMAND: join(writerDir, "base-writer.sh"), AUTOPILOT_GREENHOUSE_API: `${await greenhouse.start()}/v1`, AUTOPILOT_PROFILE: PROFILE, AUTOPILOT_NOW: NOW, AUTOPILOT_CV_SCRIPT: new URL("./fixtures/fake-cv.mjs", import.meta.url).pathname };
-  t.after(async () => {
-    greenhouse.reset();
-    await greenhouse.stop();
-  });
-  const search = stringify({ ...(parse(readFileSync(SEARCH, "utf8")) as Record<string, unknown>), sources: [{ system: "greenhouse", board: "scored" }], batch_size: 1 });
-  const { mcp, data } = await startCore(t, { env, search, seed: (dir) => {
-    seedApprovedBase(dir);
-    baseWriter(writerDir, dir);
-  } });
-  await done(mcp, "start_run");
-  for (const end = Date.now() + 20_000; Date.now() < end; await sleep(50)) {
-    const sourcing = (await done(mcp, "get_status"))["sourcing"];
-    if (sourcing && sourcing.state !== "sourcing") break;
-  }
+  const kit = await startCore(t, await autopilotService(t));
+  const { mcp, data } = kit;
+  await switchAutopilotOn(kit);
   const task = (await done(mcp, "next_task"))["task"];
   const on = (command: string, input: Record<string, unknown> = {}) => done(mcp, command, { task_id: task.id, ...input });
   const refusal = async (command: string, input: Record<string, unknown> = {}) => (await mcp.give(command, { task_id: task.id, ...input })).refused ?? "";

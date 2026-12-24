@@ -1,5 +1,5 @@
 // Apply on its own: an address and documents in, an application with its proof out, over a database
-// with no run, no base CV and no saved search. Driven through the commands as an agent and the user
+// with Autopilot off, no base CV and no saved search. Driven through the commands as an agent and the user
 // give them; the form is the mock application site, sent the files the task handed out.
 
 import assert from "node:assert/strict";
@@ -115,7 +115,7 @@ async function send(kit: Alone, task: any): Promise<void> {
 
 const submissions = async (kit: Alone): Promise<any[]> => ((await (await fetch(`${kit.site.url}/__mock/submissions`)).json()) as { submissions: any[] }).submissions;
 
-test("an uploaded CV is sent with proof, with no run, no base CV and no saved search", async (t) => {
+test("an uploaded CV is sent with proof, with Autopilot off, no base CV and no saved search", async (t) => {
   const kit = await alone(t);
   const { id } = await kit.give("apply_to_job", { posting: FIRST, documents: { cv: CV, letter: LETTER } });
   await kit.settle(id, "staged");
@@ -128,7 +128,7 @@ test("an uploaded CV is sent with proof, with no run, no base CV and no saved se
   assert.equal(others.length, 0);
   assert.deepEqual(sent.files.map((f: any) => f.field), ["resume", "cover_letter"]);
   assert.equal(readFileSync(join(kit.data, record.job.folder, "cv.pdf")).toString("base64"), CV.content);
-  assert.equal((await kit.give("get_status")).run, null);
+  assert.equal((await kit.give("get_autopilot")).on, false);
 });
 
 test("a CV alone is enough: no letter is staged and none is missed", async (t) => {
@@ -194,25 +194,20 @@ test("hand-started applications wait in the order they were asked for", async (t
   assert.equal((await kit.agent("next_task")).task.jobId, first.id);
 });
 
-test("one asked for while a run works goes first and leaves the run's number as it is", async (t) => {
+test("one asked for while Autopilot works leaves its daily number as it is, and goes on when it is switched off", async (t) => {
   const kit = await tailoringCore(t, { batch: 2 });
-  setSetting(kit.data, "agent.start", "claude");
-  await kit.give("save_answer", NOTICE, "cli");
-  const selected = async (): Promise<number> => (await kit.give("get_status"))["sourcing"].selected;
-  assert.equal(await selected(), 2);
+  const used = async (): Promise<number> => (await kit.give("get_autopilot"))["daily"].used;
+  assert.equal(await used(), 2);
   const { id } = await kit.give("apply_to_job", { posting: { url: "https://jobs.example.com/77", company: "Elsewhere GmbH", title: "Data Engineer" }, documents: { cv: CV } }, "cli");
-  assert.equal(await selected(), 2);
+  assert.equal(await used(), 2);
   const record = await kit.give("get_job", { job_id: id });
   assert.ok(record["events"].length > 0);
-  // The run ends, and what was asked for by hand goes on.
-  await kit.give("stop_run", { reason: "enough" });
+  await kit.give("set_autopilot", { on: false, reason: "enough" }, "cli");
   assert.equal((await kit.give("get_job", { job_id: id }))["progress"].why, null);
 });
 
-test("a job a run already works on is not applied to a second time by hand", async (t) => {
+test("a job Autopilot already works on is not applied to a second time by hand", async (t) => {
   const kit = await tailoringCore(t, { batch: 1 });
-  setSetting(kit.data, "agent.start", "claude");
-  await kit.give("save_answer", NOTICE, "cli");
   const [job] = (await kit.give("list_ledger"))["jobs"];
   await assert.rejects(kit.give("apply_to_job", { posting: { url: job.url, company: job.company, title: job.role }, documents: { cv: CV } }, "cli"), new RegExp(`already.*${job.id}`, "s"));
 });
@@ -286,9 +281,9 @@ test("a set Tailor made is sent as it is, with the letter's text for a text fiel
   await assert.rejects(kit.give("apply_to_job", { documents: { made, cv: CV } }), /not both/);
 });
 
-test("an agent is started for what was asked, though no run is open, and not while one is there", async (t) => {
+test("an agent is started for what was asked, though Autopilot is off, and not while one is there", async (t) => {
   const launched: unknown[] = [];
-  const kit = await alone(t, { launchAgent: (harness, mode) => void launched.push([harness, mode]) });
+  const kit = await alone(t, { launchAgent: (harness) => void launched.push(harness) });
   const { id } = await kit.give("apply_to_job", { posting: FIRST, documents: { cv: CV } });
   await kit.settle(id, "staged");
   const looks = async (): Promise<void> => {
@@ -297,7 +292,7 @@ test("an agent is started for what was asked, though no run is open, and not whi
     await halt();
   };
   await looks();
-  assert.deepEqual(launched, [["claude", "tasks"]], "at once, and once");
+  assert.deepEqual(launched, ["claude"], "at once, and once");
   const { task } = await kit.agent("next_task");
   await kit.agent("report_task", { task_id: task.id, outcome: "needs_you", reason: "a CAPTCHA" });
   // Handed back, it is worked again by the agent that is still there, or by a new one once that has gone.

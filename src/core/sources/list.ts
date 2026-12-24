@@ -1,7 +1,7 @@
 // Which sources Search reads itself: the company boards of the settings and the company list, and
 // the Agentur für Arbeit searches. Owns that list and its order.
 
-import { boardKey, isBoardSystem, type BoardRef } from "../../discovery/registry.ts";
+import { boardKey, isBoardSystem, type BoardRef } from "../../jobs/boards.ts";
 import type { SearchConfig } from "../../discovery/search.ts";
 import { boardSource, type Board } from "./board.ts";
 import type { Source } from "./source.ts";

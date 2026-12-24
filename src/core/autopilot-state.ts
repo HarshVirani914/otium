@@ -5,8 +5,7 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import type { PipelineConfig, Weekday } from "../pacing/config.ts";
-import { latestRun } from "./runs.ts";
-import { AUTOPILOT } from "./sourcing-store.ts";
+import { AUTOPILOT } from "./lanes.ts";
 import type { State } from "./stages.ts";
 
 export interface Autopilot {
@@ -53,10 +52,11 @@ export function localTime(at: string, timezone: string): { day: Weekday; hour: n
 /** A job Autopilot took. */
 export interface Taken {
   job: string;
-  found: number;
-  /** The saved search it was taken for. */
-  search: string;
-  score: number;
+  /** Its number in the job list; null for a job of an earlier run, which had no list. */
+  found: number | null;
+  /** The saved search it was taken for; null for a job of an earlier run. */
+  search: string | null;
+  score: number | null;
   takenAt: string;
   state: State;
   /** When its application was sent; null before that. */
@@ -76,7 +76,7 @@ export function takenJobs(db: DatabaseSync): Taken[] {
        FROM autopilot_jobs a JOIN core_jobs j ON j.number = a.job LEFT JOIN core_applications p ON p.job = a.job
        ORDER BY a.number DESC`,
     )
-    .all() as { job: number; found: number; search: string; score: number; taken_at: string; state: State; retry_at: string | null; dry: string | null; sent: string | null }[];
+    .all() as { job: number; found: number | null; search: string | null; score: number | null; taken_at: string; state: State; retry_at: string | null; dry: string | null; sent: string | null }[];
   return rows.map((r) => ({
     job: `job-${r.job}`,
     found: r.found,
@@ -99,16 +99,10 @@ export function underWay(db: DatabaseSync): Taken[] {
   return takenJobs(db).filter((t) => !ENDED.includes(t.state) && !(practice && t.rehearsed));
 }
 
-const since = (at: string): string => new Date(Date.parse(at) - DAY_MS).toISOString();
+export const since = (at: string): string => new Date(Date.parse(at) - DAY_MS).toISOString();
 
-/** When each application of the last 24 hours was sent, a run's included and those asked for by hand not, the oldest first. */
-function sentLately(db: DatabaseSync, at: string): string[] {
-  const rows = db
-    .prepare("SELECT DISTINCT job, json_extract(attempt, '$.submitClickedAt') AS sent FROM core_applications WHERE run IS NOT NULL AND json_extract(attempt, '$.submitClickedAt') > ?")
-    .all(since(at)) as { sent: string }[];
-  const own = takenJobs(db).flatMap((t) => (t.sentAt !== null && t.sentAt > since(at) ? [t.sentAt] : []));
-  return [...rows.map((r) => r.sent), ...own].sort();
-}
+/** When each application of the last 24 hours was sent, those asked for by hand not counted, the oldest first. */
+const sentLately = (db: DatabaseSync, at: string): string[] => takenJobs(db).flatMap((t) => (t.sentAt !== null && t.sentAt > since(at) ? [t.sentAt] : [])).sort();
 
 /**
  * What of the daily number is used, in all and by saved search: what was sent in the last 24
@@ -120,17 +114,14 @@ export function usedToday(db: DatabaseSync, at: string): { all: number; bySearch
   const working = new Set(underWay(db).map((t) => t.job));
   const own = takenJobs(db).filter((t) => (t.sentAt !== null ? t.sentAt > from : working.has(t.job) || ((t.rehearsed || t.state === "needs_you") && t.takenAt > from)));
   const bySearch = new Map<string, number>();
-  for (const t of own) bySearch.set(t.search, (bySearch.get(t.search) ?? 0) + 1);
-  const sentOwn = own.filter((t) => t.sentAt !== null).length;
-  return { all: own.length + sentLately(db, at).length - sentOwn, bySearch };
+  for (const t of own) if (t.search !== null) bySearch.set(t.search, (bySearch.get(t.search) ?? 0) + 1);
+  return { all: own.length, bySearch };
 }
 
 /** What keeps Autopilot from taking or moving any job, whatever it has done today; null when nothing does. */
 export function holdsBack(db: DatabaseSync, pacing: Pick<PipelineConfig, "autopilot" | "timezone">, at: string): string | null {
   const a = autopilotOf(db);
   if (!a.on && a.nowSince === null) return "Autopilot is off.";
-  const run = latestRun(db);
-  if (run?.status === "running") return `${run.id} is open; Autopilot goes on when it ends.`;
   if (a.paused !== null) return a.paused;
   const { day } = localTime(at, pacing.timezone);
   if (a.nowSince === null && !pacing.autopilot.days.includes(day)) return `${DAY_NAMES[day]} is switched off for Autopilot; it goes on the next day that is on.`;

@@ -28,7 +28,7 @@ test("every tool declares all four hints, and a command that only reads says so"
     if (reads) assert.equal(annotations["destructiveHint"], false, name);
   }
   const of = (name: string) => tools.find((x) => x.name === name)?.annotations;
-  assert.deepEqual(of("get_status"), { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
+  assert.deepEqual(of("get_autopilot"), { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
   assert.deepEqual(of("drop_job"), { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false });
   assert.deepEqual(of("open_board_page"), { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false });
   assert.deepEqual(of("get_reply"), { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true });

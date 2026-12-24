@@ -1,10 +1,9 @@
-// Settings, Search: how a run reads and judges what it finds. What it looks for (titles, places,
+// Settings, Search: how Otium judges what it finds. What it looks for (titles, places,
 // kinds of job) is the saved searches of the profile, edited on the Profile page.
 
 import { useState } from "react"
 
 import { control, type SettingItem } from "@/api"
-import { core } from "@/core/api"
 import { NoticeAlert, errorText, type Notice } from "@/components/frame"
 import { Skeleton } from "@/components/ui/skeleton"
 import { usePoll } from "@/lib/use-poll"
@@ -17,13 +16,11 @@ const GERMAN = "search.german.max_level"
 
 export function SearchSettings() {
   const all = usePoll(control.settingsAll, 3000)
-  const status = usePoll(core.status, 10_000)
   const [notice, setNotice] = useState<Notice>(null)
   if (!all.data) return all.error ? <NoticeAlert notice={{ tone: "error", title: "Could not load the settings", text: all.error }} /> : <Skeleton className="h-64" />
 
   const items = new Map(all.data.topics.flatMap((t) => t.settings.map((s) => [s.key, s] as const)))
   const german = items.get(GERMAN)
-  const sourcing = status.data?.sourcing
 
   const setGerman = async (value: string) => {
     try {
@@ -38,11 +35,6 @@ export function SearchSettings() {
   return (
     <div className="flex flex-col gap-4">
       <NoticeAlert notice={notice} />
-      {sourcing && sourcing.found > 0 ? (
-        <p className="text-sm text-muted-foreground">
-          In the last run <span className="font-medium text-foreground">{sourcing.scored.toLocaleString()}</span> of {sourcing.found.toLocaleString()} postings matched these rules.
-        </p>
-      ) : null}
       <dl className="divide-y border-y">
         {german ? (
           <Answer title="German level" about="The most a posting may ask for">

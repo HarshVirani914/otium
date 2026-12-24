@@ -1,7 +1,7 @@
 // Bundesagentur für Arbeit adapter: runs one Jobsuche search and normalises the
 // postings it finds. Written from the OpenAPI description in bundesAPI/jobsuche-api;
 // the API is unofficial and undocumented by the Bundesagentur, so any failure is
-// reported as the search's error and never fails the run.
+// reported as the search's error and never fails the read.
 //
 // The "board" is a search: `{keywords}` (all of Germany), `{keywords} @ {place}` or
 // `{keywords} @ {place} +{radius}km`. A posting that allows home office is marked
@@ -11,7 +11,7 @@
 // GET {api}/pc/v6/jobs?was&wo&umkreis&angebotsart=1;34&veroeffentlichtseit&page&size,
 // pages from 1 by 100 up to maxErgebnisse, for jobs and internships published within
 // the freshness window. When v6 fails, the search is read from v4
-// (GET {api}/pc/v4/app/jobs, the older response shape), and the rest of the run's
+// (GET {api}/pc/v4/app/jobs, the older response shape), and the rest of the read's
 // searches go straight to v4. Each posting's description comes from
 // GET {api}/pc/v4/jobdetails/{base64(refnr)}, read only for postings whose title passes
 // the search titles and exclusions (the others are filtered on their title anyway),
@@ -32,7 +32,7 @@ const OFFER_TYPES = "1;34";
 const JOB_PAGE = "https://www.arbeitsagentur.de/jobsuche/jobdetail/";
 
 type Version = "v6" | "v4";
-/** The fallback key under which a run remembers that v6 failed and v4 answered: later searches use v4. */
+/** The fallback key under which a read remembers that v6 failed and v4 answered: later searches use v4. */
 const V4_FALLBACK = "bundesagentur:v4";
 
 export interface Search {
@@ -66,7 +66,7 @@ export async function fetchBundesagenturSearch(board: string, ctx: AdapterContex
   try {
     return await readSearch(board, ctx);
   } catch (error) {
-    // Unofficial API: an unexpected answer must not fail the run.
+    // Unofficial API: an unexpected answer must not fail the read.
     return { board, postings: [], rejected: [], error: `unexpected failure: ${errorMessage(error)}` };
   }
 }

@@ -45,7 +45,7 @@ export function saveProfile(c: Change, profile: Profile, basedOn: number): numbe
   const silent = profile.searches.find((s) => s.enabled && !s.filters && s.queries.length === 0);
   if (silent) throw new Refusal(`The search "${silent.name}" asks for nothing. Add at least one query, such as a job title, or switch it off.`);
   const listed = profile.searches.find((s) => s.filters && s.mode !== "show");
-  // A run picks jobs by a search's titles, places and kinds, not by these filters, so it would apply to others.
+  // Autopilot picks jobs by a search's titles, places and kinds, not by these filters, so it would apply to others.
   if (listed) throw new Refusal(`The search "${listed.name}" was saved from the job list and only shows jobs. Add a search on the Profile page to apply for its jobs.`);
   const version = newest + 1;
   c.db.prepare("INSERT INTO core_profile (version, data, who, at) VALUES (?, ?, ?, ?)").run(version, JSON.stringify(named(profileShape.parse(profile))), c.who, c.at);

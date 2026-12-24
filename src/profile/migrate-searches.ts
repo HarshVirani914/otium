@@ -1,5 +1,5 @@
 // The one-time move of the search settings an earlier Otium kept (titles, excluded words, places,
-// freshness) into one saved search of the profile, named "Working student", so a user's runs
+// freshness) into one saved search of the profile, named "Working student", so a user's searches
 // behave the same until they edit or add searches. It is the only code that still reads those
 // settings rows; the settings themselves no longer exist.
 

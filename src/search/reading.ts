@@ -1,5 +1,5 @@
 // Search reading by itself while Otium runs: each source when it is due or asked for, into the job
-// list, with no run, agent or model. Owns which source is read next and that one host is asked by one
+// list, with no agent or model. Owns which source is read next and that one host is asked by one
 // read at a time; when a source is due is source-state.ts's, and what a read does to the list job-list.ts's.
 
 import { join } from "node:path";
@@ -11,8 +11,9 @@ import { sourceKey } from "../core/sources/list.ts";
 import type { Source, SourceRead } from "../core/sources/source.ts";
 import { apisFromEnv, boardHost } from "../discovery/adapters.ts";
 import { HostLimiter } from "../discovery/limiter.ts";
-import { isBoardSystem } from "../discovery/registry.ts";
+import { isBoardSystem } from "../jobs/boards.ts";
 import { loadSearch } from "../discovery/search.ts";
+import { SITES } from "../pacing/config.ts";
 import { keptProfile } from "../profile/store.ts";
 import { environmentOf } from "../settings/environment.ts";
 import { Settings } from "../settings/store.ts";
@@ -41,8 +42,8 @@ export function takeRead(db: DatabaseSync, source: Pick<Source, "system" | "boar
   takeFound(db, { postings: read.postings, complete: complete ? { system: source.system, board: source.board } : null }, at);
 }
 
-/** The background reading over a database; it starts nothing while `held` says a run reads the sources itself. */
-export function backgroundReader(db: DatabaseSync, places: SearchPlaces, now: () => Date, signal: AbortSignal, held: () => boolean): Reader {
+/** The background reading over a database; a portal is read by an agent, which asks for it itself. */
+export function backgroundReader(db: DatabaseSync, places: SearchPlaces, now: () => Date, signal: AbortSignal): Reader {
   const inHand = new Map<string, { host: string; ended: Promise<void> }>();
   // Shared by the reads that overlap, so that a host that puts up a bot wall is left alone by all of them.
   let limiter: HostLimiter | null = null;
@@ -72,9 +73,9 @@ export function backgroundReader(db: DatabaseSync, places: SearchPlaces, now: ()
   };
 
   const tick = (): void => {
-    if (signal.aborted || held()) return;
+    if (signal.aborted) return;
     const at = now();
-    const asked = askedFor(db);
+    const asked = askedFor(db).difference(new Set<string>(SITES));
     if (inHand.size === 0 && asked.size === 0 && at.getTime() < lookAgainAt) return;
     lookAgainAt = at.getTime() + LOOK_MS;
     const profile = keptProfile(db)?.profile;

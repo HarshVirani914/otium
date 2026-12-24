@@ -1,6 +1,6 @@
-# Your first dry run
+# Your first practice
 
-A dry run does everything except press Submit, so you can read what Otium would send.
+In practice Otium does everything except press Submit, so you can read what it would send.
 
 ## 1. Set up
 
@@ -31,35 +31,39 @@ checkout. The setup by hand is in [prerequisites](setup/prerequisites.md).
 otium login
 ```
 
-You sign in once, in the Chrome window Otium uses. A board you skip is left out of the run.
+You sign in once, in the Chrome window Otium uses. A board you skip is not read.
 
-## 3. Run it
+## 3. Let it practise
 
 ```bash
 otium start
-otium run dry
+otium set_autopilot --on true --practice true
 otium open
 ```
 
+The **Today** page asks the same: whether Otium applies by itself, and whether it only practises. It
+needs a base CV you approved (Profile, CVs), and says there what else is missing.
+
 ## 4. Read the results
 
-In the dashboard, open each job to read its CV and letter. **Needs you** lists what waits for you
+In the dashboard, open each job on **Today** to read its CV and letter. **Needs you** lists what waits for you
 and why. `otium doctor` checks the setup and gives a fix for each problem.
 
 ## 5. Go live
 
 ```bash
-otium run live
-otium set_schedule --harness hermes --days '["mon","tue","wed","thu","fri"]' --time 08:30 --dry-run=false   # start by itself on those days
+otium set_autopilot --on true --practice false
+otium set_schedule --days '["mon","tue","wed","thu","fri"]' --time 08:30   # have the Mac start Otium on those days
 otium quiet on                       # no notifications until `otium quiet off`
 ```
 
-`otium help` lists every command.
+The jobs it practised on are applied to then, once each. `otium set_autopilot --on false` switches it
+off. `otium help` lists every command.
 
 ## Is it running?
 
 Bare `otium` shows a status line, and `otium status` lists each service. `otium stop` stops
-everything and keeps your state; `otium run stop` stops only the running run. For a dot in the
+everything and keeps your state. For a dot in the
 macOS menu bar, install [SwiftBar](https://swiftbar.app) (`brew install --cask swiftbar`), open it
 once to choose a plugin folder, then run `otium menubar install`.
 

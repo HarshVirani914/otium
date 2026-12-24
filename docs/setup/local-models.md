@@ -1,6 +1,6 @@
-# Running a night on a local model
+# Using a local model
 
-A night can run on a model on your own machine (Ollama, llama.cpp), with no subscription
+Otium can work with a model on your own machine (Ollama, llama.cpp), with no subscription
 and no quota. The default path is Hermes plus our proxy pointed at the local server.
 
 ## Hermes with Ollama or llama.cpp (the supported path)
@@ -14,7 +14,7 @@ and no quota. The default path is Hermes plus our proxy pointed at the local ser
 A server on this machine needs no key: init stores the placeholder `local` in the Keychain
 and goes on to list the server's models (`/v1/models`) and ping the one you pick.
 
-**Context.** A browser night sends whole pages, forms and the runbook, so the model needs a
+**Context.** Work in the browser sends whole pages, forms and the runbook, so the model needs a
 context of 64k tokens or more. Init and `otium doctor` read what the server runs the
 model with and warn when it is smaller:
 
@@ -23,7 +23,7 @@ model with and warn when it is smaller:
   `ollama create qwen3-64k -f Modelfile`, and pick `qwen3-64k` in init.
 - llama.cpp: start the server with `-c 65536` (or more).
 
-**Reliability.** A long night needs tool calls that hold up over hundreds of steps. A local
+**Reliability.** Applying needs tool calls that hold up over hundreds of steps. A local
 model is not on the verified list (`verified.json`) until the maintainers' acceptance run has
 passed with it; you can run the opt-in check on your own at no cost
 (`scripts/otium.sh acceptance --live`), and `doctor` says whether your model has passed.
@@ -38,4 +38,4 @@ These are possible but not wired into the dashboard; set them up in the agent it
 - Codex: `codex --oss --local-provider ollama`.
 - Antigravity CLI: local models are documented only for its Python SDK, not the CLI.
 
-These come from the agents' documentation, not from a night we ran.
+These come from the agents' documentation, not from work we did with one.

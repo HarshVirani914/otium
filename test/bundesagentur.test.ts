@@ -125,10 +125,10 @@ describe("Bundesagentur search", () => {
     assert.deepEqual([acme?.found, acme?.error], [9, null]);
   });
 
-  test("a bot wall stops the Bundesagentur for the rest of the run", async () => {
+  test("a bot wall stops the Bundesagentur for the rest of the read", async () => {
     const [wall, ki] = await search("wall @ Hof", "Werkstudent KI");
-    assert.match(wall?.error ?? "", /^v6 search: bot wall at 127\.0\.0\.1:\d+: .*; v4 search: host 127\.0\.0\.1:\d+ stopped for this run after a bot wall$/);
-    assert.match(ki?.error ?? "", /stopped for this run after a bot wall$/);
+    assert.match(wall?.error ?? "", /^v6 search: bot wall at 127\.0\.0\.1:\d+: .*; v4 search: host 127\.0\.0\.1:\d+ stopped for this read after a bot wall$/);
+    assert.match(ki?.error ?? "", /stopped for this read after a bot wall$/);
     assert.equal(requests().length, 1, "no request after the wall");
   });
 

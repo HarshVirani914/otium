@@ -29,7 +29,7 @@ const OTHER = "https://news.example.test/";
 
 /** The browser proxy in front of the fake Playwright MCP, holding what `held` returns, with an agent connected. */
 async function proxied(t: TestContext, held: () => HeldTab[]) {
-  const proxy = new BrowserProxy(fake.origin, async () => [], null, () => null, undefined, held);
+  const proxy = new BrowserProxy(fake.origin, async () => [], null, undefined, held);
   const url = await proxy.listen(0, "127.0.0.1");
   t.after(() => proxy.close());
   const client = new Client({ name: "agent", version: "0" });
@@ -188,7 +188,7 @@ describe("what the proxy holds and records", () => {
   test("the real proxy's page feeds the park, only while its session is live and fresh, and a state change frees it", async (t) => {
     t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
     const holder: { core?: Core } = {};
-    const proxy = new BrowserProxy(fake.origin, async () => [], null, () => null, undefined, () => holder.core?.leftTabs() ?? []);
+    const proxy = new BrowserProxy(fake.origin, async () => [], null, undefined, () => holder.core?.leftTabs() ?? []);
     const url = await proxy.listen(0, "127.0.0.1");
     t.after(() => proxy.close());
     const kit = await applyingCore(t, { browser: proxy });

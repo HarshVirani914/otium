@@ -16,7 +16,7 @@ import { checkAcceptance, mockKey, readSite, type PipelineJob, type PipelineReco
 import { ACCEPTANCE_MAILBOX, ACCEPTANCE_SEARCH, writeAcceptanceConfigs } from "../src/acceptance/config.ts";
 import { ACCEPTANCE_LINKEDIN_CAP, SCENARIO_RUN_KEYS } from "../src/acceptance/scenario.ts";
 import { loadAnswers } from "../src/answers/bank.ts";
-import { runPreflight } from "../src/core/preflight/preflight.ts";
+import { setupProblems } from "../src/core/preflight/preflight.ts";
 import { MailflareSource } from "../src/accounts/mailflare.ts";
 import { boardSource } from "../src/core/sources/board.ts";
 import { readContext } from "../src/search/sources.ts";
@@ -101,8 +101,6 @@ describe("acceptance configs", () => {
     ];
     assert.deepEqual(titles.filter((t) => !titlePasses(t, search)), [], "every mock posting passes the title filters");
     assert.ok(search.freshnessDays >= 365);
-    assert.ok(search.batchSize >= SCENARIO_RUN_KEYS.length, "the selection takes every posting of the night, so none is cut by rank");
-    assert.equal(search.earlySelectScore, loadSearch(yamlSettings(fixedSearch), fixtureProfile()).earlySelectScore, "early_select_score keeps the fixed input's value");
 
     const pipeline = loadPipelineConfig(yamlSettings(paths.pipeline));
     assert.equal(pipeline.accounts.address, ACCEPTANCE_MAILBOX);
@@ -335,15 +333,13 @@ const scratchOf = (dir: string): void => {
 };
 
 describe("the acceptance user", () => {
-  // A run that fails preflight spends the agent's start on nothing.
-  test("passes every preflight check on its files", () => {
+  // A trial that fails the setup checks spends the agent's start on nothing.
+  test("passes every setup check on its files", () => {
     const dir = mkdtempSync(join(tmpdir(), "acceptance-preflight-"));
     try {
       scratchOf(dir);
-      const report = runPreflight({ dataDir: join(dir, "scratch/data"), env: {}, sessionsPath: join(dir, "scratch/board-sessions.json") }, new Date());
-      const files = report.checks.filter((c) => ["profile", "tracker"].includes(c.name));
-      assert.deepEqual(files.map((c) => [c.name, c.ok, c.detail]), files.map((c) => [c.name, true, null]));
-      assert.equal(files.length, 2);
+      const problems = setupProblems({ dataDir: join(dir, "scratch/data"), env: {}, sessionsPath: join(dir, "scratch/board-sessions.json") });
+      assert.deepEqual(problems.filter((p) => !/^(model|pipeline token): /.test(p.what)), []);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -1,5 +1,5 @@
-// Health: the checks of what every job of a run depends on outside Otium (browsers, the mailbox,
-// the models, the schedule, runs left frozen), run when a run starts and on demand. Owns running
+// Health: the checks of what every application depends on outside Otium (browsers, the mailbox,
+// the models, the schedule), run while Autopilot looks for jobs and on demand. Owns running
 // them, recording each result as a `system_health` event and reading the latest back. It never
 // opens a mail, prints a secret or fixes what it finds; preflight.ts keeps the checks of the
 // user's own setup.
@@ -16,13 +16,12 @@ import { loadPipelineConfig } from "../../pacing/config.ts";
 import { CV_SCRIPT } from "../../tailoring/cv.ts";
 import { Settings } from "../../settings/store.ts";
 import { errorMessage } from "../../util/error.ts";
-import { transaction } from "../db.ts";
 import { appendEvent } from "../events.ts";
 import { CUSTOM_HARNESS } from "../../agents/models.ts";
 import { harnessById } from "../../harnesses/index.ts";
 import { modelChoice, roleProblem, type Role } from "../model-call.ts";
-import type { ModelWatch } from "../model-watch.ts";
-import { latestRun } from "../runs.ts";
+import type { ModelWatch } from "../places.ts";
+import { hasOldJob, readSchedule } from "../schedule.ts";
 import type { PreflightPlaces } from "./preflight.ts";
 import { environmentOf } from "../../settings/environment.ts";
 
@@ -31,7 +30,7 @@ export type Level = (typeof LEVELS)[number];
 
 export const healthShape = z.strictObject({
   name: z.string(),
-  /** A required check that fails stops a run before any work is handed out. */
+  /** Whether an application cannot be made while it fails. */
   required: z.boolean(),
   level: z.enum(LEVELS),
   detail: z.string(),
@@ -99,7 +98,7 @@ const cvBrowser: HealthCheck = {
 const CHROME = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", join(homedir(), "Applications", "Google Chrome.app", "Contents", "MacOS", "Google Chrome")];
 
 // The browser proxy drives the user's Chrome; without it no application can be filled in, but
-// sourcing and tailoring still can, so it does not stop a run.
+// searching and tailoring still work.
 const proxyChrome: HealthCheck = {
   name: "proxy chrome",
   required: false,
@@ -169,7 +168,7 @@ async function endpointAnswers(api: string): Promise<Result> {
 }
 
 // A role whose backend is not there stops the work that needs it: every job is written by the
-// writer and checked by the judge, so those stop a run; the mail reader only reads confirmations.
+// writer and checked by the judge, so those are required; the mail reader only reads confirmations.
 const roleModel = (role: Role, name: string, required: boolean, label: string): HealthCheck => ({
   name,
   required,
@@ -186,11 +185,11 @@ const writerModel = roleModel("writer", "writer model", true, "Writer");
 const judgeModel = roleModel("judge", "judge model", true, "Judge");
 const mailModel = roleModel("mail", "mail reader model", false, "Mail reader");
 
-// The agent's model going away pauses a running run rather than refusing one, so this only reports.
+// An application waits while the agent's model is away, so this only reports.
 const agentModel: HealthCheck = {
   name: "agent model",
   required: false,
-  fix: "Check that the model endpoint (Settings, Model) is up; a run pauses while it is away.",
+  fix: "Check that the model endpoint (Settings, Model) is up; applications wait while it is away.",
   async run({ places, settings }) {
     const watch = places.model;
     if (!watch) return endpointAnswers(String(settings.get("model.api")));
@@ -204,36 +203,16 @@ const agentModel: HealthCheck = {
 const scheduler: HealthCheck = {
   name: "scheduler",
   required: false,
-  fix: "Set the schedule again with `otium set_schedule`, or take every schedule away with `otium remove_schedule`; both remove the old nightly job.",
-  run({ env }) {
-    const folder = env["AUTOPILOT_LAUNCH_AGENTS"] || join(env["HOME"] || homedir(), "Library", "LaunchAgents");
-    const current = existsSync(join(folder, "dev.otium.core-run.plist"));
-    if (existsSync(join(folder, "dev.otium.nightly.plist"))) {
-      return warn(current ? "Two schedules are installed: the core schedule and the old nightly job." : "Only the old nightly job is installed; it no longer starts a run.");
-    }
-    return ok(current ? "One schedule is installed: the core schedule." : "No schedule is installed; runs start by hand.");
+  fix: "Set the schedule again with `otium set_schedule`, or take it away with `otium remove_schedule`; both remove the old one.",
+  run({ places, env }) {
+    const schedule = readSchedule(places.dataDir, env);
+    if (hasOldJob(env)) return warn("The old nightly job is still installed; it no longer does anything.");
+    if (schedule?.outdated) return warn("The schedule starts an agent for a run, which Otium no longer has.");
+    return ok(schedule ? "The schedule starts Otium." : "No schedule is set; Otium works while you have it running.");
   },
 };
 
-const FROZEN = ["checked_open", "staged", "applying"] as const;
-
-const frozenRun: HealthCheck = {
-  name: "stopped run",
-  required: false,
-  fix: "Resume or close the stopped run from the dashboard or with `otium resume_run` / `otium close_run`.",
-  run({ db, env, now }) {
-    const run = latestRun(db);
-    if (run?.status !== "stopped") return ok("No run is stopped.");
-    const hours = hoursSetting(env, "AUTOPILOT_HEALTH_STUCK_HOURS", 12);
-    if (now.getTime() - Date.parse(run.updatedAt) < hours * 3_600_000) return ok(`${run.id} is stopped, for less than ${hours} hours.`);
-    const marks = FROZEN.map(() => "?").join(", ");
-    const jobs = (db.prepare(`SELECT number, state FROM core_jobs WHERE state IN (${marks}) AND number NOT IN (SELECT job FROM asked_applications UNION ALL SELECT job FROM autopilot_jobs) ORDER BY number`).all(...FROZEN) as { number: number; state: string }[]).map((r) => `job-${r.number} (${r.state})`);
-    if (jobs.length === 0) return ok(`${run.id} is stopped with no job left half done.`);
-    return warn(`${run.id} has been stopped since ${run.updatedAt} with ${jobs.length} job${jobs.length === 1 ? "" : "s"} left half done: ${jobs.join(", ")}.`);
-  },
-};
-
-const CHECKS: readonly HealthCheck[] = [cvBrowser, proxyChrome, mailbox, writerModel, judgeModel, mailModel, agentModel, scheduler, frozenRun];
+const CHECKS: readonly HealthCheck[] = [cvBrowser, proxyChrome, mailbox, writerModel, judgeModel, mailModel, agentModel, scheduler];
 
 /** Runs every check, or only those named; a check that throws is reported as failed, never thrown. */
 export async function runHealth(db: DatabaseSync, places: HealthPlaces, now: Date, only?: readonly string[]): Promise<Health[]> {
@@ -264,11 +243,6 @@ export function appendHealth(db: DatabaseSync, results: Health[], who: string): 
   }
 }
 
-/** Records the results in a transaction of their own, so that a refused run start keeps them. */
-export function recordHealth(db: DatabaseSync, results: Health[], who: string): void {
-  transaction(db, () => appendHealth(db, results, who));
-}
-
 /** The newest recorded result of every check, in the checks' order; a check never run is left out. */
 export function latestHealth(db: DatabaseSync): Health[] {
   const rows = db
@@ -282,6 +256,3 @@ export function latestHealth(db: DatabaseSync): Health[] {
     return [{ name: check.name, required: check.required, level, detail: row.reason, fix: level === "ok" ? null : check.fix, at: row.at }];
   });
 }
-
-/** The required checks that failed, which stop a run. */
-export const blocking = (results: Health[]): Health[] => results.filter((h) => h.required && h.level === "fail");

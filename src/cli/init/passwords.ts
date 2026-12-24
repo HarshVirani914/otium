@@ -39,4 +39,3 @@ export async function stepPasswords(w: Wizard): Promise<void> {
   else p.log("error", "The portal password was not saved; run `otium init passwords` to try again.");
 }
 
-// --- Notifications and nightly runs ---------------------------------------------------------

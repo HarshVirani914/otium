@@ -15,7 +15,7 @@ import { isBoardNotFound } from "../discovery/registry.ts";
 import type { SearchConfig } from "../discovery/search.ts";
 import type { Configured } from "../search/sources.ts";
 
-/** A portal that blocked this many reads in a row is left alone until the user switches it on. */
+/** A portal of which this many reads in a row failed is left alone until the user switches it on. */
 const BLOCKS_TO_PAUSE = 3;
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -90,7 +90,7 @@ export function sourceState(db: DatabaseSync, source: SourceEntry, around: Aroun
     postings: row.postings,
     failures: row.failures,
     error: row.error,
-    nextReadAt: state !== "on" || source.kind === "portal" ? null : dueAt(db, source.key, source.system, around.search.reading),
+    nextReadAt: state !== "on" ? null : dueAt(db, source.key, source.system, around.search.reading),
     foundBy: around.foundBy.get(source.key) ?? null,
     removable: around.removable.has(source.key),
   };
@@ -101,7 +101,8 @@ export function dueAt(db: DatabaseSync, key: string, system: SourceEntry["system
   if (!reading.on) return null;
   const row = rowOf(db, key);
   if (row.last_read_at === null) return new Date(0).toISOString();
-  const usual = (system === "bundesagentur" ? reading.agencyHours : reading.boardHours) * HOUR_MS;
+  const portal = (SITES as readonly string[]).includes(system);
+  const usual = (portal ? reading.portalHours : system === "bundesagentur" ? reading.agencyHours : reading.boardHours) * HOUR_MS;
   const wait = row.failures === 0 ? usual : row.missing_on !== null ? DAY_MS : Math.min(DAY_MS, FIRST_WAIT_MS * 2 ** (row.failures - 1));
   return new Date(Date.parse(row.last_read_at) + wait).toISOString();
 }
@@ -119,7 +120,7 @@ export function forgetAsked(db: DatabaseSync, keys: Iterable<string>): void {
   for (const key of keys) db.prepare("UPDATE core_sources SET asked = 0 WHERE key = ?").run(key);
 }
 
-/** Whether a run reads the source: not when the user switched it off or its failures paused it. */
+/** Whether the source is read at all: not when the user switched it off or its failures paused it. */
 export const isRead = (db: DatabaseSync, key: string): boolean => stateOf(rowOf(db, key)) === "on";
 
 /** Forgets a source's switch and health, for one that is no longer listed. */
@@ -127,8 +128,8 @@ export const forgetSource = (db: DatabaseSync, key: string): void => void db.pre
 
 /**
  * Records what a read gave. A read that gave postings is no failure, even with an error. A board
- * not found on `giveUpAfter` separate days in a row, and a portal that blocked three reads in a
- * row, are paused; anything else that fails is only read later.
+ * not found on `giveUpAfter` separate days in a row, and a portal of which three reads in a
+ * row failed, are paused; anything else that fails is only read later.
  */
 export function recordRead(c: Change, key: string, postings: number, error: string | null, giveUpAfter: number): void {
   const row = rowOf(c.db, key);
@@ -137,7 +138,7 @@ export function recordRead(c: Change, key: string, postings: number, error: stri
   const day = c.at.slice(0, 10);
   const missingDays = missing ? row.missing_days + (row.missing_on === day ? 0 : 1) : 0;
   const why =
-    missingDays >= giveUpAfter ? `not found on ${missingDays} separate days: ${error}` : (SITES as readonly string[]).includes(key) && failures >= BLOCKS_TO_PAUSE ? `blocked ${failures} reads in a row: ${error}` : null;
+    missingDays >= giveUpAfter ? `not found on ${missingDays} separate days: ${error}` : (SITES as readonly string[]).includes(key) && failures >= BLOCKS_TO_PAUSE ? `failed ${failures} reads in a row: ${error}` : null;
   const pause = why !== null && row.paused === null;
   save(c.db, key, { off: row.off, paused: row.paused ?? why, failures, last_read_at: c.at, postings, error, asked: 0, missing_days: missingDays, missing_on: missing ? day : null });
   if (pause) appendEvent(c.db, { subject: { kind: "source", id: key }, kind: "source_paused", who: c.who, reason: why, change: { from: "on", to: "paused" }, at: c.at });

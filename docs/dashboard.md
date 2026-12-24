@@ -7,13 +7,14 @@ from another site.
 
 | Page | What it is for |
 | --- | --- |
-| **Today** | The newest run: how many postings it read, matched, picked and applied to, one row a job with how far it got, and the skipped ones by reason. Open a job for its history and decisions. |
+| **Today** | Autopilot: whether Otium applies by itself, practises or is off, what it waits for, how much of the daily number is used, and its latest jobs. Below, the applications you asked for. Open a job for its history and decisions. |
+| **Jobs** | Every job found, with filters, saved searches and links; make a CV for one or apply to it. |
 | **Needs you** | Jobs that wait for you: a failed check, or a step only you can do. |
 | **Applications** | Every application, yours and Otium's. Search and filter, open one to change its status, contacts, notes and dates, or export them all. |
 | **Profile** | **About you** is what every CV and cover letter is written from. **Answers** holds screening questions and your saved answers. **Documents** holds the PDFs sent with applications. |
 | **Settings** | Everything you can change, in five views. |
 
-The foot of the sidebar says what the run is doing. Stop everything with `otium stop` or the menu
+The foot of the sidebar says what Otium is doing. Stop everything with `otium stop` or the menu
 bar item (the dashboard cannot stop the services it is served by).
 
 ## Needs you
@@ -32,8 +33,8 @@ A flagged job keeps its progress, including whether Submit was clicked, so it is
 | View | What is in it |
 | --- | --- |
 | **Search** | The roles you want, words that rule a job out, places and the German level a posting may ask for, with the rest under More rules. |
-| **Job sources** | How a run's jobs are split between kinds of source, one row a source with what the last run got from it and its switch, and the job board searches. |
-| **Applying** | Which applications are sent on their own and which wait for you, and jobs a run. Watched companies, document writing, notifications and agents are folded below. |
+| **Job sources** | One row a source with what its last read gave, its state and its switch, and the job board searches. |
+| **Applying** | Autopilot's daily number, days and lowest score. Watched companies, document writing, notifications and agents are folded below. |
 | **Accounts** | The mailbox, portal accounts, and keys and passwords. Keys are shown only as stored or missing. |
 | **Advanced** | The model endpoint, scoring and limits, and every change with who made it. |
 

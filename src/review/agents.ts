@@ -1,5 +1,5 @@
-// The agent harness a night runs in. The pipeline server owns the run, so any agent that
-// has its tools (and the browser tools through the pipeline's proxy) runs the same night,
+// The agent harness Otium's work is done in. The pipeline server owns the work, so any agent that
+// has its tools (and the browser tools through the pipeline's proxy) can do it,
 // and the dashboard shows it the same way: Hermes (the default), or Claude Code,
 // Antigravity CLI or Codex on the user's own subscription. Each adapter turns "start Hermes with
 // this message" into that CLI's headless command, with only the two MCP servers connected
@@ -16,7 +16,7 @@ import { hasModelChoice, modelProblem } from "../agents/models.ts";
 export const AGENT_KINDS = ["hermes", "claude", "antigravity", "codex"] as const;
 export type AgentKind = (typeof AGENT_KINDS)[number];
 
-/** What each agent is called on screen, and whether its headless start was checked against a real night. */
+/** What each agent is called on screen, and whether its headless start was checked with real work. */
 export const AGENT_INFO: Record<AgentKind, { label: string; command: string; note: string }> = {
   hermes: { label: "Hermes", command: "hermes", note: "Runs on your model endpoint with the otium profile." },
   claude: { label: "Claude Code", command: "claude", note: "Runs on your Claude subscription; only the pipeline and browser tools are allowed." },
@@ -58,14 +58,14 @@ export interface LaunchSettings {
   dir: string;
   /** Needed by every agent but Hermes, whose profile already has it. */
   connection: AgentConnection | null;
-  /** The run skill's text, which every agent but Hermes is given as its instructions. */
+  /** The working skill's text, which every agent but Hermes is given as its instructions. */
   runbook: string;
   /** The user's model and reasoning effort for Claude Code or Codex; empty or absent keeps the agent's own default. */
   model?: string;
   effort?: string;
 }
 
-/** MCP server names every adapter uses, so the tools read mcp__otium__start_run and so on. */
+/** MCP server names every adapter uses, so the tools read mcp__otium__next_task and so on. */
 export const PIPELINE_SERVER = "otium";
 export const BROWSER_SERVER = "browser";
 const TOKEN_ENV = "AUTOPILOT_PIPELINE_TOKEN";
@@ -124,13 +124,13 @@ export function agentLaunch(s: LaunchSettings, message: string): AgentLaunch {
       };
     }
     case "antigravity": {
-      // Not offered headless. A night nobody watches needs `--dangerously-skip-permissions` (agy
+      // Not offered headless. Work nobody watches needs `--dangerously-skip-permissions` (agy
       // asks before every tool call otherwise), and agy 1.0.3 has no way to leave out its own
       // file-write, shell and web tools (its `--sandbox` restricts only the terminal), so an
       // approved-everything agy could write files or browse outside our two MCP servers. The
-      // user starts a night from agy itself, with its own approvals, once the Antigravity
+      // user has agy do the work, with its own approvals, once the Antigravity
       // plugin is installed (src/agents/install.ts).
-      throw new AgentSetupError("Antigravity CLI cannot start a night from the dashboard: headless it would approve every tool, and agy cannot leave its own file and web tools out. Install the Otium plugin into agy and start the night from agy itself.");
+      throw new AgentSetupError("Antigravity CLI cannot be started from the dashboard: headless it would approve every tool, and agy cannot leave its own file and web tools out. Install the Otium plugin into agy and ask agy itself to work on what waits.");
     }
     case "codex": {
       const toml = (v: string) => JSON.stringify(v);

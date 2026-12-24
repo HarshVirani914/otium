@@ -1,7 +1,7 @@
 // Codex as a harness. As a prompt answerer it cannot be run without tools, so it gets a read-only
 // sandbox in an empty folder, no saved session and none of the user's config or rules; the prompt is
 // on its input and the answer is the file it writes, not the progress it prints. Its plugin is
-// the shared skills plus two MCP servers added with `codex mcp add`; it starts a run headless with `codex exec`.
+// the shared skills plus two MCP servers added with `codex mcp add`; it is started headless with `codex exec`.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";

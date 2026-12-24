@@ -1,31 +1,23 @@
 ---
 name: otium-run
-description: Works a job-application run with Otium - start or resume the run, then take tailoring and applying tasks one at a time until none is left, and report. Use when the user asks to start, resume, stop or check a run, dry or live.
+description: Works Otium's waiting job-application tasks - takes portal, tailoring and applying tasks one at a time until none is left, then reports. Use when the user asks to work, continue or check what Otium has waiting, or to apply to the jobs it took.
 ---
 
-# Otium run
+# Work Otium's tasks
 
-Otium owns the run: it reads the sources, selects the batch, checks postings are still
-open, gates and stages the documents by itself. You only work the tasks it hands out, and
-every step is one of Otium's tools or a browser tool of Otium's browser server (a plugin
-names the two servers `otium` and `browser`, or `otium` and `otium-browser`; a Hermes
-profile `pipeline` and `playwright`). Use no other browser for a job page. Nobody is asked anything during a run: what needs the user waits for them in
-the dashboard. A run may start at any hour.
+Otium decides what is done: it reads the sources, takes the jobs Autopilot or the user chose,
+checks postings are still open, gates and stages the documents by itself. You only work the
+tasks it hands out, and every step is one of Otium's tools or a browser tool of Otium's browser
+server (a plugin names the two servers `otium` and `browser`, or `otium` and `otium-browser`; a
+Hermes profile `pipeline` and `playwright`). Use no other browser for a job page. Nobody is asked
+anything while you work: what needs the user waits for them in the dashboard.
 
-## 1. Start or resume
+## 1. Before you start
 
-**When applications wait outside a run** (your prompt says so), start, resume and close no run: go to
-section 2 and work what `next_task` hands you until there is none. They are the jobs Autopilot took
-and those the user asked for by hand; the latter also come first while a run is open. Such a task has
-no `runId` to look for. Never switch Autopilot on or off.
-
-1. `get_status`. A `running` run is carried on; a `stopped` one is resumed with `resume_run`;
-   otherwise start one with `start_run`.
-2. **Dry run unless the user says live**: pass `dry_run` true unless their message asks for a
-   live or real run in so many words. When the run you carry on is not the kind they asked
-   for, say so and stop.
-3. When `start_run` is refused, `preflight` says what is missing: tell the user and stop.
-4. Tell the user in one short message that the run has started, dry or live.
+Whether Otium applies by itself, and whether it only practises, is the user's switch on the Today
+page. Never switch Autopilot on or off, and start no search round, unless the user asks you to in
+so many words in this conversation. When they ask why nothing happens, `get_autopilot` says in
+`waits` what it waits for.
 
 ## 2. The loop
 
@@ -48,11 +40,9 @@ Each command renews its lease; `renew_task` renews it when work takes long betwe
   building. Any other skip still builds the application; the gate then ends the job.
   The `tailor` skill holds the judgement rules. Then `report_task` with outcome done.
 - **An apply task**: section 3.
-- **No task**: end your session with the report of section 4, even while the answer says it is
-  still sourcing: the service starts an agent again when a task waits, for instance after
-  sourcing finds a job or the user hands one back. Leave the run open. Close it only when the
-  user tells you to, or when no job can still become a task (sourcing is over and nothing is on
-  its way to a task or waits for the user).
+- **No task**: end your session with the report of section 4, even while the answer says Autopilot
+  is paused or waits for something: the service starts an agent again when a task waits, for
+  instance after a search finds a job or the user hands one back.
 
 If your prompt gives a worker id, pass it as `worker` on every task command (`next_task`,
 `renew_task`, `report_task` and the commands of a task), so that no other session of your
@@ -74,8 +64,7 @@ browser, signed in as the user. Read at human speed, one tab for the portal.
    each after `open_portal_page` with action view.
 3. Hand what you read to `record_portal_postings`: the posting's own words, and the company's
    application page when the posting links to one. Stop when it says stop.
-4. Read every search of the task before you report; the run wants `wanted` jobs to choose from,
-   and a better one may be on the next page. Open a posting when its title could fit the task's
+4. Read every search of the task before you report; a better job may be on the next page. Open a posting when its title could fit the task's
    `skills`, also when its wording differs ("Data", "Python", "Automation", "Full Stack").
    Search only what the task names.
 5. `report_portal` done. A login wall, a security check, a CAPTCHA, a verification prompt or
@@ -121,7 +110,7 @@ enter; when the page requires one, `get_personal_field` with the reason hands it
    once; until then every other action on the page is refused (if the page changed, snapshot
    and call `ready_to_submit` again with the new ref). Before it, a click on a button that sends
    the application ("Submit", "Absenden", ...) is refused. Keep the page open, `record_submission`,
-   then `report_task` done. When it says this is a dry run or practice, do not click; report done. Go by its answer, not by the run or by Autopilot's practice mode: an application the user asked for by hand is always sent. When
+   then `report_task` done. When it says this is practice, do not click; report done. Go by its answer, not by what `get_autopilot` says: an application the user asked for by hand is always sent. When
    `record_submission` finds no proof, report needs_you with what the page showed: the
    pipeline keeps the job as sent and waits for its confirmation mail before it asks the user.
    If the page after Submit, or the portal, says the application must be confirmed by e-mail
@@ -150,11 +139,11 @@ A job board's own form and LinkedIn's Easy Apply are applied to like any other, 
 runbook, under the board's cap. `report_board_block` is for a CAPTCHA, security check, login
 prompt or warning on a board.
 
-## 4. Report and close
+## 4. Report
 
-Call `get_status` and `list_needs_you`, and tell the user briefly: applied (noting a dry
-run), what waits for them and why, and anything you could not do. Then end your session. Only
-when the run is over (the user said so, or no job can still become a task) `stop_run` and
-`close_run`, so that the next run starts fresh; jobs left unfinished carry over to it.
+Call `get_autopilot` and `list_needs_you`, and tell the user briefly: what was applied to (noting
+what was only practised), what waits for them and why, and anything you could not do. Then end
+your session.
 
-When the user asks to stop, `stop_run` with their `reason`; leave the run open to resume.
+When the user asks you to stop, stop taking tasks: `report_task` failed with their `reason` for the
+one you hold, unless its Submit was already clicked, which you finish first.

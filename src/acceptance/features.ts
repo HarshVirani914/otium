@@ -36,11 +36,10 @@ export const FEATURES: Feature[] = [
   {
     section: "Retention",
     criteria: [],
-    notCovered: { reason: "retention deletes data after weeks; a night is too short to show it", test: "test/core-summary.test.ts" },
+    notCovered: { reason: "retention deletes data after weeks; a night is too short to show it", test: "test/retention.test.ts" },
   },
   { section: "Caps and pacing", criteria: ["easy-apply-cap", "group-linkedin-cap"] },
   { section: "Job-board discovery", criteria: ["group-xing-stop", "scenario"] },
-  { section: "Pipelined run", criteria: ["run"] },
   {
     section: "Model controller and proxy",
     criteria: [],

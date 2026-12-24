@@ -1,5 +1,5 @@
-// Settings, Job sources: how a run's jobs are split between the kinds of source, then one row a
-// source with what the last run got from it, what failed and its switch.
+// Settings, Job sources: one row a source with when it was last read, how many postings it
+// gave, what failed and its switch.
 
 import { useState } from "react"
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch"
@@ -7,11 +7,9 @@ import { TrashIcon } from "lucide-react"
 
 import { AddBoard } from "@/core/add-board"
 import { core, type SourceState } from "@/core/api"
-import { Shares } from "@/core/shares"
-import { Split } from "@/core/split"
 import { stageWords } from "@/core/words"
 import { Confirm } from "@/components/confirm"
-import { NoticeAlert, errorText, type Notice } from "@/components/frame"
+import { NoticeAlert, clock, errorText, type Notice } from "@/components/frame"
 import { Skeleton } from "@/components/ui/skeleton"
 import { usePoll } from "@/lib/use-poll"
 import { TopicsForm } from "@/pages/settings-topics"
@@ -21,8 +19,6 @@ import { Panel } from "@/ui/panel"
 
 export function SourcesPage() {
   const list = usePoll(core.sources, 5000)
-  const board = usePoll(core.board, 5000)
-  const status = usePoll(core.status, 5000)
   const [panel, setPanel] = useState<"company" | "searches" | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [notice, setNotice] = useState<Notice>(null)
@@ -40,10 +36,9 @@ export function SourcesPage() {
       setBusy(null)
     }
   }
-  const sourcing = status.data?.sourcing
-  const got = new Map((board.data?.sources ?? []).map((s) => [s.source, s]))
-  // What gave the most in the last run leads; a source never read keeps its place after.
-  const systems = [...new Set(list.data.sources.map((s) => s.system))].sort((a, b) => (got.get(b)?.found ?? -1) - (got.get(a)?.found ?? -1))
+  const found = (system: string) => list.data!.sources.reduce((n, s) => n + (s.system === system ? (s.postings ?? 0) : 0), 0)
+  // What gives the most leads.
+  const systems = [...new Set(list.data.sources.map((s) => s.system))].sort((a, b) => found(b) - found(a))
   const toggle = (s: SourceState, name: string) => (
     <Switch aria-label={`Read ${name}`} checked={s.state === "on"} disabled={busy === s.key} onCheckedChange={(on) => void act(s.key, "The source was not switched", () => core.setSource(s.key, on))} className="flex h-5 w-9 shrink-0 items-center rounded-full bg-input p-0.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring data-checked:bg-primary">
       <SwitchThumb className="size-4 rounded-full bg-foreground transition-transform data-checked:translate-x-4 data-checked:bg-primary-foreground" />
@@ -53,12 +48,10 @@ export function SourcesPage() {
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <NoticeAlert notice={notice} />
-      <Split shares={list.data.shares} onSaved={list.refresh} />
       <section className="flex min-w-0 flex-col gap-3" aria-label="Sources">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-medium">
             Sources
-            {sourcing && sourcing.found > 0 ? <span className="ml-2 font-normal text-muted-foreground">last run read {sourcing.found.toLocaleString()} postings and picked {sourcing.selected}</span> : null}
           </h2>
           <div className="flex gap-2">
             <Button onClick={() => setPanel("company")}>Add a company</Button>
@@ -68,7 +61,7 @@ export function SourcesPage() {
         <div className="border-b">
           {systems.map((system) => {
             const boards = list.data!.sources.filter((s) => s.system === system)
-            const errors = sourcing?.errors.filter((e) => e.system === system) ?? []
+            const errors = boards.filter((s) => s.state === "on" && s.error !== null)
             const paused = boards.filter((s) => s.state === "paused").length
             const trouble = errors.length > 0 || paused > 0
             const name = (
@@ -78,8 +71,8 @@ export function SourcesPage() {
                 {trouble ? <span className="truncate text-[13px] font-normal text-warning">{errors.length > 0 ? `${errors.length} could not be read fully` : `${paused} paused`}</span> : null}
               </span>
             )
-            const result = got.get(system)
-            const gave = result ? `${result.found.toLocaleString()} read · ${result.selected} picked` : "Not read in the last run"
+            const last = boards.map((s) => s.lastReadAt ?? "").sort().at(-1)
+            const gave = last ? `${found(system).toLocaleString()} jobs · read ${clock(last)}` : "Not read yet"
             const only = boards.length === 1 && boards[0]!.kind === "portal" ? boards[0]! : null
             if (only)
               return (
@@ -94,7 +87,7 @@ export function SourcesPage() {
                 <ul className="max-h-80 divide-y overflow-y-auto pl-6">
                   {boards.map((s) => {
                     const label = `${stageWords(s.system)} ${s.board}`
-                    const wrong = errors.find((e) => e.board === s.board)?.error ?? s.why ?? s.error ?? s.foundBy
+                    const wrong = s.why ?? s.error ?? s.foundBy
                     return (
                       <li key={s.key} className="flex min-h-10 items-center gap-3 py-1 text-sm">
                         <span className="min-w-0 flex-1">
@@ -119,9 +112,6 @@ export function SourcesPage() {
           })}
         </div>
       </section>
-      <Fold title="Exact shares and limits">
-        <Shares />
-      </Fold>
       <Panel open={panel !== null} onClose={() => setPanel(null)} title={panel === "company" ? "Add a company" : "Portals and boards"} about={panel === "company" ? "Paste the address of its job board" : "Which portals are read. What they are asked for is your searches, on the Profile page"}>
         {panel === "company" ? <AddBoard onAdded={list.refresh} /> : null}
         {panel === "searches" ? <TopicsForm topics={["Job boards", "Company boards"]} /> : null}

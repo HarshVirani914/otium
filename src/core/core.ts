@@ -7,11 +7,9 @@ import { easyApplyHold } from "./easy-apply.ts";
 import { submitClick, type SubmitPage } from "./submit-click.ts";
 import { researchBudget, researchPage } from "./research.ts";
 import { Settings } from "../settings/store.ts";
-import type { Mailbox } from "./replies.ts";
 import { z } from "zod";
 
 import type { Vault } from "../accounts/vault.ts";
-import type { PageBrowser } from "../applying/page.ts";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -21,25 +19,22 @@ import type { Command } from "./command.ts";
 import { COMMANDS } from "./commands.ts";
 import { carryAnswers } from "./answers.ts";
 import { openCoreDatabase, transaction } from "./db.ts";
-import type { ModelWatch } from "./model-watch.ts";
+import type { AgentActivity, LaunchAgent, Mailbox, ModelWatch, PageBrowser, Places } from "./places.ts";
 import type { Notify } from "./notices.ts";
 import { orchestrate } from "./orchestrator.ts";
 import { recordService } from "./system-events.ts";
 import type { HarnessDefinition } from "../harnesses/types.ts";
-import type { AgentActivity, LaunchAgent } from "./agent-wake.ts";
 import { LAUNCHER, startAgent } from "./schedule.ts";
 import type { Who } from "./events.ts";
 import { Refusal } from "./refusal.ts";
-import { latestRun, type Run } from "./runs.ts";
 import type { Change } from "./change.ts";
 import { isWorking } from "./autopilot-state.ts";
 import { atWork } from "./boards.ts";
-import { heldOutsideRuns } from "./tasks.ts";
 import { makingDocuments } from "../tailoring/made.ts";
 
 export { Refusal } from "./refusal.ts";
 export type { Who } from "./events.ts";
-export type { ModelWatch } from "./model-watch.ts";
+export type { ModelWatch } from "./places.ts";
 export type { CoreNotice, NoticeJob, Notify } from "./notices.ts";
 
 export interface Described {
@@ -58,23 +53,19 @@ export interface Core {
   commands(who: Who): Described[];
   /** Carries out a command; rejects with Refusal when it is unknown, not theirs to give, wrongly asked or not possible now. */
   give(name: string, input: unknown, who: Who): Promise<Record<string, unknown>>;
-  /** The newest run, or null before the first. */
-  latestRun(): Run | null;
   /** Whether a CV asked for is waiting or being written. */
   makingDocuments(): boolean;
-  /** Whether an application outside a run, Autopilot's or one asked for by hand, is under way and can go on now; one that only waits for a job board's cap cannot. */
+  /** Whether an agent reads a portal, or an application is under way and can go on now; one that only waits for a job board's cap cannot. */
   atWork(): boolean;
   /** Whether Otium has to stay up: Autopilot is on, or an application is under way. */
   staysUp(): boolean;
-  /** Whether an agent holds a task outside a run. */
-  heldOutsideRuns(): boolean;
   /** The Easy Apply an agent has in hand, for the browser guard; null otherwise. */
   easyApplyHold(): EasyApplyHold | null;
   /** The browser tabs left for the user, which the browser proxy keeps the agent from closing or leaving. */
   leftTabs(): HeldTab[];
   /** What the browser proxy asks before it passes an agent's call on: the refusal, or null. A cleared Submit click is recorded here, before it is sent. */
   submitClick(name: string, args: Record<string, unknown>, page: SubmitPage): string | null;
-  /** Starts the orchestrator, which does the open run's work; the function returned halts it. One process only. */
+  /** Starts the orchestrator, which does the work nobody has to ask for; the function returned halts it. One process only. */
   orchestrate(everyMs: number): () => Promise<void>;
   /** Records that the service started or stopped, and why. */
   recordService(kind: "service_started" | "service_stopped", reason: string): void;
@@ -98,7 +89,7 @@ export interface CoreOptions {
   mail?: Mailbox | undefined;
   /** The portals' passwords; only the service that has the vault's key gives them. */
   vault?: Vault | undefined;
-  /** Whether the model answers; without it a run is never paused. */
+  /** Whether the model answers; without it Autopilot is never paused. */
   model?: ModelWatch | undefined;
   /** Where the user is told what happens while they are away; only the process that orchestrates gives one. */
   notify?: Notify | undefined;
@@ -115,12 +106,12 @@ async function launched(started: ReturnType<typeof startAgent>): Promise<{ log: 
   return { log: started.log };
 }
 
-/** Opens the core over a user data directory; `now` is the clock events and runs are stamped with. */
+/** Opens the core over a user data directory; `now` is the clock events are stamped with. */
 export function openCore(dataDir: string, now: () => Date = () => new Date(), options: CoreOptions = {}): Core {
   const db = openCoreDatabase(dataDir);
   const activity: AgentActivity = { lastCall: null, since: now() };
-  const launch: LaunchAgent = options.launchAgent ?? ((harness, mode, env) => launched(startAgent(harness, mode, dataDir, env, LAUNCHER, options.harnesses)));
-  const places = {
+  const launch: LaunchAgent = options.launchAgent ?? ((harness, env) => launched(startAgent(harness, dataDir, env, LAUNCHER, options.harnesses)));
+  const places: Places & Required<Pick<Places, "agent">> = {
     dataDir,
     stateDb: options.stateDb ?? "runs/state.db",
     env: options.env ?? process.env,
@@ -165,11 +156,9 @@ export function openCore(dataDir: string, now: () => Date = () => new Date(), op
       const before = (await command.before?.(places, at, db)) as never;
       return transaction(db, () => command.output.parse(command.handle(change(at), value, before)));
     },
-    latestRun: () => latestRun(db),
     makingDocuments: () => makingDocuments(db),
     atWork: () => atWork(db, places, now()),
     staysUp: () => isWorking(db) || atWork(db, places, now()),
-    heldOutsideRuns: () => heldOutsideRuns(db),
     leftTabs: () => heldTabs(db),
     easyApplyHold: () => easyApplyHold(db, places.env["AUTOPILOT_STAGING"] || "runs/staging"),
     submitClick: (name, args, page) => {

@@ -1,4 +1,4 @@
-// One adapter per source system, each reading a board through the run's limiter.
+// One adapter per source system, each reading a board through the read's limiter.
 
 import { ASHBY_API, fetchAshbyBoard } from "./ashby.ts";
 import { BUNDESAGENTUR_API, fetchBundesagenturSearch } from "./bundesagentur.ts";

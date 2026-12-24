@@ -14,7 +14,7 @@ import { transaction } from "./db.ts";
 import { failJob } from "./failure.ts";
 import type { CheckContext } from "./preflight/check.ts";
 import type { Change } from "./change.ts";
-import { ASKED, postingOfJob, runOfLane, WORKED, type Lane } from "./sourcing-store.ts";
+import { ASKED, postingOfJob, WORKED, type Lane } from "./lanes.ts";
 import { advance, dropJob, jobRecord, markOpen } from "./stages.ts";
 
 /** How old a read of a posting may be and still count as fresh enough not to check it is open. */
@@ -47,7 +47,7 @@ export type OpenCheckPlaces = CheckContext & { runbooksDir: string };
 
 /** Asks whether one job's posting is open: a closed one is dropped, any other answer lets the job go on. */
 async function checkOne(db: DatabaseSync, places: OpenCheckPlaces, lane: Lane, jobId: string, change: (reason: string) => Change): Promise<void> {
-  const { posting } = postingOfJob(db, runOfLane(lane), jobId);
+  const { posting } = postingOfJob(db, jobId);
   // Nobody has read the page of a job asked for by hand, so it is always asked.
   if (lane !== ASKED && jobRecord(db, jobId).progress?.state === "selected" && transaction(db, () => passAsFresh(change("read recently"), jobId, posting))) return;
   // A portal's page is only opened in the browser, under its pacing; the application page is the check.

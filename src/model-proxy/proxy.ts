@@ -69,13 +69,13 @@ export function probeModel(upstream: ModelUpstream, clock: Clock, timeoutMs: num
  *   own 300 s timeout) and is then sent again, or answered 503 with Retry-After;
  * - every call goes to the working model of a model chain (models.ts): the vision chain when it
  *   names a vision model, the text chain otherwise; a model the endpoint says does not exist is
- *   skipped for the rest of the run, and when no model in the text chain exists the endpoint
+ *   skipped until the next warm-up, and when no model in the text chain exists the endpoint
  *   counts as down;
  * - an image in a tool result moves into a user message (images.ts), since the endpoint shows the
  *   model none inside a tool message;
  * - a call with an image that the text model refuses is sent again to the vision model;
  * - the model key is added here, so the harness never holds it;
- * - the token use the endpoint reports with each answer is counted for the run summary.
+ * - the token use the endpoint reports with each answer is counted for the usage shown.
  */
 export class ModelProxy {
   readonly #controller: ModelController;
@@ -193,7 +193,7 @@ export class ModelProxy {
         this.#efforts.set(model, accepted);
         continue;
       }
-      // A model the model endpoint does not have: the next one in the chain, for this call and the rest of the run.
+      // A model the model endpoint does not have: the next one in the chain, for this call and until the next warm-up.
       if (request && isModelNotFound(upstream.status, text)) {
         chain.notFound(model);
         continue;

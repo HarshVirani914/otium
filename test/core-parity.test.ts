@@ -8,14 +8,7 @@ import { startCore, type Surface } from "./core-kit.ts";
 
 /** One refusal each: what to do first, then the command that must be refused. */
 const REFUSALS: [setup: string[], command: string, input: Record<string, unknown>][] = [
-  [[], "stop_run", {}],
-  [[], "resume_run", {}],
-  [[], "close_run", {}],
-  [[], "stop_run", { run_id: "run-9" }],
-  [[], "get_status", { verbose: true }],
-  [[], "start_run", { dry_run: "maybe" }],
   [[], "frobnicate", {}],
-  [[], "preflight", { verbose: true }],
   [[], "health", { verbose: true }],
   [[], "modules", { verbose: true }],
   [[], "search_jobs", { verbose: true }],
@@ -28,23 +21,13 @@ const REFUSALS: [setup: string[], command: string, input: Record<string, unknown
   [[], "get_made_documents", { id: "made-999" }],
   [[], "model_usage", { verbose: true }],
   [[], "check_health", { verbose: true }],
-  [["start_run"], "start_run", {}],
-  [[], "resume_run", {}],
-  [[], "close_run", {}],
-  [["stop_run"], "stop_run", {}],
-  [[], "stop_run", { run_id: "run-1" }],
-  [["close_run"], "resume_run", { run_id: "run-1" }],
-  [[], "close_run", { run_id: "run-1" }],
   [[], "import_ledger", { verbose: true }],
   [[], "list_ledger", { job_id: "job-9" }],
   [[], "add_application", { company: "Acme" }],
   [[], "add_application", { company: "Acme", role: "Intern", url: "javascript:alert(1)" }],
   [[], "add_application", { company: "Acme", role: "Intern", status: "Dreaming" }],
   [[], "get_job", { job_id: "job-9" }],
-  [[], "list_postings", { run_id: "run-9" }],
-  [[], "list_postings", { outcome: "lost" }],
   [[], "export_data", { folder: "not/absolute" }],
-  [[], "get_board", { verbose: true }],
   [[], "list_needs_you", { verbose: true }],
   [[], "list_applications", { verbose: true }],
   [[], "update_application", { job_id: "job-9", status: "Replied" }],
@@ -67,6 +50,7 @@ const REFUSALS: [setup: string[], command: string, input: Record<string, unknown
   [[], "hand_back_job", {}],
   [[], "drop_job", { job_id: "job-9" }],
   [[], "drop_job", { job_id: "job-9", reason: "gone", cause: "boredom" }],
+  [[], "list_events", { verbose: true }],
 ];
 
 /** Refusals of the commands only the user may give, so the agent tools do not have them. */
@@ -87,7 +71,6 @@ const USER_REFUSALS: [command: string, input: Record<string, unknown>][] = [
   ["add_board", { url: "not an address" }],
   ["preview_board", { url: "not an address" }],
   ["remove_board", { source: "greenhouse:nobody" }],
-  ["set_shares", {}],
   ["set_source", { source: "greenhouse:nobody", on: false }],
   ["import_documents", { folder: "relative" }],
   ["upload_document", { file: "notes.pdf", content: "aGk=" }],
@@ -158,7 +141,7 @@ test("MCP, HTTP and the CLI list the same commands with the same inputs", async 
   const listed = async (s: Surface) => (await s.commands()).map((c) => ({ name: c.name, input: c.input })).sort((a, b) => a.name.localeCompare(b.name));
   const all = await listed(mcp);
   const tools = all.filter((c) => !FOR_AGENTS.has(c.name));
-  assert.deepEqual(tools.map((c) => c.name), ["add_application", "check_health", "close_run", "draft_base_cvs", "drop_job", "export_data", "get_autopilot", "get_base_cv", "get_board", "get_found_job", "get_job", "get_letter", "get_made_documents", "get_profile", "get_reply", "get_status", "hand_back_job", "health", "import_ledger", "list_answers", "list_applications", "list_base_cvs", "list_documents", "list_ledger", "list_made_documents", "list_needs_you", "list_postings", "list_replies", "list_searches", "list_sources", "make_documents", "make_documents_again", "model_usage", "modules", "preflight", "read_replies", "resume_run", "retry_job", "search_jobs", "search_now", "settle_reply", "skip_job", "start_run", "stop_run", "update_application"]);
+  assert.deepEqual(tools.map((c) => c.name), ["add_application", "check_health", "draft_base_cvs", "drop_job", "export_data", "get_autopilot", "get_base_cv", "get_found_job", "get_job", "get_letter", "get_made_documents", "get_profile", "get_reply", "hand_back_job", "health", "import_ledger", "list_answers", "list_applications", "list_base_cvs", "list_documents", "list_events", "list_ledger", "list_made_documents", "list_needs_you", "list_replies", "list_searches", "list_sources", "make_documents", "make_documents_again", "model_usage", "modules", "read_replies", "retry_job", "search_jobs", "search_now", "settle_reply", "skip_job", "update_application"]);
   assert.deepEqual(all.filter((c) => FOR_AGENTS.has(c.name)).map((c) => c.name), [...FOR_AGENTS].sort());
   const users = await listed(http);
   assert.deepEqual(users.filter((c) => !FOR_USERS.has(c.name)), tools);

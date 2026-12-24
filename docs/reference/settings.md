@@ -3,8 +3,8 @@
 ## Settings
 
 Every setting Otium has lives in one place, its settings store: the `otium.db` of your user data
-directory. It is the only store a run reads and writes: a file in that directory is for a one-time import or an export
-you start (the database is the one the tracker uses; why it is there and not in the run's state database is in
+directory. It is the only store Otium reads and writes: a file in that directory is for a one-time import or an export
+you start (the database is the one the tracker uses; why it is there and not in the state database is in
 [ADR 0002](../adr/0002-settings-in-the-user-database.md)). Nothing is edited in a file. You change a setting in
 the dashboard (Settings, a section per topic) or with `otium settings`; the pipeline server, discovery, the
 review UI and the launcher read them from the store, and a change to anything but a restart-only setting
@@ -68,12 +68,12 @@ Defaults are those of a store with nothing set. Topics are the dashboard's.
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `search.reading.on` | true | Search by itself. While Otium runs, read the Bundesagentur and the company boards into the job list whenever they are due. Off, they are read only by a run and by Search now. |
+| `search.reading.on` | true | Search by itself. While Otium runs, read the Bundesagentur, the company boards and the portals you switched on into the job list whenever they are due. Off, only Search now reads. |
 | `search.reading.agency_hours` | 2 | Hours between reads of the Bundesagentur. How long after a read the Bundesagentur is asked again. |
 | `search.reading.board_hours` | 24 | Hours between reads of a company board. How long after a read a company board is read again. |
+| `search.reading.portal_hours` | 12 | Hours between reads of a portal. How long after a read an agent is asked to read a portal again, within the portal's caps. |
 | `search.list.keep_days` | 15 | Days a job stays in the list. How long a job stays in the job list after a source last had it. |
 | `search.job_boards.sites` | (none) | Portals the browser reads. Which of linkedin, xing, stepstone, indeed an agent reads in your logged-in browser, under each portal's caps. Automated reading can break a portal's terms and cost you the account there, so none is read until you name it. |
-| `search.route_board_jobs` | false | Follow board jobs to the employer. Selection follows each top board job to its application form first, so only jobs that can be applied to are tailored. |
 
 ### Company boards
 
@@ -85,21 +85,12 @@ Defaults are those of a store with nothing set. Topics are the dashboard's.
 | `search.bundesagentur.max_pages` | 2 | Bundesagentur pages per search. Result pages read per search at most. |
 | `search.registry.prune_after` | 3 | Give up a board after (days). A board not found on this many separate days in a row is no longer read, until you switch it on again. |
 | `search.reading.most_found` | 200 | Companies added by themselves. An employer whose job fits a saved search has its own board read from then on, up to this many. 0 adds none. |
-| `search.registry.validate_limit` | 50 | Boards validated per call. Registry boards validate_registry reads per call when it is given no limit. |
 | `companies.companies` | (none) | Companies added by hand. A list of { system, board, company?, note? } read like any registry board. |
 
 ### Scoring and selection
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `search.batch_size` | 15 | Jobs a run. How many jobs a run selects, tailors and applies to. |
-| `search.early_select_score` | none | Choose early at score. A job scoring at least this is selected as soon as it is scored, while discovery still reads. Empty selects only at the end. |
-| `search.shares.portals` | 70 | Share of the batch: Job portals. Each kind of source fills its share of the batch with its best jobs first; slots it cannot fill go to the next best jobs. Only the kinds a run reads count. |
-| `search.budgets.portals` | none | Budget a run: Job portals. The most fresh postings a run takes from this kind. Empty has no limit. |
-| `search.shares.agency` | 20 | Share of the batch: Agentur für Arbeit. Each kind of source fills its share of the batch with its best jobs first; slots it cannot fill go to the next best jobs. Only the kinds a run reads count. |
-| `search.budgets.agency` | none | Budget a run: Agentur für Arbeit. The most fresh postings a run takes from this kind. Empty has no limit. |
-| `search.shares.company_boards` | 10 | Share of the batch: Company boards. Each kind of source fills its share of the batch with its best jobs first; slots it cannot fill go to the next best jobs. Only the kinds a run reads count. |
-| `search.budgets.company_boards` | none | Budget a run: Company boards. The most fresh postings a run takes from this kind. Empty has no limit. |
 | `search.scoring.weights.must_haves` | 0.5 | Weight: must-haves. The four weights must add up to 1. |
 | `search.scoring.weights.role_type` | 0.25 | Weight: kind of role. The four weights must add up to 1. |
 | `search.scoring.weights.freshness` | 0.15 | Weight: freshness. The four weights must add up to 1. |
@@ -138,11 +129,10 @@ decides by it and by the checks of what was built:
   whose check fails waits in Needs you with every reason and is never sent as it is: apply
   yourself and drop it as already applied, or skip it. Nobody approves single applications.
 
-### Discovery limits
+### Reading limits
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `search.discovery_budget_minutes` | 75 | Reading time (minutes). How long a discovery read may take; sources not read by then carry over to the next run. While portals are still being read and fewer postings than `search.batch_size` pass, they get up to three times this. |
 | `search.rate_limit.concurrency` | 2 | Requests at once per host |
 | `search.rate_limit.requests_per_second` | 2 | Requests a second per host |
 | `search.rate_limit.max_attempts` | 3 | Attempts per request |
@@ -156,7 +146,7 @@ decides by it and by the checks of what was built:
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `pipeline.autopilot.daily` | 15 | Applications a day. The most applications Autopilot sends in any 24 hours; a run's count too. What you ask for by hand does not count. |
+| `pipeline.autopilot.daily` | 15 | Applications a day. The most applications Autopilot sends in any 24 hours. What you ask for by hand does not count. |
 | `pipeline.autopilot.at_a_time` | 3 | Jobs worked on side by side. How many jobs are written for and applied to at the same time; the next best is taken when one is done. |
 | `pipeline.autopilot.min_score` | 0.6 | Lowest score. Jobs that score below this, from 0 to 1, are never applied to by themselves. |
 | `pipeline.autopilot.days` | mon to fri | Days. The days applications go out on. Jobs are found every day. |
@@ -165,17 +155,15 @@ decides by it and by the checks of what was built:
 Whether Autopilot is on, and practice mode, are not settings: `set_autopilot` switches them. A
 search's daily share is part of the saved search, on the Profile page.
 
-### A run
+### Following up
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `pipeline.max_rounds` | 4 | Search rounds. Discovery rounds a run may have: once applying drains a round, the next reads the boards again. |
 | `pipeline.unconfirmed.recheck_minutes` | 30 | Look for an unconfirmed job's mail every (minutes). A job whose Submit was clicked but nothing proves yet: how often the mailbox is read for its confirmation, at most every 30 minutes as for all mail. |
 | `pipeline.unconfirmed.window_hours` | 24 | Wait for a confirmation (hours). How long an unconfirmed job waits for its confirmation mail before it goes to you. |
 | `pipeline.tracker.follow_up_days` | 14 | Follow up after (days). An application with no reply and no follow-up date asks for one after this many days. |
 | `pipeline.timezone` | Europe/Berlin | Time zone. The time zone clock times (a daily start, quiet hours) are read in. |
 | `health.mail_quiet_hours` | 168 | Quiet mailbox warning (hours). The health check warns when no mail reached the portal account address, or the reserve, for this long. Mail is only listed, never opened. |
-| `health.stuck_hours` | 12 | Stopped run warning (hours). The health check warns when a run has been stopped this long with jobs left between open check and Submit. |
 
 ### Caps and pacing
 
@@ -219,11 +207,11 @@ search's daily share is part of the saved search, on the Profile page.
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `agent.kind` | hermes | Agent. The agent Start, Resume and Apply now run in. |
+| `agent.kind` | hermes | Agent. The agent `otium init` set up and `otium doctor` checks. |
 | `agent.model` | (empty) | Agent model. For Claude Code or Codex; empty is the agent's own default. |
 | `agent.effort` | (empty) | Agent effort. For Claude Code or Codex; empty is the agent's own default. |
-| `agent.start` | none | Agent the dashboard starts (`none`, `hermes`, or any harness that can be started headless). Started by the Start buttons, the Waiting for an agent button and the service itself; `none` means you start the agent yourself and the service never does. Read from the settings store on every look, so a change applies at once. |
-| `agent.wake_minutes` | 3 | Start the agent after (minutes). While a run is open and not paused, a task an agent could claim now waits, and no agent holds a lease or has called the core for this long, the service starts the `agent.start` agent and records `agent_started` by `pipeline`. It starts with the permissions of the Start button: a live run submits real applications. **`0` turns it off**, as does `agent.start` set to `none`. |
+| `agent.start` | none | Agent the dashboard starts (`none`, `hermes`, or any harness that can be started headless). Started by the Start buttons, and by the service itself when work waits; `none` means you start the agent yourself and the service never does. `otium init` sets it to the agent you pick. Read from the settings store on every look, so a change applies at once. |
+| `agent.wake_minutes` | 3 | Start the agent after (minutes). While a task an agent could claim now waits, and no agent holds a lease or has asked for work for this long, the service starts the `agent.start` agent and records `agent_started` by `pipeline`. It has the permissions of the Start button: with Autopilot on, it submits real applications. **`0` turns it off**, as does `agent.start` set to `none`. |
 | `agent.cooldown_minutes` | 10 | Wait between starts (minutes), at least 1. After any start or failed start the service waits this long before it tries again; a start that fails (the program is not found, or it exits at once with an error) is recorded as `agent_start_failed`, and after three in a row you are notified. |
 | `agent.command` | (empty) | Agent command. The command the agent starts with, when not on the usual path. |
 
@@ -273,8 +261,8 @@ The custom harness is set from the terminal only (it names a program to run; the
 change it): `otium settings set harness.custom.command <program>`, then `harness.custom.args` (a JSON list, with
 `{model}` replaced by the role's model name) and `harness.custom.input` (`stdin` or `arg`). The program is started
 with exactly those arguments, never through a shell; its output is the answer. It can be chosen for a role only
-once its command is set. Each call is recorded as a `model_call` event (role, model, run, job, seconds, ok or why
-not, tokens when the backend says them; Claude Code does not); `model_usage` sums them per run and per job.
+once its command is set. Each call is recorded as a `model_call` event (role, model, job, seconds, ok or why
+not, tokens when the backend says them; Claude Code does not); `model_usage` sums them per job.
 
 | Key | Default | What it does |
 | --- | --- | --- |
@@ -306,17 +294,15 @@ not, tokens when the backend says them; Claude Code does not); `model_usage` sum
 Settings that the sections above do not cover. Defaults are in the code that reads them; the file header of each module only points here.
 
 - `AUTOPILOT_CLAUDE_COMMAND`, `AUTOPILOT_CODEX_COMMAND`, `AUTOPILOT_OPENCODE_COMMAND` (defaults `claude`, `codex`, `opencode`): the harness `install_plugin` runs and the Agents page looks for; Hermes is `AUTOPILOT_HERMES_COMMAND`.
+- `AUTOPILOT_MODEL_TIME_SCALE` (default `1`): runs the controller's clock faster, for tests.
 - `AUTOPILOT_LAUNCH_AGENTS` (default `~/Library/LaunchAgents`) and `AUTOPILOT_LAUNCHCTL` (default `launchctl`): where a schedule's launchd job is written and what loads it.
 - `AUTOPILOT_CHROME_APP` (default: Google Chrome in `/Applications` or `~/Applications`): where the health check looks for the Chrome the browser proxy opens. `PLAYWRIGHT_BROWSERS_PATH`, Playwright's own, is where it looks for the headless shell the CV build prints with.
-- `AUTOPILOT_MODEL_TIME_SCALE` (default `1`): runs the controller's clock faster, for tests.
 - `AUTOPILOT_LINKEDIN_BOARDS`, `AUTOPILOT_XING_BOARDS`, `AUTOPILOT_STEPSTONE_BOARDS`, `AUTOPILOT_INDEED_BOARDS`: replace a job board's origin in its search pages (the mock site's `/boards/{site}`).
 - `AUTOPILOT_MAIL` (`imap`, `mailflare`, `none`): chooses the mailbox when both are set (`src/accounts/mail.ts`).
-- `AUTOPILOT_NOVNC_URL` (default: no noVNC link, since Chrome runs on the Mac) and `AUTOPILOT_REVIEW_URL` (default `http://127.0.0.1:6090/`): the links the message carries. While the user holds a tab (review UI Resolve) or after the run was stopped, the browser proxy refuses every call.
-- `AUTOPILOT_KEEP_AWAKE=1` (set by the launcher): while the latest run of either pipeline is running, the pipeline server holds `caffeinate` (`src/pipeline/awake.ts`), whatever the hour, and lets go when the run finishes or is stopped. `-w` ties it to the pipeline, so `down` or a crash lets the Mac sleep too. `-s` holds only on AC power.
+- `AUTOPILOT_NOVNC_URL` (default: no noVNC link, since Chrome runs on the Mac) and `AUTOPILOT_REVIEW_URL` (default `http://127.0.0.1:6090/`): the links the message carries. 
+- `AUTOPILOT_KEEP_AWAKE=1` (set by the launcher): while an application of Autopilot or one asked for by hand can go on, the service holds `caffeinate` (`src/service/awake.ts`), whatever the hour. `-w` ties it to the pipeline, so `down` or a crash lets the Mac sleep too. `-s` holds only on AC power.
 - `AUTOPILOT_ACTIVITY_FILE`: touched by every request a local server answers (at most every 30 seconds per process), so the stack counts as in use.
 - `AUTOPILOT_KEEP_FOCUS=1` (set by the launcher on the Mac): gives the focus back to the app the user was in whenever an agent browser call brought Chrome to the front.
-- `AUTOPILOT_TAILOR_GONE_SECONDS` (default `180`): how long selected jobs may wait with nothing drafting before the tailors are taken to be gone.
-- `AUTOPILOT_LONG_POLL_SECONDS` (default `45`; `0` answers at once): how long `next_job` and `next_application` hold an empty answer before returning it.
 - `PLAYWRIGHT_MCP_URL`: required, no default. Playwright MCP as the pipeline's browser proxy serves it. Refused unless it is `AUTOPILOT_BROWSER_PROXY`, and refused over HTTP unless it is on the pipeline's host.
 - `AUTOPILOT_MODEL_URL`: the model base URL in full; used instead of `AUTOPILOT_MODEL_PROXY`.
 - `AUTOPILOT_PIPELINE_MCP_URL`: the pipeline server over HTTP, with the bearer token in `AUTOPILOT_PIPELINE_TOKEN`, which must then be set (the launcher's way). The installer refuses without it.
@@ -325,14 +311,9 @@ Settings that the sections above do not cover. Defaults are in the code that rea
 - Review UI: `AUTOPILOT_REVIEW_LISTEN`: default `127.0.0.1:6090`. Where it listens, `host:port`; port 0 picks a free one.
 - Review UI: `AUTOPILOT_REVIEW_HOSTS`: further host names it answers to, comma-separated.
 - Review UI: `AUTOPILOT_REVIEW_STATIC`: default `web/dist` next to `src/`. The built web app.
-- Apply now: `AUTOPILOT_HERMES_COMMAND`: default `hermes`. Started detached by Apply now.
-- Apply now: `AUTOPILOT_HERMES_PROFILE`: default `otium`. The Hermes profile Apply now starts it with.
-- Apply now: `AUTOPILOT_SERVICES_DIR`: default `runs/services`. Where the pid and log of that process go, as `AUTOPILOT_HERMES_NAME.pid` and `.log`, where `scripts/otium.sh status` and `down` find them.
-- Apply now: `AUTOPILOT_HERMES_NAME`: default `hermes`. The launcher's name for the process.
-- Apply now (auto-apply check interval in ms): `AUTOPILOT_AUTO_APPLY_MS`: default 15000. How often that is checked.
+- `AUTOPILOT_SERVICES_DIR`: default `runs/services`. Where the pids and logs of the services and of a started agent go, where `scripts/otium.sh status` and `down` find them.
 - Settings: `AUTOPILOT_ENV_FILE`: default `autopilot.env` in the repository. Imported into the settings at the first start, then not read for settings; it still holds `AUTOPILOT_DATA` and the other folders.
-- `AUTOPILOT_PIPELINE_TOKEN_KEYCHAIN=1`: set by the launcher on the real stack: the review UI reads the pipeline token from the Keychain when it starts an agent. The acceptance stack gives a file of its constant token (`AUTOPILOT_PIPELINE_TOKEN_FILE`) instead.
-- `AUTOPILOT_LAUNCHER`: default `scripts/otium.sh`. The launcher a scheduled start calls to bring the services up, and to start Hermes.
+- `AUTOPILOT_LAUNCHER`: default `scripts/otium.sh`. The launcher a scheduled start calls to bring the services up.
 - `AUTOPILOT_NOTIFY=mac`: the launcher's default. Posts a macOS notification instead, which opens the job in the review UI when clicked.
 - `AUTOPILOT_TERMINAL_NOTIFIER`: with `AUTOPILOT_NOTIFY=mac`, names the terminal-notifier command (a name on PATH, or a path).
 - `MOCK_SITE_LIST_UNLISTED=1`: list every job-board posting in the search results. The acceptance run sets it (`docs/acceptance.md`).
@@ -344,10 +325,10 @@ Settings that the sections above do not cover. Defaults are in the code that rea
 - `MOCK_MAILFLARE_MAILBOXES` (required): comma-separated addresses the key may read.
 - `AUTOPILOT_LISA_<name>`: the earlier names of the model settings, from when the author's university model was the only endpoint. Still read when the `AUTOPILOT_MODEL_<name>` one is not set.
 - `AUTOPILOT_BROWSER_PROFILE`: default `runs/browser-profile`. The profile the agent's Chrome uses; the service looks in it to tell whether that Chrome is open.
-- `AUTOPILOT_BOARD_SESSIONS`: default `runs/board-sessions.json`. The login preflight's result; start_run stops the boards it says are signed out.
+- `AUTOPILOT_BOARD_SESSIONS`: default `runs/board-sessions.json`. The login preflight's result; a board it says is signed out is not read.
 - `acceptance-check` options (`node src/acceptance/check-main.ts`, run by `scripts/otium.sh acceptance-check`): `--site URL`; `--data DIR` the user data directory the run wrote (default `AUTOPILOT_DATA`, else `runs/acceptance/data`); `--pipeline PATH` the acceptance pipeline.yml, for the LinkedIn cap (default `runs/acceptance/config/pipeline.yml`; the default config's cap when missing); `--review URL` the review UI, for the dashboard criterion (default `http://127.0.0.1:6091`); `--stage night|morning` (default night; morning is after `morning.ts` acted and the agent resumed); `--morning PATH` what morning.ts wrote (default `runs/acceptance/morning.json`); `--result PATH` where to write the result record, the stage's criteria merged into it; `--agent`, `--agent-version`, `--model`, `--effort`, `--commit`, `--started` what the record says ran it; `--keep-dir DIR` a folder the record is also copied to, named by date, agent and model, with the agent's final answer (`--answer FILE`) beside it. Prints one line per criterion; exits 1 when any fails.
 - `AUTOPILOT_ACCEPTANCE_DIR` (acceptance pipeline): where `src/acceptance/pipeline.ts` writes the acceptance configs; default `runs/acceptance/config`. It then points `AUTOPILOT_SEARCH`, `AUTOPILOT_PIPELINE` and `AUTOPILOT_COMPANIES` at the files it wrote and starts the pipeline server as usual. The inputs are fixed ones from the repository (the frozen `src/acceptance/fixtures/search.yml` and `examples/user-data/pipeline.yml`); the user's own search.yml and pipeline.yml are never read.
-- `launch.ts` usage: `node src/acceptance/launch.ts --agent claude --model opus --effort high --dir <folder> --message <text>`; `--check` only checks the choice. Exit codes: 0 the agent finished, 2 the choice cannot be run, 3 the agent cannot be started unattended (the instructions are printed so the user starts the night in their own agent).
+- `launch.ts` usage: `node src/acceptance/launch.ts --agent claude --model opus --effort high --dir <folder> --message <text>`; `--check` only checks the choice. Exit codes: 0 the agent finished, 2 the choice cannot be run, 3 the agent cannot be started unattended (the instructions are printed so the user starts it in their own agent).
 - `morning.ts` usage: `node src/acceptance/morning.ts [--review URL] [--site URL] [--data DIR] [--out PATH]`. Writes its steps to `runs/acceptance/morning.json`; exits 1 when a step failed.
 - `HERMES_HOME`: Hermes home directory. Default `~/.hermes`; `otium.sh up` writes the otium profile into `profiles/otium` there.
 - `AUTOPILOT_CLOCK`: `HH:MM:SS`. Fixes "now" for the seconds-until-HH:MM calculation in `scripts/otium.sh`, for tests.

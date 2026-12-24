@@ -35,7 +35,19 @@ function modelRoles(db: DatabaseSync, now: string): void {
   }
 }
 
-const MOVES: [name: string, move: (db: DatabaseSync, now: string) => void][] = [["model-roles", modelRoles]];
+/** The settings only runs had, gone with them: a value kept for one would name a setting that does not exist. */
+const OF_RUNS = [
+  "search.batch_size", "search.early_select_score", "search.route_board_jobs", "search.discovery_budget_minutes", "search.registry.validate_limit",
+  "search.shares.portals", "search.shares.agency", "search.shares.company_boards", "search.budgets.portals", "search.budgets.agency", "search.budgets.company_boards",
+  "pipeline.max_rounds", "health.stuck_hours",
+];
+
+function noRuns(db: DatabaseSync): void {
+  const drop = db.prepare("DELETE FROM settings WHERE key = ?");
+  for (const key of OF_RUNS) drop.run(key);
+}
+
+const MOVES: [name: string, move: (db: DatabaseSync, now: string) => void][] = [["model-roles", modelRoles], ["no-runs", noRuns]];
 
 /** Runs the moves that have not run yet, in one transaction. */
 export function migrateSettings(db: DatabaseSync, now: Date): void {

@@ -61,12 +61,6 @@ const stagingDir = env["AUTOPILOT_STAGING"] || "runs/staging";
 // Opened further down, once what it is given exists; the browser's guard asks it at every call.
 let core: Core | null = null;
 
-/** Why agents may not use the browser now, or null: a stopped run keeps its agent off the pages, unless one works an application outside the run. */
-function stopped(): string | null {
-  const run = core?.latestRun();
-  return run?.status === "stopped" && !core?.heldOutsideRuns() ? `Run ${run.id} is stopped: do not use the browser.` : null;
-}
-
 const browser = upstream
   ? new BrowserProxy(
       upstream,
@@ -75,7 +69,6 @@ const browser = upstream
         reviewPorts(env),
         noLocalFiles(stagingDir, boardGuard({ limits, configPath: settings, origins, requirePermits: env["AUTOPILOT_BOARD_PERMITS"] !== "off", easyApply: () => core?.easyApplyHold() ?? null })),
       ),
-      stopped,
       focusKeeperFromEnv(env),
       () => core?.leftTabs() ?? [],
       (name, args, page) => core?.submitClick(name, args, page) ?? null,
@@ -107,7 +100,7 @@ core = openCore(data.dataDir, now, {
   model: modelProxy ? watched(modelProxy.controller) : undefined,
   notify: announceCore(notifier, links),
 });
-const running = (): boolean => core?.latestRun()?.status === "running" || (core?.atWork() ?? false);
+const running = (): boolean => core?.atWork() ?? false;
 /** Work this process would cut off by going down. */
 const busy = (): boolean => running() || (core?.makingDocuments() ?? false);
 const browserProfile = env["AUTOPILOT_BROWSER_PROFILE"] ?? "runs/browser-profile";
@@ -128,7 +121,7 @@ if (idleDown > 0 && env["AUTOPILOT_ACTIVITY_FILE"] && env["AUTOPILOT_IDLE_DOWN_C
 }
 if (env["AUTOPILOT_KEEP_AWAKE"] === "1") watchAwake(busy, Number(env["AUTOPILOT_KEEP_AWAKE_CHECK_MS"]) || undefined);
 core.recordService("service_started", "The service started.");
-// This process is the one that stays up, so runs are worked on here.
+// This process is the one that stays up, so the work goes on here.
 const stopOrchestrating = core.orchestrate(Number(env["AUTOPILOT_CORE_TICK_MS"]) || 1000);
 
 const [host, port] = splitHostPort(listen, "AUTOPILOT_PIPELINE_LISTEN");

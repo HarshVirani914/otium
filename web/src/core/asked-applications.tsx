@@ -1,5 +1,5 @@
 // Applying to one job by hand: which documents go out, the one question before they do, and where
-// every application asked for stands. The service and its agent do the rest; a run is not needed.
+// every application asked for stands. The service and its agent do the rest, whether Autopilot is on or off.
 
 import { useEffect, useRef, useState } from "react"
 
@@ -141,7 +141,7 @@ export function AskedApplications() {
               await list.refresh()
             }}
           />
-          <p className="text-[13px] text-muted-foreground">No run is needed, and it does not count towards your daily number. To have a CV written first, open the job under <a className="underline" href="#jobs">Jobs</a> or use <a className="underline" href="#make-cv">Make a CV</a>.</p>
+          <p className="text-[13px] text-muted-foreground">This works with Autopilot off, and it does not count towards your daily number. To have a CV written first, open the job under <a className="underline" href="#jobs">Jobs</a> or use <a className="underline" href="#make-cv">Make a CV</a>.</p>
         </div>
       </Fold>
       <Panel open={open !== null} onClose={() => setOpen(null)} title={shown?.company ?? "Job"} about={shown?.title ?? ""}>

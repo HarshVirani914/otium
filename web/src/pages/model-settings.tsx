@@ -155,7 +155,7 @@ function ModelForm({ s, keyStored, refresh }: { s: SettingsView; keyStored: bool
       </Frame>
 
       <NoticeAlert notice={result} />
-      {context ? <NoticeAlert notice={{ tone: "error", title: "This server's context is too small for a run", text: context }} /> : null}
+      {context ? <NoticeAlert notice={{ tone: "error", title: "This server's context is too small for Otium's agent", text: context }} /> : null}
       {saved ? <RestartNotice /> : null}
 
       <div className="flex flex-wrap gap-2">

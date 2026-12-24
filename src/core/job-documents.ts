@@ -18,7 +18,7 @@ import { applicationFor, applyingPlaces } from "./work/tailor.ts";
 /** The real paths of the job's PDFs by name; none before it is tailored. */
 function pdfsOf(db: DatabaseSync, places: Places, jobId: string): Map<string, string> {
   jobRecord(db, jobId);
-  // The ledger row keeps the folder after the run's record is gone, so an old job still shows its documents.
+  // The ledger row keeps the folder after the job's record is gone, so an old job still shows its documents.
   const folder = applicationFor(db, jobId)?.folder ?? ledgerJob(db, jobId).folder.replace(/^applications\//, "");
   return folder ? pdfsIn(join(applyingPlaces(places).paths.dataDir, "applications"), folder) : new Map();
 }

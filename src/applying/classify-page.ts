@@ -10,7 +10,8 @@ import { readStaging } from "../documents/stage-files.ts";
 import { escapeHtml } from "../util/html.ts";
 import type { PageNode } from "../accounts/page.ts";
 import { APPLICANT_FIELD, APPLY_ACTION_LABEL, APPLY_PATH, COMPANY_LINK_LABEL, EASY_APPLY_LABEL, LOGIN_URL, PASSWORD_FIELD, UPLOAD_LABEL } from "../boards/labels.ts";
-import { capturePage, type PageBrowser, type PageRead } from "./page.ts";
+import type { PageBrowser } from "../core/places.ts";
+import { capturePage, type PageRead } from "./page.ts";
 import { ApplyingError, coversHost, GENERIC, loadRunbook, type Runbook } from "./runbook.ts";
 
 /** Where the runbooks are, and the origins that stand in for a system's hosts. */

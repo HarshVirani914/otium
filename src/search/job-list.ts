@@ -1,4 +1,4 @@
-// The job list: every job Search has found, once, with all its links, outside any run. Owns its
+// The job list: every job Search has found, once, with all its links. Owns its
 // tables and what a read of a source does to them: a job from several sources is one job, and it
 // leaves the list when no source has it any more. Filtering it is find.ts's; whether the user
 // applied to a job is the ledger's.
@@ -6,7 +6,7 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import type { StoredPosting } from "../discovery/posting.ts";
-import { isBoardSystem } from "../discovery/registry.ts";
+import { isBoardSystem } from "../jobs/boards.ts";
 import { mergeKey, normaliseCity } from "../jobs/dedupe.ts";
 import type { NormalisedPosting, PostingSource, Source } from "../jobs/posting.ts";
 import { factsOf } from "./facts.ts";
@@ -30,8 +30,9 @@ const authority = (source: PostingSource): number => (source === "bundesagentur"
 
 type JobRow = { number: number; authority: number };
 
-/** Takes one read of a source into the list; call it inside a transaction. */
-export function takeFound(db: DatabaseSync, read: FoundRead, at: string): void {
+/** Takes one read of a source into the list and returns how many jobs it did not have; call it inside a transaction. */
+export function takeFound(db: DatabaseSync, read: FoundRead, at: string): number {
+  let added = 0;
   const linked = db.prepare("SELECT l.job AS number, j.authority FROM found_links l JOIN found_jobs j ON j.number = l.job WHERE l.id = ?");
   // Two openings of one name on one board are two jobs, so a job that has its own link from there is not the same.
   const same = db.prepare(
@@ -55,6 +56,7 @@ export function takeFound(db: DatabaseSync, read: FoundRead, at: string): void {
     let job = (linked.get(p.id) ?? (key ? same.get(key, p.source, p.board, p.id) : undefined)) as JobRow | undefined;
     if (!job) {
       job = { number: Number(add.run(at, at, p.postedAt ?? at).lastInsertRowid), authority: 0 };
+      added++;
     }
     if (authority(p.source) >= job.authority) {
       const f = factsOf(p);
@@ -79,7 +81,14 @@ export function takeFound(db: DatabaseSync, read: FoundRead, at: string): void {
     for (const { id } of rows) if (!has.has(id)) gone.run(id);
   }
   forget(db, at);
+  return added;
 }
+
+/** Whether the list has a posting, by its stable id. */
+export const inList = (db: DatabaseSync, id: string): boolean => db.prepare("SELECT 1 FROM found_links WHERE id = ?").get(id) !== undefined;
+
+/** How many postings of a source were read since a time. */
+export const readSince = (db: DatabaseSync, source: PostingSource, at: string): number => (db.prepare("SELECT count(*) AS n FROM found_links WHERE source = ? AND seen_at >= ?").get(source, at) as { n: number }).n;
 
 /** What the same job from another source shares; null when the posting names too little to be sure. */
 function keyFor(p: FoundPosting): string | null {

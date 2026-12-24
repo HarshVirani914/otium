@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { TestContext } from "node:test";
 
 
-import type { PageBrowser } from "../src/applying/page.ts";
+import type { PageBrowser } from "../src/core/places.ts";
 import type { Core } from "../src/core/core.ts";
 import { Settings } from "../src/settings/store.ts";
 import { FRONT_MATTER, tailoringCore, type TaskKit } from "./core-tasks-kit.ts";
@@ -59,7 +59,7 @@ export function setSetting(data: string, key: string, value: unknown): void {
   settings.close();
 }
 
-/** Makes the user data of a run's directory ready to tailor and stage: the library and real PDFs, which staging merges. */
+/** Makes a user data directory ready to tailor and stage: the library and real PDFs, which staging merges. */
 export async function readyToStage(data: string): Promise<void> {
   cpSync(LIBRARY, join(data, "library"), { recursive: true });
 }
@@ -76,10 +76,10 @@ export async function tailorNext(give: TaskKit["give"], musts = ["Python experie
   return task.jobId as string;
 }
 
-/** A run whose jobs are tailored and staged without asking, with a browser for the applying agent. */
-export async function applyingCore(t: TestContext, options: { batch?: number; /** A browser in place of the fake one, such as the real proxy. */ browser?: PageBrowser } = {}) {
+/** A core whose first job is tailored and staged without asking, with a browser for the applying agent. */
+export async function applyingCore(t: TestContext, options: { batch?: number; practice?: boolean; /** A browser in place of the fake one, such as the real proxy. */ browser?: PageBrowser } = {}) {
   const browser = fakeBrowser();
-  const kit = await tailoringCore(t, { batch: options.batch ?? 1, env: { AUTOPILOT_CV_SCRIPT: FAKE_CV }, browser: options.browser ?? browser });
+  const kit = await tailoringCore(t, { batch: options.batch ?? 1, practice: options.practice ?? false, env: { AUTOPILOT_CV_SCRIPT: FAKE_CV }, browser: options.browser ?? browser });
   await readyToStage(kit.data);
   const jobId = await tailorNext(kit.give);
   await kit.settle(jobId, "staged");

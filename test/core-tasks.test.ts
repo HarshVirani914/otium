@@ -80,22 +80,14 @@ test("a skipped job's task is cancelled, and a retried job is queued again", asy
   assert.equal((await give("next_task"))["task"], null);
 });
 
-test("a stopped run hands out nothing and refuses its tasks; resumed, the holder goes on", async (t) => {
-  const { give } = await tailoringCore(t);
+test("switched off, Autopilot hands out nothing and refuses its tasks; on again, the job is handed out afresh", async (t) => {
+  const { give } = await tailoringCore(t, { batch: 1 });
   const task = (await give("next_task"))["task"];
-  await give("stop_run");
+  await give("set_autopilot", { on: false, reason: "enough" }, "cli");
   assert.equal((await give("next_task"))["task"], null);
-  await assert.rejects(give("renew_task", { task_id: task.id }), { message: "Run run-1 is stopped, not running." });
-  await give("resume_run");
-  assert.equal((await give("next_task"))["task"].id, task.id);
-});
-
-test("closing a run cancels its tasks", async (t) => {
-  const { give } = await tailoringCore(t);
-  const task = (await give("next_task"))["task"];
-  await give("stop_run");
-  await give("close_run");
   await assert.rejects(give("renew_task", { task_id: task.id }), { message: `Task ${task.id} is cancelled and no longer current. Ask next_task for one.` });
+  await give("set_autopilot", { on: true, reason: "go on" }, "cli");
+  assert.equal((await give("next_task"))["task"].jobId, task.jobId);
 });
 
 test("a reopened core hands the holder the same task", async (t) => {
@@ -125,28 +117,6 @@ test("a job skipped while its CV command runs records nothing", async (t) => {
   await sleep(100);
   await give("skip_job", { job_id: task.jobId });
   await running;
-});
-
-test("a lease does not run out while the run is stopped, however long", async (t) => {
-  const { give, pass } = await tailoringCore(t, { batch: 1 });
-  const task = (await give("next_task"))["task"];
-  await give("stop_run");
-  pass(600);
-  await assert.rejects(give("renew_task", { task_id: task.id }), { message: "Run run-1 is stopped, not running." });
-  await give("resume_run");
-  assert.equal((await give("renew_task", { task_id: task.id }))["task_id"], task.id);
-  assert.equal((await give("next_task"))["task"].id, task.id);
-});
-
-test("a job retried after its run was closed gets its task once the next run carries it over", async (t) => {
-  const { give } = await tailoringCore(t, { batch: 1 });
-  const task = (await give("next_task"))["task"];
-  await give("report_task", { task_id: task.id, outcome: "failed", reason: "no photo" });
-  await give("stop_run");
-  await give("close_run");
-  await give("retry_job", { job_id: task.jobId });
-  await give("start_run");
-  assert.equal((await give("next_task"))["task"].jobId, task.jobId);
 });
 
 test("a library that cannot be read is a refusal naming it", async (t) => {

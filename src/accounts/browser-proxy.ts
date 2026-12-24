@@ -116,11 +116,6 @@ interface Session {
  * Applications run one at a time, so the session that called a tool
  * last is the applying agent's.
  *
- * After the run was stopped, the
- * hold check answers every tool call itself and nothing reaches the browser: Playwright MCP
- * acts on the current tab, which is then the user's. It comes before the job-board guard and
- * also covers the pipeline's own calls (fill_password).
- *
  * Not covered: an agent told by a page to read a password field and transform it (say,
  * reverse it) in browser_evaluate would get past the replacement. The browser has no
  * access to the vault, and get_verification only reads the dedicated mailbox.
@@ -155,7 +150,6 @@ export class BrowserProxy {
   readonly #upstream: string;
   #lister: PlaywrightTabs | null = null;
   readonly #secrets: () => Promise<string[]>;
-  readonly #hold: () => string | null;
   #server: Server | undefined;
   #url: string | null = null;
   #session: Session | null = null;
@@ -173,8 +167,7 @@ export class BrowserProxy {
   /**
    * `upstream` is Playwright MCP's origin (http://browser:8931); `secrets` lists the
    * passwords to remove; `guard` refuses calls the job-board rules forbid (src/boards/guard.ts);
-   * `hold` returns why agents may not use the browser at all now (The user holds a tab, the
-   * run was stopped; src/review/handoff.ts), or null. `held` lists the tabs left for the user,
+   * `held` lists the tabs left for the user,
    * which the agent may neither close nor navigate away. `submit` is asked last, right before a
    * call is passed on: it records a cleared Submit click before the browser gets it, and refuses
    * a second one (src/core/work/apply.ts submitClick).
@@ -183,7 +176,6 @@ export class BrowserProxy {
     upstream: string,
     secrets: () => Promise<string[]>,
     guard: BrowserGuard | null = null,
-    hold: () => string | null = () => null,
     focus: FocusKeeper = NO_FOCUS_KEEPER,
     held: () => HeldTab[] = () => [],
     submit: SubmitGate = () => null,
@@ -194,7 +186,6 @@ export class BrowserProxy {
     this.#upstream = upstream.replace(/\/+$/, "");
     this.#secrets = secrets;
     this.#guard = guard;
-    this.#hold = hold;
   }
 
   get url(): string | null {
@@ -267,8 +258,6 @@ export class BrowserProxy {
    * for an answer the caller decodes and redacts itself (a base64 payload).
    */
   async callTool(name: string, args: Record<string, unknown>, options: { redact?: boolean } = {}): Promise<ToolCallResult> {
-    const blocked = this.#hold();
-    if (blocked) throw new AccountsError(blocked);
     const session = this.#session;
     if (!session) {
       throw new AccountsError("The browser agent has not used the browser through the pipeline's browser proxy yet; open the page first.");
@@ -305,12 +294,6 @@ export class BrowserProxy {
       headers.set(name, Array.isArray(value) ? value.join(", ") : value);
     }
     const sessionId = header(req, "mcp-session-id");
-    const blocked = body && callsTool(body) ? this.#hold() : null;
-    if (body && blocked) {
-      const text = JSON.stringify(refuseCalls(body, blocked));
-      res.writeHead(200, { "content-type": "application/json", "content-length": String(Buffer.byteLength(text)) }).end(text);
-      return;
-    }
     let messages: RpcRequest[] = [];
     if (body && body.length > 0) {
       try {
@@ -348,9 +331,6 @@ export class BrowserProxy {
 
   /** One tool call of the agent: judged on the page as it is, passed on, and answered with the page it led to. */
   async #agentCall(res: ServerResponse, session: Session, request: RpcRequest): Promise<void> {
-    // The user may have taken the browser while this call waited its turn.
-    const blocked = this.#hold();
-    if (blocked) return refuse(res, [request], blocked);
     const name = request.params?.name as string;
     const args = argsOf(request);
     const secrets = await this.#secrets();
@@ -646,15 +626,6 @@ function findResponse(body: string, type: string, id: string): RpcMessage | unde
   return undefined;
 }
 
-function callsTool(body: Buffer): boolean {
-  try {
-    const parsed: unknown = JSON.parse(body.toString("utf8"));
-    return (Array.isArray(parsed) ? parsed : [parsed]).some((m) => (m as { method?: unknown } | null)?.method === "tools/call");
-  } catch {
-    return false;
-  }
-}
-
 function listsTools(body: Buffer): boolean {
   try {
     const parsed: unknown = JSON.parse(body.toString("utf8"));
@@ -689,20 +660,6 @@ function onlyAgentTools(body: string, type: string): string {
   };
   if (!type.includes("text/event-stream")) return filter(body);
   return body.replace(/^data:(.*)$/gm, (_line, data: string) => `data: ${filter(data.trim())}`);
-}
-
-/** A JSON-RPC answer to each tool call in `body`: an error result with `reason`, as the agent's tool output. */
-function refuseCalls(body: Buffer, reason: string): unknown {
-  const parsed: unknown = JSON.parse(body.toString("utf8"));
-  const messages = (Array.isArray(parsed) ? parsed : [parsed]) as { id?: unknown; method?: unknown }[];
-  const answers = messages
-    .filter((m) => m.id !== undefined)
-    .map((m) =>
-      m.method === "tools/call"
-        ? { jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text", text: reason }], isError: true } }
-        : { jsonrpc: "2.0", id: m.id, error: { code: -32000, message: reason } },
-    );
-  return Array.isArray(parsed) ? answers : answers[0];
 }
 
 function header(req: IncomingMessage, name: string): string | null {

@@ -11,7 +11,7 @@
 //        --delete removes rows and folders permanently instead of archiving.
 //
 // Tailoring one application ({app} = applications/{Company}_{Role}, relative to the data
-// directory), in this order. write is for a posting found by hand; a run does the same itself:
+// directory), in this order. write is for a posting found by hand; Autopilot does the same itself:
 //   node src/cv/main.ts fit {app}                  hard filters and must-haves -> fit.md, a proposed verdict
 //   node src/cv/main.ts write {app}                cv.json and cover-letter.json from an approved base CV (model calls)
 //   node src/cv/main.ts build {app}                cv.html/pdf and cover-letter.html/pdf (Chromium)

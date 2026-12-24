@@ -31,7 +31,7 @@ const RESET = "\x1b[0m";
 const START: [command: string, what: string][] = [
   ["otium init", "guided setup"],
   ["otium login", "sign in to the job boards once"],
-  ["otium run dry", "a whole night that stops before every Submit"],
+  ["otium start", "read jobs, and apply while Autopilot is on"],
   ["otium open", "the dashboard"],
 ];
 

@@ -1,7 +1,7 @@
 // Builds the acceptance run's three configs from FIXED inputs, never the user's, so the
 // verdict does not change when the user tunes their own: fixtures/search.yml (a frozen
 // copy) and examples/user-data/pipeline.yml. The result reads only the mock site, with
-// every mock posting selected, the scenario's LinkedIn cap and short pacing.
+// every mock posting taken, the scenario's LinkedIn cap and short pacing.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { parse, stringify } from "yaml";
 
 import { DISCOVERY_SOURCES } from "../mock-site/discovery.ts";
-import { SITES } from "../pacing/config.ts";
+import { SITES, WEEKDAYS } from "../pacing/config.ts";
 import type { SavedSearch } from "../profile/profile.ts";
 import { ACCEPTANCE_LINKEDIN_CAP, SCENARIO_RUN_KEYS } from "./scenario.ts";
 
@@ -36,13 +36,6 @@ export const ACCEPTANCE_SEARCH: SavedSearch = {
   dailyShare: null,
 };
 
-/**
- * Every mock posting is selected: the criteria need Greenhouse 1003, Personio 3001 and
- * Workday 2001 and 2002 in the run, and the real batch_size of 15 cut some of them by
- * rank. early_select_score keeps its meaning; only the cap is lifted.
- */
-export const ACCEPTANCE_BATCH_SIZE = SCENARIO_RUN_KEYS.length;
-
 type Doc = Record<string, unknown>;
 
 function record(value: unknown): Doc {
@@ -53,7 +46,6 @@ export function acceptanceSearch(realYaml: string): Doc {
   const doc = record(parse(realYaml));
   doc["sources"] = DISCOVERY_SOURCES.map((s) => ({ ...s }));
   doc["bundesagentur"] = { on: false };
-  doc["batch_size"] = Math.max(Number(doc["batch_size"]) || 0, ACCEPTANCE_BATCH_SIZE);
   doc["job_boards"] = { sites: [...SITES] };
   // The mock night judges the agent, not the match: every tailored job goes on.
   doc["match"] = { apply_from: 0, ask_from: 0, gap_tolerance: 100 };
@@ -64,6 +56,8 @@ export function acceptancePipeline(realYaml: string): Doc {
   const doc = record(parse(realYaml));
   const caps = record(doc["caps"]);
   doc["caps"] = { ...caps, linkedin: { ...record(caps["linkedin"]), applications: ACCEPTANCE_LINKEDIN_CAP } };
+  // Every mock posting is taken on any day: the criteria need each of them, whatever it scores.
+  doc["autopilot"] = { daily: Math.max(SCENARIO_RUN_KEYS.length, 15), at_a_time: 3, min_score: 0, days: [...WEEKDAYS] };
   doc["pacing"] = { min_gap_seconds: 5, max_gap_seconds: 15 };
   doc["accounts"] = { address: ACCEPTANCE_MAILBOX, reserve: null };
   return doc;

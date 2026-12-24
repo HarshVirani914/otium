@@ -17,11 +17,6 @@ export interface SettingsView {
   search: {
     path: string;
     germanMaxLevel: string | null;
-    batchSize: number | null;
-    /** A job scoring at least this is selected while discovery still reads; null selects only at the end. */
-    earlySelectScore: number | null;
-    routeBoardJobs: boolean;
-    discoveryBudgetMinutes: number | null;
     /** The job boards the logged-in browser reads, and the searches run on each. */
     boards: { sites: string[] };
     error: string | null;
@@ -30,7 +25,6 @@ export interface SettingsView {
     path: string;
     pacing: { minGapSeconds: number; maxGapSeconds: number };
     caps: Record<string, { views: number | null; searches: number | null; applications: number | null }>;
-    maxRounds: number;
     timezone: string;
     /** Silent mode: nothing notifies the user while `silent` is on or inside the quiet hours. */
     notifications: { silent: boolean; quietHours: { enabled: boolean; start: string; end: string }; silentNow: boolean };
@@ -42,7 +36,7 @@ export interface SettingsView {
 
 /**
  * Whether the model endpoint is a local server (Ollama, llama.cpp) running with too small a
- * context for a night: the same check init and doctor make, asked of the server now. Null when
+ * context for the agent's work: the same check init and doctor make, asked of the server now. Null when
  * the endpoint is not local, the server does not answer, or the context is large enough.
  */
 export async function modelContext(cfg: ControlConfig, fetcher: typeof fetch = fetch): Promise<{ warning: string | null }> {
@@ -60,20 +54,12 @@ export function settingsView(cfg: ControlConfig): SettingsView {
   const search: SettingsView["search"] = {
     path: "settings",
     germanMaxLevel: null,
-    batchSize: null,
-    earlySelectScore: null,
-    routeBoardJobs: false,
-    discoveryBudgetMinutes: null,
     boards: { sites: [] },
     error: null,
   };
   try {
     const loaded = loadSearch(settings);
-    search.batchSize = loaded.batchSize;
     search.germanMaxLevel = loaded.germanMaxLevel;
-    search.earlySelectScore = loaded.earlySelectScore;
-    search.routeBoardJobs = loaded.routeBoardJobs;
-    search.discoveryBudgetMinutes = loaded.discoveryBudgetMinutes;
     search.boards = { sites: loaded.portals };
   } catch (error) {
     search.error = errorMessage(error);
@@ -83,7 +69,6 @@ export function settingsView(cfg: ControlConfig): SettingsView {
     path: "settings",
     pacing: { minGapSeconds: 0, maxGapSeconds: 0 },
     caps: {},
-    maxRounds: 0,
     timezone: "",
     notifications: { silent: false, quietHours: { enabled: false, start: "23:00", end: "08:00" }, silentNow: false },
     error: null,
@@ -94,7 +79,6 @@ export function settingsView(cfg: ControlConfig): SettingsView {
     const p = loadPipelineConfig(settings);
     pipeline.pacing = { minGapSeconds: p.minGapSeconds, maxGapSeconds: p.maxGapSeconds };
     pipeline.caps = Object.fromEntries(Object.entries(p.caps).map(([site, c]) => [site, { views: c.view, searches: c.search, applications: c.apply }]));
-    pipeline.maxRounds = p.maxRounds;
     pipeline.notifications = {
       silent: p.notifications.silent,
       quietHours: { enabled: p.notifications.quietHours.enabled, start: formatMinutes(p.notifications.quietHours.start), end: formatMinutes(p.notifications.quietHours.end) },
@@ -132,11 +116,7 @@ export function saveSettings(cfg: ControlConfig, body: Record<string, unknown>):
   const search = body["search"] as Record<string, unknown> | undefined;
   if (search) {
     const map: [string, unknown][] = [
-      ["search.batch_size", search["batchSize"]],
       ["search.german.max_level", search["germanMaxLevel"]],
-      ["search.early_select_score", search["earlySelectScore"]],
-      ["search.route_board_jobs", search["routeBoardJobs"]],
-      ["search.discovery_budget_minutes", search["discoveryBudgetMinutes"]],
     ];
     const boards = search["boards"] as Record<string, unknown> | undefined;
     if (boards) map.push(["search.job_boards.sites", boards["sites"]]);
@@ -145,7 +125,7 @@ export function saveSettings(cfg: ControlConfig, body: Record<string, unknown>):
   const pipeline = body["pipeline"] as Record<string, unknown> | undefined;
   if (pipeline) {
     const pacing = pipeline["pacing"] as Record<string, unknown> | undefined;
-    const map: [string, unknown][] = [["pipeline.timezone", pipeline["timezone"]], ["pipeline.max_rounds", pipeline["maxRounds"]]];
+    const map: [string, unknown][] = [["pipeline.timezone", pipeline["timezone"]]];
     if (pacing) map.push(["pipeline.pacing.min_gap_seconds", pacing["minGapSeconds"]], ["pipeline.pacing.max_gap_seconds", pacing["maxGapSeconds"]]);
     const caps = pipeline["caps"] as Record<string, Record<string, unknown>> | undefined;
     if (caps) {

@@ -2,29 +2,13 @@
 // changes state, one that only reads, one with slow work between two changes); the commands
 // themselves are listed elsewhere.
 
-import type { HarnessDefinition } from "../harnesses/types.ts";
-import type { Vault } from "../accounts/vault.ts";
-import type { ModelWatch } from "./model-watch.ts";
-import type { Mailbox } from "./replies.ts";
 import type { DatabaseSync } from "node:sqlite";
 import type { z } from "zod";
 
-import type { PageBrowser } from "../applying/page.ts";
 import type { Change } from "./change.ts";
-import type { SourcingPlaces } from "./sourcing.ts";
+import type { Places } from "./places.ts";
 
-/** Where the files a command reads outside the core's tables are, and the agent's browser. */
-export type Places = SourcingPlaces & {
-  browser?: PageBrowser | undefined;
-  /** The portals' passwords and the mailbox their verification mail comes to; only the service has them. */
-  accounts?: { vault: Vault; mail: Mailbox | undefined } | undefined;
-  /** The mailbox employer mail is read from, where the process has one. */
-  mail?: Mailbox | undefined;
-  /** The agent's model as the service watches it, where the process has one. */
-  model?: ModelWatch | undefined;
-  /** The harnesses commands may name; the built-in ones unless a test gives its own. */
-  harnesses?: readonly HarnessDefinition[] | undefined;
-};
+export type { Places } from "./places.ts";
 
 /** The user's surfaces (dashboard, CLI), agents, or both. */
 export type GivenBy = "user" | "agent" | "both";

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react"
 import { NoticeAlert, errorText } from "@/components/frame"
 import { core, type Autopilot } from "@/core/api"
 import { JobDetail } from "@/core/job-sheet"
-import { standOf } from "@/core/words"
+import { stageWords, standOf } from "@/core/words"
 import { usePoll } from "@/lib/use-poll"
 import { Button } from "@/ui/button"
 import { SwitchField } from "@/ui/field"
@@ -92,6 +92,9 @@ export function AutopilotSection() {
             <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${{ working: "bg-[#ff4d1f]", waiting: "bg-warning", quiet: "bg-muted-foreground/50" }[tone]}`} />
             <span className="min-w-0 break-words">{words}</span>
           </div>
+          {a.agents.map((w) => (
+            <p key={`${w.agent} ${w.about}`} className="text-[13px] text-muted-foreground">{w.agent.replace(/^agent:/, "")} {w.job === null ? `is reading ${stageWords(w.about)}` : w.doing === "apply" ? `is applying to ${w.about}` : `is writing for ${w.about}`}</p>
+          ))}
           <p className="text-[13px] text-muted-foreground">
             {a.daily.used} of {a.daily.limit} applications used in the last 24 hours
             {shared.length > 0 ? `: ${shared.map((s) => `${s.name} ${s.used}${s.share === null ? "" : ` of ${s.share}`}`).join(", ")}` : ""}

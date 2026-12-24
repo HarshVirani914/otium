@@ -14,7 +14,6 @@ export function oldDocuments(dataDir: string): Check[] {
   if (!existsSync(join(dataDir, "documents.yml"))) return [];
   return [{
     name: "documents",
-    required: true,
     fix: "Upload your PDFs on the Documents page, or remove documents.yml from your data folder if applications need none.",
     run() {
       // Read only: preflight runs while the command's own connection holds the write lock.

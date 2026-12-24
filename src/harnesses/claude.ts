@@ -1,6 +1,6 @@
 // Claude Code as a harness: its prompt run (headless, no tools, no saved session, none of the user's
 // hooks, plugins, instructions or MCP servers, which would change what is written), Otium's plugin
-// as a local marketplace installed with `claude plugin ...`, and the headless start of a run.
+// as a local marketplace installed with `claude plugin ...`, and the headless start.
 
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

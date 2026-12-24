@@ -90,35 +90,25 @@ test("a harness defined in a test is installed, checked, scheduled, started and 
   assert.equal(((await give(core, "list_harnesses"))["harnesses"] as Record<string, any>[]).find((h) => h["harness"] === "fake")?.["installed"], true);
   assert.equal((await give(core, "check_harness", { harness: "fake" }))["said"], "fake connects");
 
-  const set = (await give(core, "set_schedule", { harness: "fake", days: ["mon"], time: "08:30", dry_run: true }))["schedule"] as Record<string, any>;
-  assert.equal(set["harness"], "fake");
-  const wrapper = readFileSync(String(set["wrapper"]), "utf8");
-  assert.match(wrapper, /'--go' 'Use the otium-run skill\./);
-  assert.ok(existsSync(join(m.data, ".schedule", "run-fake.sh")));
-
-  const started = await give(core, "start_agent", { harness: "fake", dry_run: true, force: true });
+  const started = await give(core, "start_agent", { harness: "fake", force: true });
   assert.equal(started["harness"], "fake");
   for (let i = 0; i < 40 && !m.said().some((l) => l.startsWith("fake --go")); i++) await new Promise((r) => setTimeout(r, 100));
   assert.ok(m.said().some((l) => l.startsWith("fake --go Use the otium-run skill.") && /Your worker id is auto-/.test(l)), m.said().join("\n"));
 
   await give(core, "remove_plugin", { harness: "fake" });
   assert.equal(existsSync(join(m.data, ".plugins", "fake")), false);
-  await give(core, "remove_schedule");
-  assert.equal(existsSync(join(m.data, ".schedule", "run-fake.sh")), false);
 });
 
 test("a harness id nobody defined is refused with the ones that are, by every command that names one", async (t) => {
   const m = machine(t);
   const core = open(t, m);
   const plugin = /Unknown harness "nobody".*claude, codex, opencode, fake/;
-  const run = /Unknown harness "nobody".*claude, codex, fake/;
   await assert.rejects(give(core, "install_plugin", { harness: "nobody" }), plugin);
   await assert.rejects(give(core, "remove_plugin", { harness: "nobody" }), plugin);
   await assert.rejects(give(core, "check_harness", { harness: "nobody" }), plugin);
-  await assert.rejects(give(core, "set_schedule", { harness: "nobody", days: ["mon"], time: "08:30" }), run);
   await assert.rejects(give(core, "start_agent", { harness: "nobody" }), /Unknown harness "nobody".*claude, codex, fake, hermes/);
-  // OpenCode has a plugin but no run capability: it is refused for the schedule.
-  await assert.rejects(give(core, "set_schedule", { harness: "opencode", days: ["mon"], time: "08:30" }), /Unknown harness "opencode".*claude, codex, fake/);
+  // OpenCode has a plugin but no run capability: it cannot be started.
+  await assert.rejects(give(core, "start_agent", { harness: "opencode" }), /Unknown harness "opencode".*claude, codex, fake/);
 });
 
 test("installing with no harness named installs only those found on this computer and says which it skipped", async (t) => {

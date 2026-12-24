@@ -26,7 +26,7 @@ export function SettingsPage({ tab }: { tab?: string }) {
         {section.id === "sources" ? <SourcesPage /> : null}
         {section.id === "applying" ? (
           <>
-            <TopicsForm topics={["Autopilot", "A run"]} />
+            <TopicsForm topics={["Autopilot", "Following up"]} />
             <div className="border-b">
               <Fold title="How CVs and letters are written">
                 <div className="flex flex-col gap-6">
@@ -38,7 +38,10 @@ export function SettingsPage({ tab }: { tab?: string }) {
                 <TopicsForm topics={["Notifications"]} />
               </Fold>
               <Fold title="Agents on this Mac">
-                <AgentsPage />
+                <div className="flex flex-col gap-6">
+                  <TopicsForm topics={["Agent"]} />
+                  <AgentsPage />
+                </div>
               </Fold>
             </div>
           </>
@@ -62,7 +65,7 @@ export function SettingsPage({ tab }: { tab?: string }) {
               <ModelPage />
             </Fold>
             <Fold title="Scoring and limits">
-              <TopicsForm topics={["Scoring and selection", "Discovery limits", "Caps and pacing"]} />
+              <TopicsForm topics={["Scoring and selection", "Reading limits", "Caps and pacing"]} />
             </Fold>
             <Fold title="Change history">
               <ChangesPage />

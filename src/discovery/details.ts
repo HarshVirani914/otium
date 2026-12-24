@@ -1,7 +1,7 @@
 // Per-posting detail requests for adapters whose listing carries no description
 // (SmartRecruiters, Workday). They run in parallel; the limiter keeps them to the
 // host's concurrency and rate. A detail read recently is reused rather than read
-// again, which keeps a nightly run to a few requests per unchanged board.
+// again, which keeps a daily read to a few requests per unchanged board.
 
 import type { HostLimiter, JsonRequest } from "./limiter.ts";
 import type { AdapterContext } from "./posting.ts";

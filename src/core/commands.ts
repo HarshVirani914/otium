@@ -10,38 +10,35 @@ import type { DatabaseSync } from "node:sqlite";
 
 import { z } from "zod";
 
-import { loadSearch } from "../discovery/search.ts";
 import { loadPipelineConfig, SITES } from "../pacing/config.ts";
 import { Settings } from "../settings/store.ts";
 
-import { boardOf, boardShape } from "./board.ts";
 import { applyOrigins } from "../applying/runbook.ts";
 import { siteOfUrl } from "../boards/sites.ts";
 import { AUTOPILOT_COMMANDS } from "./autopilot-commands.ts";
+import { isWorking } from "./autopilot-state.ts";
 import { boardsOf, heldBack, jobsHeldByBoards } from "./boards.ts";
-import { carryOver } from "./carry.ts";
 import { ANSWER_COMMANDS } from "./answer-commands.ts";
 import { proofLevelIn } from "./attempts.ts";
 import { JOB_ACCOUNT_COMMANDS } from "./job-accounts.ts";
 import { JOB_DOCUMENT_COMMANDS } from "./job-documents.ts";
 import { changing, reading, working, type Command, type Hints, type Places } from "./command.ts";
 import { agentBusy, agentSettings } from "./agent-wake.ts";
-import { appendEvent, eventShape, eventsOf } from "./events.ts";
+import { appendEvent, eventsAbout, eventShape, eventsOf } from "./events.ts";
 import { BASE_CV_COMMANDS } from "../basecv/commands.ts";
 import { PROFILE_COMMANDS } from "../profile/commands.ts";
 import { keptProfile } from "../profile/store.ts";
 import { checkFolder, exportTables, writeExport } from "./export.ts";
 import { addDocument, documentListShape, documentOf, exportDocuments, hasDocuments, incoming, listDocuments, pagesOf, perLanguageShape, readForSeed, removeDocument, restoreDocument, seedDocuments, setBuilt, setDocument, setOrder } from "./documents.ts";
 import { addByHand, applicationShape, applications, APPLICATION_STATUSES, updateApplication, importOldStores, importShape, imports, jobShape, ledgerJob, ledgerJobs, reportShape, type Name } from "./ledger.ts";
-import { DAYS, readSchedule, removeSchedule, hermesTarget, setSchedule, type Schedule } from "./schedule.ts";
+import { DAYS, readSchedule, removeSchedule, setSchedule, type Schedule } from "./schedule.ts";
 import { harnessConnects, listHarnesses, skillsStillUsed } from "./harnesses.ts";
 import { HARNESSES } from "../harnesses/index.ts";
 import type { HarnessDefinition, Target } from "../harnesses/types.ts";
 import { harnessFor, idsWith, targetOf, type Installed } from "./plugins.ts";
 import { remindersFor } from "./reminders.ts";
 import { askForMail, mailShape, mailState, readReplyMail, replies, replyShape, replyToRead, settleReply } from "./replies.ts";
-import { appendHealth, blocking, healthShape, latestHealth, recordHealth, runHealth } from "./preflight/health.ts";
-import { preflightShape, refusalOf, runPreflight } from "./preflight/preflight.ts";
+import { appendHealth, healthShape, latestHealth, runHealth } from "./preflight/health.ts";
 import { environmentOf } from "../settings/environment.ts";
 import { modelUsage, usageShape } from "./model-usage.ts";
 import { moduleShape, moduleStates } from "./modules.ts";
@@ -57,19 +54,15 @@ import { readRunHistory, type Reading } from "./old-stores.ts";
 import { Refusal } from "./refusal.ts";
 import { addSourced, advance, DROP_CAUSES, dropJob, handBackJob, jobRecord, jobsWaiting, recordShape, retryJob, skipJob, waitingShape } from "./stages.ts";
 import { shownShape, showingOf, showTab } from "./show-tab.ts";
-import { shareShape, sharesEdit, sharesInput, sharesOf } from "./shares.ts";
 import { addBoard, findBoard, listedBoards, previewBoard, previewShape, removeBoard } from "./own-boards.ts";
-import { askedOf } from "./portal-searches.ts";
+import { askedOf } from "../search/portals.ts";
 import { searchOf } from "./search-of.ts";
 import { entryOf, forgetSource, portalEntry, sourceState, sourceStateShape, switchSource } from "./source-state.ts";
 import { sourceKey } from "./sources/list.ts";
 import { foundBoards, removeFound } from "../search/companies.ts";
 import { configuredSources, type Configured } from "../search/sources.ts";
 import { TASK_COMMANDS } from "./task-commands.ts";
-import { cancelTasks, renewTasks } from "./tasks.ts";
-import { closeRun, findRun, latestRun, resumeRun, runShape, startRun, stopRun } from "./runs.ts";
 import type { Change } from "./change.ts";
-import { OUTCOMES, postingEntries, postingEntryShape, retryFailedSourcing, sourcingOf, sourcingShape } from "./sourcing-store.ts";
 
 const reason = z.string().trim().min(1).max(500).optional().describe("Why, kept in the event log.");
 const boardAddress = z.string().trim().min(1).max(2000).describe("The address of a career page or of a board on an applicant tracking system.");
@@ -78,8 +71,6 @@ const boardAddress = z.string().trim().min(1).max(2000).describe("The address of
 /** Everything the list of sources names: the portals first, then what the pipeline reads. */
 const entries = (configured: Configured) => [...configured.portals.map(portalEntry), ...configured.sources.map(entryOf)];
 
-const runId = z.string().optional().describe("The run, for example run-3; without it, the open one.");
-const oneRun = z.strictObject({ run: runShape });
 const jobId = z.string().describe("The job, for example job-3.");
 const oneJob = z.strictObject({ job_id: jobId, reason });
 
@@ -120,10 +111,9 @@ const registry = (places: Places): readonly HarnessDefinition[] => places.harnes
 const harnessId = (capability: "plugin" | "run", extra: string[] = []): z.ZodString => z.string().describe(`One of: ${[...idsWith(capability), ...extra].join(", ")}.`);
 
 const scheduleShape = z.strictObject({
-  harness: z.string(),
   days: z.array(z.enum(DAYS)),
   time: z.string(),
-  dryRun: z.boolean(),
+  outdated: z.boolean(),
   wrapper: z.string(),
   lastStart: z.strictObject({ at: z.string(), ok: z.boolean(), exit: z.number().int(), log: z.string() }).nullable(),
 });
@@ -171,7 +161,7 @@ function enterAsked(change: Change, role: Name): string {
   return id;
 }
 
-const describeSchedule = (s: Schedule): string => `${s.harness} ${s.dryRun ? "dry" : "live"} ${s.days.join(",")} ${s.time}`;
+const describeSchedule = (s: Schedule): string => `${s.days.join(",")} ${s.time}`;
 
 export const COMMANDS: readonly Command[] = [
   ...ANSWER_COMMANDS,
@@ -186,43 +176,10 @@ export const COMMANDS: readonly Command[] = [
     waiting: (db, places, at) => jobsHeldByBoards(db, boardsOf(places), at.toISOString()),
   }),
   ...JOB_ACCOUNT_COMMANDS,
-  changing({
-    name: "start_run",
-    destructive: false,
-    idempotent: true,
-    openWorld: true,
-    title: "Start run",
-    description:
-      "Start a new run, which carries over the jobs earlier runs left unfinished and then sources, scores and selects what fills the batch; get_status shows how far it is. A stopped run is closed first: a job it was applying to goes back to staged if nothing was sent, or to the user if Submit was clicked. With dry_run true nothing is ever submitted. Refused while a run is running, and when a required preflight check fails. Portals that are not logged in are left out of the run.",
-    givenBy: "both",
-    input: z.strictObject({ dry_run: z.boolean().default(false), reason }),
-    output: z.strictObject({ run: runShape, preflight: preflightShape, health: z.array(healthShape) }),
-    before: async (places, now, db) => {
-      const preflight = runPreflight(places, now);
-      // Recorded apart from the start, so that a refused start still leaves what was found.
-      const health = await runHealth(db, places, now);
-      recordHealth(db, health, "pipeline");
-      return { preflight, health };
-    },
-    handle: (change, input, { preflight, health }) => {
-      // A stopped run would otherwise hold its jobs forever: it is closed, and its jobs carried over.
-      const open = latestRun(change.db);
-      if (open?.status === "stopped") {
-        closeRun({ ...change, reason: "a new run was started" }, open.id);
-        cancelTasks(change, open.id);
-      }
-      // The run is started first, so that an open run is what a refusal names; a failed check rolls it back.
-      const run = startRun(change, input.dry_run, preflight.leftOut);
-      const stops = blocking(health);
-      if (!preflight.ok || stops.length > 0) throw new Refusal(refusalOf(preflight, stops));
-      carryOver(change, run.id);
-      return { run, preflight, health };
-    },
-  }),
   reading({
     name: "model_usage",
     title: "Model usage",
-    description: "What the models were asked, summed per run and per job and split by role: calls, failures, seconds and tokens where the backend said them (Claude Code does not). Pass a run to see only its calls.",
+    description: "What the models were asked, summed per job, and for the time Otium worked in runs per run, and split by role: calls, failures, seconds and tokens where the backend said them (Claude Code does not). Give an id such as run-3 to see only its calls.",
     givenBy: "both",
     input: z.strictObject({ run: z.string().optional() }),
     output: z.strictObject({ runs: z.array(usageShape), jobs: z.array(usageShape) }),
@@ -232,7 +189,7 @@ export const COMMANDS: readonly Command[] = [
     name: "health",
     title: "Health",
     description:
-      "The latest result of every health check (browsers, mailbox, models, schedule, a stopped run with jobs left half done), with what to do about each that is not ok, and the newest loop errors and service starts and stops. Reads only; check_health runs the checks anew.",
+      "The latest result of every health check (browsers, mailbox, models, schedule), with what to do about each that is not ok, and the newest loop errors and service starts and stops. Reads only; check_health runs the checks anew.",
     givenBy: "both",
     input: z.strictObject({}),
     output: z.strictObject({ health: z.array(healthShape), events: z.array(eventShape) }),
@@ -244,7 +201,7 @@ export const COMMANDS: readonly Command[] = [
     idempotent: true,
     openWorld: true,
     title: "Check health",
-    description: "Run every health check now and record the results; health reads them back. A required check that fails would stop the next run from starting.",
+    description: "Run every health check now and record the results; health reads them back. No application is made while a required one fails.",
     givenBy: "both",
     input: z.strictObject({ reason }),
     output: z.strictObject({ health: z.array(healthShape) }),
@@ -261,80 +218,7 @@ export const COMMANDS: readonly Command[] = [
     givenBy: "both",
     input: z.strictObject({}),
     output: z.strictObject({ modules: z.array(moduleShape) }),
-    handle: (db, _input, places, now) => ({ modules: moduleStates(db, places, now) }),
-  }),
-  reading({
-    name: "preflight",
-    title: "Preflight",
-    description: "The checklist a run must pass before it starts: what is missing, what to do about it, and which portals would be left out.",
-    givenBy: "both",
-    input: z.strictObject({}),
-    output: z.strictObject({ preflight: preflightShape }),
-    handle: (_db, _input, places, now) => ({ preflight: runPreflight(places, now) }),
-  }),
-  changing({
-    name: "stop_run",
-    destructive: false,
-    idempotent: true,
-    title: "Stop run",
-    description: "Stop the running run. It can then be resumed or closed.",
-    givenBy: "both",
-    input: z.strictObject({ run_id: runId, reason }),
-    output: oneRun,
-    handle: (change, input) => ({ run: stopRun(change, input.run_id) }),
-  }),
-  changing({
-    name: "resume_run",
-    destructive: false,
-    idempotent: true,
-    openWorld: true,
-    title: "Resume run",
-    description: "Resume a stopped run; sourcing goes on with the sources not read yet, and one that failed is tried again. A closed run is never resumed.",
-    givenBy: "both",
-    input: z.strictObject({ run_id: runId, reason }),
-    output: oneRun,
-    handle: (change, input) => {
-      const run = resumeRun(change, input.run_id);
-      retryFailedSourcing(change.db, run.id);
-      renewTasks(change, run.id);
-      return { run };
-    },
-  }),
-  changing({
-    name: "close_run",
-    destructive: true,
-    idempotent: true,
-    title: "Close run",
-    description: "Close a stopped run for good, so that it can never be resumed.",
-    givenBy: "both",
-    input: z.strictObject({ run_id: runId, reason }),
-    output: oneRun,
-    handle: (change, input) => {
-      const run = closeRun(change, input.run_id);
-      cancelTasks(change, run.id);
-      return { run };
-    },
-  }),
-  reading({
-    name: "get_status",
-    title: "Run status",
-    description: "The newest run, or null before the first, how far its sourcing is, and its events: who changed what, why and when.",
-    givenBy: "both",
-    input: z.strictObject({}),
-    output: z.strictObject({ run: runShape.nullable(), sourcing: sourcingShape.nullable(), events: z.array(eventShape) }),
-    handle: (db) => {
-      const run = latestRun(db);
-      return { run, sourcing: run ? sourcingOf(db, run.id) : null, events: run ? eventsOf(db, { kind: "run", id: run.id }) : [] };
-    },
-  }),
-  reading({
-    name: "get_board",
-    title: "The run's board",
-    description: "The newest run as one picture: what each source gave, how many of the batch stand at each stage, who is working on which job and why a job waits.",
-    givenBy: "both",
-    input: z.strictObject({}),
-    output: boardShape,
-    handle: (db, _input, places, now) => ({ ...boardOf(db, jobsHeldByBoards(db, boardsOf(places), now.toISOString())), lastAgentCall: places.agent?.activity.lastCall?.toISOString() ?? null }),
+    handle: (db, _input, places) => ({ modules: moduleStates(db, places) }),
   }),
   reading({
     name: "list_sources",
@@ -342,10 +226,12 @@ export const COMMANDS: readonly Command[] = [
     description: "Every source Otium may read: whether it is on, switched off or paused and why, when it was last read and is read next, how many postings it gave, what failed, and which job added a company to the list.",
     givenBy: "both",
     input: z.strictObject({}),
-    output: z.strictObject({ sources: z.array(sourceStateShape), shares: z.array(shareShape) }),
+    output: z.strictObject({ sources: z.array(sourceStateShape) }),
     handle: (db, _input, places, now) => {
       const configured = configuredSources(db, places, now);
-      return { sources: entries(configured).map((s) => sourceState(db, s, configured)), shares: sharesOf(configured.search) };
+      // An agent opens a portal by itself only for Autopilot, so without it no time is promised.
+      const byItself = isWorking(db);
+      return { sources: entries(configured).map((s) => sourceState(db, s, configured)).map((s) => (s.kind === "portal" && !byItself ? { ...s, nextReadAt: null } : s)) };
     },
   }),
   changing({
@@ -385,7 +271,7 @@ export const COMMANDS: readonly Command[] = [
     idempotent: true,
     openWorld: true,
     title: "Add a company board",
-    description: "List a company board, given by its address or its career page, so that runs read it. A board already listed is refused.",
+    description: "List a company board, given by its address or its career page, so that its jobs come into the list. A board already listed is refused.",
     givenBy: "user",
     input: z.strictObject({ url: boardAddress, company: z.string().trim().min(1).max(200).optional().describe("The company's name, where the board gives only its own."), reason }),
     output: z.strictObject({ source: sourceStateShape }),
@@ -443,50 +329,13 @@ export const COMMANDS: readonly Command[] = [
       }
     },
   }),
-  working({
-    name: "set_shares",
-    destructive: false,
-    idempotent: true,
-    title: "Set shares and budgets",
-    description: "Set the share of the batch each kind of source fills first and the most fresh postings a run takes from it, or take a country's shares.",
-    givenBy: "user",
-    input: z.strictObject({ ...sharesInput, reason }),
-    output: z.strictObject({ shares: z.array(shareShape) }),
-    start: (change, input, places) => ({ edit: sharesEdit(input), who: change.who, before: sharesOf(configuredSources(change.db, places, new Date(change.at)).search) }),
-    work: async ({ edit, who }, places) => {
-      const settings = Settings.open(places.dataDir);
-      try {
-        settings.apply(edit, who);
-        return sharesOf(loadSearch(settings));
-      } finally {
-        settings.close();
-      }
-    },
-    finish: (change, input, started, shares) => {
-      const words = (rows: typeof shares) => rows.map((r) => `${r.kind} ${r.share}${r.budget === null ? "" : ` up to ${r.budget}`}`).join(", ");
-      appendEvent(change.db, { subject: { kind: "source", id: "shares" }, kind: "shares_set", who: change.who, reason: input.reason ?? "", change: { from: words(started.before), to: words(shares) }, at: change.at });
-      return { shares };
-    },
-  }),
-  reading({
-    name: "list_postings",
-    title: "A run's postings",
-    description: "Every posting a run sourced and what became of it: filtered, known to the ledger, merged, scored, selected or left out, with the reason and the score.",
-    givenBy: "both",
-    input: z.strictObject({ run_id: runId, outcome: z.enum(OUTCOMES).optional().describe("Only postings with this outcome.") }),
-    output: z.strictObject({ postings: z.array(postingEntryShape) }),
-    handle: (db, input) => {
-      const run = input.run_id === undefined ? latestRun(db) : findRun(db, input.run_id);
-      return { postings: run ? postingEntries(db, run.id, input.outcome) : [] };
-    },
-  }),
   changing({
     name: "import_ledger",
     destructive: false,
     idempotent: true,
     title: "Import into the ledger",
     description:
-      "Take the history of earlier runs into the ledger, one entry per role. Safe to repeat. Reports the rows read and stored per store, and marks a store as replaced only when every row is stored.",
+      "Take what the first versions of Otium kept into the ledger, one entry per role. Safe to repeat. Reports the rows read and stored per store, and marks a store as replaced only when every row is stored.",
     givenBy: "both",
     input: z.strictObject({ reason }),
     output: z.strictObject({ sources: z.array(reportShape) }),
@@ -579,7 +428,7 @@ export const COMMANDS: readonly Command[] = [
     input: z.strictObject({ reply_id: z.string().describe("The reply, as list_replies names it.") }),
     output: z.strictObject({ reply: replyShape, mail: z.strictObject({ subject: z.string(), text: z.string() }) }),
     start: (change, input) => replyToRead(change.db, input.reply_id),
-    work: (started, places) => readReplyMail(places, started, new Date()),
+    work: (started, places) => readReplyMail(places, started),
     finish: (_change, _input, started, mail) => ({ reply: started.reply, mail }),
   }),
   changing({
@@ -598,7 +447,7 @@ export const COMMANDS: readonly Command[] = [
     destructive: false,
     idempotent: true,
     title: "Add an application",
-    description: "Add an application the user made themselves, so that no run works on the role. Refused when the ledger already has it.",
+    description: "Add an application the user made themselves, so that Autopilot leaves the role alone. Refused when the ledger already has it.",
     givenBy: "both",
     input: z.strictObject({
       company: z.string().trim().min(1).max(200),
@@ -774,18 +623,6 @@ export const COMMANDS: readonly Command[] = [
     before: (places) => places.dataDir,
     handle: (change, input, dataDir) => exportDocuments(change, dataDir, input.folder),
   }),
-  reading({
-    name: "get_schedule",
-    title: "Schedule",
-    description: "The schedule that starts a harness headless to work a run: which harness, the days, the time, whether it is a dry run, and how the last start ended with its log.",
-    givenBy: "user",
-    input: z.strictObject({}),
-    output: z.strictObject({ schedule: scheduleShape.nullable() }),
-    handle: (_db, _input, places) => {
-      const { dataDir, env } = userPlaces(places);
-      return { schedule: readSchedule(dataDir, env) };
-    },
-  }),
   working({
     name: "show_tab",
     destructive: false,
@@ -806,27 +643,25 @@ export const COMMANDS: readonly Command[] = [
     work: (showing) => showTab(showing),
     finish: (_change, _input, _showing, shown: z.infer<typeof shownShape>) => shown,
   }),
-  working({
-    name: "start_agent",
-    destructive: true,
-    idempotent: false,
-    openWorld: true,
-    title: "Start an agent",
-    description: "Start Claude Code or Codex headless, or Hermes through the launcher, to work the run now, the same way the schedule starts one. It starts at once and works in the background; open a run first, or let the agent open it. Refused while an agent was started inside the cooldown or asked for work inside the wake window, unless force is true.",
+  reading({
+    name: "list_events",
+    title: "Events",
+    description: "The newest events of one subject, oldest first: who changed what, why and when. A subject is a job (job-12), a source, or run-3 for what was done when Otium worked in runs.",
+    givenBy: "both",
+    input: z.strictObject({ subject: z.string().trim().min(1).max(500) }),
+    output: z.strictObject({ events: z.array(eventShape) }),
+    handle: (db, input) => ({ events: eventsAbout(db, input.subject, 500) }),
+  }),
+  reading({
+    name: "get_schedule",
+    title: "Schedule",
+    description: "The schedule that starts Otium: the days, the time, and how the last start ended with its log.",
     givenBy: "user",
-    input: z.strictObject({ harness: harnessId("run", ["hermes"]), dry_run: z.boolean().default(true), force: z.boolean().default(false) }),
-    output: z.strictObject({ harness: z.string(), log: z.string() }),
-    start: (change, input, places) => {
-      if (input.harness !== "hermes") harnessFor(input.harness, "run", registry(places), ["hermes"]);
-      const settings = agentSettings(places);
-      const busy = input.force || !places.agent ? null : agentBusy(change.db, places.agent.activity, new Date(change.at), settings);
-      if (busy) throw new Refusal(busy);
-      return { harness: input.harness, dryRun: input.dry_run, env: settings.env };
-    },
-    work: async (started, places) => (await places.agent?.launch(started.harness, started.dryRun ? "dry" : "live", started.env)) ?? null,
-    finish: (change, input, _started, result) => {
-      appendEvent(change.db, { subject: { kind: "harness", id: input.harness }, kind: "agent_started", who: change.who, reason: change.reason, change: { from: null, to: `${input.harness} ${input.dry_run ? "dry" : "live"}` }, at: change.at });
-      return { harness: input.harness, log: result?.log ?? "" };
+    input: z.strictObject({}),
+    output: z.strictObject({ schedule: scheduleShape.nullable() }),
+    handle: (_db, _input, places) => {
+      const { dataDir, env } = userPlaces(places);
+      return { schedule: readSchedule(dataDir, env) };
     },
   }),
   working({
@@ -834,37 +669,41 @@ export const COMMANDS: readonly Command[] = [
     destructive: false,
     idempotent: true,
     title: "Set the schedule",
-    description: "Have launchd start a harness headless on the chosen days at a time to work a run, replacing an earlier schedule and removing the old nightly job. A scheduled start brings the services up first. When no agent is picked for the service to start again (agent.start), this one is picked. A dry run submits nothing and is the default.",
+    description: "Have the Mac start Otium on the chosen days at a time, replacing an earlier schedule. Once started, Otium reads what is due and, while Autopilot is on, applies.",
     givenBy: "user",
-    input: z.strictObject({
-      harness: harnessId("run", ["hermes"]),
-      days: z.array(z.enum(DAYS)).min(1),
-      time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "time is HH:MM, this Mac's time."),
-      dry_run: z.boolean().default(true),
-    }),
+    input: z.strictObject({ days: z.array(z.enum(DAYS)).min(1), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "time is HH:MM, this Mac's time.") }),
     output: z.strictObject({ schedule: scheduleShape }),
-    start: (change, input, places) => {
+    start: (_change, input, places) => {
       const { dataDir, env } = userPlaces(places);
-      const harness = input.harness === "hermes" ? null : harnessFor(input.harness, "run", registry(places), ["hermes"]);
-      const target = harness ? targetOf(harness, dataDir, env) : hermesTarget(dataDir, env);
-      return { id: input.harness, harness, target, days: input.days, time: input.time, dryRun: input.dry_run, who: change.who, was: readSchedule(dataDir, env) };
+      return { ...input, dataDir, env, was: readSchedule(dataDir, env) };
     },
-    work: async ({ id, harness, target, days, time, dryRun, who }) => {
-      const set = await setSchedule(harness, target, days, time, dryRun);
-      // The agent ends its session when nothing waits, so the service needs one to start again.
-      const settings = Settings.open(target.dataDir);
-      try {
-        // Only a harness the setting can name: a built-in one, or Hermes.
-        const canStart = id === "hermes" || HARNESSES.some((h) => h.id === id && h.run);
-        if (canStart && settings.get("agent.start") === "none") settings.set("agent.start", id, who);
-      } finally {
-        settings.close();
-      }
-      return set;
-    },
+    work: ({ dataDir, env, days, time }) => setSchedule(dataDir, env, days, time),
     finish: (change, _input, started, schedule: Schedule) => {
       appendEvent(change.db, { subject: { kind: "schedule", id: "core" }, kind: "schedule_set", who: change.who, reason: change.reason, change: { from: started.was ? describeSchedule(started.was) : null, to: describeSchedule(schedule) }, at: change.at });
       return { schedule };
+    },
+  }),
+  working({
+    name: "start_agent",
+    destructive: true,
+    idempotent: false,
+    openWorld: true,
+    title: "Start an agent",
+    description: "Start Claude Code or Codex headless, or Hermes through the launcher, to work the tasks that wait. It starts at once and works in the background; it does not switch Autopilot on. Refused while an agent was started inside the cooldown or asked for work inside the wake window, unless force is true.",
+    givenBy: "user",
+    input: z.strictObject({ harness: harnessId("run", ["hermes"]), force: z.boolean().default(false) }),
+    output: z.strictObject({ harness: z.string(), log: z.string() }),
+    start: (change, input, places) => {
+      if (input.harness !== "hermes") harnessFor(input.harness, "run", registry(places), ["hermes"]);
+      const settings = agentSettings(places);
+      const busy = input.force || !places.agent ? null : agentBusy(change.db, places.agent.activity, new Date(change.at), settings);
+      if (busy) throw new Refusal(busy);
+      return { harness: input.harness, env: settings.env };
+    },
+    work: async (started, places) => (await places.agent?.launch(started.harness, started.env)) ?? null,
+    finish: (change, input, _started, result) => {
+      appendEvent(change.db, { subject: { kind: "harness", id: input.harness }, kind: "agent_started", who: change.who, reason: change.reason, change: { from: null, to: input.harness }, at: change.at });
+      return { harness: input.harness, log: result?.log ?? "" };
     },
   }),
   working({
@@ -872,7 +711,7 @@ export const COMMANDS: readonly Command[] = [
     destructive: true,
     idempotent: true,
     title: "Remove the schedule",
-    description: "Unload and delete the schedule that starts a harness, and the old nightly job if there is one.",
+    description: "Unload and delete the schedule that starts Otium, and the old nightly job if there is one.",
     givenBy: "user",
     input: z.strictObject({}),
     output: z.strictObject({ removed: scheduleShape.nullable() }),

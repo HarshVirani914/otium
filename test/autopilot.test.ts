@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { CoreNotice, ModelWatch } from "../src/core/core.ts";
-import { openCoreDatabase } from "../src/core/db.ts";
 import { clickSubmit, confirmationOf, setSetting } from "./core-apply-kit.ts";
 import { autopilotKit, DAY, HOUR, type AutopilotKit } from "./autopilot-kit.ts";
 
@@ -57,7 +56,6 @@ test("a job that appears is tailored and applied to by itself, with proof", asyn
   assert.ok(job.score > 0.6);
   const record = await kit.give("get_job", { job_id: job.id });
   assert.deepEqual([record.job.status, record.job.channel, record.application.proof.level], ["Submitted", "autopilot", "strong"]);
-  assert.equal((await kit.give("get_status")).run, null);
 });
 
 test("the best go first, a few at a time, and none below the threshold", async (t) => {
@@ -293,7 +291,7 @@ test("a restart in the middle applies to each job once", async (t) => {
   assert.deepEqual((await kit.state()).jobs.map((j: any) => j.state).sort(), ["applied", "unconfirmed"]);
 });
 
-test("a job Autopilot works on is not applied to a second time by hand or by a run", async (t) => {
+test("a job Autopilot works on is not applied to a second time by hand", async (t) => {
   const kit = await autopilotKit(t);
   await kit.give("set_autopilot", ON);
   kit.find({});
@@ -303,31 +301,16 @@ test("a job Autopilot works on is not applied to a second time by hand or by a r
   await assert.rejects(kit.give("apply_to_job", { posting, documents: { cv: { content: Buffer.from(cv, "latin1").toString("base64") } } }), /already/);
 });
 
-test("while a run is open Autopilot waits and says so", async (t) => {
-  const kit = await autopilotKit(t);
-  const db = openCoreDatabase(kit.data);
-  // A run is only ever started by a command that reads live sources, so its row is written here.
-  db.prepare("INSERT INTO core_runs (status, dry_run, left_out, started_at, updated_at) VALUES ('running', 0, '[]', ?, ?)").run("2026-11-16T07:00:00.000Z", "2026-11-16T07:00:00.000Z");
-  db.prepare("INSERT INTO core_sourcing (run, state, sources, started_at) VALUES (1, 'done', 0, '2026-11-16T07:00:00.000Z')").run();
-  db.close();
-  await kit.give("set_autopilot", ON);
-  kit.find({});
-  await kit.looks();
-  const state = await kit.state();
-  assert.deepEqual(state.jobs, []);
-  assert.match(state.waits, /run-1/);
-});
-
 test("an agent is started when Autopilot has work and nobody is there to take it", async (t) => {
   const launched: unknown[] = [];
-  const kit = await autopilotKit(t, { launchAgent: (harness, mode) => void launched.push([harness, mode]) });
+  const kit = await autopilotKit(t, { launchAgent: (harness) => void launched.push(harness) });
   await kit.give("set_autopilot", ON);
   kit.find({});
   await kit.looks();
   kit.pass(4);
   await kit.until(async () => launched.length > 0, "an agent");
   await kit.looks();
-  assert.deepEqual(launched, [["claude", "tasks"]]);
+  assert.deepEqual(launched, ["claude"]);
   assert.equal(kit.core.atWork(), true);
   await kit.give("set_autopilot", { on: false, reason: "stop" });
   kit.pass(HOUR);
@@ -347,13 +330,10 @@ test("a job that needs the user waits for them, and goes on when it is handed ba
   assert.deepEqual(await kit.work(), [task.company]);
 });
 
-test("search and apply now is refused while a run is open or something needed is missing", async (t) => {
+test("search and apply now is refused while something needed is missing", async (t) => {
   const without = await autopilotKit(t, { base: false });
   await assert.rejects(without.give("search_and_apply_now"), /No base CV is approved/);
   assert.equal((await without.state()).now, false);
-  const kit = await autopilotKit(t);
-  kit.inDb((db) => db.prepare("INSERT INTO core_runs (status, dry_run, left_out, started_at, updated_at) VALUES ('running', 0, '[]', ?, ?)").run("2026-11-16T07:00:00.000Z", "2026-11-16T07:00:00.000Z"));
-  await assert.rejects(kit.give("search_and_apply_now"), /run-1 is open/);
 });
 
 test("no job is taken while the judge cannot be reached, and it goes on by itself once it can", async (t) => {
@@ -384,15 +364,6 @@ test("jobs that wait for a board's cap leave room for the others", async (t) => 
   await kit.looks();
   kit.find({ company: "Next AG" });
   await kit.until(async () => (await kit.taken()).includes("Next AG"), "the next job");
-});
-
-test("an agent works Autopilot's jobs after a run was stopped, and the browser is open to it", async (t) => {
-  const kit = await autopilotKit(t);
-  kit.inDb((db) => db.prepare("INSERT INTO core_runs (status, dry_run, left_out, started_at, updated_at) VALUES ('stopped', 0, '[]', ?, ?)").run("2026-11-16T07:00:00.000Z", "2026-11-16T07:00:00.000Z"));
-  await kit.give("set_autopilot", ON);
-  kit.find({});
-  await kit.task("tailor");
-  assert.equal(kit.core.heldOutsideRuns(), true);
 });
 
 test("switching without saying what, and settings that name no day, are refused", async (t) => {

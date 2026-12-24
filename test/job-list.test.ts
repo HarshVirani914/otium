@@ -1,20 +1,14 @@
-// The job list: every job found, once, outside any run. Covers how reads change it (one job from
+// The job list: every job found, once. Covers how reads change it (one job from
 // several sources, what a failed and a complete read take off it), the fit of the saved searches,
 // and the filters with what each leaves, leaves open and takes away. Reads are put in through the
 // list's own seam, as the sources do; the rest goes through the commands.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test, type TestContext } from "node:test";
-import { setTimeout as sleep } from "node:timers/promises";
-
-import { parse, stringify } from "yaml";
 
 import { openCoreDatabase, transaction } from "../src/core/db.ts";
 import { closeFound, takeFound, type FoundPosting, type FoundRead } from "../src/search/job-list.ts";
 import { startCore, type Kit } from "./core-kit.ts";
-import { NOW as NOW_FIXTURE, SEARCH } from "./fixture-boards.ts";
-import { FixtureServer } from "./fixture-server.ts";
 
 const DAY = 86_400_000;
 const NOW = "2026-12-20T12:00:00.000Z";
@@ -281,30 +275,6 @@ test("20,000 jobs answer a filtered page in under 200 ms", async (t) => {
   }
   t.diagnostic(`took ${took.join(", ")} ms`);
   assert.ok(Math.max(...took) < 200, `took ${took.join(", ")} ms`);
-});
-
-test("what a run reads is in the list, with the jobs it does not apply to", async (t) => {
-  const boards = new FixtureServer();
-  const api = await boards.start();
-  t.after(async () => {
-    boards.reset();
-    await boards.stop();
-  });
-  const search = stringify({ ...(parse(readFileSync(SEARCH, "utf8")) as Record<string, unknown>), sources: [{ system: "greenhouse", board: "scored" }], job_boards: { sites: [] } });
-  const { http } = await startCore(t, { env: { AUTOPILOT_GREENHOUSE_API: `${api}/v1`, AUTOPILOT_NOW: NOW_FIXTURE }, search });
-  assert.equal((await http.give("start_run", { dry_run: true })).refused, null);
-  for (const end = Date.now() + 20_000; Date.now() < end; await sleep(50)) if (((await http.give("get_status", {})).data as any).sourcing?.state === "done") break;
-  const postings = ((await http.give("list_postings", {})).data as any).postings as { outcome: string }[];
-  assert.ok(postings.some((p) => p.outcome === "filtered"));
-  assert.equal(((await http.give("search_jobs", {})).data as any).total, postings.filter((p) => p.outcome !== "merged").length);
-});
-
-test("a run applies only for the searches that ask for it", async (t) => {
-  const kit = await startCore(t);
-  const { version, profile } = (await kit.http.give("get_profile", {})).data as any;
-  assert.ok(profile.searches.every((s: any) => s.mode === "show-and-apply"));
-  await kit.http.give("save_profile", { profile: { ...profile, searches: profile.searches.map((s: any) => ({ ...s, mode: "show" })) }, based_on: version });
-  assert.match((await kit.http.give("start_run", {})).refused ?? "", /only shows/i);
 });
 
 test("the searches from before there were modes are still applied for; one added now only shows", async (t) => {

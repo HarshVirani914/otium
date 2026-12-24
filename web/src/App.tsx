@@ -55,11 +55,11 @@ export function App() {
   }, [])
 
   const waiting = usePoll(core.needsYou, POLL_MS)
-  const status = usePoll(core.status, POLL_MS)
+  const autopilot = usePoll(core.autopilot, POLL_MS)
 
   return (
     <SidebarProvider>
-      <AppSidebar route={route} needsYou={waiting.data?.jobs.length ?? 0} run={status.data?.run} unreachable={status.error !== null} />
+      <AppSidebar route={route} needsYou={waiting.data?.jobs.length ?? 0} autopilot={autopilot.data} unreachable={autopilot.error !== null} />
       <SidebarInset className="min-w-0">
         <header className="flex h-12 shrink-0 items-center border-b px-4 md:hidden">
           <SidebarTrigger className="-ml-1" />

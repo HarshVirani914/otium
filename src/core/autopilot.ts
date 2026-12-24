@@ -1,7 +1,7 @@
 // Autopilot's own work: while it is on, it takes the best new jobs of the list, a few at a time,
 // and puts them on the way every other job goes. Owns which job is next and when a round the user
-// asked for is over. Search fills the list, the stages do the work; it is the only place outside a
-// run that scores a posting.
+// asked for is over. Search fills the list, the stages do the work; it is the only place that
+// scores a posting.
 
 import type { DatabaseSync } from "node:sqlite";
 
@@ -54,7 +54,7 @@ export function lackingFor(db: DatabaseSync, places: Places): (at: Date) => Prom
     const fresh = health.filter((h) => at.getTime() - Date.parse(h.at) < (h.level === "fail" ? 5 : 30) * MINUTE_MS);
     const old = NEEDED.filter((name) => !fresh.some((h) => h.name === name));
     health = old.length > 0 ? [...fresh, ...(await runHealth(db, places, at, old))] : fresh;
-    const lacks = moduleStates(db, places, at, health).filter((m) => m.module !== "search").flatMap((m) => m.lacks);
+    const lacks = moduleStates(db, places, health).filter((m) => m.module !== "search").flatMap((m) => m.lacks);
     return lacks.length === 0 ? null : [...new Set(lacks.map(({ what, fix }) => `${what} ${fix}`.trim()))].join(" ");
   };
 }
@@ -132,7 +132,7 @@ export function takeJobs(db: DatabaseSync, places: Places, now: () => Date): () 
     if (nothing && a.lacking === null) return;
     const lacks = await lacking(at);
     transaction(db, () => {
-      // It may have been switched off, or a run started, while the checks ran.
+      // It may have been switched off while the checks ran.
       const current = autopilotOf(db);
       if ((!current.on && current.nowSince === null) || holdsBack(db, pacing, c.at) !== null) return;
       setLacking(c, lacks);

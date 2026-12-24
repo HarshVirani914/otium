@@ -1,21 +1,20 @@
 // Accounts on company portals in the core: the applying agent makes the account with the
 // dedicated address, has the vaulted password typed and reads the verification link, only on
-// the site of the job it holds; the run summary names the accounts made; the dashboard lists
+// the site of the job it holds; the dashboard lists
 // them and shows a password only when the user asks. The browser and the mailbox are fakes.
 
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
 import { test, type TestContext } from "node:test";
-import { setTimeout as sleep } from "node:timers/promises";
 
 import { generateX25519Identity } from "age-encryption";
 
 import type { MailQuery } from "../src/accounts/mail.ts";
 import { Vault } from "../src/accounts/vault.ts";
-import type { PageBrowser } from "../src/applying/page.ts";
+import type { PageBrowser } from "../src/core/places.ts";
 import { createReviewServer } from "../src/review/server.ts";
 import { Settings } from "../src/settings/store.ts";
 import { FAKE_CV, readyToStage, setSetting, tailorNext } from "./core-apply-kit.ts";
@@ -268,27 +267,6 @@ test("the list finds a site whatever the case of its name, and made is the newes
   assert.equal(found[0].made, found[1].at);
 });
 
-test("the run summary names the accounts the agent made, with no password in it", async (t) => {
-  const kit = await portal(t);
-  kit.env["AUTOPILOT_SUMMARY_DIR"] = join(kit.dir, "summaries");
-  await kit.on("fill_password");
-  const password = kit.page.field;
-  await kit.on("account_outcome", { outcome: "signed-up" });
-  await kit.on("report_task", { outcome: "needs_you", reason: "captcha" });
-  await kit.give("stop_run", { reason: "done" });
-  const path = join(kit.dir, "summaries", "core", "run-1.json");
-  const halt = kit.orchestrate();
-  for (const end = Date.now() + 20_000; Date.now() < end && !existsSync(path); ) await sleep(20);
-  await halt();
-  const summary = JSON.parse(readFileSync(path, "utf8"));
-  const site = new URL(kit.task.applyUrl).host;
-  // The sign-up and the site's confirmation are two made events but one account.
-  assert.deepEqual(summary.accountsMade.map((a: any) => [a.jobId, a.site, a.email]), [[kit.task.jobId, site, "jordan+jobs@example.com"]]);
-  const text = readFileSync(join(kit.dir, "summaries", "core", "run-1.md"), "utf8");
-  assert.match(text, new RegExp(`## Portal accounts made \\(1\\)[\\s\\S]*${site.replace(/\./g, "\\.")} as jordan\\+jobs@example\\.com`));
-  for (const seen of [JSON.stringify(summary), text]) assert.ok(!seen.includes(password));
-});
-
 /** The dashboard's server over the kit's core and vault, listening on `host`; requests go to `reach`. */
 async function dashboard(t: TestContext, kit: Awaited<ReturnType<typeof portal>>, host = "127.0.0.1", reach = host) {
   const settings = Settings.open(kit.data);
@@ -402,7 +380,7 @@ test("no agent tool can read a password: none takes or returns one", async (t) =
   for (const tool of tools) {
     assert.doesNotMatch(tool.name, /vault|reveal|login|secret/i, tool.name);
     const output = keys(tool.output);
-    assert.ok(!output.some((k) => /password|secret|otp|token/i.test(k)), `${tool.name} returns no password`);
+    assert.ok(!output.some((k) => /password|secret|otp|token(?!s)/i.test(k)), `${tool.name} returns no password`);
   }
   // The dashboard's list of job accounts is the user's, not the agent's.
   assert.ok(!tools.some((c) => c.name === "list_job_accounts"));

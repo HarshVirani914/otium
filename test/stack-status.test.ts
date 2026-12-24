@@ -56,7 +56,7 @@ async function install(root: string) {
   return { file: join(folder, "otium.10s.sh"), said, system };
 }
 
-test("the menu bar plugin shows a grey dot when stopped and an orange one with the stop actions when running", async () => {
+test("the menu bar plugin shows a grey dot when stopped and an orange one with the actions that fit when running", async () => {
   const stopped = scratch();
   const a = await install(stopped.root);
   assert.ok(statSync(a.file).mode & 0o100, "the plugin is executable");
@@ -67,10 +67,10 @@ test("the menu bar plugin shows a grey dot when stopped and an orange one with t
 
   const up = scratch({ pipeline: process.pid, review: process.pid });
   const b = await install(up.root);
-  const on = execFileSync("bash", [b.file], { encoding: "utf8", env: { ...process.env, AUTOPILOT_SERVICES_DIR: up.services } });
+  const on = execFileSync("bash", [b.file], { encoding: "utf8", env: { ...process.env, AUTOPILOT_SERVICES_DIR: up.services, AUTOPILOT_DASHBOARD: "http://127.0.0.1:9" } });
   assert.match(on, /^● Otium/);
   assert.match(on, /Running: pipeline review/);
-  assert.match(on, /param4=Stopping_the_run param5=run param6=stop/);
+  assert.doesNotMatch(on, /Switch Autopilot off/, "nothing says it is on");
   assert.match(on, /Go silent \(no notifications\) \| .*param4=Turning_silence_on param5=quiet param6=on terminal=false/);
   assert.match(on, /param4=Stopping param5=stop terminal=false/);
   assert.ok(readFileSync(b.file, "utf8").includes(`ROOT="${up.root}"`), "the checkout path is filled in");

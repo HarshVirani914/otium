@@ -6,6 +6,7 @@ import { chmodSync, existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { openCoreDatabase } from "../src/core/db.ts";
 import { DEFINITIONS } from "../src/settings/definitions.ts";
 import { FAKE_CV } from "./core-apply-kit.ts";
 import { FRONT_MATTER, tailoringCore } from "./core-tasks-kit.ts";
@@ -20,8 +21,12 @@ async function build(give: Awaited<ReturnType<typeof tailoringCore>>["give"]) {
   return { jobId: task.jobId as string, chain: await on("build_application") };
 }
 
-test("without an approved base CV the job waits for the user and nothing is written", async (t) => {
-  const { give, data } = await tailoringCore(t, { batch: 1, base: false, env: { AUTOPILOT_CV_SCRIPT: FAKE_CV } });
+test("once no base CV is approved the job waits for the user and nothing is written", async (t) => {
+  const { give, data } = await tailoringCore(t, { batch: 1, env: { AUTOPILOT_CV_SCRIPT: FAKE_CV } });
+  // Autopilot takes no job without one, so it goes after the job was taken; no command deletes the last.
+  const db = openCoreDatabase(data);
+  db.exec("DELETE FROM core_base_cvs");
+  db.close();
   const { jobId, chain } = await build(give);
   assert.equal(chain["ok"], false);
   const job = await give("get_job", { job_id: jobId });

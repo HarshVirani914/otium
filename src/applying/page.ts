@@ -1,19 +1,10 @@
 // What is read of the page open in the agent's browser, and whether it belongs to a job. Owns
 // the capture scripts (the top document with its shadow roots, and every frame), the read of
-// its accessibility snapshot and the host rule; it knows nothing of runs or job states.
+// its accessibility snapshot and the host rule; it knows nothing of job states.
 
 import { readPage as readSnapshot, snapshotTree, type PageNode } from "../accounts/page.ts";
+import type { PageBrowser } from "../core/places.ts";
 import { ApplyingError, coversHost, type Runbook } from "./runbook.ts";
-
-/** The browser as the proof of a submission needs it. */
-export interface PageBrowser {
-  callTool(name: string, args: Record<string, unknown>, options?: { redact?: boolean }): Promise<{ isError: boolean; text: string; images: string[] }>;
-  scrub(text: string): Promise<string>;
-  /** The page the agent's browser showed last, or null when none is known; read at once, from what the proxy last saw. */
-  currentTab?(): { url: string; title: string } | null;
-  /** The agent session the page is read in; null when none is open. */
-  currentSession?(): string | null;
-}
 
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 

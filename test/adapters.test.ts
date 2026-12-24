@@ -242,12 +242,12 @@ for (const system of SYSTEMS.filter((s) => s !== "greenhouse" && s !== "bundesag
         assert.deepEqual([acme?.found, acme?.error], [FOUND[system], null]);
       });
 
-      test("a bot wall stops the host for the run", async () => {
+      test("a bot wall stops the host for the read", async () => {
         const [wall, acme] = await discoverIn(system, board("wall"), board("acme"));
         assert.equal(wall?.found, 0);
         assert.match(wall?.error ?? "", /^bot wall at 127\.0\.0\.1:\d+: /);
         assert.equal(acme?.found, 0);
-        assert.match(acme?.error ?? "", /^host 127\.0\.0\.1:\d+ stopped for this run after a bot wall$/);
+        assert.match(acme?.error ?? "", /^host 127\.0\.0\.1:\d+ stopped for this read after a bot wall$/);
         assert.equal(kit.servers[system].requests.length, 1, "no request after the wall");
       });
     }

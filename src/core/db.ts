@@ -480,6 +480,54 @@ const MIGRATIONS: string[] = [
     breakdown TEXT NOT NULL,
     taken_at TEXT NOT NULL
   );`,
+  // Runs are gone: every job one worked goes on in Autopilot where it stood, with what its newest
+  // run knew of it, and a run's posting has no number in the job list and no saved search. A task
+  // an agent still held is left to run out, which is what decides whether anything was sent. The
+  // runs, their events and the number each application was made in stay to be read.
+  `CREATE TABLE autopilot_jobs_next (
+    number INTEGER PRIMARY KEY AUTOINCREMENT,
+    job INTEGER NOT NULL UNIQUE REFERENCES core_jobs(number),
+    found INTEGER UNIQUE,
+    search TEXT,
+    posting TEXT NOT NULL,
+    score REAL,
+    breakdown TEXT,
+    taken_at TEXT NOT NULL
+  );
+  INSERT INTO autopilot_jobs_next (job, posting, score, breakdown, taken_at)
+    SELECT p.job, p.posting, p.score, p.breakdown, r.started_at
+    FROM core_postings p JOIN core_runs r ON r.number = p.run JOIN core_jobs j ON j.number = p.job
+    WHERE p.outcome = 'selected'
+    AND p.rowid = (SELECT q.rowid FROM core_postings q WHERE q.job = p.job AND q.outcome = 'selected' ORDER BY q.run DESC, q.rowid DESC LIMIT 1)
+    AND p.job NOT IN (SELECT job FROM asked_applications UNION ALL SELECT job FROM autopilot_jobs)
+    ORDER BY p.run, p.job;
+  INSERT INTO autopilot_jobs_next (job, found, search, posting, score, breakdown, taken_at)
+    SELECT job, found, search, posting, score, breakdown, taken_at FROM autopilot_jobs ORDER BY number;
+  DROP TABLE autopilot_jobs;
+  ALTER TABLE autopilot_jobs_next RENAME TO autopilot_jobs;
+  DROP TABLE core_postings;
+  DROP TABLE core_sources_read;
+  DROP TABLE core_sourcing;
+  UPDATE core_tasks SET run = NULL WHERE state IN ('queued', 'held');
+  INSERT INTO core_events (subject_kind, subject_id, kind, who, reason, change, at)
+    SELECT 'run', 'run-' || number, 'run_closed', 'pipeline', 'Otium has no runs any more; what was left goes on in Autopilot',
+           json_object('from', status, 'to', 'closed'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+    FROM core_runs WHERE status <> 'closed' ORDER BY number;
+  UPDATE core_runs SET status = 'closed', paused = NULL WHERE status <> 'closed';
+  CREATE TABLE portal_reads_next (
+    number INTEGER PRIMARY KEY AUTOINCREMENT,
+    run INTEGER REFERENCES core_runs(number),
+    site TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('held', 'done', 'blocked', 'expired', 'cancelled')),
+    holder TEXT,
+    claimed_at TEXT,
+    expires_at TEXT
+  );
+  INSERT INTO portal_reads_next (number, run, site, state, holder, expires_at)
+    SELECT number, run, site, CASE WHEN state IN ('queued', 'held') THEN 'cancelled' ELSE state END, holder, expires_at FROM core_portal_reads;
+  DROP TABLE core_portal_reads;
+  ALTER TABLE portal_reads_next RENAME TO core_portal_reads;
+  CREATE UNIQUE INDEX core_portal_reads_one ON core_portal_reads (state) WHERE state = 'held';`,
 ];
 
 /** One write transaction; the lock is taken first so a check and its change cannot be split by another process. */

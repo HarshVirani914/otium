@@ -7,8 +7,7 @@ import type { AddressInfo } from "node:net";
 import { test, type TestContext } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { openCoreDatabase } from "../src/core/db.ts";
-import { applyingCore, confirmationOf, FAKE_CV, readyToStage, setSetting, clickSubmit } from "./core-apply-kit.ts";
+import { applyingCore, confirmationOf, FAKE_CV, clickSubmit } from "./core-apply-kit.ts";
 import { tailoringCore } from "./core-tasks-kit.ts";
 
 /** An application site where every posting is open until the test closes it. */
@@ -81,12 +80,8 @@ test("after a clicked Submit a job that fails waits for its confirmation, then g
   await assert.rejects(give("ready_to_submit", { task_id: again.id, submit_ref: "e1" }), /already clicked/);
 });
 
-test("a dry run stops before Submit, and the job stays staged without being handed out again", async (t) => {
-  const { give, jobId, data } = await applyingCore(t);
-  // A run is dry or live from its start, which no command changes afterwards.
-  const db = openCoreDatabase(data);
-  db.exec("UPDATE core_runs SET dry_run = 1");
-  db.close();
+test("practice stops before Submit, and the job stays staged without being handed out again", async (t) => {
+  const { give, jobId } = await applyingCore(t, { practice: true });
   const task = (await give("next_task"))["task"];
   assert.deepEqual(await give("ready_to_submit", { task_id: task.id, submit_ref: "e1" }), { submit: false, dryRun: true, clearedAt: null });
   const record = await give("report_task", { task_id: task.id, outcome: "done" });
@@ -110,22 +105,23 @@ test("a posting read more than 6 hours earlier is checked before tailoring: a cl
   const applications = await site(t);
   const { give, settle, pass, env } = await tailoringCore(t, { batch: 1, env: { AUTOPILOT_CV_SCRIPT: FAKE_CV } });
   env["AUTOPILOT_GREENHOUSE_BOARDS"] = applications.origin;
-  const first = (await give("list_postings", { outcome: "selected" }))["postings"][0];
-  applications.closed.add(new URL(first.url).pathname);
+  const jobId = (await give("get_autopilot"))["jobs"][0].id as string;
+  const { url } = (await give("get_job", { job_id: jobId }))["job"];
+  applications.closed.add(new URL(url).pathname);
   pass(7 * 60);
   assert.equal((await give("next_task"))["task"], null, "a stale posting is not handed out unchecked");
-  const record = await settle(first.jobId, "closed");
+  const record = await settle(jobId, "closed");
   assert.match(record["progress"].why, /^posting closed: /);
   let task: Record<string, any> | null = null;
   for (const end = Date.now() + 10_000; Date.now() < end && !task; await sleep(20)) {
-    await settle(first.jobId, "closed");
+    await settle(jobId, "closed");
     task = (await give("next_task"))["task"];
   }
-  assert.ok(task && task["jobId"] !== first.jobId);
+  assert.ok(task && task["jobId"] !== jobId);
   assert.equal((await give("get_job", { job_id: task["jobId"] }))["stages"].at(-1).produced.checked, true);
 });
 
-test("a posting read in this run is not checked again before tailoring", async (t) => {
+test("a posting read a moment ago is not checked again before tailoring", async (t) => {
   const applications = await site(t);
   const { give, env } = await tailoringCore(t, { batch: 1, env: { AUTOPILOT_CV_SCRIPT: FAKE_CV } });
   env["AUTOPILOT_GREENHOUSE_BOARDS"] = applications.origin;
@@ -135,24 +131,3 @@ test("a posting read in this run is not checked again before tailoring", async (
   assert.deepEqual(applications.asked, []);
 });
 
-test("a new run carries over the jobs that need you or are retrying, and selects only what fills the batch", async (t) => {
-  const kit = await tailoringCore(t, { batch: 2, env: { AUTOPILOT_CV_SCRIPT: FAKE_CV } });
-  const { give } = kit;
-  await readyToStage(kit.data);
-  const waiting = (await give("next_task"))["task"];
-  await give("report_task", { task_id: waiting.id, outcome: "needs_you", reason: "a login" });
-  const held = waiting.jobId as string;
-  const failing = (await give("next_task"))["task"];
-  await give("report_task", { task_id: failing.id, outcome: "failed", reason: "not now" });
-  await give("stop_run");
-  await give("close_run");
-  setSetting(kit.data, "search.batch_size", 3);
-  await give("start_run");
-  await kit.sourced();
-  const selected = (await give("list_postings", { outcome: "selected" }))["postings"].map((p: any) => p.jobId);
-  assert.equal(selected.length, 3);
-  assert.ok(selected.includes(held) && selected.includes(failing.jobId));
-  assert.equal((await give("list_postings", { outcome: "selected" }))["postings"].filter((p: any) => /^carried over from run-1$/.test(p.reason)).length, 2);
-  await give("retry_job", { job_id: failing.jobId });
-  assert.equal((await give("get_job", { job_id: failing.jobId }))["progress"].state, "checked_open");
-});

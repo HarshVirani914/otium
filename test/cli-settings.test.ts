@@ -23,15 +23,15 @@ function run(settings: Settings, root: string, ...args: string[]) {
 test("set changes a setting as the dashboard would, names what changed and says what needs a restart", () => {
   const root = mkdtempSync(join(tmpdir(), "otium-cli-settings-"));
   const settings = Settings.memory();
-  assert.deepEqual(run(settings, root, "set", "search.batch_size", "9").out, ["search.batch_size: 15 -> 9"]);
-  assert.equal(loadSearch(settings).batchSize, 9);
+  assert.deepEqual(run(settings, root, "set", "search.rate_limit.max_attempts", "9").out, ["search.rate_limit.max_attempts: 3 -> 9"]);
+  assert.equal(loadSearch(settings).limits.maxAttempts, 9);
   assert.deepEqual(run(settings, root, "set", "search.scoring.must_haves.also_covered", "Python,", "Data", "Engineer").out, ["search.scoring.must_haves.also_covered: (none) -> Python, Data, Engineer"]);
   assert.deepEqual(run(settings, root, "set", "pipeline.caps.linkedin.views", "none").out, ["pipeline.caps.linkedin.views: 40 -> (none)"]);
   assert.deepEqual(run(settings, root, "set", "pipeline.notifications.silent", "on").out, ["pipeline.notifications.silent: false -> true"]);
   const model = run(settings, root, "set", "model.api", "http://localhost:11434/v1");
   assert.match(model.out.join("\n"), /services restart: otium stop, then otium start/);
   assert.deepEqual(run(settings, root, "get", "search.scoring.must_haves.also_covered").out, ['["Python","Data","Engineer"]']);
-  assert.deepEqual(run(settings, root, "set", "search.batch_size", "9").out, ["Nothing changed."]);
+  assert.deepEqual(run(settings, root, "set", "search.rate_limit.max_attempts", "9").out, ["Nothing changed."]);
 });
 
 test("a refused value, an unknown key and a bad word are reported with a non-zero exit, and nothing changes", () => {
@@ -40,10 +40,10 @@ test("a refused value, an unknown key and a bad word are reported with a non-zer
   const weights = run(settings, root, "set", "search.scoring.weights.angle", "0.5");
   assert.equal(weights.code, 1);
   assert.match(weights.err, /must sum to 1/);
-  assert.match(run(settings, root, "set", "search.batch_siz", "3").err, /is no setting\. Did you mean: .*search\.batch_size/);
+  assert.match(run(settings, root, "set", "search.rate_limit.max_attempt", "3").err, /is no setting\. Did you mean: .*search\.rate_limit\.max_attempts/);
   assert.match(run(settings, root, "set", "pipeline.notifications.silent", "maybe").err, /is on or off/);
-  assert.match(run(settings, root, "set", "search.batch_size", "zero").err, /whole number/);
-  assert.equal(run(settings, root, "set", "search.batch_size").code, 1);
+  assert.match(run(settings, root, "set", "search.rate_limit.max_attempts", "zero").err, /whole number/);
+  assert.equal(run(settings, root, "set", "search.rate_limit.max_attempts").code, 1);
   assert.equal(run(settings, root, "bogus").code, 2);
   assert.equal(settings.history().length, 0);
 });
@@ -72,11 +72,11 @@ test("export writes the four files without a secret, and import reads them back"
   for (const name of ["search.yml", "pipeline.yml", "companies.yml", "autopilot.env"]) assert.ok(existsSync(join(root, "backup", name)), name);
   assert.match(readFileSync(join(root, "backup", "autopilot.env"), "utf8"), /^AUTOPILOT_AGENT=codex$/m);
 
-  writeFileSync(join(root, "backup", "search.yml"), "batch_size: 7\n");
+  writeFileSync(join(root, "backup", "search.yml"), "rate_limit:\n  max_attempts: 7\n");
   const other = Settings.memory();
   const read = run(other, root, "import", join(root, "backup", "search.yml"), join(root, "backup", "autopilot.env"));
   assert.equal(read.code, 0, read.err);
-  assert.equal(loadSearch(other).batchSize, 7);
+  assert.equal(loadSearch(other).limits.maxAttempts, 7);
   assert.equal(other.get("agent.kind"), "codex");
   assert.match(run(other, root, "import", "notes.txt").err, /not one of search\.yml/);
 });

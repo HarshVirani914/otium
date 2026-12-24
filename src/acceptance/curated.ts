@@ -1,16 +1,20 @@
-// Seeds the acceptance run's fictional user as a first import does: the documents of
+// Seeds the acceptance run's fictional user as a first setup leaves one: the documents of
 // examples/user-data/documents (a one-page placeholder PDF for each file its documents.json lists)
-// and the profile of the scratch data folder (profile/profile.json), kept in the scratch database. Usage: node src/acceptance/curated.ts <scratch user data directory>
+// and the profile of the scratch data folder (profile/profile.json), an approved base CV made of that profile's own lines, and an agent chosen,
+// all kept in the scratch database. Usage: node src/acceptance/curated.ts <scratch user data directory>
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { PDFDocument } from "pdf-lib";
 
+import { contentShape } from "../basecv/shape.ts";
+import { approve, saveDraft } from "../basecv/store.ts";
 import { openCoreDatabase, transaction } from "../core/db.ts";
 import { readForSeed, seedDocuments } from "../core/documents.ts";
 import { PROFILE_FILE } from "../profile/commands.ts";
 import { profileShape } from "../profile/profile.ts";
+import { Settings } from "../settings/store.ts";
 import { ACCEPTANCE_SEARCH } from "./config.ts";
 import { saveProfile } from "../profile/store.ts";
 
@@ -30,7 +34,28 @@ const db = openCoreDatabase(data);
 try {
   const at = new Date().toISOString();
   transaction(db, () => seedDocuments({ db, who: "cli", reason: "the acceptance user's documents", at }, read));
-  transaction(db, () => saveProfile({ db, who: "cli", reason: "the acceptance user's profile", at }, profileShape.parse({ ...(JSON.parse(readFileSync(join(data, PROFILE_FILE), "utf8")) as object), searches: [ACCEPTANCE_SEARCH] }), 0));
+  const profile = profileShape.parse({ ...(JSON.parse(readFileSync(join(data, PROFILE_FILE), "utf8")) as object), searches: [ACCEPTANCE_SEARCH] });
+  transaction(db, () => {
+    const c = { db, who: "cli" as const, reason: "the acceptance user's profile", at };
+    saveProfile(c, profile, 0);
+    const title = profile.experience[0]?.title ?? "Engineer";
+    const experience = profile.experience.map((e) => ({
+      ref: `experience:${e.id}`, employer: e.company, title: e.title, start: e.start, end: e.end,
+      bullets: e.what.split(/\n+/).map((l) => l.replace(/^[-*\s]+/, "").trim()).filter(Boolean).slice(0, 5).map((text) => ({ id: "b0", text: text.slice(0, 400), from: `experience:${e.id}` })),
+    }));
+    let n = 0;
+    for (const e of experience) for (const b of e.bullets) b.id = `b${++n}`;
+    const content = contentShape.parse({ headline: title, summary: profile.about.headline || title, experience, skills: profile.skills.slice(0, 12) });
+    approve(c, "acceptance", saveDraft(c, "acceptance", "Acceptance", [title], content));
+  });
 } finally {
   db.close();
+}
+
+// The launcher starts the agent under test itself, so Otium must have one chosen and never start it.
+const settings = Settings.open(data);
+try {
+  settings.apply({ set: { "agent.start": "hermes", "agent.wake_minutes": 0 } }, "acceptance");
+} finally {
+  settings.close();
 }
