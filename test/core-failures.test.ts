@@ -8,6 +8,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import type { ModelWatch } from "../src/core/core.ts";
 import { hideFacts } from "./core-kit.ts";
+import { setSetting } from "./core-apply-kit.ts";
 import { tailoringCore, type TaskKit } from "./core-tasks-kit.ts";
 
 /** Lets the pipeline work until this holds. */
@@ -81,6 +82,7 @@ test("an unreachable model pauses Autopilot, which goes on when it answers again
   let asked = 0;
   const model: ModelWatch = { state: () => state, error: () => (state === "down" ? "connection refused" : null), check: async () => void asked++ };
   const kit = await tailoringCore(t, { model });
+  setSetting(kit.data, "agent.start", "hermes");
   const task = (await kit.give("next_task"))["task"];
   state = "down";
   await until(kit, async () => (await waits(kit)) !== null);
@@ -102,6 +104,7 @@ test("an unreachable model pauses Autopilot, which goes on when it answers again
 test("no lease runs out while Autopilot is paused", async (t) => {
   let state: ReturnType<ModelWatch["state"]> = "up";
   const kit = await tailoringCore(t, { batch: 1, model: { state: () => state, error: () => null, check: async () => undefined } });
+  setSetting(kit.data, "agent.start", "hermes");
   const task = (await kit.give("next_task"))["task"];
   state = "down";
   await until(kit, async () => (await waits(kit)) !== null);

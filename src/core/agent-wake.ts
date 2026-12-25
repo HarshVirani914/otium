@@ -45,6 +45,9 @@ export function agentSettings(places: Places): AgentSettings {
   }
 }
 
+/** Whether an agent works through the model endpoint: Hermes does, and one the user starts themselves may. The others bring a model of their own. */
+export const usesEndpoint = (agent: string): boolean => agent === "hermes" || agent === "none";
+
 const ago = (ms: number): string => (ms < 90_000 ? `${Math.max(1, Math.round(ms / 1000))} seconds` : `${Math.round(ms / 60_000)} minutes`);
 
 /** When an agent was last started or failed to start, from the event log. */

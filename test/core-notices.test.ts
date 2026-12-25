@@ -12,6 +12,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { CoreNotice } from "../src/core/core.ts";
 import { autopilotService } from "./autopilot-service-kit.ts";
 import { startCore, switchAutopilotOn } from "./core-kit.ts";
+import { setSetting } from "./core-apply-kit.ts";
 import { tailoringCore, type TaskKit } from "./core-tasks-kit.ts";
 
 /** Lets the pipeline work until `ready`, or for a moment when nothing is awaited. */
@@ -71,6 +72,7 @@ test("a notifier that fails does not stop the pipeline, and what it failed on is
 
 test("a model that stops answering is told", async (t) => {
   const kit = await noticed(t, { batch: 1, model: { state: () => "down", error: () => "connection refused", check: async () => undefined } });
+  setSetting(kit.data, "agent.start", "hermes");
   await work(kit, () => kit.told.length > 0);
   await work(kit);
   assert.deepEqual(kit.told, [{ kind: "autopilot_paused", reason: "the model is unreachable: connection refused" }]);
