@@ -40,7 +40,7 @@ applies from the next call.
 
 Secrets are not settings and are never in the store, a file or the dashboard's answers. They live in the login
 Keychain, written with `security -i` on standard input so they never appear on a command line, and the
-dashboard (Settings, Keys and passwords) and `otium secrets status|set ID|delete ID|rotate ID` show only
+dashboard (Settings, Advanced, Keys and passwords) and `otium secrets status|set ID|delete ID|rotate ID` show only
 **stored** or **missing**.
 
 | Id | Keychain item | Notes |
@@ -243,7 +243,7 @@ another backend by itself. When LISA or the local server is away (no connection,
 call waits 15 s, 1 min and 4 min and tries again; if the backend is still away the call fails with
 that reason. Other failures (not signed in, request refused, no answer in time, empty answer)
 are not retried. The dashboard chooses the writer and
-the judge under CVs, Who writes and checks, and the mail reader under Settings, Accounts; each has a
+the judge under CVs, Who writes and checks, and the mail reader under Profile, Accounts and mail; each has a
 button that sends it a short prompt.
 
 A harness is run headless with the prompt on its input, in an empty folder of its own, with no saved

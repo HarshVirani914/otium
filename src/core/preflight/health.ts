@@ -131,7 +131,7 @@ async function anyMailSince(source: MailSource, to: string, since: Date, until: 
 const mailbox: HealthCheck = {
   name: "mailbox",
   required: true,
-  fix: "Check the mailbox settings (Settings, Mailbox) and that the Mailflare key may read both addresses.",
+  fix: "Check the mailbox (Profile, Accounts and mail) and that the Mailflare key may read both addresses.",
   async run({ places, env, settings, now }) {
     const { address, reserve } = loadPipelineConfig(settings).accounts;
     const addresses = [address, reserve].filter((a): a is string => typeof a === "string" && a.includes("@"));
@@ -183,7 +183,7 @@ const roleModel = (role: Role, name: string, required: boolean, where: string): 
 
 const writerModel = roleModel("writer", "writer model", true, "CVs, Who writes and checks");
 const judgeModel = roleModel("judge", "judge model", true, "CVs, Who writes and checks");
-const mailModel = roleModel("mail", "mail reader model", false, "Settings, Accounts, Mailbox");
+const mailModel = roleModel("mail", "mail reader model", false, "Profile, Accounts and mail");
 
 // An application waits while the agent's model is away, so this only reports.
 const agentModel: HealthCheck = {

@@ -1,12 +1,9 @@
-// Settings: everything a user may change, in five views. Each saves to Otium's settings
+// Settings: everything a user may change, in four views. Each saves to Otium's settings
 // through a validated route, so a refused change saves nothing; what is rarely needed is folded.
 // Secrets are written to the Keychain and never shown again.
 
 import { LookField } from "@/components/look-field"
-import { ModelTest } from "@/core/model-test"
-import { VaultPage } from "@/core/vault"
 import { AgentsPage } from "@/pages/agents"
-import { MailPage } from "@/pages/mail-settings"
 import { ModelPage } from "@/pages/model-settings"
 import { ChangesPage } from "@/pages/settings-changes"
 import { SecretsPage } from "@/pages/settings-secrets"
@@ -38,25 +35,6 @@ export function SettingsPage({ tab }: { tab: string }) {
             </div>
           </>
         ) : null}
-        {tab === "accounts" ? (
-          <>
-            <Fold title="Mailbox" open>
-              <MailPage />
-            </Fold>
-            <Fold title="Who reads a confirmation mail">
-              <div className="flex flex-col gap-6">
-                <TopicsForm topics={["Mailbox"]} only={["models.mail", "models.mail_model"]} />
-                <ModelTest role="mail" name="the mail reader" />
-              </div>
-            </Fold>
-            <Fold title="Portal accounts">
-              <VaultPage />
-            </Fold>
-            <Fold title="Keys and passwords">
-              <SecretsPage />
-            </Fold>
-          </>
-        ) : null}
         {tab === "advanced" ? (
           <>
             <Fold title="Look" open>
@@ -67,6 +45,9 @@ export function SettingsPage({ tab }: { tab: string }) {
             </Fold>
             <Fold title="Scoring and limits">
               <TopicsForm topics={["Scoring and selection", "Reading limits", "Caps and pacing"]} />
+            </Fold>
+            <Fold title="Keys and passwords">
+              <SecretsPage />
             </Fold>
             <Fold title="Change history">
               <ChangesPage />

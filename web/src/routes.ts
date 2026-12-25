@@ -28,16 +28,20 @@ const TABS: Partial<Record<View, Tab[]>> = {
     { id: "models", label: "Who writes and checks", href: "#cvs/models", about: "The models that write each CV and letter, and check every claim in them" },
   ],
   profile: [
-    { id: "about", label: "About you", href: "#profile", about: "Every CV and cover letter is written from this" },
-    { id: "answers", label: "Answers", href: "#answers", about: "What Otium answers when a form asks" },
+    { id: "work", label: "Work and projects", href: "#profile", about: "What you did, in your own words" },
+    { id: "studies", label: "Studies and languages", href: "#profile/studies", about: "Degrees, languages, certificates and awards" },
+    { id: "skills", label: "Skills", href: "#profile/skills", about: "What jobs are matched on" },
+    { id: "about", label: "About you", href: "#profile/about", about: "Your name and how to reach you" },
+    { id: "searches", label: "Searches", href: "#profile/searches", about: "What to look for" },
+    { id: "forms", label: "What forms ask", href: "#profile/forms", about: "What Otium answers when a form asks" },
     { id: "documents", label: "Documents", href: "#documents", about: "Files Otium may attach when a form asks for them" },
+    { id: "accounts", label: "Accounts and mail", href: "#profile/accounts", about: "Your logins on company portals, and the mailbox Otium reads" },
   ],
   settings: [
     { id: "search", label: "Search", href: "#settings/search", about: "Which jobs to look for, and what rules one out" },
     { id: "sources", label: "Job sources", href: "#settings/sources", about: "Where jobs are read from" },
     { id: "applying", label: "Applying", href: "#settings/applying", about: "How many, when you hear of it, and who does the work" },
-    { id: "accounts", label: "Accounts", href: "#settings/accounts", about: "Your mailbox, portal logins and keys" },
-    { id: "advanced", label: "Advanced", href: "#settings/advanced", about: "Rarely needed: the model, scoring, limits and the change history" },
+    { id: "advanced", label: "Advanced", href: "#settings/advanced", about: "Rarely needed: the model, scoring, limits, keys and the change history" },
   ],
 }
 
@@ -48,23 +52,25 @@ export const viewsOf = (view: View): Tab[] => TABS[view] ?? []
 const MOVED: Record<string, string> = {
   today: "autopilot",
   "needs-you": "applications/needs-you",
-  "applications/sent": "applications/sent",
-  "applications/answered": "applications/answered",
   "base-cvs": "cvs/base",
   "make-cv": "cvs/make",
-  "cvs/models": "cvs/models",
   "settings/tailoring": "cvs/models",
   tailoring: "cvs/models",
-  answers: "profile/answers",
+  answers: "profile/forms",
   documents: "profile/documents",
   uploads: "profile/documents",
+  accounts: "profile/accounts",
+  mailbox: "profile/accounts",
+  vault: "profile/accounts",
+  "settings/accounts": "profile/accounts",
+  "settings/mailbox": "profile/accounts",
+  "settings/vault": "profile/accounts",
 }
 
 /** Settings views by the names they had before. */
 const SETTINGS: Record<string, string> = {
-  boards: "sources", limits: "advanced", scoring: "advanced", model: "advanced", changes: "advanced",
+  boards: "sources", limits: "advanced", scoring: "advanced", model: "advanced", changes: "advanced", secrets: "advanced",
   gate: "applying", work: "applying", notifications: "applying", agents: "applying",
-  mailbox: "accounts", vault: "accounts", secrets: "accounts",
 }
 
 const at = (view: View, tab?: string): Route => {
@@ -84,6 +90,8 @@ export function routeFromHash(hash: string): Route {
   if (moved) return at(moved[0] as View, moved[1])
   const page = NAV.find((n) => n.view === id)
   if (page) return at(page.view)
+  const [view, tab] = id.split("/") as [View, string?]
+  if (Object.hasOwn(TABS, view) && viewsOf(view).some((t) => t.id === tab)) return at(view, tab)
   const name = id.replace(/^settings\//, "")
   const section = Object.hasOwn(SETTINGS, name) ? SETTINGS[name] : name
   if (id.startsWith("settings/") || viewsOf("settings").some((t) => t.id === section)) return at("settings", section)

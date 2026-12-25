@@ -252,6 +252,23 @@ test("a role the ledger has is shown with its application", async (t) => {
   assert.deepEqual(titles(await find({ applied: false })), ["Baker"]);
 });
 
+test("each of the user's skills is counted in this week's jobs that fit a search", async (t) => {
+  const { http, read } = await list(t);
+  const { data } = (await http.give("get_profile")) as any;
+  const search = { name: "AI", queries: ["AI Engineer"], keywords: ["AI"], enabled: true, id: "ai" };
+  const saved = await http.give("save_profile", { profile: { ...data.profile, skills: ["Python 3", "C++", "AWS (S3, Lambda)", "Go", "Rust"], searches: [search] }, based_on: data.version });
+  assert.equal(saved.refused, null, String(saved.refused));
+  read({ postings: [
+    posting("1", { description: "Python, C++ and Django. Python again." }),
+    posting("2", { company: "Beta", description: "python on aws, to go further" }),
+    posting("3", { company: "Gamma", title: "Accountant", description: "Python" }),
+  ] });
+  read({ postings: [posting("4", { company: "Delta", description: "Python" })] }, ago(8));
+  const counted = (await http.give("count_skills_asked")).data as any;
+  assert.equal(counted.jobs, 2, "neither the job that fits no search nor the one found earlier counts");
+  assert.deepEqual(counted.skills, [{ skill: "Python 3", jobs: 2 }, { skill: "C++", jobs: 1 }, { skill: "AWS (S3, Lambda)", jobs: 1 }, { skill: "Go", jobs: 0 }, { skill: "Rust", jobs: 0 }]);
+});
+
 test("jobs come newest first in pages, and no score is given anywhere", async (t) => {
   const { read, find, http } = await list(t);
   read({ postings: Array.from({ length: 7 }, (_, i) => posting(String(i), { title: `Role ${i}`, postedAt: ago(i) })) });
