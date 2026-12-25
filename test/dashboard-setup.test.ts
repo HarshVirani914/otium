@@ -90,7 +90,7 @@ test("nobody is left with a checker on an endpoint they never set", () => {
   assert.notEqual(first["models.writer_model"], first["models.judge_model"]);
   // With an endpoint the choice was the user's own.
   assert.equal(words.modelsAtFirst(new Map([...shipped, ["model.api", "http://localhost:1/v1"]]))["models.judge"], "lisa");
-  assert.equal(words.modelsAtFirst(new Map<string, unknown>([["models.writer", "claude"], ["models.judge", "claude"]]))["models.judge_model"], "haiku");
+  assert.equal(words.modelsAtFirst(new Map<string, unknown>([["models.writer", "claude"], ["models.judge", "claude"]]))["models.judge_model"], "opus");
 });
 
 test("pay is asked for the kinds of job looked for", () => {

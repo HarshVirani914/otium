@@ -73,7 +73,8 @@ test("without a folder it goes under exports, and a folder with files in it is r
 
 test("the database itself refuses to change or remove an event", async (t) => {
   const { data } = await exporting(t);
-  const db = new DatabaseSync(join(data, "otium.db"));
+  // The server may be writing at this moment, and a locked database would refuse for another reason.
+  const db = new DatabaseSync(join(data, "otium.db"), { timeout: 5000 });
   t.after(() => db.close());
   assert.throws(() => db.exec("UPDATE core_events SET reason = 'x'"), /never edited/);
   assert.throws(() => db.exec("DELETE FROM core_events"), /never deleted/);

@@ -104,7 +104,7 @@ const modelRole = (role: ModelRole, topic: Topic, label: string, what: string): 
     restart: false,
     check: (value, get) => (value === CUSTOM_HARNESS && !String(get("harness.custom.command")) ? "The custom harness has no command yet. Set it from the terminal: otium settings set harness.custom.command <program>." : (toolsProblem(String(value), get) ?? (role === "mail" ? null : judgeProblem(get)))),
   }),
-  env(`models.${role}_model`, `AUTOPILOT_ROLE_${role.toUpperCase()}_MODEL`, { type: "text" }, topic, `${label} model`, "Empty means the harness's own default (sonnet or haiku on claude), the first model of Models on lisa, and the local model on local.", "", {
+  env(`models.${role}_model`, `AUTOPILOT_ROLE_${role.toUpperCase()}_MODEL`, { type: "text" }, topic, `${label} model`, "Empty means the harness's own default (on claude: sonnet writes, opus checks, haiku reads mail), the first model of Models on lisa, and the local model on local.", "", {
     restart: false,
     // Letters, digits and . _ : / - [ ] only, so a name can never reach a shell or a program as more than a name.
     check: (value, get) => modelProblem("claude", String(value), "") ?? (role === "mail" ? null : judgeProblem(get)),

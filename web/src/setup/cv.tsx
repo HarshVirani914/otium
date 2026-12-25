@@ -70,7 +70,7 @@ export function Cv({ nav }: StepProps) {
               <FileInputTrigger render={<Button className="min-h-12 px-6" />}>Choose a file</FileInputTrigger>
             </FileInputDropzone>
           </FileInput>
-          <p className="text-[0.875rem] text-muted-foreground">The file stays on this Mac. Its text goes to the model you chose for writing, without your email, phone, street and date of birth.</p>
+          <p className="text-[0.875rem] text-muted-foreground">The file stays on this Mac. Its text goes to the model you chose for writing. Your email, phone, profile links, street and date of birth are taken out first where Otium recognises them.</p>
           <p>No CV at hand? <a className="font-semibold underline" href="#profile/work">Type it in on the Profile page</a>, then come back here.</p>
         </div>
       )}

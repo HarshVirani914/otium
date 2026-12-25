@@ -87,6 +87,24 @@ test("the model is not given the contact details", async (t) => {
   for (const own of ["robin@example.com", "23456789", "linkedin.com/in/robin", "github.com/robin", "Beispielstraße", "1999"]) assert.ok(!prompt().includes(own), own);
 });
 
+test("the details are kept from the model however they are written, and the work is not", async (t) => {
+  const { kit, prompt } = await start(t, JSON.stringify(ANSWER));
+  const own = [
+    "geb. 03.05.1998", "geb.: 04.05.1998 in Kiel", "Born: 5 May 1998", "born on May 6, 1998", "DOB 07/05/1998", "Date of birth\n08.05.1998", "Geburtstag: 09.05.1998",
+    "Musterstraße 12a", "Am Alten Weg 7", "Hohe Bleichen 14, 20354 Hamburg", "221B Baker Street", "15 Old Mill Road",
+    "+49.151.23.45.6780", "0151/99887766", "(040) 555 12345", "Mobile: 555-123-4567", "+49 40 1234567   +49 40 7654321",
+    "https://www.linkedin.com/in/robin-second", "github.com/robin-other/bikes",
+  ];
+  const work = ["Research assistant, Max-Born-Institut, 2021 to 2022", "Max Born Institute, Berlin", "Data Engineering 2, grade 1.3", "Trained 12 people on the road", "Northwind Logistics, 01.02.2020 - 03.04.2021", "Internship 01/2019 - 03/2019"];
+  await read(kit, "cv.txt", [CV, ...own, ...work].join("\n"));
+  const given = prompt();
+  for (const detail of ["03.05.1998", "04.05.1998", "5 May 1998", "May 6, 1998", "07/05/1998", "08.05.1998", "09.05.1998", "Musterstraße", "Alten Weg", "Hohe Bleichen", "Baker Street", "Old Mill Road", "6780", "99887766", "12345", "123-4567", "1234567", "7654321", "robin-second", "robin-other"]) {
+    assert.ok(!given.includes(detail), `${detail} reached the model`);
+  }
+  for (const line of work) assert.ok(given.includes(line), `${line} is work and stays`);
+  assert.ok(given.includes("Hamburg"));
+});
+
 test("a period of years is no phone number", async (t) => {
   const { kit } = await start(t, JSON.stringify(ANSWER));
   const { data } = await read(kit, "cv.txt", CV.replace("+49 151 23456789 | ", "").replace("October 2023 to today", "01.10.2023 - 31.12.2025"));

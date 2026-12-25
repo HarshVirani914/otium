@@ -40,7 +40,7 @@ export const claude: HarnessDefinition = {
     signIn: "claude /login",
     // Claude Code prints its failures on stdout, first line.
     failureLine: "first",
-    defaultModel: { writer: "sonnet", judge: "haiku", mail: "haiku" },
+    defaultModel: { writer: "sonnet", judge: "opus", mail: "haiku" },
   },
   plugin: {
     sharesSkills: false,

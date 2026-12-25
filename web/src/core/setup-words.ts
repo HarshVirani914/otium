@@ -198,7 +198,7 @@ export function modelsAtFirst(values: ReadonlyMap<string, unknown>): Models {
   if (nowhere) return modelsOf(saved["models.writer"] === "local" ? "local" : "claude")
   // An empty name is the program's own default; it is shown by its name.
   const named = (role: "models.writer" | "models.judge", usual: string) => saved[`${role}_model`] || (saved[role] === "claude" ? usual : "")
-  return { ...saved, "models.writer_model": named("models.writer", "sonnet"), "models.judge_model": named("models.judge", "haiku") }
+  return { ...saved, "models.writer_model": named("models.writer", "sonnet"), "models.judge_model": named("models.judge", "opus") }
 }
 
 type Standing = Pick<Setup, "steps" | "later" | "other">

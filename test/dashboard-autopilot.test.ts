@@ -67,7 +67,7 @@ test("a switched-off part takes its pages away, and Settings always stays", () =
 
 test("every setting has one home, next to what it changes", () => {
   // The guided setup passes by some of them once, on the way to a first start; their home is still a page.
-  const files = globSync("**/*.{ts,tsx}", { cwd: WEB }).filter((f) => f !== join("core", "autopilot-words.ts") && f !== CHOOSER && !f.startsWith("setup"));
+  const files = globSync("**/*.{ts,tsx}", { cwd: WEB }).filter((f) => f !== join("core", "autopilot-words.ts") && f !== CHOOSER && f !== join("core", "setup-words.ts") && !f.startsWith("setup"));
   const text = new Map(files.map((f) => [f, readFileSync(join(WEB, f), "utf8")]));
   const forms = [words.AUTOPILOT_LIMITS, words.FOLLOWING_UP, words.MAILBOX, words.KEPT_FOR_YOU, words.AGENT, words.TIME_ZONE, PORTAL_CAPS];
   // The search page has a test of its own; the endpoint and the mailbox are saved by routes that also hold a key; a role's model is named after its role.

@@ -54,25 +54,41 @@ async function textOf(file: string, content: Buffer): Promise<string> {
   return text;
 }
 
-const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
+const EMAIL = /(?<![\w.+-])[\w.+-]{1,64}@[\w-]+(?:\.[\w-]+)+/;
 const LINKEDIN = /(?:https?:\/\/)?(?:[a-z]{2,3}\.)?linkedin\.com\/in\/[\w%.-]*[\w%]/i;
 const GITHUB = /(?:https?:\/\/)?(?:www\.)?github\.com\/[\w-]+/i;
-const PHONE = /(?:\+|\(|\b0)\d[\d \t()/.-]{6,}\d/g;
-/** A date or a span of years, which a phone number's pattern also fits. */
-const DATES = /\b\d{1,2}[./]\d{1,2}[./]\d{2,4}\b|\b(?:19|20)\d\d\s*[-–/]\s*(?:19|20)?\d\d\b|\b\d{1,2}[./](?:19|20)\d\d\b/;
-/** Lines only a form needs: the date of birth and the street. */
-const FOR_FORMS = [/^.*\b(?:geburtsdatum|geboren|geb\.|date of birth|birth ?date|born)\b.*$/gim, /[\p{L}.-]+(?:straße|strasse|str\.|weg|platz|allee|gasse| street| road| avenue)\s+\d+\s?[a-z]?\b/giu];
+/** A run of digits as phones are written; two spaces or more end it, as columns do in a PDF's text. */
+const PHONE = /(?:\+|\(|\b0)\d(?:[ \t]?[\d()/.-]){6,}/g;
+/** What starts as a date or a span of years, which a phone number's pattern also fits. */
+const DATES = /^\(?(?:\d{1,2}[./]\d{1,2}[./]\d{2,4}|(?:19|20)\d\d\s*[-–/]\s*(?:19|20)?\d\d|\d{1,2}[./](?:19|20)\d\d)\b/;
+const isPhone = (p: string): boolean => p.startsWith("+") || (!DATES.test(p) && digits(p) >= 8 && digits(p) <= 15);
+
+/** One capitalised word. Lengths are bounded here and below, so that a long run of letters is no work. */
+const WORD = "(?<![\\p{L}.'-])\\p{Lu}[\\p{L}.'-]{0,30}";
+/**
+ * What only a form needs: the date of birth with its line, and the street. "Born" counts only with a
+ * date or place after it and a street only with its number, since both are also names of employers.
+ */
+const FOR_FORMS = [
+  /^.*(?:\b(?:geburts(?:datum|tag)|geboren|date of birth|birth ?da(?:te|y)|d\.?o\.?b)\b|\bgeb\.|\bborn\b\s*(?:[:,\d]|(?:on|in)\b|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?[ \t]*\d))[^\d\n]*(?:\n[ \t]*\d{1,2}[^\n]{1,16}\d{2}[ \t]*$|.*$)/gim,
+  /(?<![\p{L}.-])[\p{L}.-]{1,40}(?:straße|strasse|str\.|weg|platz|allee|gasse|chaussee|damm)[ \t]+\d{1,4}\s?[a-z]?\b/giu,
+  new RegExp(`(?:${WORD}[ \\t]+){1,3}(?:Straße|Strasse|Str\\.|Weg|Platz|Allee|Gasse|Ring|Damm|Ufer|Street|Road|Avenue)[ \\t]+\\d{1,4}\\s?[a-z]?\\b`, "gu"),
+  new RegExp(`\\b\\d{1,5}\\s?[A-Za-z]?[ \\t]+(?:${WORD}[ \\t]+){1,3}(?:Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Drive|Dr|Way|Close|Court|Boulevard|Blvd|Square|Place)\\b\\.?`, "gu"),
+  // Any other name with a number is a street when a postcode and a town follow it.
+  /(?<!\p{L})\p{Lu}[\p{L}.' -]{0,40}[ \t]\d{1,4}\s?[a-z]?(?=\s*[,|·•]?\s*\d{5}\s+\p{Lu})/gu,
+];
 
 const digits = (s: string): number => s.replace(/\D/g, "").length;
 
-/** The contact details in the text, and the text without them. */
+/** The first of each contact detail in the text, and the text without any it recognises. */
 export function contactOf(text: string): { email: string; phone: string; linkedin: string; github: string; rest: string } {
-  const phone = [...text.matchAll(PHONE)].map((m) => m[0]).find((p) => !DATES.test(p) && digits(p) >= 8 && digits(p) <= 15) ?? "";
+  const phone = [...text.matchAll(PHONE)].map((m) => m[0]).find((p) => isPhone(p) && digits(p) <= 15) ?? "";
   const found = { email: EMAIL.exec(text)?.[0] ?? "", phone: phone.trim(), linkedin: LINKEDIN.exec(text)?.[0] ?? "", github: GITHUB.exec(text)?.[0] ?? "" };
   let rest = text;
-  for (const value of Object.values(found)) if (value) rest = rest.replaceAll(value, "");
-  rest = rest.replace(new RegExp(EMAIL, "g"), "");
+  for (const link of [EMAIL, LINKEDIN, new RegExp(`${GITHUB.source}(?:/[\\w./-]*)?`, "i")]) rest = rest.replace(new RegExp(link.source, "gi"), "");
+  // The birth lines go first, while their dates still stand.
   for (const own of FOR_FORMS) rest = rest.replace(own, "");
+  rest = rest.replace(/\b(?:tel|telefon|phone|mobile?|handy|cell)\b[.:]*[ \t]*[+(]?\d[\d ()/.-]{5,}/gi, "").replace(PHONE, (p) => (isPhone(p) ? "" : p));
   return { ...found, rest };
 }
 

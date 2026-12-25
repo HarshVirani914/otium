@@ -57,7 +57,7 @@ test("by default the writer is Claude Code and the judge and mail reader are on 
 
 test("a role on Claude Code with no model named gets the small model for the judge and mail", () => {
   const { cfg } = rig({ "models.judge": "claude", "models.mail": "claude" });
-  assert.deepEqual(modelChoice(cfg.settings, "judge"), { provider: "claude", model: "haiku" });
+  assert.deepEqual(modelChoice(cfg.settings, "judge"), { provider: "claude", model: "opus" });
   assert.deepEqual(modelChoice(cfg.settings, "mail"), { provider: "claude", model: "haiku" });
 });
 
