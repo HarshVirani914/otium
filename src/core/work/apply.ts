@@ -21,7 +21,7 @@ import { CONTROLS, consentOf, isMotivationQuestion, isTicked, kindOf, type Contr
 import { problemsOfWrittenText } from "./tailor.ts";
 import { fieldNamed, PERSONAL_FIELDS, type PersonalField } from "../../profile/personal-fields.ts";
 import { FORM_LANGS, personalField, ROLE_TYPES, type FormLang, type RoleType } from "../../answers/personal.ts";
-import { answersFor } from "../job-questions.ts";
+import { answersFor } from "../../applying/questions.ts";
 import { resolveValue, VALUE_SOURCES, type WrittenValue } from "../../answers/resolve.ts";
 import type { Mail } from "../../accounts/mail.ts";
 import { candidateMails, pickConfirmation, type Confirmed } from "../../replies/confirmation.ts";

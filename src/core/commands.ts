@@ -20,6 +20,7 @@ import { isWorking } from "./autopilot-state.ts";
 import { boardsOf, heldBack, jobsHeldByBoards } from "./boards.ts";
 import { ANSWER_COMMANDS } from "./answer-commands.ts";
 import { proofLevelIn } from "./attempts.ts";
+import { answerAndHandBack } from "./job-questions.ts";
 import { JOB_ACCOUNT_COMMANDS } from "./job-accounts.ts";
 import { JOB_DOCUMENT_COMMANDS } from "./job-documents.ts";
 import { changing, reading, working, type Command, type Hints, type Places } from "./command.ts";
@@ -487,6 +488,25 @@ export const COMMANDS: readonly Command[] = [
   onJob("skip_job", "Skip a job", "Pass on a job. It is not worked on again.", { destructive: true, idempotent: true }, skipJob),
   onJob("retry_job", "Retry a job", "Send a retrying job on from the stage where it stopped.", { destructive: false, idempotent: true }, retryJob),
   onJob("hand_back_job", "Hand a job back", "Resume a job that was waiting for the user, once they have done their part: it goes on from the stage where it stopped. Refused for a job that failed the gate's checks. The reason is the note. To give a job to the user, an agent reports its task needs_you; it does not call this.", { destructive: false, idempotent: true }, handBackJob),
+  changing({
+    name: "answer_and_hand_back",
+    destructive: false,
+    idempotent: false,
+    title: "Answer a form's questions",
+    description:
+      "Answer every question the form of a waiting job asked and hand the job back, in one step. An answer with keep goes into the answer bank for every form that asks it; else it holds for this job only. Refused for an empty answer, and while a question is left.",
+    givenBy: "user",
+    input: z.strictObject({
+      job_id: z.string().describe("The job, for example job-3."),
+      answers: z.array(z.strictObject({ question: z.string().min(1).describe("As track_applications gives it."), answer: z.string().max(5000), keep: z.boolean().describe("Use this answer whenever a form asks it.") })).min(1),
+      reason: z.string().trim().min(1).max(500).optional().describe("A note for the agent, kept in the event log."),
+    }),
+    output: recordShape,
+    handle: (change, input) => {
+      answerAndHandBack(change, input.job_id, input.answers, input.reason);
+      return jobRecord(change.db, input.job_id);
+    },
+  }),
   changing({
     name: "drop_job",
     destructive: true,

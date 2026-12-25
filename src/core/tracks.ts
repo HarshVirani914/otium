@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { attemptOf, proofLevelOf } from "./attempts.ts";
 import { eventsOf } from "./events.ts";
-import { openQuestions, openQuestionShape } from "./job-questions.ts";
+import { openQuestions, openQuestionShape } from "../applying/questions.ts";
 import { applicationShape, APPLICATION_STATUSES, dueOf, ledgerJobs, type LedgerJob, type Reminders } from "./ledger.ts";
 import { ASKED, WORKED, type Lane } from "./lanes.ts";
 import { REPLY_CLASSES, type ReplyClass } from "../replies/classify.ts";
@@ -130,7 +130,7 @@ export function tracks(db: DatabaseSync, reminders: Reminders, watchHours: numbe
         state: row?.state ?? null,
         proofBy: attempt.proof?.by ?? null,
         watchedUntil: row?.state === "unconfirmed" && attempt.submitClickedAt ? new Date(Date.parse(attempt.submitClickedAt) + watchHours * 3_600_000).toISOString() : null,
-        questions: openQuestions(db, job.id),
+        questions: row?.state === "needs_you" ? openQuestions(db, job.id) : [],
         keywords: keywords && keywords.asked.length > 0 ? { covered: keywords.found.length, asked: keywords.asked.length } : null,
         reply: mail.findLast((m) => m.class !== "confirmation") ?? null,
       };
