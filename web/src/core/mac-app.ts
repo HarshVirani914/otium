@@ -14,6 +14,7 @@ interface MacApp {
   onState: (told: (state: MacAppState) => void) => () => void
   set: (change: Partial<Pick<MacAppState, "openAtLogin" | "menuBar">>) => Promise<MacAppState>
   open: (hash?: string) => Promise<void>
+  showPdf: (name: string, content: string) => Promise<void>
   fit: (height: number) => Promise<void>
 }
 

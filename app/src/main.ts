@@ -13,6 +13,7 @@ import { readConfig } from "./config.ts";
 import { Keeper, readServices } from "./keeper.ts";
 import { whereTo } from "./links.ts";
 import { readNow, runOtium } from "./otium.ts";
+import { forgetPdfs, keepPdf } from "./pdf.ts";
 import { listen, type Message } from "./socket.ts";
 import { barTitle, barWords, quitQuestion, type AutopilotNow } from "./words.ts";
 
@@ -23,6 +24,8 @@ const config = readConfig(join(process.resourcesPath, "otium.json"));
 const services = join(config.root, "runs", "services");
 const here = import.meta.dirname;
 const waitingPage = join(here, "waiting.html");
+/** Copies of the PDFs that were looked at, for the time the app is open. */
+const pdfs = join(app.getPath("userData"), "shown");
 const preferences = join(app.getPath("userData"), "app.json");
 
 let menuBar = readMenuBar();
@@ -79,9 +82,7 @@ function show(window: BrowserWindow): void {
 function guard(contents: WebContents): void {
   contents.on("will-navigate", (event) => {
     const where = whereTo(event.url, config.dashboard);
-    // A window that shows a PDF opens with it and stays on it, whatever the file links to.
-    if (where === "window" && contents.getURL() === "") return;
-    if (where === "here" && (contents === main?.webContents || contents === panel?.webContents)) return;
+    if (where === "here") return;
     event.preventDefault();
     if (where === "browser") void shell.openExternal(event.url);
   });
@@ -89,8 +90,7 @@ function guard(contents: WebContents): void {
     const where = whereTo(url, config.dashboard);
     if (where === "browser") void shell.openExternal(url);
     if (where === "here") openMain(new URL(url).hash);
-    // A PDF the dashboard made: shown in a window that is given nothing of the app.
-    return where === "window" ? { action: "allow", overrideBrowserWindowOptions: { width: 900, height: 1100, webPreferences: { ...webPreferences, preload: undefined, plugins: true } } } : { action: "deny" };
+    return { action: "deny" };
   });
   contents.on("will-attach-webview", (event) => event.preventDefault());
 }
@@ -219,6 +219,12 @@ handle("app:set", (_e, to) => {
 });
 handle("app:start", () => void keeper.restart());
 handle("app:open", (_e, hash) => openMain(typeof hash === "string" && hash.startsWith("#") ? hash : undefined));
+handle("app:pdf", (_e, given) => {
+  const { name, content } = (given ?? {}) as { name?: unknown; content?: unknown };
+  const file = keepPdf(pdfs, name, content);
+  if (file === null) throw new Error("This is not a PDF.");
+  main?.previewFile(file);
+});
 handle("app:fit", (event, height) => {
   if (event.sender !== panel?.webContents || typeof height !== "number" || !Number.isFinite(height)) return;
   panel.setContentSize(PANEL_WIDTH, Math.round(Math.min(Math.max(height, 120), 640)));
@@ -303,9 +309,11 @@ app.on("before-quit", (event) => {
   asking = true;
   void leave().finally(() => (asking = false));
 });
-app.on("will-quit", () => line?.close());
+app.on("will-quit", () => {
+  line?.close();
+  forgetPdfs(pdfs);
+});
 app.on("window-all-closed", () => {});
-// Every page there is, also one that a page opened.
 app.on("web-contents-created", (_event, contents) => guard(contents));
 app.on("activate", () => openMain());
 app.on("second-instance", () => openMain());
@@ -331,6 +339,8 @@ if (!app.requestSingleInstanceLock()) {
         { role: "windowMenu" },
       ]),
     );
+    // What an app that was ended by force left.
+    forgetPdfs(pdfs);
     mkdirSync(services, { recursive: true });
     // Without its line the app still works; notifications then come through terminal-notifier.
     line = await listen(join(services, "app.sock"), take).catch(() => null);

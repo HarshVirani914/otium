@@ -8,6 +8,8 @@ import { ArrowDownIcon, ArrowUpIcon, UploadIcon } from "lucide-react"
 import { Confirm } from "@/components/confirm"
 import { errorText } from "@/components/frame"
 import { Skeleton } from "@/components/ui/skeleton"
+import { macApp } from "@/core/mac-app"
+import { openPdf } from "@/lib/open-pdf"
 import { core, type DocumentFile, type DocumentList, type PerLanguage } from "@/core/api"
 import { asBase64 } from "@/lib/files"
 import { usePoll } from "@/lib/use-poll"
@@ -129,9 +131,8 @@ function Pdf({ file: f, act }: { file: DocumentFile; act: Act }) {
   const open = () =>
     act(async () => {
       const { content } = await core.document(f.file, f.version)
-      const bytes = Uint8Array.from(atob(content), (c) => c.charCodeAt(0))
-      window.open(URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })), "_blank", "noopener")
-      return `${f.file} is open in a new tab.`
+      await openPdf(content, f.name)
+      return `${f.file} is open${macApp ? "" : " in a new tab"}.`
     })
   return (
     <li className="flex flex-col gap-4 border-t-2 border-foreground py-4">

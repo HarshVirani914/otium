@@ -1,8 +1,7 @@
 // Where an address opens that a page in the app leads to. Postings come from strangers, so only web
 // and mail addresses ever reach the Mac, and only the dashboard is shown in the app itself.
 
-/** `here`: in the same window. `window`: a file the dashboard made, in a window of its own. */
-export type Where = "here" | "window" | "browser" | "nowhere";
+export type Where = "here" | "browser" | "nowhere";
 
 export function whereTo(address: string, dashboard: string): Where {
   let url: URL;
@@ -11,8 +10,7 @@ export function whereTo(address: string, dashboard: string): Where {
   } catch {
     return "nowhere";
   }
-  const home = new URL(dashboard).origin;
-  // The origin of a blob address is that of the page that made it.
-  if (url.origin === home) return url.protocol === "blob:" ? "window" : "here";
+  // A blob address has the origin of the page that made it, but is no page of the dashboard.
+  if (url.protocol !== "blob:" && url.origin === new URL(dashboard).origin) return "here";
   return ["https:", "http:", "mailto:"].includes(url.protocol) ? "browser" : "nowhere";
 }

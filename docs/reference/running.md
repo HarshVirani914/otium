@@ -104,6 +104,8 @@ of its own, notifications and starting at login. The dashboard in a browser work
   minutes at most. When only another process has died it says so and leaves the restart to you, as an
   application may be under way.
 - **Links** to postings open in your browser; only the dashboard is shown in the app.
+- **PDFs** open in Quick Look, the Mac's own viewer, which has a button to open them in Preview. The app
+  keeps a copy of each for it, readable only by you, until it quits.
 - **Its own state** is only whether the sun is shown, in `~/Library/Application Support/otium-app`.
 
 To work on it: `npm --prefix app ci`, then `npm --prefix app run typecheck`. `app/src/main.ts` holds

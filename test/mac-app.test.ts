@@ -3,13 +3,14 @@
 // are Electron's and are looked at by hand.
 
 import assert from "node:assert/strict";
-import { mkdtempSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { Keeper, readServices, type Services } from "../app/src/keeper.ts";
 import { whereTo } from "../app/src/links.ts";
+import { forgetPdfs, keepPdf } from "../app/src/pdf.ts";
 import { listen, type Message } from "../app/src/socket.ts";
 import { barTitle, barWords, quitQuestion } from "../app/src/words.ts";
 import { MacNotifier } from "../src/review/notify.ts";
@@ -151,11 +152,36 @@ test("quitting asks first only when it would end something", () => {
 test("only the dashboard opens in the app; web pages open in the browser and nothing else opens at all", () => {
   const home = "http://127.0.0.1:6090/";
   assert.equal(whereTo("http://127.0.0.1:6090/#jobs", home), "here");
-  assert.equal(whereTo("blob:http://127.0.0.1:6090/4c0e", home), "window");
   assert.equal(whereTo("https://jobs.example.com/1", home), "browser");
   assert.equal(whereTo("mailto:jobs@example.com", home), "browser");
   for (const bad of ["http://127.0.0.1:6091/", "http://localhost:8930/mcp"]) assert.equal(whereTo(bad, home), "browser", bad);
-  for (const bad of ["file:///etc/passwd", "javascript:alert(1)", "smb://host/share", "blob:https://example.com/1", "not a url", "x-apple.systempreferences:"]) assert.equal(whereTo(bad, home), "nowhere", bad);
+  for (const bad of ["file:///etc/passwd", "javascript:alert(1)", "smb://host/share", "blob:https://example.com/1", "blob:http://127.0.0.1:6090/4c0e", "not a url", "x-apple.systempreferences:"]) assert.equal(whereTo(bad, home), "nowhere", bad);
+});
+
+test("a PDF is kept under its own name for the Mac's viewer, and only until the app quits", () => {
+  const dir = join(mkdtempSync(join(tmpdir(), "otium-app-")), "shown");
+  const pdf = Buffer.from("%PDF-1.7 a CV");
+  const cv = keepPdf(dir, "Robin Example CV.pdf", pdf.toString("base64"));
+  const other = keepPdf(dir, "Robin Example CV.pdf", pdf.toString("base64"));
+  assert.equal(basename(cv ?? ""), "Robin Example CV.pdf");
+  assert.notEqual(cv, other, "one that is still open is not written over");
+  assert.deepEqual(readFileSync(cv ?? ""), pdf);
+  assert.equal(statSync(cv ?? "").mode & 0o077, 0, "only the user can read it");
+  forgetPdfs(dir);
+  assert.throws(() => readdirSync(dir));
+});
+
+test("a page can have nothing but a PDF kept, and nowhere else", () => {
+  const dir = join(mkdtempSync(join(tmpdir(), "otium-app-")), "shown");
+  const pdf = Buffer.from("%PDF-1.7").toString("base64");
+  assert.equal(keepPdf(dir, "run.command", Buffer.from("#!/bin/sh").toString("base64")), null);
+  assert.equal(keepPdf(dir, 7, pdf), null);
+  assert.equal(keepPdf(dir, "a.pdf", { length: 1 }), null);
+  for (const name of ["../../escape.pdf", "/etc/x.pdf", "..", ".hidden", "a\u0000b.pdf", "run.command", "", "x".repeat(400)]) {
+    const path = keepPdf(dir, name, pdf) ?? "";
+    assert.equal(dirname(dirname(path)), dir, name);
+    assert.match(basename(path), /^[^./][^/\0]*\.pdf$/, name);
+  }
 });
 
 /** A notifier with the app listening as `answer` says, and a stand-in terminal-notifier that leaves a file. */

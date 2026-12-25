@@ -13,5 +13,6 @@ contextBridge.exposeInMainWorld("otiumApp", {
   set: (change) => ipcRenderer.invoke("app:set", change),
   start: () => ipcRenderer.invoke("app:start"),
   open: (hash) => ipcRenderer.invoke("app:open", hash),
+  showPdf: (name, content) => ipcRenderer.invoke("app:pdf", { name, content }),
   fit: (height) => ipcRenderer.invoke("app:fit", height),
 });
