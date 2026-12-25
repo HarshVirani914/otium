@@ -20,6 +20,7 @@ import { isWorking } from "./autopilot-state.ts";
 import { boardsOf, heldBack, jobsHeldByBoards } from "./boards.ts";
 import { ANSWER_COMMANDS } from "./answer-commands.ts";
 import { proofLevelIn } from "./attempts.ts";
+import { answerAndHandBack } from "./job-questions.ts";
 import { JOB_ACCOUNT_COMMANDS } from "./job-accounts.ts";
 import { JOB_DOCUMENT_COMMANDS } from "./job-documents.ts";
 import { changing, reading, working, type Command, type Hints, type Places } from "./command.ts";
@@ -37,7 +38,7 @@ import { HARNESSES } from "../harnesses/index.ts";
 import type { HarnessDefinition, Target } from "../harnesses/types.ts";
 import { harnessFor, idsWith, targetOf, type Installed } from "./plugins.ts";
 import { remindersFor } from "./reminders.ts";
-import { askForMail, mailShape, mailState, readReplyMail, replies, replyShape, replyToRead, settleReply } from "./replies.ts";
+import { askForMail, mailShape, mailState, readReplyMail, replies, replyShape, replyToRead, settleReply, unconfirmedConfig } from "./replies.ts";
 import { appendHealth, healthShape, latestHealth, runHealth } from "./preflight/health.ts";
 import { environmentOf } from "../settings/environment.ts";
 import { modelUsage, usageShape } from "./model-usage.ts";
@@ -62,6 +63,7 @@ import { sourceKey } from "./sources/list.ts";
 import { foundBoards, removeFound } from "../search/companies.ts";
 import { configuredSources, type Configured } from "../search/sources.ts";
 import { TASK_COMMANDS } from "./task-commands.ts";
+import { tracks, trackShape } from "./tracks.ts";
 import type { Change } from "./change.ts";
 
 const reason = z.string().trim().min(1).max(500).optional().describe("Why, kept in the event log.");
@@ -372,6 +374,15 @@ export const COMMANDS: readonly Command[] = [
     output: z.strictObject({ applications: z.array(applicationShape) }),
     handle: (db, _input, places, now) => ({ applications: applications(db, remindersFor(places.dataDir, now), proofLevelIn(db)) }),
   }),
+  reading({
+    name: "track_applications",
+    title: "How far each application got",
+    description: "Every application and every job taken up for one: found, written, sent, arrived and answered, with when, where it stands, and what a form asks you. Arrived is said only with proof.",
+    givenBy: "user",
+    input: z.strictObject({}),
+    output: z.strictObject({ applications: z.array(trackShape) }),
+    handle: (db, _input, places, now) => ({ applications: tracks(db, remindersFor(places.dataDir, now), unconfirmedConfig(places).windowHours) }),
+  }),
   changing({
     name: "update_application",
     destructive: false,
@@ -477,6 +488,25 @@ export const COMMANDS: readonly Command[] = [
   onJob("skip_job", "Skip a job", "Pass on a job. It is not worked on again.", { destructive: true, idempotent: true }, skipJob),
   onJob("retry_job", "Retry a job", "Send a retrying job on from the stage where it stopped.", { destructive: false, idempotent: true }, retryJob),
   onJob("hand_back_job", "Hand a job back", "Resume a job that was waiting for the user, once they have done their part: it goes on from the stage where it stopped. Refused for a job that failed the gate's checks. The reason is the note. To give a job to the user, an agent reports its task needs_you; it does not call this.", { destructive: false, idempotent: true }, handBackJob),
+  changing({
+    name: "answer_and_hand_back",
+    destructive: false,
+    idempotent: false,
+    title: "Answer a form's questions",
+    description:
+      "Answer every question the form of a waiting job asked and hand the job back, in one step. An answer with keep goes into the answer bank for every form that asks it; else it holds for this job only. Refused for an empty answer, and while a question is left.",
+    givenBy: "user",
+    input: z.strictObject({
+      job_id: z.string().describe("The job, for example job-3."),
+      answers: z.array(z.strictObject({ question: z.string().min(1).describe("As track_applications gives it."), answer: z.string().max(5000), keep: z.boolean().describe("Use this answer whenever a form asks it.") })).min(1),
+      reason: z.string().trim().min(1).max(500).optional().describe("A note for the agent, kept in the event log."),
+    }),
+    output: recordShape,
+    handle: (change, input) => {
+      answerAndHandBack(change, input.job_id, input.answers, input.reason);
+      return jobRecord(change.db, input.job_id);
+    },
+  }),
   changing({
     name: "drop_job",
     destructive: true,

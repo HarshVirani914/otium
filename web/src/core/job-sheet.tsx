@@ -1,4 +1,4 @@
-// One job in a side sheet: where it stands, what can be done with it, the path
+// One job's record: where it stands, what can be done with it, the path
 // it took through the stages with what each took in and produced, and every event on it.
 
 import { ChevronRightIcon } from "lucide-react"
@@ -20,7 +20,8 @@ export { stageWords }
 
 const happened = (e: Event): string => `${stageWords(e.kind.replace(/^job_/, ""))}${e.change.from ? `: ${e.change.from} to ${e.change.to || "nothing"}` : `: ${e.change.to}`}`
 
-export function JobDetail({ jobId }: { jobId: string }) {
+/** `beside` leaves out what the Applications page already shows of the job. */
+export function JobDetail({ jobId, beside }: { jobId: string; beside?: boolean }) {
   const record = usePoll<JobRecord>(() => core.job(jobId), 3000)
   const accounts = usePoll(() => core.jobAccounts(jobId), 10_000)
   if (!record.data) return record.error ? <NoticeAlert notice={{ tone: "error", title: "Could not load the job", text: record.error }} /> : <Skeleton className="h-40" />
@@ -30,12 +31,12 @@ export function JobDetail({ jobId }: { jobId: string }) {
     <div className="flex flex-col gap-5 text-sm">
       <div className="flex flex-col gap-1">
         {progress ? <p>{stageWords(progress.state)}{progress.why ? `: ${progress.why}` : ""}</p> : null}
-        <PostingLink url={job.url} {...(progress?.state === "needs_you" || record.data.application?.leftTab ? { jobId: job.id } : {})} />
+        {beside ? null : <PostingLink url={job.url} {...(progress?.state === "needs_you" || record.data.application?.leftTab ? { jobId: job.id } : {})} />}
       </div>
       <JobActions record={record.data} onDone={record.refresh} />
       {match ? <MatchBreakdown match={match} /> : null}
-      <JobAccounts uses={accounts.data?.uses ?? []} />
-      <JobDocuments jobId={jobId} />
+      {beside ? null : <JobAccounts uses={accounts.data?.uses ?? []} />}
+      {beside ? null : <JobDocuments jobId={jobId} title="Documents" />}
       <section className="flex flex-col gap-2">
         <h3 className="font-medium">Path</h3>
         <Timeline value={stages.length}>

@@ -6,7 +6,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 export function Panel({ open, onClose, title, about, children }: { open: boolean; onClose: () => void; title: string; about: string; children: ReactNode }) {
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full gap-0 sm:max-w-lg">
+      <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-lg">
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>
           <SheetDescription>{about}</SheetDescription>

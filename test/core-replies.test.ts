@@ -81,6 +81,21 @@ test("a rejection and an invite move their applications, with the mail named in 
   assert.equal(JSON.stringify(listed).includes("moving forward"), false);
 });
 
+test("an application the user made arrives with the employer's confirmation mail, and is answered with their answer", async (t) => {
+  const { give, add, read, inbox } = core(t);
+  const job = await add("Mockwerk", "ML Intern");
+  const track = async () => (await give("track_applications"))["applications"].find((a: any) => a.id === job);
+  assert.equal((await track()).standing, "no_proof");
+  inbox.add("m1", "hr@mockwerk.example", "2026-12-04T09:00:00.000Z", "Your application", "Thank you for applying. We have received your application.");
+  await read();
+  const arrived = await track();
+  assert.deepEqual([arrived.standing, arrived.steps.arrived, arrived.reply], ["arrived", { done: true, at: "2026-12-04T09:00:00.000Z" }, null]);
+  inbox.add("m2", "hr@mockwerk.example", "2026-12-08T09:00:00.000Z", "Your application", "Unfortunately, we will not be moving forward.");
+  await read("2026-12-10T11:00:00.000Z");
+  const answered = await track();
+  assert.deepEqual([answered.standing, answered.reply], ["answered", { class: "rejection", from: "hr@mockwerk.example", receivedAt: "2026-12-08T09:00:00.000Z" }]);
+});
+
 test("a mail about a portal account is no reply to an application, whatever its sender's name holds", async (t) => {
   const { add, status, read, inbox } = core(t);
   const job = await add("Mockwerk", "ML Intern");

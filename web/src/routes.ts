@@ -17,8 +17,10 @@ export const NAV: { view: View; label: string; href: string }[] = [
 
 const TABS: Partial<Record<View, Tab[]>> = {
   applications: [
-    { id: "all", label: "All", href: "#applications", about: "Every job Otium took up or you asked for, and how far it got" },
-    { id: "needs-you", label: "Needs you", href: "#needs-you", about: "Jobs that wait for something only you can do" },
+    { id: "all", label: "Everything", href: "#applications", about: "Every application, and how far it got" },
+    { id: "needs-you", label: "Needs you", href: "#needs-you", about: "Applications that wait for something only you can do" },
+    { id: "sent", label: "Sent", href: "#applications/sent", about: "Applications that are out and not answered yet" },
+    { id: "answered", label: "Answered", href: "#applications/answered", about: "Applications the company has answered" },
   ],
   cvs: [
     { id: "base", label: "Base CVs", href: "#cvs", about: "Every CV Otium writes starts from one you have approved" },
@@ -45,6 +47,8 @@ export const viewsOf = (view: View): Tab[] => TABS[view] ?? []
 const MOVED: Record<string, string> = {
   today: "autopilot",
   "needs-you": "applications/needs-you",
+  "applications/sent": "applications/sent",
+  "applications/answered": "applications/answered",
   "base-cvs": "cvs/base",
   "make-cv": "cvs/make",
   answers: "profile/answers",
@@ -70,8 +74,8 @@ export function routeFromHash(hash: string): Route {
   const id = hash.replace(/^#\/?/, "")
   // The Jobs page keeps its filters behind its name.
   if (id.startsWith("jobs?")) return at("jobs")
-  // A notification's address names the job that needs the user.
-  if (id.startsWith("job=")) return at("applications", "needs-you")
+  // A notification's address names its job, which may be dealt with by the time it is opened.
+  if (id.startsWith("job=")) return at("applications", "all")
   const moved = Object.hasOwn(MOVED, id) ? (MOVED[id] as string).split("/") : null
   if (moved) return at(moved[0] as View, moved[1])
   const page = NAV.find((n) => n.view === id)

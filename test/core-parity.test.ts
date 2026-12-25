@@ -101,6 +101,8 @@ const USER_REFUSALS: [command: string, input: Record<string, unknown>][] = [
   ["export_profile", { folder: "relative" }],
   ["import_profile", { folder: "relative" }],
   ["save_profile", { profile: {}, based_on: 7 }],
+  ["track_applications", { verbose: true }],
+  ["answer_and_hand_back", { job_id: "job-9", answers: [{ question: "x", answer: "y", keep: true }] }],
 ];
 const FOR_USERS = new Set(USER_REFUSALS.map(([command]) => command));
 

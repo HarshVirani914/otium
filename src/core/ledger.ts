@@ -359,7 +359,8 @@ export function appliedAt(db: DatabaseSync, job: LedgerJob): string {
   return changes.at(-1)?.at ?? job.addedAt;
 }
 
-function dueOf(db: DatabaseSync, job: LedgerJob, { today, followUpDays }: Reminders): Application["due"] {
+/** Why an application asks for attention today; nothing for one that is over. */
+export function dueOf(db: DatabaseSync, job: LedgerJob, { today, followUpDays }: Reminders): Application["due"] {
   if (OVER.includes(job.status)) return [];
   const due: Application["due"] = [];
   if (job.followUp !== null && job.followUp <= today) due.push("follow_up");

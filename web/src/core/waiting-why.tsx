@@ -66,7 +66,7 @@ function Group({ title, problems }: { title: string; problems: Problem[] }) {
             {p.sentence ? <p>“{p.sentence}”</p> : null}
             <ul className={p.sentence ? "text-muted-foreground flex flex-col gap-0.5" : "flex flex-col gap-0.5"}>
               {p.notes.map((note, n) => (
-                <li key={n}>{note.charAt(0).toUpperCase() + note.slice(1)}</li>
+                <li key={n}>{capital(note)}</li>
               ))}
             </ul>
           </li>
@@ -81,19 +81,21 @@ function Group({ title, problems }: { title: string; problems: Problem[] }) {
   )
 }
 
+const capital = (text = ""): string => text.charAt(0).toUpperCase() + text.slice(1)
+
 /** A reason the agent wrote as "Problem: … Your step: …", shown as two labelled parts; any other message as it is. */
 function Message({ why }: { why: string }) {
   const parts = /^Problem:\s*(.*?)\s*Your step:\s*(.*)$/s.exec(why)
-  if (!parts) return <p>{why}</p>
+  if (!parts) return <p className="break-words">{capital(why)}</p>
   return (
     <dl className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
         <dt className="font-medium">What stopped</dt>
-        <dd className="text-muted-foreground">{parts[1]}</dd>
+        <dd className="break-words text-muted-foreground">{capital(parts[1])}</dd>
       </div>
       <div className="flex flex-col gap-1 rounded-md border p-3">
         <dt className="font-medium">What you do</dt>
-        <dd>{parts[2]}</dd>
+        <dd className="break-words">{capital(parts[2])}</dd>
       </div>
     </dl>
   )

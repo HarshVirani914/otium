@@ -21,7 +21,7 @@ import { CONTROLS, consentOf, isMotivationQuestion, isTicked, kindOf, type Contr
 import { problemsOfWrittenText } from "./tailor.ts";
 import { fieldNamed, PERSONAL_FIELDS, type PersonalField } from "../../profile/personal-fields.ts";
 import { FORM_LANGS, personalField, ROLE_TYPES, type FormLang, type RoleType } from "../../answers/personal.ts";
-import { answersOf } from "../answers.ts";
+import { answersFor } from "../../applying/questions.ts";
 import { resolveValue, VALUE_SOURCES, type WrittenValue } from "../../answers/resolve.ts";
 import type { Mail } from "../../accounts/mail.ts";
 import { candidateMails, pickConfirmation, type Confirmed } from "../../replies/confirmation.ts";
@@ -234,6 +234,18 @@ function handToUser(c: Change, task: Task, value: WrittenValue, why: string): Re
   return { field: value.field, value: value.value, required: value.required, source: value.source, ref: "", confidence: 0, resolved: null, matchesResolved: null, needsYou: why };
 }
 
+/** Sends the job to the user with a question their answer settles; it is asked with what the page offers. */
+function askUser(c: Change, task: Task, value: WrittenValue, options: string[] | undefined, why: string): Recorded {
+  keepAttempt(c.db, task.jobId, withQuestions(current(c.db, task), [{ question: value.field, options }]));
+  return handToUser(c, task, value, why);
+}
+
+/** The attempt with these questions among those nothing answered. */
+function withQuestions(attempt: Attempt, asked: { question: string; options?: string[] | undefined }[]): Attempt {
+  const options = Object.fromEntries(asked.flatMap((q) => (q.options?.length ? [[q.question, q.options]] : [])));
+  return { ...attempt, unanswered: [...new Set([...attempt.unanswered, ...asked.map((q) => q.question)])], options: { ...attempt.options, ...options } };
+}
+
 const keepValue = (c: Change, task: Task, answered: Answered): Recorded => {
   const attempt = current(c.db, task);
   keepAttempt(c.db, task.jobId, { ...attempt, answers: [...attempt.answers.filter((a) => a.field !== answered.field), answered] });
@@ -257,16 +269,17 @@ function recordValue(c: Change, task: Task, form: Form, value: WrittenValue, sho
   }
   const kind = kindOf(value.field, value.value, shown.control, shown.options);
   if (kind === "consent") return recordConsent(c, task, value);
+  const bank = answersFor(c.db, task.jobId);
   // Only the bank, the profile and the diversity rule may answer for the user; whatever else the value rests on, the kind rules apply.
   if (value.source === "written" || value.source === "story" || value.source === "document") {
     // The bank is tried first: a value it holds is recorded with its own source, as before.
-    if (value.source === "written" && lookupAnswer(answersOf(c.db), value.field, value.required).status === "answered") refusing(() => resolveValue({ answers: answersOf(c.db), details: applicationDetailsOf(readProfile(form.paths.dataDir)) }, value));
-    if (kind !== "free_text") return handToUser(c, task, value, `The form asks “${value.field}” (${kind.replace("_", "/")}), which only your profile or your answer bank may answer, and neither has it. Add it there, then hand the job back.`);
-    if (!isMotivationQuestion(value.field)) return handToUser(c, task, value, `The form asks “${value.field}” in free text, which is not a question about why you want the job. Answer it yourself, then hand the job back.`);
+    if (value.source === "written" && lookupAnswer(bank, value.field, value.required).status === "answered") refusing(() => resolveValue({ answers: bank, details: applicationDetailsOf(readProfile(form.paths.dataDir)) }, value));
+    if (kind !== "free_text") return askUser(c, task, value, shown.options, `The form asks “${value.field}” (${kind.replace("_", "/")}), which only your profile or your answer bank may answer, and neither has it. Answer it, then hand the job back.`);
+    if (!isMotivationQuestion(value.field)) return askUser(c, task, value, undefined, `The form asks “${value.field}” in free text, which is not a question about why you want the job. Answer it yourself, then hand the job back.`);
     const problems = problemsOfWrittenText(c.db, value.value);
     if (problems.length > 0) throw new Refusal(`The answer to “${value.field}” says what your profile and approved CVs do not back: ${problems.join("; ")}. Write it again without that, or report the task needs_you.`);
   }
-  const resolved = refusing(() => resolveValue({ answers: answersOf(c.db), details: applicationDetailsOf(readProfile(form.paths.dataDir)) }, value));
+  const resolved = refusing(() => resolveValue({ answers: bank, details: applicationDetailsOf(readProfile(form.paths.dataDir)) }, value));
   const matches = resolved.resolved === null ? null : normalise(resolved.resolved) === normalise(value.value);
   if (kind === "choice" && shown.options && value.source !== "written") {
     const listed = shown.options.some((o) => normalise(o) === normalise(value.value));
@@ -439,7 +452,11 @@ function finish(c: Change, task: Task): { produced: Record<string, unknown>; bac
   return { produced: { system: staged(c.db, task.jobId).system, submitClickedAt: attempt.submitClickedAt, proof: attempt.proof, answers: attempt.answers } };
 }
 
-const question = z.strictObject({ question: z.string().min(1), required: z.boolean() });
+const question = z.strictObject({
+  question: z.string().min(1),
+  required: z.boolean(),
+  options: z.array(z.string().trim().min(1)).max(80).optional().describe("What the page offers, for a question answered from a list."),
+});
 
 export const apply: AgentStage<Form> = {
   kind: "apply",
@@ -494,14 +511,13 @@ export const apply: AgentStage<Form> = {
         }),
       },
       (change, task, input) => {
-        const bank = answersOf(change.db);
+        const bank = answersFor(change.db, task.jobId);
         const answers = input.questions.map(({ question, required }) => {
           const found = lookupAnswer(bank, question, required);
           return { question, required, status: found.status, answer: found.answer, source: found.source };
         });
-        const lacking = answers.filter((a) => a.required && a.status === "unknown").map((a) => a.question);
-        const attempt = current(change.db, task);
-        keepAttempt(change.db, task.jobId, { ...attempt, unanswered: [...new Set([...attempt.unanswered, ...lacking])] });
+        const lacking = input.questions.filter((_, i) => answers[i]!.required && answers[i]!.status === "unknown");
+        keepAttempt(change.db, task.jobId, withQuestions(current(change.db, task), lacking));
         const write = answers.filter((a) => a.status === "unknown" && !isDiversityQuestion(a.question)).map((a) => a.question);
         return { answers, write, bank: write.length === 0 ? [] : bank.map(({ id, questions, answer }) => ({ id, questions, answer })) };
       },

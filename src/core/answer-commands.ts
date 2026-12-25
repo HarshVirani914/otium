@@ -3,11 +3,10 @@
 
 import { z } from "zod";
 
-import { lookupAnswer } from "../answers/bank.ts";
 import { answersOf, editAnswer, exportAnswers, readForSeed, removeAnswer, saveAnswer, seedAnswers } from "./answers.ts";
-import { attemptOf } from "./attempts.ts";
 import { changing, reading, working, type Command } from "./command.ts";
 import { Refusal } from "./refusal.ts";
+import { openQuestions } from "../applying/questions.ts";
 
 const entry = z.strictObject({ id: z.string(), questions: z.array(z.string()), answer: z.string() });
 const pending = z.strictObject({ question: z.string(), jobs: z.array(z.string()) });
@@ -25,9 +24,7 @@ export const ANSWER_COMMANDS: readonly Command[] = [
       const entries = answersOf(db);
       const asked = new Map<string, string[]>();
       for (const { number } of db.prepare("SELECT number FROM core_jobs WHERE state = 'needs_you' ORDER BY number").all() as { number: number }[]) {
-        for (const question of attemptOf(db, `job-${number}`).unanswered) {
-          if (lookupAnswer(entries, question, true).status !== "answered") asked.set(question, [...(asked.get(question) ?? []), `job-${number}`]);
-        }
+        for (const { question } of openQuestions(db, `job-${number}`)) asked.set(question, [...(asked.get(question) ?? []), `job-${number}`]);
       }
       return { answers: entries, pending: [...asked].map(([question, jobs]) => ({ question, jobs })) };
     },

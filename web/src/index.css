@@ -122,6 +122,26 @@
     --warning-foreground: #0b1230;
 }
 
+.on-notice {
+    /* What waits for the user is ink on yellow by day and by night, controls included. */
+    color-scheme: light;
+    --background: var(--notice);
+    --foreground: #0b1230;
+    --card: #ffe08a;
+    --primary: #0b1230;
+    --primary-foreground: #ffffff;
+    --secondary: #ffe08a;
+    --secondary-foreground: #0b1230;
+    --muted: #ffe08a;
+    --muted-foreground: #3d3411;
+    --accent: #ffe08a;
+    --accent-foreground: #0b1230;
+    --destructive: #8a1a12;
+    --border: #7a5e10;
+    --input: #0b1230;
+    --ring: #0b1230;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
