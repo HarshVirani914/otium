@@ -4,15 +4,16 @@
 // needs a model and a base CV.
 
 import { EyeIcon, EyeOffIcon, SearchIcon, SlidersHorizontalIcon } from "lucide-react"
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import { NoticeAlert, errorText, type Notice } from "@/components/frame"
 import { Skeleton } from "@/components/ui/skeleton"
 import { core, type FoundJob, type FoundJobs, type JobFilter, type SavedSearch } from "@/core/api"
-import { agoOf, dayOf } from "@/core/ages"
-import { FILTER_WORDS, payOf, said } from "@/core/found-words"
-import { addressOf, changed, filterCount, viewOf, type JobFilters, type JobView, type OpenFact } from "@/core/job-filters"
+import { agoOf } from "@/core/ages"
+import { FILTER_WORDS, said } from "@/core/found-words"
+import { addressOf, changed, filterCount, travelOf, viewOf, type JobFilters, type JobView, type OpenFact } from "@/core/job-filters"
 import { DocumentsOfJob } from "@/core/made-documents"
+import { Posting } from "@/core/posting"
 import { usePoll } from "@/lib/use-poll"
 import { useWide } from "@/lib/use-wide"
 import { cn } from "@/lib/utils"
@@ -127,7 +128,14 @@ export function JobsPage({ hash }: { hash: string }) {
         <section ref={results} tabIndex={-1} aria-label="Results" aria-busy={!list.current} className="flex min-w-0 flex-col gap-3 outline-none">
           <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 text-[0.875rem] text-muted-foreground">
             <p role="status">{found ? `${count(found.total, filters.hidden ? "hidden job" : "job", filters.hidden ? "hidden jobs" : "jobs")}${found.total > 0 ? ", newest first" : ""}` : list.error ? "" : "Searching"}</p>
-            {on > 0 ? <Button look="quiet" onClick={() => go({ filters: {}, page: 1, job: null })}>Clear all filters</Button> : null}
+            <span className="flex flex-wrap items-center gap-2 text-foreground">
+              {on > 0 ? <Button look="quiet" onClick={() => go({ filters: {}, page: 1, job: null })}>Clear all filters</Button> : null}
+              {found && found.jobs.length > 0 ? (
+                <a href={travelOf({ filters, page, job: openId })} className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+                  Travel through them
+                </a>
+              ) : null}
+            </span>
           </div>
           {hid ? (
             <div role="status" className="flex items-center justify-between gap-3 rounded-xl bg-card py-1 pr-1 pl-4 text-sm">
@@ -372,8 +380,6 @@ function NoJobs({ filters, found }: { filters: JobFilters; found: FoundJobs }) {
   )
 }
 
-const web = (url: string): boolean => /^https?:\/\//i.test(url)
-
 /** The open job, beside the list or over it. What the list knows of it is there at once, its text a moment later. */
 function Detail({ id, listed, wide, onHide }: { id: string | null; listed: FoundJob | undefined; wide: boolean; onHide: (job: FoundJob, hidden: boolean) => Promise<void> }) {
   const [state, setState] = useState<{ id: string; job?: FoundJob; text?: string; open?: boolean; error?: string } | null>(null)
@@ -423,38 +429,12 @@ function Detail({ id, listed, wide, onHide }: { id: string | null; listed: Found
 }
 
 function Facts({ job, loaded, onHide }: { job: FoundJob; loaded: { text?: string; open?: boolean } | null; onHide: (job: FoundJob, hidden: boolean) => Promise<void> }) {
-  const facts: [string, ReactNode][] = [
-    ["Kind of job", said(job.kind)],
-    ["Level", said(job.level)],
-    ["Work mode", said(job.workMode)],
-    ["Pay", payOf(job.salary)],
-    ["German asked for", said(job.german)],
-    ["Language", said(job.language)],
-    ["Posted", job.postedAt ? dayOf(job.postedAt) : said(null)],
-    ["First found", dayOf(job.firstSeen)],
-    ["Last seen", dayOf(job.lastSeen)],
-  ]
   return (
     <>
       {loaded?.open === false ? <p role="status">No source has this job any more.</p> : null}
       {job.application ? <p>You have an application here: {job.application.status}. <a className="underline" href="#applications">Applications</a></p> : null}
       <DocumentsOfJob job={job.id} company={job.company} urls={job.links.map((l) => l.url)} applied={job.application !== null} />
-      <dl className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-x-6 gap-y-3.5">
-        {facts.map(([name, value]) => (
-          <div key={name}>
-            <dt className="text-[0.875rem] text-muted-foreground">{name}</dt>
-            <dd className="font-semibold">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <ul aria-label="Links" className="flex flex-wrap gap-x-5 gap-y-1.5 font-semibold">
-        {job.links.filter((l) => web(l.url)).map((l) => (
-          <li key={l.url}>
-            <a className="underline" href={l.url} target="_blank" rel="noopener noreferrer">{l.companyPage ? `The company's own page (${said(l.source)})` : `Open on ${said(l.source)}`}</a>
-          </li>
-        ))}
-      </ul>
-      {loaded ? <p className="max-w-[68ch] text-base leading-7 break-words whitespace-pre-line">{loaded.text || "This source gave no text. Open the job to read it."}</p> : <Skeleton className="h-40" />}
+      <Posting job={job} text={loaded ? (loaded.text ?? "") : null} />
       <Button className="self-start" onClick={() => onHide(job, !job.hidden)}>{job.hidden ? "Show this job again" : "Hide this job"}</Button>
     </>
   )

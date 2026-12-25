@@ -203,3 +203,25 @@
     animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
   }
 }
+
+/* The next job's place comes up from behind the page's foot, the near land a little after the far. */
+@media (prefers-reduced-motion: no-preference) {
+  .land,
+  .land-far {
+    animation: land-up 480ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .job-in {
+    animation: job-in 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes land-up {
+    from {
+      transform: translateY(110px);
+    }
+  }
+  @keyframes job-in {
+    from {
+      opacity: 0;
+      transform: translateY(28px);
+    }
+  }
+}

@@ -99,12 +99,12 @@ export function Apply({ company, target, made, folded, onAsked }: { folded?: boo
 }
 
 /** Applying to a job of the job list: how far it is once asked for, else the offer. `applied` hides the offer for a job applied to otherwise. */
-export function ApplyToListed({ job, company, urls, made, applied }: { job: string; company: string; urls: string[]; made: MadeDocuments | undefined; applied: boolean }) {
+export function ApplyToListed({ job, company, urls, made, applied, onAsked }: { job: string; company: string; urls: string[]; made: MadeDocuments | undefined; applied: boolean; onAsked?: () => void }) {
   const list = usePoll(core.askedApplications, RELOAD_MS)
   const asked = list.data?.find((a) => urls.includes(a.url))
   if (asked) return <div role="status"><Stand asked={asked} /></div>
   if (!list.data) return list.error ? <p role="alert" className="text-destructive">{list.error}</p> : null
-  return applied ? null : <Apply folded key={made?.id ?? "own"} company={company} target={{ job }} made={made} onAsked={list.refresh} />
+  return applied ? null : <Apply folded key={made?.id ?? "own"} company={company} target={{ job }} made={made} onAsked={async () => { await list.refresh(); onAsked?.() }} />
 }
 
 const EMPTY = { company: "", title: "", url: "" }

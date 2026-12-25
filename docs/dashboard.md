@@ -8,6 +8,7 @@ from another site.
 | Page | What it is for |
 | --- | --- |
 | **Jobs** | The first page: every job found, with the open one beside the list. Search, filters, saved searches and links; make a CV for a job or apply to it. |
+| **Jobs, one at a time** | The jobs of the current search, one filling the page. **Travel through them** on the Jobs page opens it. |
 | **Jobs, Saved searches** | What you are looking for, what happens with a match, what rules a job out, and where Otium looks. **Edit searches** on the Jobs page opens it. |
 | **Applications** | Every application, yours and Otium's, with how far each got: Found, Written, Sent, Arrived, Answered. The open one sits beside the list. Answer what a form asks, place employers' mails, apply to one job by its link, add one you made, or export them all. |
 | **CVs** | **Base CVs** are the ones you approve and every CV is made from. **Make one for a job** writes a CV and letter for any posting and sends nothing. **Who writes and checks** holds the models for both. |
@@ -46,6 +47,25 @@ mix, and see only the steps those need. Finding jobs alone needs one search and 
 end you choose how Otium begins; **Practise first** is chosen already, and sending real applications is asked once
 more. **Go through the setup again** in Settings opens it at any time; it shows what is there and changes
 only what you change.
+
+## One job at a time
+
+**Travel through them** on the Jobs page shows the jobs of the search you have open, one filling the
+page at a time. Each has a button and a key:
+
+| Key | Does |
+| --- | --- |
+| H | Hides the job, as on the Jobs page. |
+| C | Has a CV and letter written and goes on. If the job has them already, it opens them instead. |
+| A | Opens the documents and the application. Sending asks the same second question as the Jobs page. |
+| R | Opens the whole posting. |
+| Z | Takes back the last step. |
+| Left and right arrow | Go back or on without changing anything. |
+
+Undo brings a hidden job back and stops documents that are still being written. Finished documents are
+opened, not deleted: you remove them there. An application you have sent off cannot be undone here;
+it is on the Applications page. **Keys are on** turns the letter and arrow keys off, for example if you
+use speech input. Reloading the page keeps your place, and nothing moves if your system asks for less motion.
 
 ## Saved searches
 

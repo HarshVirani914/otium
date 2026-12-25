@@ -156,3 +156,15 @@ const COLOURS: readonly Colours[] = [
 export function pictureOf(job: Placed): { drawing: Drawing; colours: Colours } {
   return { drawing: DRAWINGS[sceneOf(job)], colours: COLOURS[numberOf(`${job.company}, ${job.place}`) % COLOURS.length] as Colours }
 }
+
+const NIGHT = "#04081a"
+/** A colour mixed with a share of another, both as #rrggbb. */
+const mixed = (a: string, b: string, share: number): string =>
+  `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - share) + parseInt(b.slice(i, i + 2), 16) * share).toString(16).padStart(2, "0")).join("")}`
+
+/** The colours of a job's picture when it fills the page, with the ink its sky is written on in; in the dark its ground colour is the sky. */
+export function viewColoursOf(job: Placed, dark: boolean): Colours & { ink: string } {
+  const { colours } = pictureOf(job)
+  if (!dark) return { ...colours, ink: colours.near }
+  return { sky: colours.near, disc: colours.disc, far: mixed(colours.far, NIGHT, 0.35), near: mixed(colours.near, NIGHT, 0.7), ink: "#ffffff" }
+}

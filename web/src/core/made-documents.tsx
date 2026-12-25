@@ -104,8 +104,8 @@ export function ApplyWithMade({ made }: { made: MadeDocuments }) {
   return <Apply company={made.company} target={{}} made={made} onAsked={async () => setAsked(true)} />
 }
 
-/** The documents of a job of the job list, or the offer to make them, and applying with them or the user's own. */
-export function DocumentsOfJob({ job, company, urls, applied }: { job: string; company: string; urls: string[]; applied: boolean }) {
+/** The documents of a job of the job list, or the offer to make them, and applying with them or the user's own. `onAsked` is called once an application is asked for. */
+export function DocumentsOfJob({ job, company, urls, applied, onAsked }: { job: string; company: string; urls: string[]; applied: boolean; onAsked?: () => void }) {
   const list = usePoll(() => core.madeDocuments(job), RELOAD_MS)
   const [letter, setLetter] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -136,7 +136,7 @@ export function DocumentsOfJob({ job, company, urls, applied }: { job: string; c
           {error ? <p role="alert" className="text-destructive">{error}</p> : null}
         </>
       ) : null}
-      <ApplyToListed job={job} company={company} urls={urls} applied={applied} made={made?.state === "ready" ? made : undefined} />
+      <ApplyToListed job={job} company={company} urls={urls} applied={applied} made={made?.state === "ready" ? made : undefined} {...(onAsked ? { onAsked } : {})} />
     </section>
   )
 }

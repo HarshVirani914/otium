@@ -67,6 +67,9 @@ export function addressOf({ filters: f, page, job }: JobView): string {
   return query ? `#jobs?${query}` : "#jobs"
 }
 
+/** The same view with its jobs one at a time. */
+export const travelOf = (view: JobView): string => addressOf(view).replace("#jobs", "#jobs/travel")
+
 const isSet = (value: unknown): boolean => value !== undefined && value !== "" && value !== false && !(Array.isArray(value) && value.length === 0)
 
 /** The view after a change of its filters: on the first page, with no job open. `false` counts as a choice only for `applied`. */

@@ -162,13 +162,14 @@ export function askAgain(c: Change, places: WriterPlaces, id: string): void {
   event(c, id, "documents_asked", row.state, "waiting");
 }
 
-/** Deletes them and their files; refused while they are waiting or being written. */
+/** Deletes them and their files, also before they are first written; refused while they are written anew, since the earlier ones are in use. */
 export function removeMade(c: Change, dataDir: string, id: string): void {
   const row = rowOf(c.db, id);
-  if (row.state === "waiting" || row.state === "writing") throw new Refusal(`${id} cannot be removed now. ${NOT_NOW}`);
+  if (row.folder && (row.state === "waiting" || row.state === "writing")) throw new Refusal(`${id} cannot be removed now. ${NOT_NOW}`);
   c.db.prepare("DELETE FROM made_documents WHERE number = ?").run(row.number);
   event(c, id, "documents_removed", row.state, "removed");
   clear(dataDir, row.folder);
+  clear(dataDir, row.writing);
 }
 
 function clear(dataDir: string, folder: string | null): void {
@@ -226,7 +227,8 @@ export function documentsWriter(db: DatabaseSync, places: WriterPlaces, now: () 
   const fail = (row: Row, failure: string): void => {
     transaction(db, () => {
       const state = row.folder ? "ready" : "failed";
-      db.prepare("UPDATE made_documents SET state = ?, failure = ?, writing = NULL WHERE number = ?").run(state, failure, row.number);
+      const { changes } = db.prepare("UPDATE made_documents SET state = ?, failure = ?, writing = NULL WHERE number = ? AND writing IS ?").run(state, failure, row.number, row.writing);
+      if (changes === 0) return;
       event(change(failure), idOf(row.number), "documents_failed", "writing", state);
     });
     clear(places.dataDir, row.writing);
@@ -255,12 +257,14 @@ export function documentsWriter(db: DatabaseSync, places: WriterPlaces, now: () 
       // A stopping service does not wait minutes for a model; the next start says what became of it.
       if (result === "aborted") return;
       if ("failure" in result) return fail(row, result.failure);
-      transaction(db, () => {
+      // Removed meanwhile, they are nobody's; a set asked for since may have the same number, but not this folder.
+      const kept = transaction(db, () => {
         const c = change("written");
-        db.prepare("UPDATE made_documents SET state = 'ready', failure = NULL, folder = writing, writing = NULL, result = ?, made_at = ? WHERE number = ?").run(JSON.stringify(result), c.at, row.number);
-        event(c, idOf(row.number), "documents_made", "writing", "ready");
+        const { changes } = db.prepare("UPDATE made_documents SET state = 'ready', failure = NULL, folder = writing, writing = NULL, result = ?, made_at = ? WHERE number = ? AND writing IS ?").run(JSON.stringify(result), c.at, row.number, row.writing);
+        if (changes > 0) event(c, idOf(row.number), "documents_made", "writing", "ready");
+        return changes > 0;
       });
-      clear(places.dataDir, row.folder);
+      clear(places.dataDir, kept ? row.folder : row.writing);
     } finally {
       stop.forget();
     }

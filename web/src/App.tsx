@@ -20,6 +20,7 @@ import { AutopilotPage } from "@/pages/autopilot"
 import { headlineOf as autopilotHeadline } from "@/core/autopilot-words"
 import { ALL_ON, PartsContext } from "@/core/parts"
 import { SwitchedOff } from "@/pages/switched-off"
+import { TravelPage } from "@/pages/travel"
 import { KeptForYou } from "@/core/kept-for-you"
 import { WhoWritesPage } from "@/pages/who-writes"
 import { homeOf, NAV, partOf, routeFromHash, setupFromHash, viewsOf } from "@/routes"
@@ -112,6 +113,8 @@ export function App() {
   if (step !== null) return <SetupPage named={step} setup={setup} autopilot={autopilot} />
   // Which of the two an address without a page opens is not known yet; showing one and then the other would flash.
   if (unnamed && !setup.data && !setup.error) return null
+  // One job fills the window; the address is new only when the user opens another one.
+  if (route.tab === "travel" && !off) return <PartsContext value={parts}><TravelPage key={hash} hash={hash} /></PartsContext>
   return (
     <PartsContext value={parts}>
     <div className="flex min-h-svh flex-col">
