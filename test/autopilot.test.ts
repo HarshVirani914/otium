@@ -112,7 +112,7 @@ test("it says when each application of the last 24 hours was sent, and forgets t
   kit.find({}, {});
   await kit.work();
   const { sent, daily } = await kit.state();
-  assert.deepEqual([sent.length, daily.used], [2, 2]);
+  assert.deepEqual([sent.length, daily.used, daily.sent], [2, 2, 2]);
   assert.deepEqual(sent, [...sent].sort());
   assert.ok(sent.every((at: string) => at.startsWith("2026-11-16T")));
   kit.pass(DAY + 1);

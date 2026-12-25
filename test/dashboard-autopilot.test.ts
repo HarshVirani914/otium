@@ -15,7 +15,7 @@ const WEB = join(import.meta.dirname, "..", "web", "src");
 /** Offers the choice of an agent beside a job that waits for one, as a shortcut to its home. */
 const CHOOSER = join("core", "agent.tsx");
 const ALL = { search: true, tailor: true, apply: true };
-const state = (to: Partial<words.Autopilot> = {}): words.Autopilot => ({ on: true, practice: false, answered: true, now: false, waits: null, parts: ALL, daily: { limit: 15, used: 9 }, sent: [], shares: [], agents: [], lastAgentCall: null, jobs: [], ...to });
+const state = (to: Partial<words.Autopilot> = {}): words.Autopilot => ({ on: true, practice: false, answered: true, now: false, waits: null, parts: ALL, daily: { limit: 15, used: 9, sent: 9 }, sent: [], shares: [], agents: [], lastAgentCall: null, jobs: [], ...to });
 
 test("the way of working is one of three, and none until the user has chosen", () => {
   assert.equal(words.modeOf(state()), "send");
@@ -24,9 +24,14 @@ test("the way of working is one of three, and none until the user has chosen", (
   assert.equal(words.modeOf(state({ on: false, answered: false })), "");
 });
 
+test("a place an unfinished job holds is not told as an application that went out", () => {
+  assert.equal(words.dailyLine({ limit: 15, used: 7, sent: 0 }), "0 of 15 sent in the last 24 hours. 7 unfinished jobs hold places too.");
+  assert.match(words.dailyLine({ limit: 15, used: 4, sent: 3 }), /^3 of 15 sent .* 1 unfinished job holds a place too\.$/);
+});
+
 test("the page never reads as if applications went out when none can", () => {
   assert.equal(words.headlineOf(state()).title, "Up to 15 a day, by itself");
-  assert.match(words.headlineOf(state()).text, /^9 of 15 used in the last 24 hours/);
+  assert.match(words.headlineOf(state()).text, /^9 of 15 sent in the last 24 hours\. You/);
   assert.equal(words.headlineOf(state({ practice: true })).title, "Practising, nothing goes out");
   assert.equal(words.headlineOf(state({ on: false })).title, "You decide, job by job");
   assert.match(words.headlineOf(state({ on: false, now: true })).text, /because you asked/);
@@ -61,7 +66,8 @@ test("a switched-off part takes its pages away, and Settings always stays", () =
 });
 
 test("every setting has one home, next to what it changes", () => {
-  const files = globSync("**/*.{ts,tsx}", { cwd: WEB }).filter((f) => f !== join("core", "autopilot-words.ts") && f !== CHOOSER);
+  // The guided setup passes by some of them once, on the way to a first start; their home is still a page.
+  const files = globSync("**/*.{ts,tsx}", { cwd: WEB }).filter((f) => f !== join("core", "autopilot-words.ts") && f !== CHOOSER && f !== join("core", "setup-words.ts") && !f.startsWith("setup"));
   const text = new Map(files.map((f) => [f, readFileSync(join(WEB, f), "utf8")]));
   const forms = [words.AUTOPILOT_LIMITS, words.FOLLOWING_UP, words.MAILBOX, words.KEPT_FOR_YOU, words.AGENT, words.TIME_ZONE, PORTAL_CAPS];
   // The search page has a test of its own; the endpoint and the mailbox are saved by routes that also hold a key; a role's model is named after its role.

@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 
 /** Brings back the tables the last migration dropped or changed; for a database that has seen no use yet. */
 export const UNDO_NO_RUNS = `
+  DROP TABLE core_setup;
   DROP TABLE autopilot_jobs;
   CREATE TABLE autopilot_jobs (
     number INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -88,7 +89,7 @@ export function seedOldRuns(data: string, jobs: OldJob[]): void {
   const db = new DatabaseSync(join(data, "otium.db"));
   try {
     db.exec("BEGIN");
-    db.exec("DELETE FROM core_migrations WHERE number = (SELECT MAX(number) FROM core_migrations)");
+    db.exec("DELETE FROM core_migrations WHERE number >= (SELECT MAX(number) - 1 FROM core_migrations)");
     db.exec(UNDO_NO_RUNS);
     const run = db.prepare("INSERT INTO core_runs (number, status, dry_run, started_at, updated_at) VALUES (?, ?, 0, ?, ?)");
     run.run(1, "closed", "2026-11-09T20:00:00.000Z", "2026-11-09T23:00:00.000Z");

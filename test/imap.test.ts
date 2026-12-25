@@ -19,7 +19,7 @@ class FakeMailbox {
   junk: string | null = "[Gmail]/Spam";
   closed = 0;
   released = 0;
-  failOn: "connect" | "auth" | "search" | null = null;
+  failOn: "connect" | "refused" | "auth" | "search" | null = null;
 
   add(mail: Partial<Omit<Stored, "receivedAt">> & { uid: number; receivedAt: string }): void {
     this.mails.push({
@@ -36,6 +36,7 @@ class FakeMailbox {
   source(): ImapSource {
     return new ImapSource(async () => {
       if (this.failOn === "connect") throw new Error("getaddrinfo ENOTFOUND imap.example.test");
+      if (this.failOn === "refused") throw new AggregateError([new Error("connect ECONNREFUSED ::1:993"), new Error("connect ECONNREFUSED 127.0.0.1:993")]);
       if (this.failOn === "auth") throw Object.assign(new Error("Command failed"), { authenticationFailed: true });
       let folder = "";
       const session: ImapSession = {
@@ -118,6 +119,8 @@ describe("IMAP mail source", () => {
     const box = new FakeMailbox();
     box.failOn = "connect";
     await assert.rejects(box.source().find(query()), (e: Error) => e instanceof AccountsError && /could not be opened: getaddrinfo ENOTFOUND/.test(e.message));
+    box.failOn = "refused";
+    await assert.rejects(box.source().find(query()), /could not be opened: connect ECONNREFUSED/);
     box.failOn = "auth";
     await assert.rejects(box.source().find(query()), /refused the user name or password \(Gmail needs an app password\)/);
     box.failOn = "search";

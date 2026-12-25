@@ -6,6 +6,7 @@ import { useEffect, useState, type CSSProperties } from "react"
 
 import { cn } from "@/lib/utils"
 import type { Autopilot } from "@/core/api"
+import { dailyLine } from "@/core/autopilot-words"
 import { useParts } from "@/core/parts"
 import { homeOf, NAV, partOf, viewsOf, type Route } from "@/routes"
 import { alongDay, headlineOf, hourOf, marksOf, skyOf, sunOf, type Sky } from "@/sky/day"
@@ -103,9 +104,10 @@ export function SkyHeader({ route, autopilot, unreachable, waiting, says }: Prop
 }
 
 /** One mark on the horizon for each application the day has room for, filled once it is used. */
-function Places({ limit, used }: { limit: number; used: number }) {
+function Places(daily: Autopilot["daily"]) {
+  const { limit, used } = daily
   return (
-    <div role="img" aria-label={`${used} of ${limit} applications used in the last 24 hours`} className="absolute inset-x-4 bottom-0 -z-10 flex h-3.5 items-end justify-between gap-px sm:inset-x-10">
+    <div role="img" aria-label={dailyLine(daily)} className="absolute inset-x-4 bottom-0 -z-10 flex h-3.5 items-end justify-between gap-px sm:inset-x-10">
       {Array.from({ length: limit }, (_, i) => (
         <span key={i} className={cn("h-full max-w-7 min-w-0 flex-1 rounded-t-full", i < used ? "bg-(--ink)" : "border-(--ink) shadow-[inset_0_0_0_2px_var(--ink)]")} />
       ))}

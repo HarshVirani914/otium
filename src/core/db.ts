@@ -528,6 +528,13 @@ const MIGRATIONS: string[] = [
   DROP TABLE core_portal_reads;
   ALTER TABLE portal_reads_next RENAME TO core_portal_reads;
   CREATE UNIQUE INDEX core_portal_reads_one ON core_portal_reads (state) WHERE state = 'held';`,
+  `CREATE TABLE core_setup (
+    one INTEGER PRIMARY KEY CHECK (one = 1),
+    at TEXT NOT NULL,
+    later TEXT NOT NULL,
+    first INTEGER NOT NULL,
+    finished_at TEXT
+  );`,
 ];
 
 /** One write transaction; the lock is taken first so a check and its change cannot be split by another process. */

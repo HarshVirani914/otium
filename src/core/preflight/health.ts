@@ -192,6 +192,8 @@ const agentModel: HealthCheck = {
   fix: "Check that the model endpoint (Settings, The model your agent uses) is up; applications wait while it is away.",
   async run({ places, settings }) {
     const watch = places.model;
+    const agent = String(settings.get("agent.start"));
+    if (!watch && agent !== "hermes" && agent !== "none") return ok("The agent brings a model of its own.");
     if (!watch) return endpointAnswers(String(settings.get("model.api")));
     await Promise.race([watch.check().catch(() => undefined), new Promise((done) => setTimeout(done, 10_000).unref())]);
     const state = watch.state();

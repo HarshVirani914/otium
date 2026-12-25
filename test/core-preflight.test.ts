@@ -69,6 +69,21 @@ for (const [what, breaks, env, says] of BROKEN) {
   });
 }
 
+test("an agent with a model of its own needs no model endpoint", async (t) => {
+  const { data, give } = ready(t, { AUTOPILOT_MODEL_API: "", AUTOPILOT_MODEL_MODELS: "" });
+  const setAgent = (agent: string): void => {
+    const settings = Settings.open(data);
+    settings.apply({ set: { "agent.start": agent } }, "cli");
+    settings.close();
+  };
+  const lacks = async (): Promise<string> => (await lacksOf(give, "apply")).map((l) => l.what).join("\n");
+  setAgent("hermes");
+  assert.match(await lacks(), /model/);
+  setAgent("claude");
+  await give("check_health");
+  assert.doesNotMatch(await lacks(), /model/);
+});
+
 test("a documents.yml left beside uploaded documents is no problem", async (t) => {
   const { data, give } = ready(t);
   writeFileSync(join(data, "documents.yml"), "documents: []\n");

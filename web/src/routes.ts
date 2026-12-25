@@ -104,6 +104,9 @@ export function routeFromHash(hash: string): Route {
   return at("jobs")
 }
 
+/** The step of the guided setup a hash names, empty for the one the user stopped at; null when it names no setup. */
+export const setupFromHash = (hash: string): string | null => /^#\/?setup(?:\/(.*))?$/.exec(hash)?.slice(1).map((step) => step ?? "")[0] ?? null
+
 export type Part = "search" | "tailor" | "apply"
 const PARTS: Partial<Record<View, Part>> = { jobs: "search", cvs: "tailor", applications: "apply", autopilot: "apply" }
 

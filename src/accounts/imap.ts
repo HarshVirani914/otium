@@ -88,8 +88,10 @@ export class ImapSource implements MailSource {
 }
 
 function reason(error: unknown): string {
-  const e = error as { authenticationFailed?: boolean; responseText?: string; message?: string };
+  const e = error as { authenticationFailed?: boolean; responseText?: string; message?: string; errors?: unknown[] };
   if (e?.authenticationFailed) return "the server refused the user name or password (Gmail needs an app password).";
+  // A name with several addresses fails once for each, in an error that says nothing itself.
+  if (!e?.message && e?.errors?.length) return reason(e.errors[0]);
   return (e?.responseText || e?.message || String(error)).slice(0, 200);
 }
 

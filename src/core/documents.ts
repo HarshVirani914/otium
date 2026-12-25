@@ -87,8 +87,8 @@ function checkName(file: string): void {
   if (!/\.pdf$/i.test(file) || file.includes("\\") || parts.some((p) => p === "" || p.startsWith("."))) throw new Refusal(`Give the document a plain file name ending in .pdf, not ${file}.`);
 }
 
-/** An uploaded document's name and bytes, refused when either cannot be taken; reading the PDF itself is left to `pagesOf`. */
-export function incoming(input: { file?: string | undefined; content?: string | undefined; path?: string | undefined }): { file: string; content: Buffer } {
+/** A file the user gives, as content or as a path on this computer; refused when it is not there or too large. */
+export function givenFile(input: { file?: string | undefined; content?: string | undefined; path?: string | undefined }): { file: string; content: Buffer } {
   if ((input.content === undefined) === (input.path === undefined)) throw new Refusal("Give either the content of a document or the path of a file on this computer.");
   let content: Buffer;
   if (input.path === undefined) content = Buffer.from(input.content as string, "base64");
@@ -101,8 +101,14 @@ export function incoming(input: { file?: string | undefined; content?: string | 
   }
   const file = input.file ?? (input.path === undefined ? undefined : basename(input.path));
   if (file === undefined) throw new Refusal("Give the document a file name.");
-  checkName(file);
   if (content.length > MOST_BYTES) throw new Refusal(`${file} is larger than ${MOST_MB} MB.`);
+  return { file, content };
+}
+
+/** An uploaded document's name and bytes, refused when either cannot be taken; reading the PDF itself is left to `pagesOf`. */
+export function incoming(input: { file?: string | undefined; content?: string | undefined; path?: string | undefined }): { file: string; content: Buffer } {
+  const { file, content } = givenFile(input);
+  checkName(file);
   if (content.subarray(0, 5).toString("latin1") !== "%PDF-") throw new Refusal(`${file} is not a PDF.`);
   return { file, content };
 }

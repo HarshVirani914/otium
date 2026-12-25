@@ -11,7 +11,8 @@ export interface Autopilot {
   /** Which of the things Otium does are switched on. */
   parts: { search: boolean; tailor: boolean; apply: boolean }
   waits: string | null
-  daily: { limit: number; used: number }
+  /** `used` counts what was sent and what is unfinished, which holds its place. */
+  daily: { limit: number; used: number; sent: number }
   /** When each application of the last 24 hours was sent, those asked for by hand too. */
   sent: string[]
   shares: { search: string; name: string; share: number | null; used: number }[]
@@ -37,12 +38,18 @@ export const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((label
 
 /** The page's headline and the line under it. */
 export function headlineOf(a: Autopilot): { title: string; text: string } {
-  const { limit, used } = a.daily
+  const { limit } = a.daily
   const mode = modeOf(a)
   if (mode === "") return { title: "Should Otium apply by itself?", text: "Choose how it works. You can change it here at any time." }
   if (mode === "off") return { title: "You decide, job by job", text: a.now ? "It is applying to the good jobs once, because you asked." : "Nothing goes out unless you ask for it." }
   if (mode === "practise") return { title: "Practising, nothing goes out", text: "Switch it to sending when you like what you see." }
-  return { title: `Up to ${limit} a day, by itself`, text: `${used} of ${limit} used in the last 24 hours. You can stop it at any moment.` }
+  return { title: `Up to ${limit} a day, by itself`, text: `${dailyLine(a.daily)} You can stop it at any moment.` }
+}
+
+/** How the daily number stands: what went out, and what holds a place without having gone out. */
+export function dailyLine({ limit, used, sent }: Autopilot["daily"]): string {
+  const held = used - sent
+  return `${sent} of ${limit} sent in the last 24 hours.${held > 0 ? ` ${held} unfinished ${held === 1 ? "job holds a place" : "jobs hold places"} too.` : ""}`
 }
 
 /** What Autopilot does at this moment; why it waits is said as the service says it. */

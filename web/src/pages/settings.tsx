@@ -48,7 +48,9 @@ export function SettingsPage({ state }: { state: State }) {
     <div className="grid min-w-0 items-start gap-x-14 gap-y-10 lg:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-10">
         <NoticeAlert notice={error ? { tone: "error", title: values ? "The change was not saved" : "Could not load the settings", text: error } : null} />
-        <Part title="What Otium does for you">{values ? <Does values={values} save={save} autopilot={state.data} /> : error ? null : <Skeleton className="h-48" />}</Part>
+        <Part title="What Otium does for you">{values ? <Does values={values} save={save} autopilot={state.data} /> : error ? null : <Skeleton className="h-48" />}
+          <a className="mt-2 inline-flex min-h-11 items-center font-semibold underline" href="#setup/choose">Go through the setup again</a>
+        </Part>
         <Part title="This Mac">
           <div className="flex flex-col gap-4">
             <Named name="Light or dark"><LookField /></Named>

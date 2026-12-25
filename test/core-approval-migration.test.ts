@@ -21,7 +21,7 @@ function seedBefore(data: string): void {
   try {
     db.exec(UNDO_NO_RUNS);
     db.exec(`
-      DELETE FROM core_migrations WHERE number >= (SELECT MAX(number) - 9 FROM core_migrations);
+      DELETE FROM core_migrations WHERE number >= (SELECT MAX(number) - 10 FROM core_migrations);
       DROP TABLE autopilot_jobs;
       DROP TABLE autopilot;
       DROP TABLE asked_applications;

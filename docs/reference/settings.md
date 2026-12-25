@@ -283,7 +283,7 @@ not, tokens when the backend says them; Claude Code does not); `model_usage` sum
 | `models.writer` | claude | Writer's backend: `claude`, `codex`, `opencode`, `lisa`, `local` or `custom`. |
 | `models.writer_model` | (empty) | Writer's model. Empty means `sonnet` on claude (the harness's own default on the others), the first of `model.models` on lisa, `models.local_model` on local. |
 | `models.judge` | lisa | Judge's backend. |
-| `models.judge_model` | (empty) | Judge's model. Empty means `haiku` on claude, the first of `model.models` on lisa, `models.local_model` on local. Never the writer's. |
+| `models.judge_model` | (empty) | Judge's model. Empty means `opus` on claude, the first of `model.models` on lisa, `models.local_model` on local. Never the writer's. |
 | `pipeline.research.pages` | 8 | Pages the agent may open while tailoring one job, for the company brief. Over it, a page is refused and the letter is written from what was recorded. |
 | `pipeline.research.minutes` | 5 | Minutes from the first such page after which no further page is opened. |
 

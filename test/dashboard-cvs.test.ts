@@ -52,8 +52,8 @@ test("coverage names the base CV and what it lacks, and never guesses without on
   assert.equal(coverageOf({ base: null, asked: [], found: [] }), null);
 });
 
-test("the models that write and check are chosen on the CVs page and nowhere else", () => {
+test("the models that write and check are chosen on the CVs page and, on a first start, in the setup", () => {
   const web = join(import.meta.dirname, "..", "web", "src");
-  const holding = (words: RegExp): string[] => globSync("**/*.{ts,tsx}", { cwd: web }).filter((f) => words.test(readFileSync(join(web, f), "utf8")));
-  assert.deepEqual(holding(/models\.(writer|judge)\b|"Tailoring"/), ["pages/who-writes.tsx"]);
+  const holding = (words: RegExp): string[] => globSync("**/*.{ts,tsx}", { cwd: web }).filter((f) => words.test(readFileSync(join(web, f), "utf8"))).sort();
+  assert.deepEqual(holding(/models\.(writer|judge)\b|"Tailoring"/), ["core/setup-words.ts", "pages/who-writes.tsx", "setup/writer.tsx"]);
 });

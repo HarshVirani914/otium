@@ -21,9 +21,9 @@ const id = line;
 /** A name an earlier Otium gave this job; kept so that a profile saved then still loads. */
 const story = line;
 
-const experience = z.strictObject({ id, story, title: line, company: line, location: line, start: month, end: month, what: long, skills: list });
-const project = z.strictObject({ id, title: line, link: line, start: month, end: month, what: long, skills: list });
-const education = z.strictObject({
+export const experience = z.strictObject({ id, story, title: line, company: line, location: line, start: month, end: month, what: long, skills: list });
+export const project = z.strictObject({ id, title: line, link: line, start: month, end: month, what: long, skills: list });
+export const education = z.strictObject({
   id,
   degree: line,
   school: line,
@@ -44,7 +44,7 @@ const education = z.strictObject({
 const research = z.strictObject({ id, title: line, link: line, start: month, end: month, what: long });
 
 /** A certificate or an award, with the page that proves it. */
-const credential = z.strictObject({ id, name: line, issuer: line, date: month, link: z.string().trim().max(1000).default("") });
+export const credential = z.strictObject({ id, name: line, issuer: line, date: month, link: z.string().trim().max(1000).default("") });
 
 /** The kinds of job a search can ask for; "working-student" is one of them, never the default. */
 export const JOB_TYPES = ["full-time", "part-time", "working-student", "internship", "contract"] as const;

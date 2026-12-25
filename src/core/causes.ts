@@ -37,7 +37,7 @@ export function checkContext(places: PreflightPlaces): CheckContext {
   const settings = Settings.open(places.dataDir);
   try {
     const env = environmentOf(places, settings);
-    return { paths: userPaths(places.dataDir, env), env };
+    return { paths: userPaths(places.dataDir, env), env, agent: String(settings.get("agent.start")) };
   } finally {
     settings.close();
   }
