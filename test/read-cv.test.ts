@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -117,6 +117,22 @@ test("a file without text, of another kind or with an answer that is none is ref
   assert.match((await read(kit, "cv.pdf", "not a pdf at all")).refused!, /could not be read/i);
   assert.match((await read(kit, "photo.png", CV)).refused!, /PDF, Word or text/);
   assert.match((await read(kit, "cv.txt", CV)).refused!, /by hand/);
+});
+
+test("a file on this computer is judged by what it is, not by the name given for it", async (t) => {
+  const { kit, prompt } = await start(t, JSON.stringify(ANSWER));
+  const dir = mkdtempSync(join(tmpdir(), "read-cv-path-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const other = join(dir, "settings.conf");
+  writeFileSync(other, CV);
+  symlinkSync(other, join(dir, "link.txt"));
+  for (const input of [{ path: other, file: "cv.txt" }, { path: join(dir, "link.txt") }]) {
+    assert.match((await kit.http.give("read_cv", input)).refused ?? "", /not a PDF, Word or text file/);
+  }
+  assert.equal(prompt(), "", "nothing reached the model");
+  assert.match((await kit.http.give("read_cv", { path: join(dir, "none.txt") })).refused ?? "", /no file at/);
+  writeFileSync(join(dir, "cv.txt"), CV);
+  assert.equal((await kit.http.give("read_cv", { path: join(dir, "cv.txt") })).refused, null);
 });
 
 test("a Word file is read too", { skip: process.platform !== "darwin" }, async (t) => {
