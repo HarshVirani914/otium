@@ -121,6 +121,7 @@ function approveExampleBase(dir: string): void {
         projects: [],
         education: [],
         skills: ["Python"],
+        skill_groups: [],
         languages: [],
         certificates: [],
       });

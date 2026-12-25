@@ -4,14 +4,15 @@
 import { useState } from "react"
 
 import { errorText } from "@/components/frame"
-import { core, type BaseCv, type BaseCvEdit } from "@/core/api"
+import { core, type BaseCv, type BaseCvEdit, type SkillGroup } from "@/core/api"
+import { groupsToSave, skillGroupsOf } from "@/core/cv-words"
 import { Button } from "@/ui/button"
 import { AreaField, TagField, TextField } from "@/ui/field"
 
 const same = (a: string[], b: string[]): boolean => a.join("\n") === b.join("\n")
 
 /** What differs from the base CV as it was read: an emptied line is taken out. */
-function editOf(base: BaseCv, now: { headline: string; summary: string; titles: string[]; skills: string[]; lines: Record<string, string>; added: { entry: string; text: string }[] }): BaseCvEdit {
+function editOf(base: BaseCv, now: { headline: string; summary: string; titles: string[]; groups: SkillGroup[]; lines: Record<string, string>; added: { entry: string; text: string }[] }): BaseCvEdit {
   const c = base.content
   const lines = [...c.experience, ...c.projects].flatMap((e) => e.bullets).filter((b) => (now.lines[b.id] ?? b.text).trim() !== b.text)
   const gone = lines.filter((b) => now.lines[b.id]!.trim() === "").map((b) => b.id)
@@ -21,7 +22,7 @@ function editOf(base: BaseCv, now: { headline: string; summary: string; titles: 
     ...(now.headline.trim() !== c.headline ? { headline: now.headline } : {}),
     ...(now.summary.trim() !== c.summary ? { summary: now.summary } : {}),
     ...(same(now.titles, base.titles) ? {} : { titles: now.titles }),
-    ...(same(now.skills, c.skills) ? {} : { skills: now.skills }),
+    ...(JSON.stringify(now.groups) === JSON.stringify(skillGroupsOf(c)) ? {} : { skill_groups: now.groups }),
     ...(reworded.length ? { set_bullets: reworded } : {}),
     ...(gone.length ? { remove_bullets: gone } : {}),
     ...(added.length ? { add_bullets: added } : {}),
@@ -33,14 +34,17 @@ export function CvEdit({ base, onSaved, onClose }: { base: BaseCv; onSaved: (bas
   const [headline, setHeadline] = useState(c.headline)
   const [summary, setSummary] = useState(c.summary)
   const [titles, setTitles] = useState(base.titles)
-  const [skills, setSkills] = useState(c.skills)
+  const [groups, setGroups] = useState(() => skillGroupsOf(c))
   const [lines, setLines] = useState<Record<string, string>>({})
   const [added, setAdded] = useState<{ entry: string; text: string }[]>([])
   const [error, setError] = useState<string | null>(null)
 
-  const edit = editOf(base, { headline, summary, titles, skills, lines, added })
+  const skills = groupsToSave(groups)
+  const edit = editOf(base, { headline, summary, titles, groups: skills.groups, lines, added })
+  const setGroup = (at: number, change: Partial<SkillGroup>) => setGroups(groups.map((g, i) => (i === at ? { ...g, ...change } : g)))
   const entries = [...c.experience.map((e) => ({ ref: e.ref, name: `${e.title}, ${e.employer}`, bullets: e.bullets })), ...c.projects.map((p) => ({ ref: p.ref, name: p.title, bullets: p.bullets }))]
   const save = async () => {
+    if (skills.problem) return setError(skills.problem)
     try {
       await onSaved(await core.editBase(base.id, base.version, edit))
     } catch (e) {
@@ -64,7 +68,16 @@ export function CvEdit({ base, onSaved, onClose }: { base: BaseCv; onSaved: (bas
       <TextField name="Headline" value={headline} onChange={setHeadline} />
       <TagField name="Titles it may use as a headline" values={titles} onChange={setTitles} />
       <AreaField name="Summary" value={summary} onChange={setSummary} max={1200} />
-      <TagField name="Skills" values={skills} onChange={setSkills} />
+      <fieldset className="flex min-w-0 flex-col gap-4">
+        <legend className="mb-2 font-heading text-lg font-semibold">Skills</legend>
+        {groups.map((g, i) => (
+          <div key={i} role="group" aria-label={g.name || `Group ${i + 1}`} className="flex min-w-0 flex-col gap-3">
+            <TextField name="Group" value={g.name} onChange={(name) => setGroup(i, { name })} placeholder="Such as Backend" />
+            <TagField name={g.name ? `Skills in ${g.name}` : "Skills in this group"} values={g.skills} onChange={(list) => setGroup(i, { skills: list })} hint={g.skills.length === 0 ? "Empty, so this group is not kept." : undefined} />
+          </div>
+        ))}
+        <Button look="quiet" className="self-start underline" onClick={() => setGroups([...groups, { name: "", skills: [] }])}>Add a group</Button>
+      </fieldset>
       {entries.map((entry) => (
         <fieldset key={entry.ref} className="flex min-w-0 flex-col gap-3">
           <legend className="mb-2 font-heading text-lg font-semibold">{entry.name}</legend>

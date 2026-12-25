@@ -7,7 +7,7 @@ import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { coverageOf, detailOf, firstOpen, headlineOf, periodOf, wordOf, type Listed } from "../web/src/core/cv-words.ts";
+import { coverageOf, detailOf, firstOpen, groupsToSave, headlineOf, periodOf, skillGroupsOf, wordOf, type Listed } from "../web/src/core/cv-words.ts";
 
 const NOW = new Date(2026, 11, 25, 15, 0);
 const at = (day: number, hour = 9): string => new Date(2026, 11, day, hour, 5).toISOString();
@@ -56,4 +56,17 @@ test("the models that write and check are chosen on the CVs page and, on a first
   const web = join(import.meta.dirname, "..", "web", "src");
   const holding = (words: RegExp): string[] => globSync("**/*.{ts,tsx}", { cwd: web }).filter((f) => words.test(readFileSync(join(web, f), "utf8"))).sort();
   assert.deepEqual(holding(/models\.(writer|judge)\b|"Tailoring"/), ["core/setup-words.ts", "pages/who-writes.tsx", "setup/writer.tsx"]);
+});
+
+test("skills are shown under their groups, and those in none are not lost", () => {
+  const groups = [{ name: "Languages", skills: ["Python"] }];
+  assert.deepEqual(skillGroupsOf({ skills: ["python", "Docker"], skill_groups: groups }), [...groups, { name: "Other", skills: ["Docker"] }]);
+  assert.deepEqual(skillGroupsOf({ skills: ["Python"], skill_groups: groups }), groups);
+  assert.deepEqual(skillGroupsOf({ skills: ["Python"], skill_groups: [] }), [{ name: "Skills", skills: ["Python"] }]);
+  assert.deepEqual(skillGroupsOf({ skills: [], skill_groups: [] }), []);
+});
+
+test("an emptied group is left out when saving, and one without a name is asked about", () => {
+  assert.deepEqual(groupsToSave([{ name: " Backend ", skills: ["FastAPI"] }, { name: "Cloud", skills: [] }, { name: "", skills: [] }]), { groups: [{ name: "Backend", skills: ["FastAPI"] }], problem: null });
+  assert.match(groupsToSave([{ name: " ", skills: ["Docker"] }]).problem ?? "", /name/);
 });

@@ -74,6 +74,29 @@ test("a base's skill the writer lists appears in the skills section; one it lack
   assert.deepEqual(items, ["Docker", "Python"], "PyTorch is not in the base");
 });
 
+test("the CV prints the chosen skills in the base's groups, the group of the first choice first", async (t) => {
+  const grouped = (skill_groups: { name: string; skills: string[] }[]): Base => ({ ...base, content: contentShape.parse({ ...base.content, skill_groups }) });
+  const printed = async (b: Base, skills: string[]) => {
+    const s = setup(t, [{ ...GOOD, skills }]);
+    await s.run({ bases: [b] });
+    return s.cv().sidebar.skills;
+  };
+  const whole = grouped([{ name: "Languages", skills: ["Python"] }, { name: "Backend and cloud", skills: ["FastAPI", "Docker"] }]);
+  assert.deepEqual(await printed(whole, ["Docker", "Python", "FastAPI"]), [{ group: "Backend and cloud", items: ["Docker", "FastAPI"] }, { group: "Languages", items: ["Python"] }]);
+  assert.deepEqual(await printed(whole, ["Python"]), [{ group: "Languages", items: ["Python"] }], "a skill that was not chosen, and its group, stay off");
+  assert.deepEqual(await printed(grouped([{ name: "Languages", skills: ["Python"] }]), ["Docker", "Python"]), [{ group: "Languages", items: ["Python"] }, { group: "Other", items: ["Docker"] }], "one in no group is still printed, last");
+  assert.deepEqual(await printed(base, ["Docker", "Python"]), [{ group: "Skills", items: ["Docker", "Python"] }], "a base without groups prints as before");
+});
+
+test("the writer sees the skills in their groups and is asked for the ones that fit", async (t) => {
+  const b: Base = { ...base, content: contentShape.parse({ ...base.content, skill_groups: [{ name: "Languages", skills: ["Python"] }] }) };
+  const s = setup(t, [GOOD]);
+  await s.run({ bases: [b] });
+  assert.match(s.calls.writer[0]!, /Skills, Languages: Python/);
+  assert.match(s.calls.writer[0]!, /Skills, Other: FastAPI, Docker/);
+  assert.match(s.calls.writer[0]!, /leave out/i);
+});
+
 test("the headline is the posting's title or one of the base's titles, nothing else", async (t) => {
   assert.deepEqual((await setup(t, [{ ...GOOD, headline: "AI Engineer" }]).run()).problems, [], "a target title of the base");
   assert.deepEqual((await setup(t, [{ ...GOOD, headline: "machine learning engineer" }]).run()).problems, [], "the posting's title, in any case");

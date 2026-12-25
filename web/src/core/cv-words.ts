@@ -42,6 +42,21 @@ export function detailOf(b: Listed, now: Date): string {
 /** What waits for the user opens first, else one in use. */
 export const firstOpen = (bases: Listed[]): Listed | undefined => bases.find((b) => b.latest_status === "draft") ?? bases.find((b) => b.approved_version !== null) ?? bases[0]
 
+interface SkillGroup { name: string; skills: string[] }
+
+/** A base CV's skills under its headings; those in no group come last. */
+export function skillGroupsOf({ skills, skill_groups }: { skills: string[]; skill_groups: SkillGroup[] }): SkillGroup[] {
+  const grouped = new Set(skill_groups.flatMap((g) => g.skills.map((s) => s.toLowerCase())))
+  const rest = skills.filter((s) => !grouped.has(s.toLowerCase()))
+  return rest.length === 0 ? skill_groups : [...skill_groups, { name: skill_groups.length ? "Other" : "Skills", skills: rest }]
+}
+
+/** The groups as they can be saved: a group without a skill is left out, one with skills needs a name. */
+export function groupsToSave(groups: SkillGroup[]): { groups: SkillGroup[]; problem: string | null } {
+  const kept = groups.map((g) => ({ name: g.name.trim(), skills: g.skills })).filter((g) => g.skills.length > 0)
+  return { groups: kept, problem: kept.some((g) => g.name === "") ? "Give every group of skills a name." : null }
+}
+
 const monthAndYear = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" })
 
 /** "2025-10" as October 2025; anything else as the user wrote it. */

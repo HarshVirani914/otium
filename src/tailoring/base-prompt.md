@@ -27,7 +27,7 @@ Answer with one JSON object and nothing else:
  "headline": "<the posting's own job title, or one of the base's titles>",
  "summary": "<two or three sentences, no \"I\">",
  "sections": [{"ref": "<section ref>", "bullets": ["<bullet id>", ...]}],
- "skills": ["<skill from the base's skills line>", ...],
+ "skills": ["<skill from the base's skills>", ...],
  "letter": {"salutation": "...", "paragraphs": ["...", "..."], "closing": "..."}}
 
 {{letter_task}}
@@ -40,7 +40,9 @@ Answer with one JSON object and nothing else:
 - `summary`: claim only what the chosen base says. Use only its numbers, employers, skills and
   tools. Do not name a tool or skill the base lacks, even if the posting asks for it. No web
   addresses.
-- `skills`: only items of the base's skills line. Put the ones the posting asks for first.
+- `skills`: only items of the chosen base's "Skills" lines, about 15 to 25 of them. Put the ones the
+  posting asks for first, then those that support this kind of work, and leave out the rest. Give the
+  skill alone; code prints it under the base's heading.
 - Letter: claim only what the chosen base and "Also true of the candidate" say, with numbers
   unchanged. Anything listed there is the candidate's: name it where it answers the posting, and
   never call it new, missing or still to be learned. Never borrow the posting's tools as the

@@ -8,7 +8,7 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
-import { entryOf, type Content } from "../basecv/shape.ts";
+import { entryOf, groupedSkills, type Content } from "../basecv/shape.ts";
 import type { Base } from "../basecv/store.ts";
 import type { Profile } from "../profile/profile.ts";
 import { briefSection, type BriefPoint } from "./brief.ts";
@@ -127,6 +127,9 @@ const TEMPLATES = {
 };
 const template = (name: keyof typeof TEMPLATES): string => readFileSync(TEMPLATES[name], "utf8");
 
+/** The headings for skills a base has in no group. */
+const SKILL_HEADINGS: Record<Lang, { all: string; other: string }> = { en: { all: "Skills", other: "Other" }, de: { all: "Kenntnisse", other: "Weitere" } };
+
 function basesSection(bases: Base[]): string {
   return bases
     .map((b) =>
@@ -136,7 +139,7 @@ function basesSection(bases: Base[]): string {
         `Headline: ${b.content.headline}`,
         `Summary: ${b.content.summary}`,
         ...sectionsOf(b.content).flatMap((s) => [`Section ${s.ref}: ${s.name}`, ...s.bullets.map((x) => `  [${x.id}] ${x.text}`)]),
-        `Skills line: ${b.content.skills.join(", ")}`,
+        ...groupedSkills(b.content, b.content.skills, SKILL_HEADINGS.en).map((g) => `Skills, ${g.name}: ${g.skills.join(", ")}`),
         ...b.content.education.map((e) => `Education: ${[e.degree, e.school, e.grade].filter(Boolean).join(", ")}${when(e.start, e.end)}`),
         ...(b.content.languages.length ? [`Languages: ${b.content.languages.map((l) => `${l.name} ${l.level}`.trim()).join(", ")}`] : []),
         ...(b.content.certificates.length ? [`Certificates: ${b.content.certificates.map((c) => c.name).join(", ")}`] : []),
@@ -272,9 +275,9 @@ function answerOf(given: BaseGiven, base: Base, sel: Selection, built: Built, fa
     const found = entryOf(profile, e.id);
     return found && (found.section === "experience" || found.section === "projects") ? [{ id: `${found.section === "experience" ? "job" : "project"}${found.index + 1}`, bullets: e.bullets }] : [];
   });
-  const group = given.cvLang === "de" ? "Kenntnisse" : "Skills";
+  const skills = groupedSkills(base.content, built.skills, SKILL_HEADINGS[given.cvLang]).map((g) => ({ group: g.name, items: g.skills }));
   const letter = given.letter ? { salutation: built.salutation, paragraphs: [...built.paragraphs, ...(facts.paragraph ? [facts.paragraph] : [])], closing: built.closing.replace(profile.about.name, "").trim() } : null;
-  return { headline: sel.headline || base.content.headline, summary: sel.summary || base.content.summary, entries, skills: built.skills.length ? [{ group, items: built.skills }] : [], letter };
+  return { headline: sel.headline || base.content.headline, summary: sel.summary || base.content.summary, entries, skills, letter };
 }
 
 /** The judge's part on company claims: each with the only statements that may back it. */

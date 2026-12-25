@@ -10,7 +10,7 @@ import { ModelCallError } from "../core/model-call.ts";
 import { Refusal } from "../core/refusal.ts";
 import { keptProfile } from "../profile/store.ts";
 import { buildContent, draftPrompt, type Family } from "./draft.ts";
-import { bulletShape, contentShape, entryOf, familyId, type Content } from "./shape.ts";
+import { bulletShape, contentShape, entryOf, familyId, skillGroupShape, tidyGroups, type Content } from "./shape.ts";
 import { approve, approvedBase, changeBase, findBase, listBases, retire, saveDraft, type Base } from "./store.ts";
 
 const family = z.strictObject({ name: z.string().trim().min(1).max(80), titles: z.array(z.string().trim().min(1).max(100)).max(10).default([]) });
@@ -96,7 +96,7 @@ export const BASE_CV_COMMANDS: readonly Command[] = [
     idempotent: false,
     title: "Edit a base CV",
     description:
-      "Change the headline, summary, titles or skills of a base CV, reword bullets by id, remove bullets, or add a bullet that names a profile entry. A draft is changed in place; editing an approved version makes a new draft and the approved one stays in use until the draft is approved. Employers, titles and dates belong to the profile.",
+      "Change the headline, summary, titles, skills or skill groups of a base CV, reword bullets by id, remove bullets, or add a bullet that names a profile entry. A draft is changed in place; editing an approved version makes a new draft and the approved one stays in use until the draft is approved. Employers, titles and dates belong to the profile.",
     givenBy: "user",
     input: z.strictObject({
       id,
@@ -104,7 +104,8 @@ export const BASE_CV_COMMANDS: readonly Command[] = [
       headline: z.string().trim().max(120).optional(),
       summary: z.string().trim().max(1200).optional(),
       titles: z.array(z.string().trim().min(1).max(100)).max(10).optional(),
-      skills: z.array(z.string().trim().min(1).max(100)).max(80).optional(),
+      skills: z.array(z.string().trim().min(1).max(100)).max(80).optional().describe("All its skills; one left out leaves its group too. Not together with skill_groups."),
+      skill_groups: z.array(skillGroupShape).max(12).optional().describe("All its skills under the headings they are printed under."),
       set_bullets: z.array(z.strictObject({ id: bulletShape.shape.id, text: bulletShape.shape.text })).max(60).optional(),
       remove_bullets: z.array(bulletShape.shape.id).max(60).optional(),
       add_bullets: z.array(z.strictObject({ entry: z.string().describe("The profile entry's reference, such as experience:northwind_dev."), text: bulletShape.shape.text })).max(30).optional(),
@@ -117,7 +118,16 @@ export const BASE_CV_COMMANDS: readonly Command[] = [
           const content: Content = structuredClone(b.content);
           if (input.headline !== undefined) content.headline = input.headline;
           if (input.summary !== undefined) content.summary = input.summary;
-          if (input.skills !== undefined) content.skills = input.skills;
+          if (input.skills !== undefined && input.skill_groups !== undefined) throw new Refusal("Give skills or skill_groups, not both: the groups hold every skill.");
+          if (input.skill_groups !== undefined) {
+            content.skill_groups = tidyGroups(input.skill_groups);
+            content.skills = content.skill_groups.flatMap((g) => g.skills);
+          }
+          if (input.skills !== undefined) {
+            const kept = new Set(input.skills.map((s) => s.toLowerCase()));
+            content.skills = input.skills;
+            content.skill_groups = tidyGroups(content.skill_groups.map((g) => ({ ...g, skills: g.skills.filter((s) => kept.has(s.toLowerCase())) })));
+          }
           const all = [...content.experience, ...content.projects].flatMap((e) => e.bullets);
           for (const s of input.set_bullets ?? []) {
             const hit = all.find((x) => x.id === s.id);
