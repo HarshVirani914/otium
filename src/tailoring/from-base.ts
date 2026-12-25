@@ -111,6 +111,13 @@ export function shortlist(bases: Base[], title: string, posting: string): Base[]
   return (fitting.length > 0 ? fitting : scored).slice(0, 3).map((s) => s.b);
 }
 
+/** The posting's keywords and which of them the base backs, read by code alone. */
+export function keywordsFor(profile: Profile, bases: Base[], base: Base, posting: { text: string; company: string; city: string; lang: Lang }): Keywords {
+  const known = [...profile.skills, ...bases.flatMap((b) => b.content.skills), ...[...profile.experience, ...profile.projects].flatMap((e) => e.skills)];
+  const quiet = [profile.about.city, posting.company, posting.city, ...profile.availability.places, ...profile.availability.occasionalPlaces];
+  return keywordsOf(posting.text, known, baseText(base), quiet, posting.lang);
+}
+
 const filled = (template: string, parts: Record<string, string>): string =>
   template.replace(/\{\{(\w+)\}\}/g, (whole, key: string) => parts[key] ?? whole);
 
@@ -298,8 +305,6 @@ export async function writeFromBase(appDir: string, given: BaseGiven, asks: Asks
   const listed = shortlist(given.bases, given.postingTitle, given.posting);
   const lang = given.letter ?? given.cvLang;
   const facts = logisticsFor(profile, { ...given.facts, permitAsked: asksPermit(given.posting) }, lang, given.date);
-  const known = [...profile.skills, ...given.bases.flatMap((b) => b.content.skills), ...[...profile.experience, ...profile.projects].flatMap((e) => e.skills)];
-  const quiet = [profile.about.city, given.company, given.facts?.city ?? "", ...profile.availability.places, ...profile.availability.occasionalPlaces];
 
   let problems = "";
   let last: Attempt = { problems: [], base: null, sel: null, built: null, kw: null };
@@ -312,7 +317,7 @@ export async function writeFromBase(appDir: string, given: BaseGiven, asks: Asks
       if (!base) {
         found = { problems: [`the base “${sel.base ?? ""}” is not one of the approved bases that fit this posting (${listed.map((b) => b.id).join(", ")})`], base: null, sel, built: null, kw: null };
       } else {
-        const kw = keywordsOf(given.posting, known, baseText(base), quiet, given.postingLang ?? "en");
+        const kw = keywordsFor(profile, given.bases, base, { text: given.posting, company: given.company, city: given.facts?.city ?? "", lang: given.postingLang ?? "en" });
         const built = checkAnswer(given, base, sel, facts, kw);
         found = { problems: built.problems, base, sel, built, kw };
         if (built.problems.length === 0) {

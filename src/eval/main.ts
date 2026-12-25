@@ -66,7 +66,7 @@ function baseStep(): Writer {
   } finally {
     db.close();
   }
-  if (evidence.bases.length === 0) throw new Error("no base CV is approved; draft and approve one on the Profile page first");
+  if (evidence.bases.length === 0) throw new Error("no base CV is approved; draft and approve one on the CVs page first");
   return (c) => letterFor({ dataDir, env: process.env }, evidence, c.posting, { judge: !values["no-step-judge"], brief: c.brief });
 }
 

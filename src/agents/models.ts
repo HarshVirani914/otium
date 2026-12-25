@@ -35,7 +35,7 @@ export function toolsProblem(provider: string, get: Get, known: readonly Harness
   const tools = provider === CUSTOM_HARNESS ? "unknown" : harnessById(provider, known)?.prompt?.tools;
   if (!tools || tools === "none") return null;
   const label = harnessById(provider, known)?.label ?? "The custom harness";
-  return `${label} ${tools === "unknown" ? "is not known to be unable to use tools" : "can use tools"} while it answers, and a job posting is part of what it reads, so it must be allowed first. Turn on models.allow_tool_harnesses (Settings, Model; or otium settings set) if you accept that.`;
+  return `${label} ${tools === "unknown" ? "is not known to be unable to use tools" : "can use tools"} while it answers, and a job posting is part of what it reads, so it must be allowed first. Turn on models.allow_tool_harnesses (CVs, Who writes and checks; or otium settings set) if you accept that.`;
 }
 
 /** The role's model as the settings say, with what an empty name stands for filled in (the harness's own default, the first model LISA lists, the local model). */
@@ -53,7 +53,7 @@ export function judgeProblem(get: Get): string | null {
   const writer = roleChoice(get, "writer");
   const judge = roleChoice(get, "judge");
   if (writer.provider !== judge.provider || writer.model !== judge.model) return null;
-  return `The judge must be a different model than the writer, and both would use ${writer.model || "the same default"} on ${writer.provider}. Change Settings, Model, Judge.`;
+  return `The judge must be a different model than the writer, and both would use ${writer.model || "the same default"} on ${writer.provider}. Choose another under CVs, Who writes and checks.`;
 }
 
 export interface ModelOptions {

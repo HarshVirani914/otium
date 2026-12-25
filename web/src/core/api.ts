@@ -2,6 +2,7 @@
 // the CLI's and the agents'. Only the fields the dashboard shows are typed.
 
 import { post } from "@/api"
+import type { Listed, Matched } from "@/core/cv-words"
 import type { Tracked } from "@/core/track-words"
 import type { JobFilters, OpenFact } from "@/core/job-filters"
 
@@ -255,6 +256,38 @@ export interface PastedPosting {
   language?: string
 }
 
+interface Line { id: string; text: string; from: string }
+/** One version of a base CV, with the lines a CV for a job is chosen from. */
+export interface BaseCv {
+  id: string
+  version: number
+  family: string
+  titles: string[]
+  status: Listed["latest_status"]
+  /** When this version was last written. */
+  at: string
+  content: {
+    headline: string
+    summary: string
+    experience: { ref: string; employer: string; title: string; start: string; end: string; bullets: Line[] }[]
+    projects: { ref: string; title: string; start: string; end: string; bullets: Line[] }[]
+    education: { ref: string; degree: string; school: string; start: string; end: string; grade: string }[]
+    skills: string[]
+    languages: { name: string; level: string }[]
+    certificates: { name: string; issuer: string; date: string }[]
+  }
+}
+export interface BaseCvEdit {
+  headline?: string
+  summary?: string
+  titles?: string[]
+  skills?: string[]
+  set_bullets?: { id: string; text: string }[]
+  remove_bullets?: string[]
+  add_bullets?: { entry: string; text: string }[]
+}
+export interface ProfileAbout { name: string; email: string; city: string }
+
 export type JobCommand = "skip_job" | "hand_back_job" | "retry_job"
 export const DROP_CAUSES = ["other", "already_applied", "posting_closed", "no_way_to_apply", "duplicate"] as const
 
@@ -279,6 +312,14 @@ export const core = {
   setAutopilot: (to: { on?: boolean; practice?: boolean }) => give("set_autopilot", to),
   searchAndApplyNow: () => give("search_and_apply_now"),
   askedApplications: () => give<{ applications: AskedApplication[] }>("list_asked_applications").then((a) => a.applications),
+  baseCvs: () => give<{ bases: Listed[] }>("list_base_cvs").then((a) => a.bases),
+  baseCv: (id: string) => give<{ base: BaseCv }>("get_base_cv", { id }).then((a) => a.base),
+  draftBase: (family: string, titles: string[]) => give<{ drafts: { id: string; dropped: number }[] }>("draft_base_cvs", { families: [{ name: family, titles }] }).then(({ drafts: [d] }) => ({ id: d!.id, dropped: d!.dropped })),
+  editBase: (id: string, basedOn: number, edit: BaseCvEdit) => give<{ base: BaseCv }>("edit_base_cv", { id, based_on: basedOn, ...edit }).then((a) => a.base),
+  approveBase: (read: BaseCv) => give("approve_base_cv", { id: read.id, version: read.version, read_at: read.at }),
+  retireBase: (id: string) => give("retire_base_cv", { id }),
+  profileAbout: () => give<{ profile: { about: ProfileAbout } }>("get_profile").then((p) => p.profile.about),
+  matchKeywords: (job: string) => give<Matched>("match_keywords", { job }),
   makeDocuments: (from: { posting: PastedPosting } | { job: string }, letter: boolean) => give<{ id: string }>("make_documents", { ...from, letter }),
   madeDocuments: (job?: string) => give<{ made: MadeDocuments[] }>("list_made_documents", job ? { job } : {}).then((a) => a.made),
   madeDocument: (id: string, file: string) => give<{ content: string }>("get_made_document", { id, file }),

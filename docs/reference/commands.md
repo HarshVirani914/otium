@@ -69,6 +69,7 @@ comes to need you and a submitted application are said above the prompt.
 | `get_made_documents` | `id` | How far one set is, its base CV, the keywords it covers, the problems found, and what the posting did not state |
 | `get_made_document` (yours only) | `id`, `file` | One of its PDFs |
 | `make_documents_again` | `id` | Writes a set anew; the earlier one stays until the new one is there, and stays when writing fails |
+| `match_keywords` | `posting` (as in `make_documents`) or `job` (of the job list) | The approved base CV closest to a posting, the keywords the posting asks for and those that base CV has. Asks no model; the base CV is null while none is approved |
 | `apply_to_job` (yours only) | `documents`: `made` (a set of `make_documents`) or `cv` and optionally `letter` (your own PDFs); `posting` (`url`, `company`, `title`; `place`, `kind`, `language` optional) or `job` (of the job list), left out for a set that names its job | Applies to one job in the background with those documents, in the order asked, whether Autopilot is on or not. Refused, saying what is missing, without an agent to start, a profile with your name, email and phone, or answers; refused when the ledger has the role. Asking again returns the same application |
 | `list_asked_applications` (yours only) | none | The applications asked for this way: where each stands, why one waits, and what your saved searches would have left it out for |
 | `remove_made_documents` (yours only) | `id` | Deletes a set with its files |
@@ -77,10 +78,10 @@ comes to need you and a submitted application are said above the prompt.
 | `export_data` | `folder` | Writes the ledger and the events to a folder as JSON and CSV |
 | `get_profile` | none | The newest profile: identity, contact, experience, education, skills, availability and form details |
 | `draft_base_cvs` | `families` (name, titles; 1 to 6) | Draft one base CV per role family from the profile with the writer role: employers, titles, schools and dates are copied from the profile, a bullet that names no profile entry is dropped. Returns each draft's id, version and how many bullets and skills were dropped. A family drafted again gets its next draft version; the approved one stays in use |
-| `list_base_cvs` | none | Every role family with its newest version and status, and the approved version in use (null when none) |
+| `list_base_cvs` | none | Every role family with its newest version, status and when that was written, and the approved version in use with when you approved it (null when none) |
 | `get_base_cv` | `id`; `version` or `approved` optional | One base CV: the newest version, a named one, or the approved one in use |
 | `edit_base_cv` | `id`, `based_on`; `headline`, `summary`, `titles`, `skills`, `set_bullets`, `remove_bullets`, `add_bullets` optional | Change a base CV; a draft in place, an approved one as a new draft. A bullet added must name a profile entry. The user's, not the agent's |
-| `approve_base_cv` | `id`, `version` | Approve a draft so jobs may be tailored from it; the approved version before it is retired. The user's |
+| `approve_base_cv` | `id`, `version`; `read_at` optional | Approve a draft so jobs may be tailored from it, refused when it changed after `read_at` (its `at` as read); the approved version before it is retired. The user's |
 | `retire_base_cv` | `id` | Retire the approved version, so no job is tailored from the role family. The user's |
 | `save_profile` (yours only) | `profile`, `based_on` | Keeps a new profile as the next version; refused when `based_on` is not the newest version or a field fails its check |
 | `import_profile` (yours only) | none | Keeps `profile/profile.json` of your data folder as the first profile; refused once one is kept |

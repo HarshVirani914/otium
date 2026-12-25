@@ -6,12 +6,15 @@ import { readFileSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
+import { approvedBases } from "../basecv/store.ts";
 import { changing, reading, type Command } from "../core/command.ts";
 import { Refusal } from "../core/refusal.ts";
 import { LANGUAGES } from "../jobs/terms.ts";
 import { JOB_TYPES } from "../profile/profile.ts";
+import { keptProfile } from "../profile/store.ts";
+import { keywordsFor, shortlist } from "./from-base.ts";
 import { askAgain, askForDocuments, listMade, madeDocuments, madeFile, madeShape, removeMade } from "./made.ts";
-import type { GivenPosting } from "./read-posting.ts";
+import { readPosting, type GivenPosting } from "./read-posting.ts";
 
 const id = z.string().describe("The documents, for example made-3, as make_documents gives them.");
 const job = z.string().describe("A job of the job list, for example found-12.");
@@ -25,8 +28,18 @@ const postingInput = z.strictObject({
   language: z.enum(LANGUAGES).optional().describe("The language to write in; without it, the posting's own."),
 });
 
+type PostingOf = (db: DatabaseSync, job: string, at: Date) => GivenPosting | null;
+
+/** The posting given, or the one of the job named; refused for both, neither, or a job the list does not have. */
+function postingIn(db: DatabaseSync, input: { posting?: GivenPosting | undefined; job?: string | undefined }, postingOf: PostingOf, at: Date): GivenPosting {
+  if ((input.posting === undefined) === (input.job === undefined)) throw new Refusal("Give either a posting or a job of the job list.");
+  const posting = input.posting ?? postingOf(db, input.job!, at);
+  if (!posting) throw new Refusal(`There is no job ${input.job} in the list.`);
+  return posting;
+}
+
 /** The commands, with `postingOf` to look a job of the job list up: the list is another module's, which this one does not know. */
-export const madeCommands = (postingOf: (db: DatabaseSync, job: string, at: Date) => GivenPosting | null): readonly Command[] => [
+export const madeCommands = (postingOf: PostingOf): readonly Command[] => [
   changing({
     name: "make_documents",
     destructive: false,
@@ -40,10 +53,26 @@ export const madeCommands = (postingOf: (db: DatabaseSync, job: string, at: Date
     output: z.strictObject({ id: z.string() }),
     before: (places) => places,
     handle: (change, input, places) => {
-      if ((input.posting === undefined) === (input.job === undefined)) throw new Refusal("Give either a posting or a job of the job list.");
-      const posting = input.posting ?? postingOf(change.db, input.job!, new Date(change.at));
-      if (!posting) throw new Refusal(`There is no job ${input.job} in the list.`);
+      const posting = postingIn(change.db, input, postingOf, new Date(change.at));
       return { id: askForDocuments(change, places, posting, input.letter, input.job ?? null) };
+    },
+  }),
+  reading({
+    name: "match_keywords",
+    title: "Match a posting's keywords",
+    description: "The skills and tools a posting names, and which of them the closest approved base CV has. Read by code, so no model is asked and nothing is written; the writer may choose another base CV. The base is null while none is approved.",
+    givenBy: "both",
+    input: z.strictObject({ posting: postingInput.optional(), job: job.optional() }),
+    output: z.strictObject({ base: z.strictObject({ id: z.string(), family: z.string(), version: z.number().int() }).nullable(), asked: z.array(z.string()), found: z.array(z.string()) }),
+    handle: (db, input) => {
+      const posting = postingIn(db, input, postingOf, new Date());
+      const profile = keptProfile(db)?.profile;
+      const bases = approvedBases(db);
+      const base = shortlist(bases, posting.title, posting.text)[0];
+      if (!profile || !base) return { base: null, asked: [], found: [] };
+      const read = readPosting(posting);
+      const { asked, found } = keywordsFor(profile, bases, base, { text: `${posting.title}\n${posting.text}`, company: posting.company, city: read.city, lang: read.posting_language === "de" ? "de" : "en" });
+      return { base: { id: base.id, family: base.family, version: base.version }, asked, found };
     },
   }),
   reading({

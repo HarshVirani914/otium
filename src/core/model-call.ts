@@ -171,7 +171,7 @@ async function ask(choice: ModelChoice, prompt: string, deps: CallDeps, timeoutM
   if (provider === "lisa" || provider === "local") {
     const local = provider === "local";
     const api = String(deps.settings.get(local ? "models.local_api" : "model.api")).replace(/\/+$/, "");
-    return callEndpoint(local ? "The local model server" : "LISA", local ? "Settings, Model, Local model server" : "Settings, Model, Endpoint", api, model, prompt, deps, timeoutMs, local);
+    return callEndpoint(local ? "The local model server" : "LISA", local ? "CVs, Who writes and checks" : "Settings, Advanced, Model endpoint", api, model, prompt, deps, timeoutMs, local);
   }
   const harness = provider === CUSTOM_HARNESS ? customHarness(deps.settings) : harnessById(provider, deps.harnesses ?? HARNESSES);
   if (!harness?.prompt) {
@@ -187,10 +187,10 @@ const waited = (ms: number): string => `no answer within ${Math.round(ms / 1000)
 
 async function callEndpoint(name: string, where: string, api: string, model: string, prompt: string, deps: CallDeps, timeoutMs: number, local: boolean): Promise<{ text: string; tokens: CallRecord["tokens"] }> {
   if (!api) throw new ModelCallError("not_set_up", `No address is set for ${name}. Set it under ${where}.`);
-  if (!model) throw new ModelCallError("not_set_up", `No model is named for ${name}. Name one under Settings, Model.`);
+  if (!model) throw new ModelCallError("not_set_up", `No model is named for ${name}. Name one under ${where}.`);
   // A server on this computer needs no key; LISA's is in the Keychain.
   const key = local ? "local" : (await deps.system.keychain.get(SERVICES.model)) ?? (isLocalEndpoint(api) ? "local" : null);
-  if (!key) throw new ModelCallError("not_signed_in", `${name}'s key is not in the Keychain. Save it under Settings, Model.`);
+  if (!key) throw new ModelCallError("not_signed_in", `${name}'s key is not in the Keychain. Save it under ${where}.`);
   let status: number;
   let body: string;
   try {

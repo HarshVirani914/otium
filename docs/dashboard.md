@@ -9,7 +9,7 @@ from another site.
 | --- | --- |
 | **Jobs** | The first page: every job found, with the open one beside the list. Search, filters, saved searches and links; make a CV for a job or apply to it. |
 | **Applications** | Every application, yours and Otium's, with how far each got: Found, Written, Sent, Arrived, Answered. The open one sits beside the list. Answer what a form asks, place employers' mails, apply to one job by its link, add one you made, or export them all. |
-| **CVs** | **Base CVs** are the ones you approve and every CV is made from. **Make one for a job** writes a CV and letter for any posting and sends nothing. |
+| **CVs** | **Base CVs** are the ones you approve and every CV is made from. **Make one for a job** writes a CV and letter for any posting and sends nothing. **Who writes and checks** holds the models for both. |
 | **Profile** | **About you** is what every CV and cover letter is written from. **Answers** holds screening questions and your saved answers. **Documents** holds the PDFs sent with applications. |
 | **Autopilot** | Whether Otium applies by itself, practises or is off, what it waits for, how much of the daily number is used, and its latest jobs. Open a job for its history and decisions. |
 | **Settings** | Everything else you can change, in five views. |
@@ -54,14 +54,31 @@ deadline. **Full record** holds every step the job took and what was decided on 
 **I applied myself** and **Skip this job** end it either way. A job keeps its progress, including
 whether Submit was clicked, so it is never sent twice.
 
+## CVs
+
+Otium writes a CV only from a base CV you have approved, and picks the closest one for each job.
+Until you approve one, the page says so and nothing can be written.
+
+- **Draft** one for a kind of job; it is written from your profile only. Read it as a page, use
+  **Change the wording** where you like, then **Approve this one**.
+- Changing an approved one makes a new draft. The approved one stays in use until you approve the
+  draft.
+- **Take back my yes** stops Otium from writing from it.
+
+An open job under Jobs says how many of the posting's keywords your closest base CV has, and which
+it does not have. Reading that uses no model.
+
+**Who writes and checks** is the only place in the dashboard where the writer and the checker are
+chosen. The checker must be another model than the writer.
+
 ## Settings
 
 | View | What is in it |
 | --- | --- |
 | **Search** | The roles you want, words that rule a job out, places and the German level a posting may ask for, with the rest under More rules. |
 | **Job sources** | One row a source with what its last read gave, its state and its switch, and the job board searches. |
-| **Applying** | Autopilot's daily number, days and lowest score. Watched companies, document writing, notifications and agents are folded below. |
-| **Accounts** | The mailbox, portal accounts, and keys and passwords. Keys are shown only as stored or missing. |
+| **Applying** | Autopilot's daily number, days and lowest score. Watched companies, notifications and agents are folded below. |
+| **Accounts** | The mailbox and who reads a confirmation mail, portal accounts, and keys and passwords. Keys are shown only as stored or missing. |
 | **Advanced** | The model endpoint, scoring and limits, and every change with who made it. |
 
 A change is checked before it is saved, and a refused change saves nothing. A setting the services

@@ -1,135 +1,197 @@
-// The base CVs page: draft one per role family, read it, edit what it says and approve it. Owns
-// the editing state of one base CV; what a base CV may hold and who may approve is the service's.
+// CVs, Base CVs: every base CV with where it stands, and the open one as a sheet of paper beside
+// the list, to read, reword, approve or take out of use; and having another drafted. The words are
+// cv-words.ts's; what a base CV may hold and who may approve it is the service's.
 
-import { useCallback, useEffect, useState } from "react"
-import { post } from "@/api"
+import { useEffect, useRef, useState } from "react"
+
+import { errorText } from "@/components/frame"
+import { Skeleton } from "@/components/ui/skeleton"
+import { core, type BaseCv, type ProfileAbout } from "@/core/api"
+import { CvEdit } from "@/core/cv-edit"
+import { CvPaper } from "@/core/cv-paper"
+import { detailOf, firstOpen, wordOf, type Listed } from "@/core/cv-words"
+import { useWide } from "@/lib/use-wide"
+import { cn } from "@/lib/utils"
 import { Button } from "@/ui/button"
-import { AreaField, TagField, TextField } from "@/ui/field"
+import { TagField, TextField } from "@/ui/field"
+import { moveRows } from "@/ui/rows"
 
-interface Bullet { id: string; text: string; from: string }
-interface Content {
-  headline: string
-  summary: string
-  experience: { ref: string; employer: string; title: string; start: string; end: string; bullets: Bullet[] }[]
-  projects: { ref: string; title: string; start: string; end: string; bullets: Bullet[] }[]
-  skills: string[]
+export function BaseCvsPage({ bases, error, onChanged }: { bases: Listed[] | null; error: string | null; onChanged: () => Promise<void> }) {
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [base, setBase] = useState<BaseCv | null>(null)
+  const [about, setAbout] = useState<ProfileAbout | null>(null)
+  const [doing, setDoing] = useState<"draft" | "edit" | "stop" | null>(null)
+  const [failed, setFailed] = useState<string | null>(null)
+  const [notice, setNotice] = useState("")
+  const wide = useWide()
+  const sheet = useRef<HTMLDivElement>(null)
+
+  // What opened first stays open once it is approved and another one waits.
+  const id = openId ?? (bases ? firstOpen(bases)?.id : undefined) ?? null
+  const listed = bases?.find((b) => b.id === id)
+  useEffect(() => {
+    if (id && !openId) setOpenId(id)
+  }, [id, openId])
+
+  const version = listed?.latest_version
+  const status = listed?.latest_status
+  const writtenAt = listed?.at
+  useEffect(() => {
+    if (!id) return
+    let wanted = true
+    core.baseCv(id).then((b) => wanted && setBase(b), (e) => wanted && setFailed(errorText(e)))
+    return () => {
+      wanted = false
+    }
+  }, [id, version, status, writtenAt])
+  useEffect(() => {
+    // The sheet reads without the name when the profile cannot be had.
+    core.profileAbout().then(setAbout, () => {})
+  }, [])
+
+  const act = async (work: () => Promise<unknown>, said: string) => {
+    try {
+      await work()
+      setFailed(null)
+      setNotice(said)
+      setDoing(null)
+      await onChanged()
+    } catch (e) {
+      setFailed(errorText(e))
+    }
+  }
+  const pick = (which: string) => {
+    setOpenId(which)
+    setDoing(null)
+    setNotice("")
+    setFailed(null)
+    if (!wide) sheet.current?.scrollIntoView({ block: "start" })
+  }
+
+  if (!bases) return error ? <p role="alert" className="text-destructive">{error}</p> : <Skeleton className="h-96" />
+  const shown = base?.id === id ? base : null
+  // A yes is for the draft on the sheet, so there is none to give while a newer one loads.
+  const readable = shown !== null && shown.version === version && shown.at === writtenAt
+  const editing = doing === "edit" && shown !== null
+  return (
+    <div className="grid min-w-0 items-start gap-x-10 gap-y-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <div className="flex min-w-0 flex-col gap-5">
+        {bases.length > 0 ? (
+          <ul aria-label="Base CVs" onKeyDown={moveRows} className="flex flex-col gap-0.5">
+            {bases.map((b) => (
+              <li key={b.id}>
+                <button
+                  type="button"
+                  data-row
+                  // Words that are being changed would be lost with a look at another one.
+                  disabled={editing && b.id !== id}
+                  aria-current={b.id === id ? "true" : undefined}
+                  onClick={() => pick(b.id)}
+                  className="flex min-h-21 w-full cursor-pointer items-center gap-4 rounded-[1.125rem] px-4 py-3 text-left text-sm outline-none transition-colors hover:bg-card focus-visible:ring-3 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50 aria-[current=true]:bg-secondary"
+                >
+                  <span className="min-w-0 flex-1 break-words">
+                    <span className="block font-heading text-[1.375rem] leading-tight font-bold">{b.family}</span>
+                    <span className={cn("block text-muted-foreground", b.id === id && "text-foreground")}>{detailOf(b, new Date())}</span>
+                  </span>
+                  <span className={cn("shrink-0 font-bold", b.latest_status === "draft" && "on-notice rounded-full bg-notice px-3 py-1 text-notice-foreground")}>{wordOf(b)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
+        {listed && !editing && doing !== "draft" ? <Actions listed={listed} readable={readable} asking={doing === "stop"} onAsk={(on) => setDoing(on ? "stop" : null)}
+          onApprove={() => act(() => core.approveBase(shown!), `Otium may write from ${listed.family} from now on.`)}
+          onStop={() => act(() => core.retireBase(listed.id), `Otium writes nothing from ${listed.family} any more.`)}
+          onEdit={() => { setNotice(""); setDoing("edit") }}
+          onDraft={() => { setNotice(""); setDoing("draft") }} /> : null}
+        <div role="status" className="empty:hidden">{notice}</div>
+        {failed ? <p role="alert" className="break-words text-destructive">{failed}</p> : null}
+        {bases.length === 0 || doing === "draft" ? <Draft first={bases.length === 0} onClose={() => setDoing(null)} onDrafted={async (which, dropped) => {
+          await onChanged()
+          pick(which)
+          setNotice(dropped > 0 ? `Drafted. ${dropped === 1 ? "One line was" : `${dropped} lines were`} left out because nothing in your profile backs ${dropped === 1 ? "it" : "them"}.` : "Drafted. Read it through, then approve it.")
+        }} /> : null}
+      </div>
+      <div ref={sheet} className="min-w-0 scroll-mt-4">
+        {editing ? (
+          <CvEdit key={`${shown.id} ${shown.version}`} base={shown} onClose={() => setDoing(null)} onSaved={(saved) => act(async () => setBase(saved), "Saved. Read it through, then approve it.")} />
+        ) : shown ? (
+          <CvPaper base={shown} about={about} />
+        ) : id && !failed ? <Skeleton className="h-120" /> : null}
+      </div>
+    </div>
+  )
 }
-interface Base { id: string; version: number; family: string; titles: string[]; status: "draft" | "approved" | "retired"; content: Content }
-interface Listed { id: string; family: string; latest_version: number; latest_status: Base["status"]; approved_version: number | null }
 
-const give = <T,>(command: string, input: object = {}) => post<T>(`/api/commands/${command}`, input)
+function Actions({ listed, readable, asking, onAsk, onApprove, onStop, onEdit, onDraft }: { listed: Listed; /** Whether the sheet shows the newest version. */ readable: boolean; asking: boolean; onAsk: (on: boolean) => void; onApprove: () => Promise<void>; onStop: () => Promise<void>; onEdit: () => void; onDraft: () => void }) {
+  const keep = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (asking) keep.current?.focus()
+  }, [asking])
+  const draft = listed.latest_status === "draft"
+  const used = listed.approved_version !== null
+  if (asking) {
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <p className="max-w-[56ch]">Otium stops writing from “{listed.family}”.{draft ? " The new draft stays." : " To use it again, have it drafted anew and approve that."}</p>
+        <div className="flex flex-wrap gap-2.5">
+          <Button ref={keep} className="min-h-12 px-6" onClick={() => onAsk(false)}>Keep it in use</Button>
+          <Button className="min-h-12 px-6" onClick={onStop}>Stop using it</Button>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2.5">
+        {draft ? <Button look="main" disabled={!readable} onClick={onApprove}>Approve this one</Button> : null}
+        {listed.latest_status !== "retired" ? <Button className="min-h-12 px-6" onClick={onEdit}>Change the wording</Button> : null}
+        {used ? <Button look="quiet" className="min-h-12 underline" onClick={() => onAsk(true)}>Take back my yes</Button> : null}
+        <Button look="quiet" className="min-h-12 underline" onClick={onDraft}>Draft another</Button>
+      </div>
+      <p className="max-w-[56ch]">{draft ? "Read it through. Otium uses it only after your yes." : used ? "Otium may use this one by itself." : "Otium does not use this one. Draft it again under the same name to start over."}</p>
+    </div>
+  )
+}
 
-const state = (l: Listed): string => (l.approved_version === null ? `${l.latest_status}, none in use` : `version ${l.approved_version} in use${l.latest_status === "draft" ? `, version ${l.latest_version} is a draft` : ""}`)
-
-export function BaseCvsPage() {
-  const [bases, setBases] = useState<Listed[]>([])
-  const [open, setOpen] = useState<string | null>(null)
-  const [base, setBase] = useState<Base | null>(null)
-  const [edit, setEdit] = useState<{ headline: string; summary: string; skills: string[]; bullets: Record<string, string> } | null>(null)
+function Draft({ first, onDrafted, onClose }: { first: boolean; onDrafted: (id: string, dropped: number) => Promise<void>; onClose: () => void }) {
   const [family, setFamily] = useState("")
   const [titles, setTitles] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  const fail = useCallback((e: unknown) => setError(e instanceof Error ? e.message : String(e)), [])
-  const reload = useCallback(() => give<{ bases: Listed[] }>("list_base_cvs").then((a) => setBases(a.bases), fail), [fail])
-  useEffect(() => void reload(), [reload])
-
-  const show = (b: Base) => {
-    setBase(b)
-    setEdit({ headline: b.content.headline, summary: b.content.summary, skills: b.content.skills, bullets: Object.fromEntries([...b.content.experience, ...b.content.projects].flatMap((e) => e.bullets.map((x) => [x.id, x.text]))) })
+  const [writing, setWriting] = useState(false)
+  const draft = async () => {
+    setWriting(true)
     setError(null)
-  }
-  const load = (id: string) => {
-    setOpen(id)
-    give<{ base: Base }>("get_base_cv", { id }).then((a) => show(a.base), fail)
-  }
-  const run = async (work: () => Promise<unknown>) => {
-    setBusy(true)
     try {
-      await work()
-      await reload()
+      const { id, dropped } = await core.draftBase(family.trim(), titles)
+      await onDrafted(id, dropped)
     } catch (e) {
-      fail(e)
-    } finally {
-      setBusy(false)
+      setError(errorText(e))
+      setWriting(false)
     }
   }
-
-  const draft = () =>
-    run(async () => {
-      const out = await give<{ drafts: { id: string }[] }>("draft_base_cvs", { families: [{ name: family, titles }] })
-      setFamily("")
-      setTitles([])
-      if (out.drafts[0]) load(out.drafts[0].id)
-    })
-  const save = () =>
-    run(async () => {
-      if (!base || !edit) return
-      const changed = [...base.content.experience, ...base.content.projects].flatMap((e) => e.bullets).filter((b) => edit.bullets[b.id] !== b.text)
-      const a = await give<{ base: Base }>("edit_base_cv", { id: base.id, based_on: base.version, headline: edit.headline, summary: edit.summary, skills: edit.skills, set_bullets: changed.map((b) => ({ id: b.id, text: edit.bullets[b.id] })) })
-      show(a.base)
-    })
-  const approve = () =>
-    run(async () => {
-      if (base) show((await give<{ base: Base }>("approve_base_cv", { id: base.id, version: base.version })).base)
-    })
-  const retire = () =>
-    run(async () => {
-      if (!base) return
-      await give("retire_base_cv", { id: base.id })
-      load(base.id)
-    })
-
   return (
-    <div className="flex w-full flex-col gap-6 pb-12">
-      <section className="flex flex-col gap-3">
-        <h2 className="text-base font-medium">Role families</h2>
-        <p className="text-[0.875rem] text-muted-foreground">One base CV per kind of role. The agent drafts it from your profile; you edit and approve it once. Only an approved one is used.</p>
-        {bases.length === 0 ? <p className="text-sm text-muted-foreground">No base CV yet. Draft one below.</p> : null}
-        <ul className="flex flex-col divide-y border-y">
-          {bases.map((l) => (
-            <li key={l.id} className="flex items-center gap-3 py-2">
-              <button type="button" className="min-w-0 flex-1 text-left text-sm font-medium" onClick={() => load(l.id)} aria-current={open === l.id}>{l.family}</button>
-              <span className="text-[0.875rem] text-muted-foreground">{state(l)}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <TextField name="Role family" value={family} onChange={setFamily} placeholder="AI engineer" />
-          <TagField name="Titles it may use as a headline" values={titles} onChange={setTitles} />
-        </div>
-        <div>
-          <Button look="primary" onClick={() => void draft()} disabled={busy || family.trim() === ""}>{busy ? "Working" : "Draft a base CV"}</Button>
-        </div>
-      </section>
-
-      {base && edit ? (
-        <section className="flex flex-col gap-4 border-t pt-6">
-          <h2 className="text-base font-medium">{base.family}, version {base.version} ({base.status})</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <TextField name="Headline" value={edit.headline} onChange={(headline) => setEdit({ ...edit, headline })} className="sm:col-span-2" />
-            <AreaField name="Summary" value={edit.summary} onChange={(summary) => setEdit({ ...edit, summary })} className="sm:col-span-2" />
-            <TagField name="Skills" values={edit.skills} onChange={(skills) => setEdit({ ...edit, skills })} className="sm:col-span-2" hint="Only skills in your profile are kept when drafting" />
-          </div>
-          {[...base.content.experience.map((e) => ({ ref: e.ref, name: `${e.title}, ${e.employer}`, bullets: e.bullets })), ...base.content.projects.map((p) => ({ ref: p.ref, name: p.title, bullets: p.bullets }))].map((entry) => (
-            <div key={entry.ref} className="flex flex-col gap-2">
-              <h3 className="text-sm font-medium">{entry.name}</h3>
-              {entry.bullets.map((b) => (
-                <AreaField key={b.id} name={`Bullet ${b.id}`} value={edit.bullets[b.id] ?? ""} onChange={(text) => setEdit({ ...edit, bullets: { ...edit.bullets, [b.id]: text } })} />
-              ))}
-              {entry.bullets.length === 0 ? <p className="text-[0.875rem] text-muted-foreground">No bullets backed by your profile.</p> : null}
-            </div>
-          ))}
-          <p className="text-[0.875rem] text-muted-foreground">Employers, titles and dates come from your profile. Change them there.</p>
-          <div className="flex gap-2">
-            <Button look="quiet" onClick={() => void save()} disabled={busy || base.status === "retired"}>Save changes</Button>
-            <Button look="primary" onClick={() => void approve()} disabled={busy || base.status !== "draft"}>Approve this version</Button>
-            <Button look="quiet" onClick={() => void retire()} disabled={busy}>Retire</Button>
-          </div>
-        </section>
-      ) : null}
-      {error ? <p role="alert" className="text-[0.875rem] text-destructive">{error}</p> : null}
-    </div>
+    <form
+      aria-label="Draft a base CV"
+      className="flex flex-col gap-4 rounded-3xl bg-card p-5 text-sm sm:p-7"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (family.trim() && !writing) void draft()
+      }}
+    >
+      <div>
+        <h2 className="text-2xl leading-tight font-bold">{first ? "Start with one kind of job" : "Draft another"}</h2>
+        <p className="mt-1 max-w-[60ch] text-muted-foreground">Otium drafts a CV for it from <a className="underline" href="#profile">your profile</a>, and only from what stands there. You read it, change what you like and approve it once.</p>
+      </div>
+      <TextField name="Kind of job" value={family} onChange={setFamily} placeholder="AI engineer" />
+      <TagField name="Titles it may use as a headline" values={titles} onChange={setTitles} placeholder="AI Engineer, then press Enter" />
+      <div className="flex flex-wrap gap-2.5">
+        <Button type="submit" look={first ? "main" : "primary"} className="min-h-12 px-6" disabled={family.trim() === "" || writing}>{writing ? "Being drafted" : "Draft it"}</Button>
+        {first ? null : <Button className="min-h-12 px-6" disabled={writing} onClick={onClose}>Cancel</Button>}
+      </div>
+      <div role="status" className="empty:hidden">{writing ? "Otium is writing. This can take a few minutes." : null}</div>
+      {error ? <p role="alert" className="break-words text-destructive">{error}</p> : null}
+    </form>
   )
 }
