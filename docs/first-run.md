@@ -47,7 +47,7 @@ needs a base CV you approved (CVs, Base CVs), and says there what else is missin
 ## 4. Read the results
 
 In the dashboard, open each job on **Autopilot** to read its CV and letter. **Applications**, Needs you lists what waits for you
-and why. `otium doctor` checks the setup and gives a fix for each problem.
+and why, and is where you answer it. `otium doctor` checks the setup and gives a fix for each problem.
 
 ## 5. Go live
 

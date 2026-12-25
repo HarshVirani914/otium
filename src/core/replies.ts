@@ -312,7 +312,8 @@ export async function readMailWhenDue(db: DatabaseSync, places: Places, mailbox:
 
 const hasUnconfirmed = (db: DatabaseSync): boolean => db.prepare("SELECT 1 FROM core_jobs WHERE state = 'unconfirmed' LIMIT 1").get() !== undefined;
 
-function unconfirmedConfig(places: Places): { recheckMinutes: number; windowHours: number } {
+/** How often the mailbox is read for a missing confirmation, and for how long it is waited for. */
+export function unconfirmedConfig(places: Places): { recheckMinutes: number; windowHours: number } {
   const settings = Settings.open(places.dataDir);
   try {
     return loadPipelineConfig(settings).unconfirmed;

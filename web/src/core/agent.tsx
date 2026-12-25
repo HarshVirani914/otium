@@ -58,7 +58,7 @@ export function WaitingForAgent({ job }: { job?: string }) {
   return (
     <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
       <TriangleAlertIcon className="size-4 shrink-0 text-warning" />
-      <span className="mr-auto min-w-0">{says}</span>
+      <span className="min-w-0 flex-1 basis-48">{says}</span>
       {agent !== "none" && !stopped ? (
         <Button size="sm" variant="outline" onClick={() => void core.startAgent(agent, force).then(() => (setError(null), setForce(false)), (e: unknown) => (setError(e instanceof Error ? e.message : String(e)), setForce(true)))}>
           {force ? "Start anyway" : `Start ${label}`}

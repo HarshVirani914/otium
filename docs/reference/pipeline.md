@@ -376,7 +376,8 @@ Anything else is `unknown` to the bank: `resolve_questions` lists it in `write` 
 bank, and the agent writes the answer from the user's facts (an entry asking the same in
 other words, a personal field, the staged letter), recorded with source `written` and
 what it rests on; it flags the job only when a required question needs a fact it was not
-given. The user's bank answers are used for every question they cover,
+given. Such a question is kept with the choices the form offers, and the user answers it on the
+Applications page with `answer_and_hand_back`. The user's bank answers are used for every question they cover,
 diversity and disability questions included, whether the form requires them or not
 (the shipped file holds their gender, disability and ethnicity answers). Only an optional
 diversity or disability question the bank does not cover (veteran status, sexual
@@ -617,7 +618,7 @@ Every `account_outcome` leaves an event on the job: `account_made` (signed-up), 
 or `account_rejected`; `fill_password` leaves `account_made` too when it creates the vault entry, so an
 account is on record even when the agent never reports what the site said. It names the site and the
 login email (its change from and to) and says whether the site confirmed the account; it never holds a
-password. The job sheet and the Needs you card show it as "Account on site: email, made date, confirmed
+password. The Applications page shows it as "Account on site: email, made date, confirmed
 yes/no" with a Show password button, and the run summary lists the accounts made for the run's jobs
 under "Portal accounts made". The user reads them with `list_job_accounts`.
 

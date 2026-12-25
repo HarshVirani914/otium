@@ -37,7 +37,7 @@ import { HARNESSES } from "../harnesses/index.ts";
 import type { HarnessDefinition, Target } from "../harnesses/types.ts";
 import { harnessFor, idsWith, targetOf, type Installed } from "./plugins.ts";
 import { remindersFor } from "./reminders.ts";
-import { askForMail, mailShape, mailState, readReplyMail, replies, replyShape, replyToRead, settleReply } from "./replies.ts";
+import { askForMail, mailShape, mailState, readReplyMail, replies, replyShape, replyToRead, settleReply, unconfirmedConfig } from "./replies.ts";
 import { appendHealth, healthShape, latestHealth, runHealth } from "./preflight/health.ts";
 import { environmentOf } from "../settings/environment.ts";
 import { modelUsage, usageShape } from "./model-usage.ts";
@@ -62,6 +62,7 @@ import { sourceKey } from "./sources/list.ts";
 import { foundBoards, removeFound } from "../search/companies.ts";
 import { configuredSources, type Configured } from "../search/sources.ts";
 import { TASK_COMMANDS } from "./task-commands.ts";
+import { tracks, trackShape } from "./tracks.ts";
 import type { Change } from "./change.ts";
 
 const reason = z.string().trim().min(1).max(500).optional().describe("Why, kept in the event log.");
@@ -371,6 +372,15 @@ export const COMMANDS: readonly Command[] = [
     input: z.strictObject({}),
     output: z.strictObject({ applications: z.array(applicationShape) }),
     handle: (db, _input, places, now) => ({ applications: applications(db, remindersFor(places.dataDir, now), proofLevelIn(db)) }),
+  }),
+  reading({
+    name: "track_applications",
+    title: "How far each application got",
+    description: "Every application and every job taken up for one: found, written, sent, arrived and answered, with when, where it stands, and what a form asks you. Arrived is said only with proof.",
+    givenBy: "user",
+    input: z.strictObject({}),
+    output: z.strictObject({ applications: z.array(trackShape) }),
+    handle: (db, _input, places, now) => ({ applications: tracks(db, remindersFor(places.dataDir, now), unconfirmedConfig(places).windowHours) }),
   }),
   changing({
     name: "update_application",

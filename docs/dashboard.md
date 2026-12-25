@@ -8,10 +8,10 @@ from another site.
 | Page | What it is for |
 | --- | --- |
 | **Jobs** | The first page: every job found, with the open one beside the list. Search, filters, saved searches and links; make a CV for a job or apply to it. |
-| **Applications** | **All** holds every application, yours and Otium's: search and filter, open one to change its status, contacts, notes and dates, or export them all. **Needs you** holds the jobs that wait for you: a failed check, or a step only you can do. |
+| **Applications** | Every application, yours and Otium's, with how far each got: Found, Written, Sent, Arrived, Answered. The open one sits beside the list. Answer what a form asks, place employers' mails, apply to one job by its link, add one you made, or export them all. |
 | **CVs** | **Base CVs** are the ones you approve and every CV is made from. **Make one for a job** writes a CV and letter for any posting and sends nothing. |
 | **Profile** | **About you** is what every CV and cover letter is written from. **Answers** holds screening questions and your saved answers. **Documents** holds the PDFs sent with applications. |
-| **Autopilot** | Whether Otium applies by itself, practises or is off, what it waits for, how much of the daily number is used, and its latest jobs. Below, the applications you asked for. Open a job for its history and decisions. |
+| **Autopilot** | Whether Otium applies by itself, practises or is off, what it waits for, how much of the daily number is used, and its latest jobs. Open a job for its history and decisions. |
 | **Settings** | Everything else you can change, in five views. |
 
 The header of Jobs shows the day: the sun stands where the time is between 6:00 and 20:00, each
@@ -24,16 +24,35 @@ your Mac instead, or keeps it light or dark; the choice is kept in that browser.
 Stop everything with `otium stop` or the menu
 bar item (the dashboard cannot stop the services it is served by).
 
-## Needs you
+## Applications
 
-Each job says why it waits.
+The four views are **Everything**, **Needs you**, **Sent** (out, and no answer yet) and **Answered**.
+What an application says of itself:
 
-- **The gate's checks failed:** the reasons are grouped under the cover letter, the CV and what
-  to know before sending. Such a job is never sent as it is: apply yourself, or **Skip** it.
-- **Needs you:** something only you can do, such as a CAPTCHA or a login. **Open in the agent's
-  browser**, do your part, then **Hand back** with an optional note. **Skip** drops the job.
+| Word | What it means |
+| --- | --- |
+| Needs you | It cannot go on without you |
+| In progress | Otium has taken it up; nothing is sent |
+| No proof yet | It was sent, and neither the site nor a mail has confirmed it |
+| Arrived | The site's confirmation page or the company's mail says it is in |
+| Answered | The company wrote back |
+| Skipped | You or Otium passed on it |
 
-A flagged job keeps its progress, including whether Submit was clicked, so it is never sent twice.
+**Status, dates and notes** is yours to change: the status, contacts, notes, a follow-up date and a
+deadline. **Full record** holds every step the job took and what was decided on it.
+
+### When a job needs you
+
+- **A question your answers do not cover:** answer it there and press **Answer and carry on**. The
+  answer is saved and the job goes on in one step. Take the tick from **Use this answer whenever a
+  form asks it** to use it for this job only.
+- **A step only you can do,** such as a CAPTCHA or a login: **Open the form**, do your part, then
+  **Done, carry on**, with a note if Otium needs one.
+- **The checks failed:** the reasons are grouped under the cover letter, the CV and what to know
+  before sending. Such a job is never sent as it is.
+
+**I applied myself** and **Skip this job** end it either way. A job keeps its progress, including
+whether Submit was clicked, so it is never sent twice.
 
 ## Settings
 

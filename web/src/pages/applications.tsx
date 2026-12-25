@@ -1,260 +1,240 @@
-// Applications: the ledger's applications. Every application, made by the user or by
-// Otium, searched and filtered, with those that are due marked; open a row to record what
-// happened since: status, contacts, notes, follow-up date and deadline. Everything can be exported.
+// Applications: every application and every job taken up for one, how far each got, and the open one
+// beside the list where there is room. Also where the user applies to one job by hand, notes one
+// they made themself, places employers' mails and exports everything. How far each got is the
+// service's; the words for it are track-words.ts's.
 
-import { DatePicker } from "@/components/date-picker"
-import { useState } from "react"
-import { DownloadIcon, PlusIcon } from "lucide-react"
+import { SearchIcon, SlidersHorizontalIcon } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
 
-import { core, type Application } from "@/core/api"
-import { PostingLink } from "@/core/posting-link"
-import { Replies } from "@/core/replies"
 import { NoticeAlert, errorText, type Notice } from "@/components/frame"
-import { Button } from "@/components/ui/button"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Spinner } from "@/components/ui/spinner"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { Textarea } from "@/components/ui/textarea"
-import { usePoll } from "@/lib/use-poll"
-import { Page } from "@/ui/page"
-import { Nothing, Row, Rows, Status, type Tone } from "@/ui/rows"
+import { core, type Track } from "@/core/api"
+import { ApplicationDetail, STATUSES, statusWord } from "@/core/application-detail"
+import { ApplyByAddress } from "@/core/asked-applications"
+import { Replies } from "@/core/replies"
+import { inOrder, inView, isDue, matching, whenOf, wordOf, type ApplicationsView, type Standing, type Wanted } from "@/core/track-words"
+import { useWide } from "@/lib/use-wide"
+import { cn } from "@/lib/utils"
+import { Button } from "@/ui/button"
+import { PickField } from "@/ui/choices"
+import { TextField } from "@/ui/field"
+import { Panel } from "@/ui/panel"
+import { moveRows, Nothing } from "@/ui/rows"
 
-const STATUSES = ["Applied", "Replied", "Interviewing", "Offer", "Rejected", "Ghosted", "Withdrawn"]
-const label = (status: string) => (status === "Interviewing" ? "Interview" : status)
-const ALL = "all"
-
-const isDue = (a: Application) => (a.due?.length ?? 0) > 0
-const toneOf = (a: Application): Tone => (isDue(a) ? "waiting" : a.status === "Rejected" ? "failed" : ["Applied", "Replied", "Interviewing", "Offer"].includes(a.status) ? "sent" : "quiet")
-
-/** How sure its proof is, the dates kept on an application, and why it is due; the service decides what is due. */
-function dates(a: Application): string {
-  const due = new Set(a.due)
-  return [
-    a.proofLevel ? `Proof: ${a.proofLevel}` : "",
-    a.deadline ? `Deadline ${a.deadline}${due.has("deadline") ? " (due)" : ""}` : "",
-    a.followUp ? `Follow up ${a.followUp}${due.has("follow_up") ? " (due)" : ""}` : "",
-    due.has("no_reply") ? "No reply, follow up" : "",
-  ].filter(Boolean).join(" · ")
+const PAGE = 50
+const ALL: Wanted = { text: "", by: "all", status: "all" }
+const BY: { value: Wanted["by"]; label: string }[] = [
+  { value: "all", label: "Anyone" },
+  { value: "otium", label: "Otium" },
+  { value: "asked", label: "Otium, because I asked" },
+  { value: "you", label: "Me" },
+]
+const EMPTY: Record<ApplicationsView, [title: string, text: string]> = {
+  all: ["No application yet", "Autopilot's appear here once it takes a job. You can also apply to one job now, or add one you made yourself."],
+  "needs-you": ["Nothing needs you", "An application comes here when it cannot be finished without you, such as a CAPTCHA, a login or a question your answers do not cover. Your Mac shows a notification."],
+  sent: ["Nothing is waiting for an answer", "Applications that are out stay here until the company writes back."],
+  answered: ["No answer yet", "Otium reads your mailbox and moves an application here when the company writes back."],
 }
 
-export function ApplicationsPage() {
-  const list = usePoll(core.applications, 10000)
-  const [openId, setOpenId] = useState<string | null>(null)
-  const [adding, setAdding] = useState(false)
-  const [exporting, setExporting] = useState(false)
-  const [search, setSearch] = useState("")
-  const [status, setStatus] = useState(ALL)
-  const [by, setBy] = useState(ALL)
-  const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState<Notice>(null)
-  const rows = list.data?.applications ?? []
-  const open = rows.find((a) => a.id === openId) ?? null
-  const words = search.trim().toLowerCase()
-  const shown = rows.filter(
-    (a) =>
-      (words === "" || `${a.company} ${a.role} ${a.notes} ${a.contacts}`.toLowerCase().includes(words)) &&
-      (status === ALL || (status === "due" ? isDue(a) : a.status === status)) &&
-      (by === ALL || a.channel === by),
-  )
+interface Props {
+  view: ApplicationsView
+  /** The job a notification's address names. */
+  focus: string | null
+  tracks: { data: Track[] | null; error: string | null }
+  onChanged: () => Promise<void>
+}
 
-  const run = async (work: () => Promise<unknown>, said: string): Promise<boolean> => {
-    setBusy(true)
+export function ApplicationsPage({ view, focus, tracks, onChanged }: Props) {
+  const [openId, setOpenId] = useState(focus)
+  const [wanted, setWanted] = useState(ALL)
+  const [filtering, setFiltering] = useState(false)
+  const [doing, setDoing] = useState<"apply" | "add" | "export" | null>(null)
+  const [notice, setNotice] = useState<Notice>(null)
+  const [room, setRoom] = useState(PAGE)
+  const wide = useWide()
+  useEffect(() => {
+    if (focus) setOpenId(focus)
+  }, [focus])
+
+  const all = inOrder(tracks.data ?? [])
+  const here = all.filter((a) => inView(a, view))
+  const shown = here.filter((a) => matching(a, wanted))
+  // The one that was chosen stays open when it leaves the list, so that what came of a decision is seen.
+  const open = all.find((a) => a.id === openId) ?? (wide ? shown[0] : undefined)
+  const filters = (wanted.by === "all" ? 0 : 1) + (wanted.status === "all" ? 0 : 1)
+  const want = (changes: Partial<Wanted>) => {
+    setWanted({ ...wanted, ...changes })
+    setOpenId(null)
+    setRoom(PAGE)
+  }
+  const done = async (said: string, open?: string) => {
+    setNotice({ tone: "info", title: said, text: "" })
+    setDoing(null)
+    if (open) setOpenId(open)
+    await onChanged()
+  }
+
+  return (
+    <div className="grid min-w-0 items-start gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <div className="flex min-w-0 flex-col gap-3.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex min-h-12 min-w-0 flex-[1_1_11rem] items-center gap-3 rounded-full bg-card px-4 focus-within:ring-3 focus-within:ring-ring">
+            <SearchIcon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+            <input type="search" aria-label="Search companies, roles, notes and contacts" placeholder="Company, role or note" value={wanted.text} onChange={(e) => want({ text: e.target.value })} className="min-w-0 flex-1 bg-transparent text-base font-medium outline-none placeholder:text-muted-foreground" />
+          </div>
+          <Button className="min-h-12 px-5" aria-expanded={filtering} aria-controls="filters" onClick={() => setFiltering(!filtering)}>
+            <SlidersHorizontalIcon aria-hidden />
+            Filters{filters > 0 ? ` (${filters})` : ""}
+          </Button>
+        </div>
+        <div id="filters" hidden={!filtering} className="rounded-3xl bg-card p-5">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <PickField name="Status" value={wanted.status} options={statuses(here, wanted.status)} onChange={(status) => want({ status })} />
+            <PickField name="Applied by" value={wanted.by} options={BY} onChange={(by) => want({ by: by as Wanted["by"] })} />
+          </div>
+        </div>
+        <div className="-ml-3 flex flex-wrap">
+          <Button look="quiet" aria-expanded={doing === "apply"} onClick={() => setDoing(doing === "apply" ? null : "apply")}>Apply to one job now</Button>
+          <Button look="quiet" aria-expanded={doing === "add"} onClick={() => setDoing(doing === "add" ? null : "add")}>Add one I made</Button>
+          <Button look="quiet" aria-expanded={doing === "export"} onClick={() => setDoing(doing === "export" ? null : "export")}>Export</Button>
+        </div>
+        {doing ? (
+          <div className="rounded-3xl bg-card p-5">
+            {doing === "apply" ? <ApplyByAddress onAsked={() => done("Otium will apply to it")} /> : null}
+            {doing === "add" ? <AddForm onAdded={(id) => done("Added", id)} /> : null}
+            {doing === "export" ? <ExportForm onExported={(folder) => done(`Exported to ${folder}`)} /> : null}
+          </div>
+        ) : null}
+        <NoticeAlert notice={tracks.error ? { tone: "error", title: "Could not load the applications", text: tracks.error } : notice} />
+        <Replies onChanged={onChanged} />
+        {!tracks.data && !tracks.error ? <Skeleton className="h-64" /> : null}
+        {tracks.data && here.length === 0 ? <Nothing title={EMPTY[view][0]}>{EMPTY[view][1]}</Nothing> : null}
+        {here.length > 0 ? (
+          <section aria-label="Results" className="flex flex-col gap-2">
+            <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 text-[0.875rem] text-muted-foreground">
+              <p role="status">{shown.length === here.length ? `${here.length} ${here.length === 1 ? "application" : "applications"}` : `${shown.length} of ${here.length} applications`}</p>
+              {filters > 0 || wanted.text !== "" ? <Button look="quiet" className="underline" onClick={() => want(ALL)}>Clear search and filters</Button> : null}
+            </div>
+            {shown.length === 0 ? <Nothing title="No application fits all of this">Take a filter away, or search for something else.</Nothing> : null}
+            <ul aria-label="Applications" onKeyDown={moveRows} className="flex flex-col gap-0.5">
+              {shown.slice(0, room).map((a) => <TrackRow key={a.id} track={a} shown={a.id === open?.id} onOpen={() => setOpenId(a.id)} />)}
+            </ul>
+            {shown.length > room ? <Button className="self-center" onClick={() => setRoom(room + PAGE)}>Show {Math.min(PAGE, shown.length - room)} more</Button> : null}
+          </section>
+        ) : null}
+      </div>
+      <Detail key={open?.id} track={open} wide={wide} onClose={() => setOpenId(null)} onChanged={async () => {
+        if (open) setOpenId(open.id)
+        await onChanged()
+      }} />
+    </div>
+  )
+}
+
+/** The statuses to filter by, with how many of the view's applications have each. */
+function statuses(here: Track[], chosen: string): { value: string; label: string }[] {
+  const n = (status: string) => here.filter((a) => a.status === status).length
+  const known = [...new Set(["Submitted", ...STATUSES, ...here.map((a) => a.status)])].filter((s) => n(s) > 0 || s === chosen).filter((s) => s !== "all" && s !== "due")
+  return [
+    { value: "all", label: "Every status" },
+    { value: "due", label: `Due now (${here.filter(isDue).length})` },
+    ...known.map((s) => ({ value: s, label: `${{ NeedsYou: "Needs you", Drafting: "In progress", Evaluated: "Chosen" }[s] ?? statusWord(s)} (${n(s)})` })),
+  ]
+}
+
+const MARKS: Record<Standing, string> = {
+  needs_you: "border-sun bg-sun",
+  in_progress: "border-foreground border-dashed",
+  no_proof: "border-foreground",
+  arrived: "border-foreground bg-foreground",
+  answered: "border-foreground bg-foreground",
+  over: "border-input",
+  skipped: "border-input",
+}
+
+function TrackRow({ track, shown, onOpen }: { track: Track; shown: boolean; onOpen: () => void }) {
+  return (
+    <li>
+      <button type="button" data-row aria-current={shown ? "true" : undefined} onClick={onOpen} className={cn("flex min-h-19 w-full cursor-pointer items-center gap-4 rounded-[1.125rem] px-3 py-2.5 text-left text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring sm:px-4", shown ? "bg-accent" : "hover:bg-card")}>
+        <span aria-hidden className={cn("h-4.25 w-8.5 shrink-0 rounded-t-full border-2", MARKS[track.standing])} />
+        <span className="min-w-0 flex-1 break-words">
+          <span className="block font-heading text-lg leading-tight font-semibold">{track.role}</span>
+          <span className="block text-muted-foreground">{track.company}</span>
+        </span>
+        <span className="shrink-0 text-right">
+          <span className="block font-bold">{wordOf(track)}</span>
+          <span className="block text-muted-foreground tabular-nums">{isDue(track) ? "Due now" : whenOf(track.since, new Date())}</span>
+        </span>
+      </button>
+    </li>
+  )
+}
+
+function Detail({ track, wide, onClose, onChanged }: { track: Track | undefined; wide: boolean; onClose: () => void; onChanged: () => Promise<void> }) {
+  const article = useRef<HTMLElement>(null)
+  const standing = track?.standing
+  const before = useRef(standing)
+  useEffect(() => {
+    // The box with the button that was pressed is gone once the application moved on.
+    if (before.current === "needs_you" && standing !== "needs_you" && !document.activeElement?.closest("article, [role=dialog]")) article.current?.focus()
+    before.current = standing
+  }, [standing])
+  const body = track ? <ApplicationDetail track={track} onChanged={onChanged} /> : null
+  if (!wide) return <Panel open={track !== undefined} onClose={onClose} title={track?.role ?? ""} about={track?.company ?? ""}>{body}</Panel>
+  if (!track) return null
+  return (
+    <article ref={article} aria-label="Open application" tabIndex={0} className="sticky top-4 flex max-h-[calc(100svh-2rem)] min-w-0 flex-col gap-5 overflow-y-auto rounded-3xl bg-card p-7 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring">
+      <header>
+        <h2 className="text-[2rem] leading-[1.1] font-bold tracking-[-0.01em] text-balance break-words">{track.role}</h2>
+        <p className="mt-1.5 text-[1.0625rem]">{track.company}</p>
+      </header>
+      {body}
+    </article>
+  )
+}
+
+function ExportForm({ onExported }: { onExported: (folder: string) => Promise<void> }) {
+  const [folder, setFolder] = useState("")
+  const [error, setError] = useState<string | null>(null)
+  const write = async () => {
     try {
-      await work()
-      setNotice({ tone: "info", title: said, text: "" })
-      await list.refresh()
-      return true
-    } catch (error) {
-      setNotice({ tone: "error", title: "That did not work", text: errorText(error) })
-      return false
-    } finally {
-      setBusy(false)
+      await core.exportData(folder.trim())
+      await onExported(folder.trim())
+    } catch (e) {
+      setError(errorText(e))
     }
   }
-
   return (
-    <Page
-      wide
-      actions={
-        <>
-          <Button variant="outline" disabled={busy} aria-expanded={exporting} onClick={() => setExporting((e) => !e)}>
-            <DownloadIcon data-icon="inline-start" />
-            Export
-          </Button>
-          <Button disabled={busy} aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
-            <PlusIcon data-icon="inline-start" />
-            Add application
-          </Button>
-        </>
-      }
-    >
-      <NoticeAlert notice={notice ?? (list.error ? { tone: "error", title: "Could not load the applications", text: list.error } : null)} />
-      {exporting ? <ExportForm busy={busy} onExport={async (folder) => { if (await run(() => core.exportData(folder), `Exported to ${folder}`)) setExporting(false) }} /> : null}
-      {adding ? <AddForm busy={busy} onAdd={async (a) => { if (await run(() => core.add(a), "Added")) setAdding(false) }} /> : null}
-      <Replies onChanged={list.refresh} />
-      {!list.data && !list.error ? <Skeleton className="h-48" /> : null}
-      {list.data && rows.length === 0 ? <Nothing title="No application yet">Add one you made yourself. Otium's appear here once it applies.</Nothing> : null}
-      {rows.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <Input type="search" aria-label="Search the applications" placeholder="Search company, role, notes" className="max-w-xs" value={search} onChange={(e) => setSearch(e.target.value)} />
-          <Select value={status} onValueChange={(v) => v && setStatus(v)}>
-            <SelectTrigger aria-label="Filter by status">
-              <SelectValue>{status === ALL ? "Every status" : status === "due" ? "Due now" : label(status)}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>Every status</SelectItem>
-              <SelectItem value="due">Due now ({rows.filter(isDue).length})</SelectItem>
-              {[...new Set([...STATUSES, ...rows.map((a) => a.status)])].map((s) => (
-                <SelectItem key={s} value={s}>{label(s)} ({rows.filter((a) => a.status === s).length})</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <ToggleGroup variant="outline" value={[by]} onValueChange={(v: string[]) => v[0] && setBy(v[0])} aria-label="Who applied">
-            <ToggleGroupItem value={ALL}>Everyone</ToggleGroupItem>
-            <ToggleGroupItem value="autopilot">Otium</ToggleGroupItem>
-            <ToggleGroupItem value="manual">You</ToggleGroupItem>
-          </ToggleGroup>
-          <span className="text-sm text-muted-foreground" role="status">{shown.length} of {rows.length}</span>
-        </div>
-      ) : null}
-      {rows.length > 0 && shown.length === 0 ? <p className="text-sm text-muted-foreground">No application matches these filters.</p> : null}
-      {shown.length > 0 ? (
-        <Rows label="Applications">
-          {shown.map((a) => (
-            <Row key={a.id} title={a.company} detail={a.role} status={<Status tone={toneOf(a)}>{[label(a.status), dates(a)].filter(Boolean).join(" · ")}</Status>} onOpen={() => setOpenId(a.id)} />
-          ))}
-        </Rows>
-      ) : null}
-      <Sheet open={open !== null} onOpenChange={(o) => !o && setOpenId(null)}>
-        <SheetContent className="w-full gap-0 sm:max-w-lg">
-          {open ? (
-            <>
-              <SheetHeader>
-                <SheetTitle>{open.company}</SheetTitle>
-                <SheetDescription>{open.role}</SheetDescription>
-              </SheetHeader>
-              <EditForm key={open.id} application={open} busy={busy} onSave={(changes) => void run(() => core.update(open.id, changes), "Saved")} notice={notice} />
-            </>
-          ) : null}
-        </SheetContent>
-      </Sheet>
-    </Page>
-  )
-}
-
-function EditForm({ application, busy, onSave, notice }: { application: Application; busy: boolean; onSave: (changes: Parameters<typeof core.update>[1]) => void; notice: Notice }) {
-  const [status, setStatus] = useState(application.status)
-  const [contacts, setContacts] = useState(application.contacts)
-  const [notes, setNotes] = useState(application.notes)
-  const [followUp, setFollowUp] = useState(application.followUp ?? "")
-  const [deadline, setDeadline] = useState(application.deadline ?? "")
-  // Only what was changed here is sent, so a change made meanwhile elsewhere is not undone.
-  const changes = {
-    ...(status !== application.status ? { status } : {}),
-    ...(contacts !== application.contacts ? { contacts } : {}),
-    ...(notes !== application.notes ? { notes } : {}),
-    ...(followUp !== (application.followUp ?? "") ? { follow_up: followUp } : {}),
-    ...(deadline !== (application.deadline ?? "") ? { deadline } : {}),
-  }
-  return (
-    <form
-      className="flex flex-col gap-4 overflow-y-auto px-4 pb-6"
-      onSubmit={(e) => {
-        e.preventDefault()
-        onSave(changes)
-      }}
-    >
-      <PostingLink url={application.url} className="text-sm" />
-      <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="status">Status</FieldLabel>
-          <Select value={status} onValueChange={(v) => v && setStatus(v)}>
-            <SelectTrigger id="status">
-              <SelectValue>{label(status)}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {STATUSES.map((s) => (
-                <SelectItem key={s} value={s}>{label(s)}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="follow-up">Follow up on</FieldLabel>
-          <DatePicker id="follow-up" value={followUp} onChange={setFollowUp} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="deadline">Deadline</FieldLabel>
-          <DatePicker id="deadline" value={deadline} onChange={setDeadline} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="contacts">Contacts</FieldLabel>
-          <Textarea id="contacts" maxLength={2000} value={contacts} onChange={(e) => setContacts(e.target.value)} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="notes">Notes</FieldLabel>
-          <Textarea id="notes" maxLength={5000} value={notes} onChange={(e) => setNotes(e.target.value)} />
-        </Field>
-      </FieldGroup>
-      <NoticeAlert notice={notice?.tone === "error" ? notice : null} />
-      <Button type="submit" className="self-start" disabled={busy || Object.keys(changes).length === 0}>
-        {busy ? <Spinner data-icon="inline-start" /> : null}
-        Save
-      </Button>
+    <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (folder.trim()) void write() }}>
+      <TextField name="Folder to export into" hint="A new or empty one, given from the root." placeholder="/Users/you/otium-export" value={folder} onChange={setFolder} />
+      <Button look="primary" className="self-start" type="submit" disabled={folder.trim() === ""}>Write the files</Button>
+      {error ? <p role="alert" className="break-words text-destructive">{error}</p> : null}
     </form>
   )
 }
 
-function ExportForm({ busy, onExport }: { busy: boolean; onExport: (folder: string) => Promise<void> }) {
-  const [folder, setFolder] = useState("")
-  return (
-    <form
-      className="flex max-w-xl flex-col gap-3 rounded-lg border p-4"
-      onSubmit={(e) => {
-        e.preventDefault()
-        void onExport(folder.trim())
-      }}
-    >
-      <Field>
-        <FieldLabel htmlFor="folder">Folder to export into (a new or empty one, given from the root)</FieldLabel>
-        <Input id="folder" required placeholder="/Users/you/otium-export" value={folder} onChange={(e) => setFolder(e.target.value)} />
-      </Field>
-      <Button type="submit" className="self-start" disabled={busy || !folder.trim()}>Write the files</Button>
-    </form>
-  )
-}
-
-function AddForm({ busy, onAdd }: { busy: boolean; onAdd: (a: { company: string; role: string; url: string }) => Promise<void> }) {
+function AddForm({ onAdded }: { onAdded: (id: string) => Promise<void> }) {
   const [company, setCompany] = useState("")
   const [role, setRole] = useState("")
   const [url, setUrl] = useState("")
+  const [error, setError] = useState<string | null>(null)
+  const add = async () => {
+    try {
+      const { job } = await core.add({ company, role, url })
+      await onAdded(job.id)
+    } catch (e) {
+      setError(errorText(e))
+    }
+  }
   return (
-    <form
-      className="flex max-w-xl flex-col gap-4 rounded-lg border p-4"
-      onSubmit={(e) => {
-        e.preventDefault()
-        void onAdd({ company, role, url })
-      }}
-    >
-      <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="company">Company</FieldLabel>
-          <Input id="company" required maxLength={200} value={company} onChange={(e) => setCompany(e.target.value)} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="role">Role</FieldLabel>
-          <Input id="role" required maxLength={200} value={role} onChange={(e) => setRole(e.target.value)} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="url">Posting address (optional)</FieldLabel>
-          <Input id="url" type="url" maxLength={2000} value={url} onChange={(e) => setUrl(e.target.value)} />
-        </Field>
-      </FieldGroup>
-      <Button type="submit" className="self-start" disabled={busy || !company.trim() || !role.trim()}>Add</Button>
+    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (company.trim() && role.trim()) void add() }}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField name="Company" value={company} onChange={setCompany} />
+        <TextField name="Job title" value={role} onChange={setRole} />
+      </div>
+      <TextField name="Link to the posting, if you have it" type="url" value={url} onChange={setUrl} />
+      <Button look="primary" className="self-start" type="submit" disabled={!company.trim() || !role.trim()}>Add</Button>
+      {error ? <p role="alert" className="break-words text-destructive">{error}</p> : null}
     </form>
   )
 }

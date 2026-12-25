@@ -205,3 +205,58 @@ test("a marketing box is never ticked even when the agent calls it a text field"
   const terms = await on("record_form_value", { field: "I accept the general terms and conditions of the platform", value: "yes", required: true, control: "select", options: ["yes", "no"], source: "rule" });
   assert.match(terms["needsYou"], /terms|consent/i);
 });
+
+/** The questions a waiting job still has for the user, as the Applications page lists them. */
+const asks = async (give: Give, jobId: string): Promise<any[]> => (await give("track_applications", {}, "dashboard"))["applications"].find((a: any) => a.id === jobId).questions;
+const REQUIRED = { questions: [{ question: QUESTION, required: true }] };
+
+test("a form's question is answered and its job handed back in one step, and the answer is kept for every form", async (t) => {
+  const { give, jobId, task, on } = await applying(t);
+  await on("resolve_questions", REQUIRED);
+  await on("report_task", { outcome: "needs_you", reason: "an unanswered question" });
+  assert.deepEqual(await asks(give, jobId), [{ question: QUESTION, options: [] }]);
+  const answer = (answers: unknown[], who?: "dashboard") => give("answer_and_hand_back", { job_id: jobId, answers }, who);
+  await assert.rejects(answer([{ question: QUESTION, answer: "No", keep: true }]), { name: "Refusal" }, "an agent may not answer for the user");
+  await assert.rejects(answer([{ question: QUESTION, answer: "  ", keep: true }], "dashboard"), /answer is empty/);
+  await assert.rejects(answer([], "dashboard"));
+  await assert.rejects(answer([{ question: "Another?", answer: "No", keep: true }], "dashboard"), /does not ask/);
+  assert.equal((await give("get_job", { job_id: jobId }))["progress"].state, "needs_you", "a refused answer moves nothing");
+
+  await answer([{ question: QUESTION, answer: "No", keep: true }], "dashboard");
+  assert.deepEqual((await listed(give))["answers"].map((a: any) => a.answer), ["No"]);
+  const again = (await give("next_task"))["task"];
+  assert.notEqual(again.id, task.id);
+  assert.match(again.note, /answered/);
+  assert.equal((await give("resolve_questions", { task_id: again.id, ...REQUIRED }))["answers"][0].answer, "No");
+});
+
+test("an answer for this job only fills its form and never enters the bank", async (t) => {
+  const { give, jobId, on } = await applying(t);
+  await on("resolve_questions", REQUIRED);
+  await on("report_task", { outcome: "needs_you", reason: "an unanswered question" });
+  await give("answer_and_hand_back", { job_id: jobId, answers: [{ question: QUESTION, answer: "Yes, since 2022", keep: false }] }, "dashboard");
+  assert.deepEqual((await listed(give))["answers"], []);
+  const again = (await give("next_task"))["task"];
+  const found = await give("resolve_questions", { task_id: again.id, ...REQUIRED });
+  assert.equal(found["answers"][0].answer, "Yes, since 2022");
+  const written = await give("record_form_value", { task_id: again.id, field: QUESTION, value: "Yes, since 2022", required: true, source: "answers" });
+  assert.deepEqual([written["needsYou"], written["matchesResolved"]], [null, true]);
+});
+
+test("a question that parks the job while the form is filled in is asked with the page's options", async (t) => {
+  const { give, jobId, on } = await applying(t);
+  const options = ["Remote", "Hybrid", "On-site"];
+  await on("record_form_value", { field: "Preferred working model", value: "Hybrid", required: true, control: "select", options, ...written });
+  assert.deepEqual(await asks(give, jobId), [{ question: "Preferred working model", options }]);
+  const answer = (value: string) => give("answer_and_hand_back", { job_id: jobId, answers: [{ question: "Preferred working model", answer: value, keep: false }] }, "dashboard");
+  await assert.rejects(answer("Sometimes"), /not one of/);
+  await answer("Remote");
+  assert.equal((await give("next_task"))["task"].jobId, jobId);
+});
+
+test("a consent and a sent form are never offered as a question to answer", async (t) => {
+  const consent = await applying(t);
+  await consent.on("record_form_value", { field: "I accept the general terms and conditions of the platform", value: "ticked", required: true, control: "checkbox", source: "rule" });
+  assert.deepEqual(await asks(consent.give, consent.jobId), []);
+  await assert.rejects(consent.give("answer_and_hand_back", { job_id: consent.jobId, answers: [{ question: "x", answer: "y", keep: false }] }, "dashboard"), /does not ask/);
+});

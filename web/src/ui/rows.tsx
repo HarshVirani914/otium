@@ -23,7 +23,8 @@ export function Status({ tone, children }: { tone: Tone; children: ReactNode }) 
   )
 }
 
-function move(e: KeyboardEvent<HTMLUListElement>) {
+/** Moves between a list's rows (`data-row`) with the arrow keys. */
+export function moveRows(e: KeyboardEvent<HTMLUListElement>) {
   if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return
   const rows = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("[data-row]")]
   const at = rows.indexOf(document.activeElement as HTMLButtonElement)
@@ -34,7 +35,7 @@ function move(e: KeyboardEvent<HTMLUListElement>) {
 
 export function Rows({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <ul aria-label={label} onKeyDown={move} className="divide-y border-y">
+    <ul aria-label={label} onKeyDown={moveRows} className="divide-y border-y">
       {children}
     </ul>
   )

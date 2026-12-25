@@ -3,11 +3,11 @@
 
 import { z } from "zod";
 
-import { lookupAnswer } from "../answers/bank.ts";
 import { answersOf, editAnswer, exportAnswers, readForSeed, removeAnswer, saveAnswer, seedAnswers } from "./answers.ts";
-import { attemptOf } from "./attempts.ts";
 import { changing, reading, working, type Command } from "./command.ts";
+import { answerAndHandBack, openQuestions } from "./job-questions.ts";
 import { Refusal } from "./refusal.ts";
+import { jobRecord, recordShape } from "./stages.ts";
 
 const entry = z.strictObject({ id: z.string(), questions: z.array(z.string()), answer: z.string() });
 const pending = z.strictObject({ question: z.string(), jobs: z.array(z.string()) });
@@ -25,9 +25,7 @@ export const ANSWER_COMMANDS: readonly Command[] = [
       const entries = answersOf(db);
       const asked = new Map<string, string[]>();
       for (const { number } of db.prepare("SELECT number FROM core_jobs WHERE state = 'needs_you' ORDER BY number").all() as { number: number }[]) {
-        for (const question of attemptOf(db, `job-${number}`).unanswered) {
-          if (lookupAnswer(entries, question, true).status !== "answered") asked.set(question, [...(asked.get(question) ?? []), `job-${number}`]);
-        }
+        for (const { question } of openQuestions(db, `job-${number}`)) asked.set(question, [...(asked.get(question) ?? []), `job-${number}`]);
       }
       return { answers: entries, pending: [...asked].map(([question, jobs]) => ({ question, jobs })) };
     },
@@ -42,6 +40,25 @@ export const ANSWER_COMMANDS: readonly Command[] = [
     input: z.strictObject({ question: z.string().trim().min(1).max(500), answer: z.string().trim().max(5000), id: z.string().trim().max(80).optional() }),
     output: z.strictObject({ id: z.string(), created: z.boolean() }),
     handle: (change, input) => saveAnswer(change, input),
+  }),
+  changing({
+    name: "answer_and_hand_back",
+    destructive: false,
+    idempotent: false,
+    title: "Answer a form's questions",
+    description:
+      "Answer every question the form of a waiting job asked and hand the job back, in one step. An answer with keep goes into the answer bank for every form that asks it; else it holds for this job only. Refused for an empty answer, and while a question is left.",
+    givenBy: "user",
+    input: z.strictObject({
+      job_id: z.string().describe("The job, for example job-3."),
+      answers: z.array(z.strictObject({ question: z.string().min(1).describe("As track_applications gives it."), answer: z.string().max(5000), keep: z.boolean().describe("Use this answer whenever a form asks it.") })).min(1),
+      reason: z.string().trim().min(1).max(500).optional().describe("A note for the agent, kept in the event log."),
+    }),
+    output: recordShape,
+    handle: (change, input) => {
+      answerAndHandBack(change, input.job_id, input.answers, input.reason);
+      return jobRecord(change.db, input.job_id);
+    },
   }),
   changing({
     name: "edit_answer",

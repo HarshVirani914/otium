@@ -101,6 +101,9 @@ export function jobRecord(db: DatabaseSync, id: string): JobRecord {
   return { job, progress: progressOf(db, id), stages, application: written ? { submitClickedAt, proof, answers, leftTab } : null, events: eventsOf(db, { kind: "job", id }) };
 }
 
+/** The state of a job; null for a ledger entry that never entered the stages. */
+export const stateOf = (db: DatabaseSync, id: string): State | null => progressOf(db, id)?.state ?? null;
+
 /** Where a job in the pipeline stands; refused for an unknown id or an entry outside it. */
 function standing(db: DatabaseSync, id: string): Progress {
   const job = ledgerJob(db, id);

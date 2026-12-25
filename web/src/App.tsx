@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { flushSync } from "react-dom"
 import { core } from "@/core/api"
 import { Answers } from "@/core/answers-page"
-import { CoreNeedsYou } from "@/core/needs-you"
+import { headlineOf, type ApplicationsView } from "@/core/track-words"
 import { usePoll } from "@/lib/use-poll"
 import { ApplicationsPage } from "@/pages/applications"
 import { BaseCvsPage } from "@/pages/base-cvs"
@@ -25,7 +25,7 @@ function changePage(update: () => void) {
   else update()
 }
 
-// A notification's click opens #job=<id>: that job, among those that need the user.
+// A notification's click opens #job=<id>: that job, among the applications.
 const jobFromHash = (): string | null => {
   const m = /^#job=(.+)$/.exec(window.location.hash)
   return m?.[1] ? decodeURIComponent(m[1]) : null
@@ -56,6 +56,14 @@ export function App() {
   const waiting = usePoll(core.needsYou, POLL_MS)
   const autopilot = usePoll(core.autopilot, POLL_MS)
 
+  // Only the Applications page needs them, so no other page asks.
+  const applying = route.view === "applications"
+  const tracks = usePoll(() => (applying ? core.tracks() : Promise.resolve(null)), POLL_MS)
+  const { refresh } = tracks
+  useEffect(() => {
+    if (applying) void refresh()
+  }, [applying, refresh])
+
   const waits = waiting.data?.jobs.length ?? 0
   const views = viewsOf(route.view)
 
@@ -65,12 +73,11 @@ export function App() {
 
   return (
     <div className="flex min-h-svh flex-col">
-      <SkyHeader route={route} autopilot={autopilot.data} unreachable={autopilot.error !== null} waiting={waits} />
+      <SkyHeader route={route} autopilot={autopilot.data} unreachable={autopilot.error !== null} waiting={waits} says={applying && tracks.data ? headlineOf(tracks.data) : null} />
       <main className="flex min-w-0 flex-1 flex-col gap-6 px-4 pt-4.5 pb-10 sm:px-10" style={{ viewTransitionName: "main" }}>
         {views.length > 0 ? <SubNav label="Views of this page" items={views.map((t) => (t.id === "needs-you" ? { ...t, count: waits } : t))} current={route.tab ?? ""} /> : null}
         {route.view === "jobs" ? <JobsPage hash={hash} /> : null}
-        {route.view === "applications" && route.tab === "all" ? <ApplicationsPage /> : null}
-        {route.view === "applications" && route.tab === "needs-you" ? <CoreNeedsYou jobs={waiting.data?.jobs ?? null} error={waiting.error} focus={focus} onDecided={waiting.refresh} /> : null}
+        {applying ? <ApplicationsPage key={route.tab} view={route.tab as ApplicationsView} focus={focus} tracks={tracks} onChanged={async () => void (await Promise.all([tracks.refresh(), waiting.refresh()]))} /> : null}
         {route.view === "cvs" ? <Page>{route.tab === "make" ? <MakeCvPage /> : <BaseCvsPage />}</Page> : null}
         {route.view === "profile" ? (
           <Page>

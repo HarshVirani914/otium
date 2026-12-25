@@ -28,14 +28,14 @@ Logs of each service are in `runs/services/` (`pipeline.log`, `browser.log`, `re
 | A board's daily cap is reached | Caps are over the last 24 hours and set in Settings, Caps and pacing (`pipeline.caps.*`, or `otium settings set pipeline.caps.linkedin.applications 8`). The remaining jobs wait, staged, until the cap has room. |
 | Few jobs are found | Look at the Sources page first: it shows which boards are off, paused or failed. Then check Settings, What to look for and your saved searches in the profile. |
 | Every job waits in Needs you, none is sent | The gate parks a job whose truth or ATS check failed, or whose written letter failed its checks. The reasons are on each job in Needs you. |
-| Jobs are flagged "unknown question" | A required question none of your approved answers covers. Answer it under Profile, Answers, then hand the job back. |
+| Jobs are flagged "unknown question" | A required question none of your approved answers covers. Answer it on the job itself: Applications, Needs you, **Answer and carry on**. |
 | A model with a small context fails or loops | The agent needs a context of 64k tokens or more. Settings and `doctor` warn for a local model: start llama.cpp with `-c 65536`, or give an Ollama model `PARAMETER num_ctx 65536`. |
 
 ## Needs you
 
 | Symptom | Fix |
 | --- | --- |
-| CAPTCHA | Open the job from *Needs you* (Resolve), solve it in the tab, press **Done**. The agent never solves one. |
+| CAPTCHA | Open the job under Applications, Needs you, press **Open the form**, solve it in the tab, then press **Done, carry on**. The agent never solves one. |
 | A job board logged you out | `otium login`, with the services stopped. Logging in is never automated. |
 | The tab is "held" and the agent waits | You hold the tab until you press Done or Continue, or for an hour at most. |
 

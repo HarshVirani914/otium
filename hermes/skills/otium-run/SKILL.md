@@ -91,9 +91,9 @@ enter; when the page requires one, `get_personal_field` with the reason hands it
    `open_board_page` when it is on a job board, as before every board page. `count_step`
    for every page, the first included; when it says stop, report needs_you.
 3. `resolve_questions` with every screening question, worded exactly as the page shows it,
-   before filling any. Use the bank's answer where there is one. For those it leaves to you,
-   answer from the bank's other answers, the personal fields and the staged letter only; an
-   optional question nothing backs stays empty. `record_form_value` for every value you write
+   before filling any, and with its `options` where the page offers a list. Use the bank's
+   answer where there is one. For those it leaves to you, answer from the bank's other answers,
+   the personal fields and the staged letter only; an optional question nothing backs stays empty. `record_form_value` for every value you write
    into the form, before you write it, with its source, the control the page shows (`control`) and,
    for a list, its `options`. The tool decides what is allowed: yes/no, numbers, dates and choices
    come only from the bank or the profile, free text you write only for a motivation question,

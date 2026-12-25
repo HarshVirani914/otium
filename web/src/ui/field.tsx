@@ -26,11 +26,11 @@ export function TextField({ name, value, onChange, placeholder, type, field, hin
   )
 }
 
-export function AreaField({ name, value, onChange, placeholder, hint: help, className }: Common & { value: string; onChange: (v: string) => void; placeholder?: string }) {
+export function AreaField({ name, value, onChange, placeholder, max, hint: help, className }: Common & { value: string; onChange: (v: string) => void; placeholder?: string; /** The most characters it takes. */ max?: number }) {
   return (
     <Field className={cn("flex min-w-0 flex-col gap-1", className)}>
       <FieldLabel className={label}>{name}</FieldLabel>
-      <Textarea autoResize className={cn(control, "max-h-80 min-h-24 resize-none py-2 leading-6")} value={value} placeholder={placeholder} onValueChange={(v) => onChange(v)} />
+      <Textarea autoResize {...(max ? { maxLength: max } : {})} className={cn(control, "max-h-80 min-h-24 resize-none py-2 leading-6")} value={value} placeholder={placeholder} onValueChange={(v) => onChange(v)} />
       {help ? <FieldDescription className={hint}>{help}</FieldDescription> : null}
     </Field>
   )

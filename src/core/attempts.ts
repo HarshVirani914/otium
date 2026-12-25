@@ -67,11 +67,15 @@ export interface Attempt {
   answers: Answered[];
   /** The required questions the answer bank lacked when asked. */
   unanswered: string[];
+  /** What the page offered to choose from for an unanswered question, by the question. */
+  options: Record<string, string[]>;
+  /** What the user answered for this job only; it never enters the bank. */
+  givenOnce: { question: string; answer: string }[];
   /** The tab left open for the user while the job needs them at applying; null when none was recorded. */
   leftTab: LeftTab | null;
 }
 
-const NONE: Attempt = { task: "", steps: [], formUrl: null, session: null, clearedAt: null, submitRef: null, clearedPage: null, clearedSession: null, submitClickedAt: null, submitPage: null, dryRun: null, proof: null, answers: [], unanswered: [], leftTab: null };
+const NONE: Attempt = { task: "", steps: [], formUrl: null, session: null, clearedAt: null, submitRef: null, clearedPage: null, clearedSession: null, submitClickedAt: null, submitPage: null, dryRun: null, proof: null, answers: [], unanswered: [], options: {}, givenOnce: [], leftTab: null };
 
 /** What is recorded for a job, empty before anything is. */
 export function attemptOf(db: DatabaseSync, jobId: string): Attempt {

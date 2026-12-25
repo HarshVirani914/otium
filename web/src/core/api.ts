@@ -2,6 +2,7 @@
 // the CLI's and the agents'. Only the fields the dashboard shows are typed.
 
 import { post } from "@/api"
+import type { Tracked } from "@/core/track-words"
 import type { JobFilters, OpenFact } from "@/core/job-filters"
 
 export interface SourceState {
@@ -59,6 +60,20 @@ export interface Application {
   updatedAt: string
 }
 
+/** An application with how far it got; `state` is the pipeline's own word for where its job is. */
+export interface Track extends Tracked, Omit<Application, "due" | "proofLevel"> {
+  state: string | null
+  stoppedAt: string | null
+  questions: OpenQuestion[]
+  keywords: { covered: number; asked: number } | null
+}
+
+/** What a form asks that only the user can answer, with what it offers when that is a list. */
+export interface OpenQuestion {
+  question: string
+  options: string[]
+}
+
 export interface Waiting {
   job: Application
   stoppedAt: string
@@ -88,7 +103,7 @@ export interface JobRecord {
   progress: { state: string; stoppedAt: string | null; why: string | null } | null
   stages: { stage: string; tookIn: Record<string, unknown>; produced: Record<string, unknown>; at: string }[]
   /** What applying recorded; its `leftTab` is the page left open for the user, when there is one. */
-  application: { leftTab: { url: string; title: string } | null } | null
+  application: { leftTab: { url: string; title: string } | null; answers: { field: string; value: string }[] } | null
   events: Event[]
 }
 
@@ -277,7 +292,8 @@ export const core = {
   replies: () => give<{ replies: Reply[]; mail: { requestedAt: string | null; readAt: string | null; error: string | null } }>("list_replies"),
   readReplies: () => give("read_replies"),
   settleReply: (replyId: string, jobId?: string) => give("settle_reply", { reply_id: replyId, ...(jobId ? { job_id: jobId } : {}) }),
-  applications: () => give<{ applications: Application[] }>("list_applications"),
+  tracks: () => give<{ applications: Track[] }>("track_applications").then((a) => a.applications),
+  answerAndHandBack: (jobId: string, answers: { question: string; answer: string; keep: boolean }[]) => give("answer_and_hand_back", { job_id: jobId, answers }),
   update: (jobId: string, changes: { status?: string; contacts?: string; notes?: string; follow_up?: string; deadline?: string }) => give<{ job: Application }>("update_application", { job_id: jobId, ...changes }),
   add: (application: { company: string; role: string; url: string }) => give<{ job: Application }>("add_application", application),
   exportData: (folder: string) => give("export_data", { folder }),

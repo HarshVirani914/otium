@@ -56,6 +56,7 @@ comes to need you and a submitted application are said above the prompt.
 | `import_ledger` | `reason` | Takes the history of earlier runs into the ledger |
 | `list_ledger` | `job_id` | Every entry of the ledger and where the import stands; with `job_id`, that entry and its events |
 | `list_needs_you` | none | Every job that waits for you, where it stopped and why |
+| `track_applications` (yours only) | none | Every application and job taken up for one, with how far it got and when, what it needs from you, the company's answer and how many of the posting's keywords its CV covers |
 | `list_applications` | none | Every application with its status, contacts, notes, follow-up date, deadline and why it is due |
 | `update_application` | `job_id`, `status`, `contacts`, `notes`, `follow_up`, `deadline`, `reason` | Records what happened after applying; only what is given changes. A Skipped role may be set to Applied if it was applied to anyway |
 | `read_replies` | `reason` | Asks the service to read the mailbox for replies now |
@@ -109,6 +110,7 @@ comes to need you and a submitted application are said above the prompt.
 | `skip_job` | `job_id`, `reason` | Passes on a job for good |
 | `retry_job` | `job_id`, `reason` | Sends a retrying job on from the stage where it stopped, as if it had never failed |
 | `hand_back_job` | `job_id`, `reason` | Gives a job that needed you back, at the stage where it stopped; the reason is your note. Refused for a job whose gate checks failed |
+| `answer_and_hand_back` (yours only) | `job_id`, `answers`, `reason` | Answers every question the job waits for and hands it back in one step. An answer with `keep` joins the bank; without it, it holds for this job only. Refused when one is missing, empty or not among the choices the form offers |
 | `list_answers` | none | The answer bank, and the required questions nothing answered with the jobs that wait for each |
 | `save_answer` (yours only) | `question`, `answer`, `id` | Adds an answer to the bank, as a new entry or as another wording of `id`; refused when one already answers the question |
 | `edit_answer`, `remove_answer` (yours only) | `id`, `answer`, `questions` | Changes or removes an entry |
@@ -276,15 +278,18 @@ duplicates, and the store is not changed.
 
 ### Needs you and Applications
 
-The dashboard's **Applications** page lists under Needs you the jobs that wait for you, each with Hand back (with a note) and Skip: the commands
-`hand_back_job` and `skip_job`. A job whose gate checks failed has no Hand back.
+The dashboard's **Applications** page shows what `track_applications` gives: every application and
+every job taken up for one, with the steps Found, Written, Sent, Arrived and Answered, each with its
+time. `arrived` needs a proof: the site's confirmation page or a confirmation mail. A job that waits
+for the user has its open questions there, answered with `answer_and_hand_back`; the others have
+`hand_back_job` (with a note) and `skip_job`. A job whose gate checks failed has no hand back.
 
-**Applications** lists the ledger's applications: every entry that is `Submitted`, `Applied`,
+An application is every ledger entry that is `Submitted`, `Applied`,
 `Replied`, `Interviewing`, `Offer`, `Rejected`, `Ghosted` or `Withdrawn`, yours and Otium's.
 `update_application` sets a status (all of these but `Submitted`), contacts, notes, a follow-up
 date and a deadline; each thing that changes is an event. The list is
-searched and filtered by status and by who applied. An application is due, and listed under
-**Due now**, when its follow-up date has come (`follow_up`), when its deadline is within 3 days or
+searched and filtered by status and by who applied. An application is due, and found with the
+filter **Due now**, when its follow-up date has come (`follow_up`), when its deadline is within 3 days or
 past (`deadline`), or when it is still `Submitted` or `Applied`, has no follow-up date and
 `pipeline.tracker.follow_up_days` days have passed since it went out (`no_reply`). A rejected,
 ghosted or withdrawn application is never due. **Export** writes everything to a folder (`export_data`).

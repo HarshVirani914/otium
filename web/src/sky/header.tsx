@@ -44,9 +44,9 @@ function autopilotWords(a: Autopilot | null, unreachable: boolean): string {
   return a.waits ? "Autopilot waits" : a.practice ? "Autopilot practises" : "Autopilot is on"
 }
 
-type Props = { route: Route; autopilot: Autopilot | null; unreachable: boolean; waiting: number }
+type Props = { route: Route; autopilot: Autopilot | null; unreachable: boolean; waiting: number; /** What the page says of itself, in place of its name. */ says?: { title: string; text: string } | null }
 
-export function SkyHeader({ route, autopilot, unreachable, waiting }: Props) {
+export function SkyHeader({ route, autopilot, unreachable, waiting, says }: Props) {
   const now = useClock()
   const sky = SKIES[skyOf(hourOf(now))]
   const page = NAV.find((n) => n.view === route.view)!
@@ -81,7 +81,7 @@ export function SkyHeader({ route, autopilot, unreachable, waiting }: Props) {
             {autopilotWords(autopilot, unreachable)}
           </a>
         </nav>
-        {day ? <Today now={now} autopilot={autopilot} unreachable={unreachable} waiting={waiting} /> : <Title page={page.label} about={viewsOf(route.view).find((t) => t.id === route.tab)?.about ?? "Whether Otium applies by itself, and what it is applying to"} />}
+        {day ? <Today now={now} autopilot={autopilot} unreachable={unreachable} waiting={waiting} /> : <Title page={says?.title ?? page.label} about={says?.text ?? viewsOf(route.view).find((t) => t.id === route.tab)?.about ?? "Whether Otium applies by itself, and what it is applying to"} />}
       </header>
       {day ? (
         <div aria-hidden className="relative h-6.5 shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">
@@ -103,14 +103,14 @@ function Title({ page, about }: { page: string; about: string }) {
   )
 }
 
-function Today({ now, autopilot, unreachable, waiting }: Omit<Props, "route"> & { now: Date }) {
+function Today({ now, autopilot, unreachable, waiting }: Omit<Props, "route" | "says"> & { now: Date }) {
   const sentToday = marksOf(autopilot?.sent ?? [], now).length
   const { title, text, needs } = headlineOf({ autopilot, sentToday, waiting, unreachable })
   return (
     <div className="max-w-200 px-4 pt-5 pb-32 sm:px-10 md:w-3/5 md:pb-20">
       <h1 className="min-h-[1.04em] text-[clamp(2.125rem,4vw,3.125rem)] leading-[1.04] font-bold tracking-[-0.02em] text-balance">{title}</h1>
       <p role="status" className="mt-2.5 text-[1.0625rem] font-medium break-words">
-        {text} {needs ? <a href="#needs-you" className="font-bold underline outline-offset-2 focus-visible:outline-3">{needs}</a> : null}
+        {text} {needs ? <a href="#needs-you" className="inline-block font-bold underline outline-offset-2 focus-visible:outline-3">{needs}</a> : null}
       </p>
     </div>
   )
