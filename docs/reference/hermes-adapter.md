@@ -36,8 +36,8 @@ Hermes is the default, not a requirement. The pipeline server owns the work, so 
 with its tools and the browser tools can do it, and the dashboard shows it the
 same way:
 
-- **The dashboard names the agent.** Every tool call is noted with the MCP client's own name: Today
-  shows which agent works on which job and when one last called, and the service never starts a second
+- **The dashboard names the agent.** Every tool call is noted with the MCP client's own name: the Autopilot
+  page shows which agent works on which job and when one last called, and the service never starts a second
   agent next to one that is at work.
 - **Start from the dashboard in another agent.** Settings, Applying picks
   Hermes, Claude Code or Codex (`agent.start`). It is then started

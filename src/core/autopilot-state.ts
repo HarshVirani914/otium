@@ -104,6 +104,19 @@ export const since = (at: string): string => new Date(Date.parse(at) - DAY_MS).t
 /** When each application of the last 24 hours was sent, those asked for by hand not counted, the oldest first. */
 const sentLately = (db: DatabaseSync, at: string): string[] => takenJobs(db).flatMap((t) => (t.sentAt !== null && t.sentAt > since(at) ? [t.sentAt] : [])).sort();
 
+/** When each application of the last 24 hours was sent, Autopilot's and those asked for by hand, the oldest first. */
+export function allSentLately(db: DatabaseSync, at: string): string[] {
+  const rows = db
+    .prepare(
+      `SELECT sent FROM (
+         SELECT COALESCE(json_extract(p.attempt, '$.submitClickedAt'), (SELECT max(s.at) FROM core_job_passes s WHERE s.number = j.number AND s.stage = 'applied')) AS sent
+         FROM core_jobs j LEFT JOIN core_applications p ON p.job = j.number)
+       WHERE sent > ? ORDER BY sent`,
+    )
+    .all(since(at)) as { sent: string }[];
+  return rows.map((r) => r.sent);
+}
+
 /**
  * What of the daily number is used, in all and by saved search: what was sent in the last 24
  * hours and what is under way, so that no 24 hours can hold more. A job that was rehearsed or

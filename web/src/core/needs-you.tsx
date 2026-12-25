@@ -48,7 +48,7 @@ export function CoreNeedsYou({ jobs, error, focus, onDecided }: { jobs: Waiting[
   }
 
   return (
-    <Page wide title="Needs you" about={jobs && jobs.length > 0 ? `${jobs.length} ${jobs.length === 1 ? "job waits" : "jobs wait"} for you` : "Jobs that wait for your decision"}>
+    <Page wide>
       {error ? <NoticeAlert notice={{ tone: "error", title: "Could not load the jobs waiting for you", text: error }} /> : null}
       <NoticeAlert notice={notice} />
       {decided && notice?.tone === "info" ? <WaitingForAgent job={decided} /> : null}

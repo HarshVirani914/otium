@@ -68,7 +68,7 @@ export function SourcesPage() {
               <span className="flex min-w-0 items-center gap-2">
                 <span aria-hidden className={`size-2 shrink-0 rounded-full ${trouble ? "bg-warning" : boards.some((s) => s.state === "on") ? "bg-success" : "bg-muted-foreground/50"}`} />
                 <span className="truncate">{stageWords(system)}</span>
-                {trouble ? <span className="truncate text-[13px] font-normal text-warning">{errors.length > 0 ? `${errors.length} could not be read fully` : `${paused} paused`}</span> : null}
+                {trouble ? <span className="truncate text-[0.875rem] font-normal text-warning">{errors.length > 0 ? `${errors.length} could not be read fully` : `${paused} paused`}</span> : null}
               </span>
             )
             const last = boards.map((s) => s.lastReadAt ?? "").sort().at(-1)
@@ -78,7 +78,7 @@ export function SourcesPage() {
               return (
                 <div key={system} className="flex min-h-10 items-center gap-3 border-t pl-6 text-sm font-medium">
                   <span className="min-w-0 flex-1">{name}</span>
-                  <span className="text-[13px] font-normal text-muted-foreground">{only.why ?? gave}</span>
+                  <span className="text-[0.875rem] font-normal text-muted-foreground">{only.why ?? gave}</span>
                   {toggle(only, stageWords(system))}
                 </div>
               )
@@ -92,9 +92,9 @@ export function SourcesPage() {
                       <li key={s.key} className="flex min-h-10 items-center gap-3 py-1 text-sm">
                         <span className="min-w-0 flex-1">
                           <span className="block break-words">{s.board}</span>
-                          {wrong ? <span className="block text-[13px] break-words text-muted-foreground">{wrong}</span> : null}
+                          {wrong ? <span className="block text-[0.875rem] break-words text-muted-foreground">{wrong}</span> : null}
                         </span>
-                        <span className="text-[13px] text-muted-foreground tabular-nums">{s.postings ?? ""}</span>
+                        <span className="text-[0.875rem] text-muted-foreground tabular-nums">{s.postings ?? ""}</span>
                         {s.removable ? (
                           <Confirm title={`Remove ${label} from your boards?`} about="Otium will no longer read it." confirm="Remove" onConfirm={() => void act(s.key, "The board was not removed", () => core.removeBoard(s.key))}>
                             <Button look="quiet" aria-label={`Remove ${label}`} disabled={busy === s.key}>

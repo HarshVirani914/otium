@@ -79,8 +79,6 @@ export function ApplicationsPage() {
   return (
     <Page
       wide
-      title="Applications"
-      about="Every application, yours and Otium's"
       actions={
         <>
           <Button variant="outline" disabled={busy} aria-expanded={exporting} onClick={() => setExporting((e) => !e)}>

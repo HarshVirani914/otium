@@ -8,7 +8,7 @@ import { keptProfile } from "../profile/store.ts";
 import { askWhatIsDue } from "../search/commands.ts";
 import { configuredSources } from "../search/sources.ts";
 import { applyingSearches, lackingFor } from "./autopilot.ts";
-import { autopilotOf, isWorking, since, takenJobs, usedToday, waitsFor } from "./autopilot-state.ts";
+import { allSentLately, autopilotOf, isWorking, since, takenJobs, usedToday, waitsFor } from "./autopilot-state.ts";
 import { startRound, switchAutopilot } from "./autopilot-switch.ts";
 import { boardsOf } from "./boards.ts";
 import { changing, reading, type Command } from "./command.ts";
@@ -32,6 +32,8 @@ export const autopilotShape = switchShape.extend({
   /** Why no application moves just now; null while it works or is off. */
   waits: z.string().nullable(),
   daily: z.strictObject({ limit: z.number(), used: z.number() }),
+  /** When each application of the last 24 hours was sent, those asked for by hand too, the oldest first. */
+  sent: z.array(z.string()),
   shares: z.array(z.strictObject({ search: z.string(), name: z.string(), share: z.number().nullable(), used: z.number() })),
   /** The agents at work now, and on what: a job, or a portal. */
   agents: z.array(z.strictObject({ agent: z.string(), doing: z.string(), job: z.string().nullable(), about: z.string() })),
@@ -53,7 +55,7 @@ export const AUTOPILOT_COMMANDS: readonly Command[] = [
     name: "get_autopilot",
     title: "Autopilot",
     description:
-      "Whether Autopilot applies to new jobs by itself, in practice or for real, why it waits when it does, how much of the daily number and of each saved search's share is used, its latest jobs, and what agents are doing now. A place is used by an application sent in the last 24 hours or under way.",
+      "Whether Autopilot applies to new jobs by itself, in practice or for real, why it waits when it does, how much of the daily number and of each saved search's share is used, when each application of the last 24 hours was sent, its latest jobs, and what agents are doing now. A place is used by an application sent in the last 24 hours or under way.",
     givenBy: "both",
     input: z.strictObject({}),
     output: autopilotShape,
@@ -69,6 +71,7 @@ export const AUTOPILOT_COMMANDS: readonly Command[] = [
         now: nowSince !== null,
         waits: isWorking(db) ? waitsFor(db, pacing, at) : null,
         daily: { limit: pacing.autopilot.daily, used: used.all },
+        sent: allSentLately(db, at),
         shares: applyingSearches(keptProfile(db)?.profile).map((s) => ({ search: s.id, name: s.name, share: s.dailyShare, used: used.bySearch.get(s.id) ?? 0 })),
         agents: atWorkNow(db),
         lastAgentCall: places.agent?.activity.lastCall?.toISOString() ?? null,

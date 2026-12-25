@@ -2,35 +2,30 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/figtree";
+@import "@fontsource-variable/gabarito";
 @import "@fontsource-variable/geist-mono";
 
 @custom-variant dark (&:is(.dark *));
 
 /*
- * The night-line theme. Every colour, the radius and the fonts are shadcn variables, so the
- * dashboard re-themes like any shadcn project (a preset, tweakcn, or editing the values below).
- * Beyond shadcn's set: --well (the inset surface inside a frame), --line (the run on the
- * line map) and the state inks --success, --warning, --info, used only where they mean a state.
+ * The horizon theme: ink on white by day, light on night blue in the dark. Every colour, the radius
+ * and the fonts are shadcn variables. Beyond shadcn's set: --sun (the logo's: a view's one main
+ * action, and small marks of what is current or being worked on), --notice (what waits for the user) and the state inks
+ * --success, --warning and --info. The sky's own colours are in sky/header.tsx.
  */
 @theme inline {
-    --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', ui-sans-serif, sans-serif;
+    --font-heading: 'Gabarito Variable', ui-sans-serif, sans-serif;
+    --font-sans: 'Figtree Variable', ui-sans-serif, sans-serif;
     --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
-    --color-well: var(--well);
-    --color-line: var(--line);
+    --color-sun: var(--sun);
+    --color-sun-foreground: var(--sun-foreground);
+    --color-notice: var(--notice);
+    --color-notice-foreground: var(--notice-foreground);
     --color-success: var(--success);
     --color-warning: var(--warning);
     --color-warning-foreground: var(--warning-foreground);
     --color-info: var(--info);
-    --color-sidebar-ring: var(--sidebar-ring);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar: var(--sidebar);
     --color-chart-5: var(--chart-5);
     --color-chart-4: var(--chart-4);
     --color-chart-3: var(--chart-3);
@@ -54,6 +49,8 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
+    --text-xs: 0.8125rem;
+    --text-sm: 0.9375rem;
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -63,48 +60,66 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* The app is dark only: the same values whether or not the .dark class is set. */
-:root,
+:root {
+    color-scheme: light;
+    --background: #ffffff;
+    --foreground: #0b1230;
+    --card: #eef4fa;
+    --card-foreground: #0b1230;
+    --popover: #ffffff;
+    --popover-foreground: #0b1230;
+    --primary: #0b1230;
+    --primary-foreground: #ffffff;
+    --secondary: #dcebf8;
+    --secondary-foreground: #0b1230;
+    --muted: #eef4fa;
+    --muted-foreground: #4c5874;
+    --accent: #dcebf8;
+    --accent-foreground: #0b1230;
+    --destructive: #b3261e;
+    --success: #0c7043;
+    --warning: #945200;
+    --info: #1d56c9;
+    --border: #cbd7e4;
+    --input: #74829d;
+    --ring: #1d56c9;
+    --warning-foreground: #ffffff;
+    --sun: #ff4d1f;
+    --sun-foreground: #050b16;
+    --notice: #ffc83d;
+    --notice-foreground: #0b1230;
+    --chart-1: var(--success);
+    --chart-2: var(--warning);
+    --chart-3: var(--info);
+    --chart-4: var(--destructive);
+    --chart-5: var(--muted-foreground);
+    --radius: 0.75rem;
+}
+
 .dark {
     color-scheme: dark;
-    --background: oklch(0.165 0.006 260);
-    --foreground: oklch(0.95 0.005 260);
-    --card: oklch(0.2 0.007 260);
-    --card-foreground: oklch(0.95 0.005 260);
-    --well: oklch(0.185 0.006 260);
-    --popover: oklch(0.225 0.007 260);
-    --popover-foreground: oklch(0.95 0.005 260);
-    --primary: oklch(0.95 0.005 260);
-    --primary-foreground: oklch(0.2 0.007 260);
-    --secondary: oklch(0.26 0.007 260);
-    --secondary-foreground: oklch(0.95 0.005 260);
-    --muted: oklch(0.24 0.007 260);
-    --muted-foreground: oklch(0.72 0.012 260);
-    --accent: oklch(0.27 0.008 260);
-    --accent-foreground: oklch(0.97 0.004 260);
-    --destructive: oklch(0.6 0.2 2);
-    --line: oklch(0.66 0.21 34);
-    --success: oklch(0.7 0.14 155);
-    --warning: oklch(0.8 0.15 75);
-    --warning-foreground: oklch(0.22 0.05 75);
-    --info: oklch(0.66 0.15 265);
-    --border: oklch(1 0 0 / 8%);
-    --input: oklch(1 0 0 / 12%);
-    --ring: oklch(0.66 0.15 265);
-    --chart-1: oklch(0.7 0.14 155);
-    --chart-2: oklch(0.8 0.15 75);
-    --chart-3: oklch(0.66 0.15 265);
-    --chart-4: oklch(0.6 0.2 2);
-    --chart-5: oklch(0.72 0.012 260);
-    --radius: 0.5rem;
-    --sidebar: oklch(0.145 0.006 260);
-    --sidebar-foreground: oklch(0.95 0.005 260);
-    --sidebar-primary: oklch(0.66 0.21 34);
-    --sidebar-primary-foreground: oklch(0.98 0 0);
-    --sidebar-accent: oklch(0.225 0.007 260);
-    --sidebar-accent-foreground: oklch(0.97 0.004 260);
-    --sidebar-border: oklch(1 0 0 / 8%);
-    --sidebar-ring: oklch(0.66 0.15 265);
+    --background: #0a1122;
+    --foreground: #eef2fb;
+    --card: #131e38;
+    --card-foreground: #eef2fb;
+    --popover: #17233f;
+    --popover-foreground: #eef2fb;
+    --primary: #eef2fb;
+    --primary-foreground: #0a1122;
+    --secondary: #1f2e52;
+    --secondary-foreground: #eef2fb;
+    --muted: #131e38;
+    --muted-foreground: #aab6cf;
+    --accent: #1f2e52;
+    --accent-foreground: #eef2fb;
+    --destructive: #ff8b82;
+    --success: #53cf97;
+    --warning: #ffc83d;
+    --info: #8db4ff;
+    --border: #2a3a60;
+    --input: #7082ab;
+    --ring: #8db4ff;
+    --warning-foreground: #0b1230;
 }
 
 @layer base {
@@ -113,18 +128,29 @@
   }
   html {
     @apply font-sans;
-    scrollbar-color: var(--accent) transparent;
+    font-size-adjust: from-font;
+    accent-color: var(--primary);
+    scrollbar-color: var(--input) transparent;
   }
   body {
     @apply bg-background text-foreground antialiased;
   }
+  /* Until the look is chosen nothing is drawn, so that the page does not flash in the other one. */
+  html:not(.light, .dark) body {
+    background: transparent;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+  }
   ::selection {
-    background: color-mix(in oklch, var(--info) 45%, transparent);
-    color: var(--foreground);
+    background: var(--notice);
+    color: var(--notice-foreground);
   }
   input,
   textarea {
-    caret-color: var(--line);
+    caret-color: var(--sun);
   }
   a {
     text-underline-offset: 0.2em;

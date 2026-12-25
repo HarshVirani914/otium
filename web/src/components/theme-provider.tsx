@@ -1,8 +1,9 @@
-// Theme context for the dashboard: dark, light or system, kept in localStorage.
-// Owns only the theme; the colours themselves live in index.css.
+// The dashboard's look: light by day and dark from the evening on, the same as the Mac, or always
+// one of the two, kept in localStorage. Owns only which; the colours themselves live in index.css.
 import * as React from "react"
+import { hourOf, isDark, skyOf } from "@/sky/day"
 
-type Theme = "dark" | "light" | "system"
+export type Theme = "day" | "system" | "light" | "dark"
 type ResolvedTheme = "dark" | "light"
 
 type ThemeProviderProps = {
@@ -18,7 +19,9 @@ type ThemeProviderState = {
 }
 
 const COLOR_SCHEME_QUERY = "(prefers-color-scheme: dark)"
-const THEME_VALUES: Theme[] = ["dark", "light", "system"]
+const THEME_VALUES: Theme[] = ["day", "system", "light", "dark"]
+/** How often a look that follows the day is checked against the clock. */
+const DAY_CHECK_MS = 60_000
 
 const ThemeProviderContext = React.createContext<
   ThemeProviderState | undefined
@@ -32,12 +35,10 @@ function isTheme(value: string | null): value is Theme {
   return THEME_VALUES.includes(value as Theme)
 }
 
-function getSystemTheme(): ResolvedTheme {
-  if (window.matchMedia(COLOR_SCHEME_QUERY).matches) {
-    return "dark"
-  }
-
-  return "light"
+function resolve(theme: Theme): ResolvedTheme {
+  if (theme === "day") return isDark(skyOf(hourOf(new Date()))) ? "dark" : "light"
+  if (theme === "system") return window.matchMedia(COLOR_SCHEME_QUERY).matches ? "dark" : "light"
+  return theme
 }
 
 function disableTransitionsTemporarily() {
@@ -80,7 +81,7 @@ function isEditableTarget(target: EventTarget | null) {
 
 export function ThemeProvider({
   children,
-  defaultTheme = "system",
+  defaultTheme = "day",
   storageKey = "theme",
   disableTransitionOnChange = true,
   ...props
@@ -105,8 +106,8 @@ export function ThemeProvider({
   const applyTheme = React.useCallback(
     (nextTheme: Theme) => {
       const root = document.documentElement
-      const resolvedTheme =
-        nextTheme === "system" ? getSystemTheme() : nextTheme
+      const resolvedTheme = resolve(nextTheme)
+      if (root.classList.contains(resolvedTheme)) return
       const restoreTransitions = disableTransitionOnChange
         ? disableTransitionsTemporarily()
         : null
@@ -121,23 +122,24 @@ export function ThemeProvider({
     [disableTransitionOnChange]
   )
 
-  React.useEffect(() => {
+  // Before the first paint, so that the page never shows in the other look.
+  React.useLayoutEffect(() => {
     applyTheme(theme)
-
-    if (theme !== "system") {
-      return undefined
+    const again = () => applyTheme(theme)
+    if (theme === "day") {
+      const timer = window.setInterval(again, DAY_CHECK_MS)
+      document.addEventListener("visibilitychange", again)
+      return () => {
+        window.clearInterval(timer)
+        document.removeEventListener("visibilitychange", again)
+      }
     }
-
-    const mediaQuery = window.matchMedia(COLOR_SCHEME_QUERY)
-    const handleChange = () => {
-      applyTheme("system")
+    if (theme === "system") {
+      const mediaQuery = window.matchMedia(COLOR_SCHEME_QUERY)
+      mediaQuery.addEventListener("change", again)
+      return () => mediaQuery.removeEventListener("change", again)
     }
-
-    mediaQuery.addEventListener("change", handleChange)
-
-    return () => {
-      mediaQuery.removeEventListener("change", handleChange)
-    }
+    return undefined
   }, [theme, applyTheme])
 
   React.useEffect(() => {
@@ -159,14 +161,7 @@ export function ThemeProvider({
       }
 
       setThemeState((currentTheme) => {
-        const nextTheme =
-          currentTheme === "dark"
-            ? "light"
-            : currentTheme === "light"
-              ? "dark"
-              : getSystemTheme() === "dark"
-                ? "light"
-                : "dark"
+        const nextTheme = resolve(currentTheme) === "dark" ? "light" : "dark"
 
         localStorage.setItem(storageKey, nextTheme)
         return nextTheme

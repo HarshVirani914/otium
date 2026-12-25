@@ -10,13 +10,13 @@ const dots: Record<Tone, string> = {
   waiting: "bg-warning",
   sent: "bg-success",
   failed: "bg-destructive",
-  working: "bg-[#ff4d1f] animate-pulse motion-reduce:animate-none",
+  working: "bg-sun animate-pulse motion-reduce:animate-none",
   quiet: "bg-muted-foreground/50",
 }
 
 export function Status({ tone, children }: { tone: Tone; children: ReactNode }) {
   return (
-    <span className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground">
+    <span className="flex min-w-0 items-center gap-2 text-[0.875rem] text-muted-foreground">
       <span aria-hidden className={cn("size-2 shrink-0 rounded-full", dots[tone])} />
       <span className="truncate">{children}</span>
     </span>

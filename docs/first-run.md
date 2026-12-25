@@ -41,12 +41,12 @@ otium set_autopilot --on true --practice true
 otium open
 ```
 
-The **Today** page asks the same: whether Otium applies by itself, and whether it only practises. It
-needs a base CV you approved (Profile, CVs), and says there what else is missing.
+The **Autopilot** page asks the same: whether Otium applies by itself, and whether it only practises. It
+needs a base CV you approved (CVs, Base CVs), and says there what else is missing.
 
 ## 4. Read the results
 
-In the dashboard, open each job on **Today** to read its CV and letter. **Needs you** lists what waits for you
+In the dashboard, open each job on **Autopilot** to read its CV and letter. **Applications**, Needs you lists what waits for you
 and why. `otium doctor` checks the setup and gives a fix for each problem.
 
 ## 5. Go live

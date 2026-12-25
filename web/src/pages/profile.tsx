@@ -38,7 +38,7 @@ function Section({ id, title, about, children }: { id: string; title: string; ab
   return (
     <section id={id} className="scroll-mt-16 border-t pt-6 first:border-t-0 first:pt-0">
       <h2 className="text-base font-medium">{title}</h2>
-      {about ? <p className="mt-1 text-[13px] text-muted-foreground">{about}</p> : null}
+      {about ? <p className="mt-1 text-[0.875rem] text-muted-foreground">{about}</p> : null}
       <div className="mt-4">{children}</div>
     </section>
   )
@@ -174,7 +174,7 @@ export function ProfilePage() {
                 <div className="flex items-end">
                   <SwitchField name="On" checked={s.enabled} onChange={(enabled) => change({ enabled })} />
                 </div>
-                <p className={`text-[13px] text-muted-foreground ${wide}`}>
+                <p className={`text-[0.875rem] text-muted-foreground ${wide}`}>
                   Saved from the job list, so it only shows jobs. <a className="underline" href={addressOf({ filters: s.filters, page: 1, job: null })}>Open it on the Jobs page</a> to see its filters.
                 </p>
               </>
@@ -276,7 +276,7 @@ export function ProfilePage() {
 
       {changed || error ? (
         <div className="fixed inset-x-0 bottom-4 z-20 mx-auto flex w-[min(42rem,calc(100%-2rem))] items-center gap-3 rounded-[10px] border bg-popover px-3 py-2 shadow-lg">
-          <p role={error ? "alert" : "status"} className={`min-w-0 flex-1 text-[13px] ${error ? "text-destructive" : "text-muted-foreground"}`}>
+          <p role={error ? "alert" : "status"} className={`min-w-0 flex-1 text-[0.875rem] ${error ? "text-destructive" : "text-muted-foreground"}`}>
             {error ?? "Unsaved changes"}
           </p>
           <Button look="quiet" onClick={() => show(saved)}>

@@ -18,7 +18,7 @@ check) if they are missing. Nothing is asked about mail, a model, the vault or n
 
 ## The commands
 
-`write` needs a base CV you have approved, on the dashboard's Profile page (`./otium up`).
+`write` needs a base CV you have approved, on the dashboard's CVs page (`./otium up`).
 
 | Command | What it does |
 | --- | --- |

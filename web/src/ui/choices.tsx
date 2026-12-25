@@ -8,7 +8,7 @@ import { CheckIcon, ChevronDownIcon } from "lucide-react"
 import type { ReactNode } from "react"
 import { cn } from "@/lib/utils"
 
-const caption = "text-[13px] font-medium text-muted-foreground"
+const caption = "text-[0.875rem] font-medium text-muted-foreground"
 
 export function Check({ checked, onChange, aside, children }: { checked: boolean; onChange: (checked: boolean) => void; aside?: ReactNode; children: ReactNode }) {
   return (
@@ -19,7 +19,7 @@ export function Check({ checked, onChange, aside, children }: { checked: boolean
         </CheckboxIndicator>
       </Checkbox>
       <span className="min-w-0 flex-1">{children}</span>
-      {aside !== undefined ? <span className="text-[13px] text-muted-foreground tabular-nums">{aside}</span> : null}
+      {aside !== undefined ? <span className="text-[0.875rem] text-muted-foreground tabular-nums">{aside}</span> : null}
     </label>
   )
 }
@@ -33,7 +33,7 @@ export function Checks({ name, options, chosen, onChange, children }: { name: st
           {o.label}
         </Check>
       ))}
-      {options?.length === 0 ? <p className="text-[13px] text-muted-foreground">Nothing to choose from</p> : null}
+      {options?.length === 0 ? <p className="text-[0.875rem] text-muted-foreground">Nothing to choose from</p> : null}
       {children}
     </fieldset>
   )
@@ -44,13 +44,13 @@ export function PickField({ name, value, options, onChange, className }: { name:
     <Field className={cn("flex min-w-0 flex-col gap-1", className)}>
       <FieldLabel className={caption}>{name}</FieldLabel>
       <Select items={options} value={value} onValueChange={(v) => v !== null && onChange(String(v))}>
-        <SelectTrigger className="flex h-8 w-full items-center justify-between gap-2 rounded-[6px] border border-input px-3 text-left text-sm outline-none hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring">
+        <SelectTrigger className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-input px-3 text-left text-sm outline-none hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring">
           <SelectValue className="truncate" />
           <ChevronDownIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </SelectTrigger>
         <SelectContent className="z-50 max-h-(--available-height) min-w-(--anchor-width) overflow-y-auto rounded-[8px] border bg-popover p-1 text-sm text-popover-foreground shadow-lg outline-none">
           {options.map((o) => (
-            <SelectItem key={o.value} value={o.value} className="flex h-8 cursor-default items-center justify-between gap-3 rounded-[5px] px-2 outline-none data-highlighted:bg-accent">
+            <SelectItem key={o.value} value={o.value} className="flex h-9 cursor-default items-center justify-between gap-3 rounded-[5px] px-2 outline-none data-highlighted:bg-accent">
               {o.label}
               <SelectItemIndicator>
                 <CheckIcon aria-hidden className="size-4" />

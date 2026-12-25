@@ -60,7 +60,7 @@ export function JobDetail({ jobId }: { jobId: string }) {
         <h3 className="font-medium">History</h3>
         <ol className="flex flex-col gap-3">
           {[...events].reverse().map((e, i) => (
-            <li key={events.length - i} className="flex flex-col border-l-2 pl-3">
+            <li key={events.length - i} className="flex flex-col">
               <span>{happened(e)}</span>
               {e.reason !== "no reason given" ? <span className="text-muted-foreground">{e.reason}</span> : null}
               <span className="font-mono text-xs text-muted-foreground">{e.who}, {clock(e.at)}</span>

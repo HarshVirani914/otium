@@ -38,8 +38,8 @@ as it does for any work.
 ## Work from your agent
 
 Open your agent and say: **"Work on what waits in Otium."** It reads how from the `otium-run` skill
-that comes with Otium. Whether anything is applied to is your switch on the dashboard's **Today**
-page: let Autopilot practise first, which stops before every Submit. The Agents page and Today show
+that comes with Otium. Whether anything is applied to is your switch on the dashboard's **Autopilot**
+page: let Autopilot practise first, which stops before every Submit. Its page shows
 which agent works on which job.
 
 `otium doctor` has an Agent section that checks, with no model call, that the stack

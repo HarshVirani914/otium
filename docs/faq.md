@@ -66,7 +66,7 @@ Yes. It works whenever its services run, sends on the days you choose, and a sch
 
 ## How do I stop it?
 
-Switch Autopilot off on **Today** (or `otium set_autopilot --on false`), or `otium stop` for every service.
+Switch it off on the **Autopilot** page (or `otium set_autopilot --on false`), or `otium stop` for every service.
 
 ## How do I add a company or a job board?
 
