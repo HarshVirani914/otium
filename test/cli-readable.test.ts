@@ -25,6 +25,21 @@ test("a terminal gets text; --json and a pipe get JSON", async (t) => {
   assert.equal(JSON.parse(await ask(["get_autopilot"], false)).on, true);
 });
 
+test("a switch takes a true or false after it, and none means on", async (t) => {
+  const { core } = await tailoringCore(t);
+  const give = async (...args: string[]) => {
+    let out = "";
+    let err = "";
+    const code = await runCoreCli(["set_autopilot", ...args], core, (line) => (out += line), (line) => (err += line));
+    assert.equal(code, 0, err);
+    const { on, practice } = JSON.parse(out);
+    return [on, practice];
+  };
+  assert.deepEqual(await give("--on", "false"), [false, false]);
+  assert.deepEqual(await give("--on", "true", "--practice", "true"), [true, true]);
+  assert.deepEqual(await give("--on", "--practice=false"), [true, false]);
+});
+
 test("a mistyped word finds the nearest name, and an unrelated one finds none", () => {
   const names = ["status", "start", "stop", "list_needs_you"];
   assert.equal(nearest("stauts", names), "status");

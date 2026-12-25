@@ -16,7 +16,7 @@ import { sweepWhenDue } from "./retention.ts";
 import type { Mailbox, ModelWatch, Places } from "./places.ts";
 import { backgroundReader } from "../search/reading.ts";
 import { documentsWriter } from "../tailoring/made.ts";
-import { wakeAgent } from "./agent-wake.ts";
+import { agentSettings, usesEndpoint, wakeAgent } from "./agent-wake.ts";
 import { loopErrors } from "./system-events.ts";
 import { expireUnconfirmed, readMailWhenDue } from "./replies.ts";
 import { anyOverdue, expireTasks } from "./tasks.ts";
@@ -48,7 +48,7 @@ export function orchestrate(db: DatabaseSync, places: Places, now: () => Date, e
     loop("autopilot", takeJobs(db, places, now)),
     loop("release", () => releaseJobs(db, places, now, halt.signal)),
     loop("retention", sweepWhenDue(db, places, now)),
-    ...(model ? [loop("model watch", watchModel(db, model, now))] : []),
+    ...(model ? [loop("model watch", watchModel(db, model, now, () => usesEndpoint(agentSettings(places).harness)))] : []),
     ...(mail ? [loop("mail", () => readMailWhenDue(db, places, mail, now))] : []),
     loop("unconfirmed", async () => expireUnconfirmed(db, places, now)),
     ...(notify ? [loop("notices", async () => tellNews(db, notify))] : []),

@@ -63,7 +63,8 @@ function inputFrom(words: string[], command: Described | undefined): Record<stri
     const key = (flag[1] as string).replaceAll("-", "_");
     const isSwitch = properties[key]?.type === "boolean";
     const next = words[i + 1];
-    const value = flag[2] ?? (!isSwitch && next !== undefined && !next.startsWith("--") ? words[++i] : "true");
+    const takesNext = next !== undefined && (isSwitch ? next === "true" || next === "false" : !next.startsWith("--"));
+    const value = flag[2] ?? (takesNext ? words[++i] : "true");
     // Only a switch, or a flag the command does not have, reads true and false as booleans.
     const type = properties[key]?.type;
     if (type === "array" || type === "object") input[key] = fromJson(value as string);

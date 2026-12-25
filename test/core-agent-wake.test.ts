@@ -118,7 +118,7 @@ test("the setting is read live: a change after the core is open, and 0 or no age
 
 test("nothing is started while Autopilot is paused", async (t) => {
   const model: ModelWatch = { state: () => "down", error: () => "connection refused", check: async () => undefined };
-  const { kit, launched } = await wakeKit(t, { model });
+  const { kit, launched } = await wakeKit(t, { model, set: { "agent.start": "hermes" } });
   kit.pass(30);
   await looks(kit);
   assert.match((await kit.give("get_autopilot", {}, "cli"))["waits"], /the model is unreachable: connection refused/);

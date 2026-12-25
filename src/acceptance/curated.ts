@@ -1,7 +1,7 @@
 // Seeds the acceptance run's fictional user as a first setup leaves one: the documents of
 // examples/user-data/documents (a one-page placeholder PDF for each file its documents.json lists)
 // and the profile of the scratch data folder (profile/profile.json), an approved base CV made of that profile's own lines, and an agent chosen,
-// all kept in the scratch database. Usage: node src/acceptance/curated.ts <scratch user data directory>
+// all kept in the scratch database. Usage: node src/acceptance/curated.ts <scratch user data directory> [agent under test]
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -52,10 +52,12 @@ try {
   db.close();
 }
 
-// The launcher starts the agent under test itself, so Otium must have one chosen and never start it.
+// The launcher starts the agent under test itself, so Otium must have it chosen and never start it.
+// Claude Code checks letters and reads mail too, so that its run needs no model endpoint.
 const settings = Settings.open(data);
 try {
-  settings.apply({ set: { "agent.start": "hermes", "agent.wake_minutes": 0 } }, "acceptance");
+  const own = process.argv[3] === "claude" ? { "agent.start": "claude", "models.judge": "claude", "models.mail": "claude" } : { "agent.start": "hermes" };
+  settings.apply({ set: { ...own, "agent.wake_minutes": 0 } }, "acceptance");
 } finally {
   settings.close();
 }

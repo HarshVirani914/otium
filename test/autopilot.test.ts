@@ -175,7 +175,7 @@ test("while the model is away jobs wait with the reason, then go on, each once",
   let state: ReturnType<ModelWatch["state"]> = "up";
   const told: CoreNotice[] = [];
   const model: ModelWatch = { state: () => state, error: () => (state === "down" ? "connection refused" : null), check: async () => undefined };
-  const kit = await autopilotKit(t, { model, notify: (n) => void told.push(n) });
+  const kit = await autopilotKit(t, { model, notify: (n) => void told.push(n), set: { "agent.start": "hermes" } });
   await kit.give("set_autopilot", ON);
   kit.find({}, {});
   const held = await kit.task("tailor");
@@ -193,6 +193,17 @@ test("while the model is away jobs wait with the reason, then go on, each once",
   assert.equal(again.id, held.id, "the task in hand is still the agent's");
   assert.deepEqual((await kit.work()).sort(), ["Firm 1", "Firm 2", "Firm 3"]);
   assert.equal((await kit.sent()).length, 3);
+});
+
+test("an agent with a model of its own works on while the model endpoint is away", async (t) => {
+  const model: ModelWatch = { state: () => "down", error: () => "connection refused", check: async () => undefined };
+  const kit = await autopilotKit(t, { model, set: { "agent.start": "hermes" } });
+  await kit.give("set_autopilot", ON);
+  kit.find({});
+  await kit.until(async () => /connection refused/.test((await kit.state()).waits ?? ""), "the pause for the agent that needs the endpoint");
+  setSetting(kit.data, "agent.start", "claude");
+  assert.equal((await kit.work()).length, 1);
+  assert.equal((await kit.state()).waits, null);
 });
 
 test("without an approved base CV no job is taken, and the reason is shown", async (t) => {
