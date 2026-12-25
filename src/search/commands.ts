@@ -12,6 +12,7 @@ import type { Site } from "../pacing/config.ts";
 import { jobFiltersShape, profileShape, savedSearchShape, type SavedSearch } from "../profile/profile.ts";
 import { keptProfile, saveProfile } from "../profile/store.ts";
 import { Settings } from "../settings/store.ts";
+import { countSearch, countShape } from "./count.ts";
 import { cardShape, findJobs, findShape, foundJob, foundShape, numberOf } from "./find.ts";
 import { matchFound } from "./fits.ts";
 import { skillsAsked } from "./demand.ts";
@@ -72,6 +73,22 @@ export const JOB_LIST_COMMANDS: readonly Command[] = [
     input: findShape,
     output: foundShape,
     handle: (db, input, places, now) => findJobs(db, input, ready(db, places, now), now),
+  }),
+  reading({
+    name: "count_search",
+    title: "How many jobs a search would fit",
+    description: "Count the open jobs of the list that a saved search would fit, before it is saved or switched on, and what rules out the others with a fitting title. Saves nothing.",
+    givenBy: "both",
+    input: z.strictObject({ search: savedSearchShape.extend({ name: z.string().max(80).default("") }).describe("The search as the profile keeps it; what is left out takes its default.") }),
+    output: countShape,
+    handle: (db, { search }, places, now) => {
+      const settings = Settings.open(places.dataDir);
+      try {
+        return countSearch(db, settings, keptProfile(db)?.profile ?? profileShape.parse({}), search, loadSearch(settings).keepDays, now);
+      } finally {
+        settings.close();
+      }
+    },
   }),
   reading({
     name: "count_skills_asked",
@@ -160,7 +177,7 @@ export const JOB_LIST_COMMANDS: readonly Command[] = [
       return { configured, held: portalsHeldBack(places, configured, now) };
     },
     handle: (change, input, { configured, held }) => {
-      if (configured.search.saved.length === 0) throw new Refusal("No saved search is switched on. Add or switch one on under Searches on the Profile page.");
+      if (configured.search.saved.length === 0) throw new Refusal("No saved search is switched on. Add or switch one on under Jobs, Saved searches.");
       const states = new Map(allEntries(configured).map((s) => [s.key, sourceState(change.db, s, configured)]));
       const wanted = input.sources ?? [...states.keys()];
       for (const key of wanted) if (!states.has(key)) throw new Refusal(`There is no source ${key}.`);

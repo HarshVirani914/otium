@@ -97,6 +97,7 @@ export const savedSearchShape = z.strictObject({
   country: line,
   /** Whether remote roles open to the country count. */
   remote: z.boolean().default(false),
+  /** Empty asks for any; a posting that states none is kept. */
   workplace: z.array(z.enum(WORKPLACES)).max(3).default([]),
   /** Empty asks for any kind. */
   jobTypes: z.array(z.enum(JOB_TYPES)).max(5).default([]),

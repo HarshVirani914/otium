@@ -267,7 +267,7 @@ function Saved({ searches, filters, onSaved }: { searches: SavedSearch[]; filter
   const [error, setError] = useState<string | null>(null)
   const saved = useRef(false)
   const list = useRef<HTMLElement>(null)
-  // A hidden job is no part of a search, and a saved search is changed on the Profile page.
+  // A hidden job is no part of a search, and a saved search is changed on the Saved searches page.
   const { hidden, search, ...own } = filters
   const here = addressOf({ filters, page: 1, job: null })
   const hrefOf = (s: SavedSearch) => addressOf({ filters: s.filters ?? { search: s.id }, page: 1, job: null })
@@ -301,7 +301,7 @@ function Saved({ searches, filters, onSaved }: { searches: SavedSearch[]; filter
               {s.name}
             </a>
           ))}
-          <a href="#profile/searches" className="inline-flex min-h-11 items-center border-b-3 border-transparent underline outline-none focus-visible:bg-accent">Edit searches</a>
+          <a href="#jobs/searches" className="inline-flex min-h-11 items-center border-b-3 border-transparent underline outline-none focus-visible:bg-accent">Edit searches</a>
         </nav>
         {canSave ? <Button aria-expanded={naming} onClick={() => setNaming((n) => !n)}>Save this search</Button> : null}
       </div>
@@ -353,7 +353,7 @@ function NoJobs({ filters, found }: { filters: JobFilters; found: FoundJobs }) {
   if (filterCount(filters) === 0) {
     return (
       <Nothing title="No job found yet">
-        Otium reads your sources while it runs, and lists the jobs here. Say what to look for under <a className="underline" href="#profile/searches">Searches in your profile</a>.
+        Otium reads your sources while it runs, and lists the jobs here. Say what to look for under <a className="underline" href="#jobs/searches">Saved searches</a>.
       </Nothing>
     )
   }

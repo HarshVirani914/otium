@@ -70,7 +70,7 @@ export async function stepSearch(w: Wizard): Promise<void> {
     ];
     profile.save();
   }
-  p.log("success", "Saved to your profile. Places, exclusions and levels are there too: the Profile page.");
+  p.log("success", "Saved to your profile. Places, exclusions and levels are there too: under Jobs, Saved searches.");
 }
 
 // --- 6. Mailbox --------------------------------------------------------------------------

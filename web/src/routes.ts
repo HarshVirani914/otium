@@ -16,6 +16,10 @@ export const NAV: { view: View; label: string; href: string }[] = [
 ]
 
 const TABS: Partial<Record<View, Tab[]>> = {
+  jobs: [
+    { id: "list", label: "Jobs", href: "#jobs", about: "Every job found" },
+    { id: "searches", label: "What you are looking for", href: "#jobs/searches", about: "Each search finds jobs on every site Otium reads, and says what happens with a match." },
+  ],
   applications: [
     { id: "all", label: "Everything", href: "#applications", about: "Every application, and how far it got" },
     { id: "needs-you", label: "Needs you", href: "#needs-you", about: "Applications that wait for something only you can do" },
@@ -32,16 +36,13 @@ const TABS: Partial<Record<View, Tab[]>> = {
     { id: "studies", label: "Studies and languages", href: "#profile/studies", about: "Degrees, languages, certificates and awards" },
     { id: "skills", label: "Skills", href: "#profile/skills", about: "What jobs are matched on" },
     { id: "about", label: "About you", href: "#profile/about", about: "Your name and how to reach you" },
-    { id: "searches", label: "Searches", href: "#profile/searches", about: "What to look for" },
     { id: "forms", label: "What forms ask", href: "#profile/forms", about: "What Otium answers when a form asks" },
     { id: "documents", label: "Documents", href: "#documents", about: "Files Otium may attach when a form asks for them" },
     { id: "accounts", label: "Accounts and mail", href: "#profile/accounts", about: "Your logins on company portals, and the mailbox Otium reads" },
   ],
   settings: [
-    { id: "search", label: "Search", href: "#settings/search", about: "Which jobs to look for, and what rules one out" },
-    { id: "sources", label: "Job sources", href: "#settings/sources", about: "Where jobs are read from" },
     { id: "applying", label: "Applying", href: "#settings/applying", about: "How many, when you hear of it, and who does the work" },
-    { id: "advanced", label: "Advanced", href: "#settings/advanced", about: "Rarely needed: the model, scoring, limits, keys and the change history" },
+    { id: "advanced", label: "Advanced", href: "#settings/advanced", about: "Rarely needed: the model, limits, keys and the change history" },
   ],
 }
 
@@ -51,6 +52,15 @@ export const viewsOf = (view: View): Tab[] => TABS[view] ?? []
 /** Where each address leads that is not a page or a settings view by that name, as page/view. */
 const MOVED: Record<string, string> = {
   today: "autopilot",
+  "profile/searches": "jobs/searches",
+  "settings/search": "jobs/searches",
+  "settings/sources": "jobs/searches",
+  "settings/boards": "jobs/searches",
+  "settings/scoring": "jobs/searches",
+  search: "jobs/searches",
+  sources: "jobs/searches",
+  boards: "jobs/searches",
+  scoring: "jobs/searches",
   "needs-you": "applications/needs-you",
   "base-cvs": "cvs/base",
   "make-cv": "cvs/make",
@@ -69,7 +79,7 @@ const MOVED: Record<string, string> = {
 
 /** Settings views by the names they had before. */
 const SETTINGS: Record<string, string> = {
-  boards: "sources", limits: "advanced", scoring: "advanced", model: "advanced", changes: "advanced", secrets: "advanced",
+  limits: "advanced", model: "advanced", changes: "advanced", secrets: "advanced",
   gate: "applying", work: "applying", notifications: "applying", agents: "applying",
 }
 

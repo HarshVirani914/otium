@@ -14,6 +14,7 @@ import { BaseCvsPage } from "@/pages/base-cvs"
 import { JobsPage } from "@/pages/jobs"
 import { MakeCvPage } from "@/pages/make-cv"
 import { ProfilePart, SaveBar } from "@/pages/profile"
+import { SearchesPage } from "@/pages/searches"
 import { SettingsPage } from "@/pages/settings"
 import { AutopilotPage } from "@/pages/autopilot"
 import { WhoWritesPage } from "@/pages/who-writes"
@@ -81,7 +82,8 @@ export function App() {
 
   // Held here so that unsaved changes survive a look at another page.
   const onProfile = route.view === "profile"
-  const profile = useProfile(onProfile)
+  const onSearches = route.view === "jobs" && route.tab === "searches"
+  const profile = useProfile(onProfile || onSearches)
   const answers = usePoll(() => (onProfile ? core.answers() : Promise.resolve(null)), POLL_MS)
   const { refresh: refreshAnswers } = answers
   useEffect(() => {
@@ -99,8 +101,9 @@ export function App() {
     <div className="flex min-h-svh flex-col">
       <SkyHeader route={route} autopilot={autopilot.data} unreachable={autopilot.error !== null} waiting={waits} says={applying && tracks.data ? headlineOf(tracks.data) : onProfile ? { title: "What Otium knows about you", text: "CVs, letters and forms use what stands here, and nothing else." } : route.tab === "base" && bases.data ? basesHeadline(bases.data) : null} />
       <main className="flex min-w-0 flex-1 flex-col gap-6 px-4 pt-4.5 pb-10 sm:px-10" style={{ viewTransitionName: "main" }}>
-        {views.length > 0 && !onProfile ? <SubNav label="Views of this page" items={views.map((t) => (t.id === "needs-you" ? { ...t, count: waits } : t))} current={route.tab ?? ""} /> : null}
-        {route.view === "jobs" ? <JobsPage hash={hash} /> : null}
+        {views.length > 0 && !onProfile && route.view !== "jobs" ? <SubNav label="Views of this page" items={views.map((t) => (t.id === "needs-you" ? { ...t, count: waits } : t))} current={route.tab ?? ""} /> : null}
+        {route.view === "jobs" && !onSearches ? <JobsPage hash={hash} /> : null}
+        {onSearches ? <SearchesPage state={profile} daily={autopilot.data?.daily.limit ?? null} /> : null}
         {applying ? <ApplicationsPage key={route.tab} view={route.tab as ApplicationsView} focus={focus} tracks={tracks} onChanged={async () => void (await Promise.all([tracks.refresh(), waiting.refresh()]))} /> : null}
         {onCvs && route.tab === "base" ? <BaseCvsPage bases={bases.data} error={bases.error} onChanged={bases.refresh} /> : null}
         {onCvs && route.tab === "make" ? <MakeCvPage ready={bases.data === null || bases.data.some((b) => b.approved_version !== null)} /> : null}

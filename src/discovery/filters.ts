@@ -12,7 +12,7 @@
 // passes on to scoring.
 
 import { exceedsLevel, germanRequirement } from "../jobs/german.ts";
-import { leastWeeklyHours, statedDurationMonths } from "../jobs/stated.ts";
+import { leastWeeklyHours, statedDurationMonths, workModeIn } from "../jobs/stated.ts";
 import { earliestStart, startOfDay, type Logistics } from "../profile/logistics.ts";
 import { placesIn } from "./places.ts";
 import type { NormalisedPosting, Posting } from "../jobs/posting.ts";
@@ -88,8 +88,9 @@ const excludedBy = (title: string, search: SavedSearch): string | null => search
 
 /**
  * Why no saved search takes the posting, or null when one does. A search takes it when its title
- * names a keyword and no exclusion, its job types include the posting's (none named asks for any)
- * and the posting is inside its window. The reason given is the one of a search whose keywords
+ * names a keyword and no exclusion, its job types include the posting's and its work modes the one
+ * the posting states (none named asks for any) and the posting is inside its window. The reason
+ * given is the one of a search whose keywords
  * matched, since that is the search the posting nearly fits.
  */
 function searchReason(p: Posting, s: SearchConfig, now: Date): string | null {
@@ -102,13 +103,16 @@ function searchReason(p: Posting, s: SearchConfig, now: Date): string | null {
     const excluded = excludedBy(p.title, search);
     const days = search.postedWithinDays ?? DEFAULT_FRESHNESS_DAYS;
     const age = ageDays(p, now);
+    const mode = search.workplace.length > 0 ? workModeIn(`${p.location} ${p.title}`) : null;
     const reason = excluded
       ? `exclusion: title contains "${excluded}"`
       : search.jobTypes.length > 0 && !search.jobTypes.includes(type)
         ? `job type: a ${type} role, but the search "${search.name}" asks for ${search.jobTypes.join(" or ")}`
-        : age > days
-          ? `freshness: ${p.postedAt ? "posted" : "first seen"} ${age} days ago, outside the ${days}-day window of "${search.name}"`
-          : null;
+        : mode !== null && !search.workplace.includes(mode)
+          ? `work mode: a ${mode} role, but the search "${search.name}" asks for ${search.workplace.join(" or ")}`
+          : age > days
+            ? `freshness: ${p.postedAt ? "posted" : "first seen"} ${age} days ago, outside the ${days}-day window of "${search.name}"`
+            : null;
     if (reason === null) return null;
     nearest ??= reason;
   }

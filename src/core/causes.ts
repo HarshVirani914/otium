@@ -11,7 +11,7 @@ import { readProfile } from "../profile/store.ts";
 
 const profile: Check = {
   name: "profile",
-  fix: "Open the Profile page and fill in your availability (places, notice days, start rule, remote preference), your skills, and a saved search that Otium applies for.",
+  fix: "Open the Profile page and fill in your availability (places, notice days, start rule, remote preference) and your skills, then add a saved search that Otium applies for under Jobs, Saved searches.",
   run({ paths }) {
     const kept = readProfile(paths.dataDir);
     logisticsOf(kept);

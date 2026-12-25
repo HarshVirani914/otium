@@ -5,22 +5,10 @@ import { post } from "@/api"
 import type { Listed, Matched } from "@/core/cv-words"
 import type { Tracked } from "@/core/track-words"
 import type { JobFilters, OpenFact } from "@/core/job-filters"
+import type { Search } from "@/core/profile-state"
+import type { Counted, SourceState } from "@/core/search-words"
 
-export interface SourceState {
-  key: string
-  system: string
-  board: string
-  kind: "portal" | "company_board" | "agency_search"
-  state: "on" | "off" | "paused"
-  why: string | null
-  lastReadAt: string | null
-  postings: number | null
-  nextReadAt: string | null
-  failures: number
-  error: string | null
-  foundBy: string | null
-  removable: boolean
-}
+export type { SourceState }
 
 export interface BoardPreview {
   source: string
@@ -306,6 +294,8 @@ export const core = {
   foundJob: (id: string) => give<{ job: FoundJob; text: string; open: boolean }>("get_found_job", { id }),
   hideJob: (id: string, hidden: boolean) => give("hide_found_job", { id, hidden }),
   savedSearches: () => give<{ profile: { searches: SavedSearch[] } }>("get_profile").then((p) => p.profile.searches),
+  countSearch: (search: Search) => give<Counted>("count_search", { search }),
+  searchNow: () => give<{ reading: string[]; leftOut: { source: string; why: string; from: string | null }[] }>("search_now"),
   saveSearch: (name: string, filters: JobFilters) => give<{ id: string }>("save_search", { name, filters }),
   applyToJob: (input: ApplyInput) => give<{ id: string; already: boolean; warnings: string[] }>("apply_to_job", { ...input }),
   autopilot: () => give<Autopilot>("get_autopilot"),

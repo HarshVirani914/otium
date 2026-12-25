@@ -76,7 +76,7 @@ export function loadSearch(source: SettingsReader, profile?: Profile): SearchCon
 export function parseSearch(doc: unknown, where: string, profile?: Profile): SearchConfig {
   const s = searchDocument(doc, where);
   const saved = profile ? profile.searches.filter((search) => search.enabled) : [];
-  if (profile && saved.length === 0) throw new SettingsDocumentError("The profile has no enabled saved search. Add one on the Profile page: what to look for, where, and which kinds of job.");
+  if (profile && saved.length === 0) throw new SettingsDocumentError("The profile has no enabled saved search. Add one under Jobs, Saved searches: what to look for, where, and which kinds of job.");
   const queries = queriesOf(saved);
   return {
     saved,

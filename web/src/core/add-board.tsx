@@ -1,81 +1,83 @@
-// Adding a company board on the Sources page: paste an address, see what the board gives,
-// and only then add it.
+// Adding a company's job board: paste an address, see what the board gives, and only then add it.
 
 import { useState, type FormEvent } from "react"
 
-import { core, type BoardPreview } from "@/core/api"
 import { NoticeAlert, errorText, type Notice } from "@/components/frame"
+import { core, type BoardPreview } from "@/core/api"
 import { PostingLink } from "@/core/posting-link"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
+import { Button } from "@/ui/button"
+import { TextField } from "@/ui/field"
 
 export function AddBoard({ onAdded }: { onAdded: () => Promise<unknown> }) {
   const [url, setUrl] = useState("")
   const [company, setCompany] = useState("")
   const [preview, setPreview] = useState<BoardPreview | null>(null)
-  const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Notice>(null)
+  const [looking, setLooking] = useState(false)
 
-  const run = async (title: string, work: () => Promise<void>) => {
-    setBusy(true)
-    try {
-      setNotice(null)
-      await work()
-    } catch (error) {
-      setNotice({ tone: "error", title, text: errorText(error) })
-    } finally {
-      setBusy(false)
-    }
-  }
-  const test = (event: FormEvent) => {
+  const look = async (event: FormEvent) => {
     event.preventDefault()
     setPreview(null)
-    void run("The board was not read", async () => setPreview(await core.previewBoard(url)))
+    setNotice(null)
+    setLooking(true)
+    try {
+      setPreview(await core.previewBoard(url))
+    } catch (error) {
+      setNotice({ tone: "error", title: "The page was not read", text: errorText(error) })
+    } finally {
+      setLooking(false)
+    }
   }
-  const add = () =>
-    void run("The board was not added", async () => {
+  const add = async () => {
+    try {
       await core.addBoard(url, company)
-      setNotice({ tone: "info", title: "Board added", text: `${preview?.source} is read within the next minutes while Otium runs.` })
+      setNotice({ tone: "info", title: `Added ${company.trim() || "the company"}`, text: "Its jobs are read within the next minutes while Otium runs." })
       setPreview(null)
       setUrl("")
       setCompany("")
       await onAdded()
-    })
+    } catch (error) {
+      setNotice({ tone: "error", title: "The company was not added", text: errorText(error) })
+    }
+  }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Add a company board</CardTitle>
-        <CardDescription>Paste a career page or the address of a company's job board. It is read once and shown to you before anything is saved.</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        <form onSubmit={test} className="flex flex-wrap gap-2">
-          <Input aria-label="Address of the board" placeholder="https://boards.greenhouse.io/company" required value={url} onChange={(e) => { setUrl(e.target.value); setPreview(null) }} className="min-w-0 flex-1" />
-          <Button type="submit" size="sm" variant="outline" disabled={busy}>Test the address</Button>
-        </form>
-        <NoticeAlert notice={notice} />
-        {preview ? (
-          <div className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
-            <p className="font-medium break-all">{preview.source}: {preview.postings} {preview.postings === 1 ? "posting" : "postings"}</p>
-            <ul className="flex flex-col gap-1">
-              {preview.sample.map((p) => (
-                <li key={p.url} className="break-words">
-                  <span className="font-medium">{p.title}</span> <span className="text-muted-foreground">{p.location}</span> <PostingLink url={p.url} className="text-xs" />
-                </li>
-              ))}
-            </ul>
-            {preview.listed ? (
-              <p className="text-muted-foreground">This board is already listed.</p>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                <Input aria-label="Company name" placeholder="Company name (optional)" value={company} onChange={(e) => setCompany(e.target.value)} className="max-w-xs" />
-                <Button size="sm" disabled={busy} onClick={add}>Add this board</Button>
-              </div>
-            )}
-          </div>
-        ) : null}
-      </CardContent>
-    </Card>
+    <div className="flex min-w-0 flex-col gap-3">
+      <form onSubmit={look} className="flex flex-wrap items-end gap-2.5">
+        <TextField
+          name="Add a company by the address of its careers page"
+          type="url"
+          placeholder="https://company.example/careers"
+          value={url}
+          onChange={(v) => {
+            setUrl(v)
+            setPreview(null)
+          }}
+          className="min-w-0 flex-[1_1_16rem]"
+        />
+        <Button type="submit" disabled={looking || url.trim() === ""}>{looking ? "Looking" : "Look"}</Button>
+      </form>
+      <NoticeAlert notice={notice} />
+      {preview ? (
+        <div role="status" className="flex flex-col gap-3 rounded-2xl bg-card p-4">
+          <p className="font-semibold">{preview.postings === 0 ? "No job is open there now" : `${preview.postings.toLocaleString("en")} ${preview.postings === 1 ? "job is" : "jobs are"} open there now`}</p>
+          <ul className="flex flex-col gap-1.5">
+            {preview.sample.map((p) => (
+              <li key={p.url} className="break-words">
+                {p.title} <span className="text-muted-foreground">{p.location}</span> <PostingLink url={p.url} className="text-[0.875rem]" />
+              </li>
+            ))}
+          </ul>
+          {preview.listed ? (
+            <p>Otium already reads this one.</p>
+          ) : (
+            <div className="flex flex-wrap items-end gap-2.5">
+              <TextField name="Company name (optional)" value={company} onChange={setCompany} className="min-w-0 flex-[1_1_12rem]" />
+              <Button look="primary" onClick={add}>Add this company</Button>
+            </div>
+          )}
+        </div>
+      ) : null}
+    </div>
   )
 }

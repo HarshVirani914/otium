@@ -37,11 +37,12 @@ test("a number is taken as typed only when it is one, and an empty field is no a
   assert.deepEqual(["14", " 0 ", "", "two", "1.5", "-3"].map(numberTyped), [14, 0, null, undefined, undefined, undefined]);
 });
 
-test("every field of the profile can be edited on the Profile page", () => {
-  const page = read("pages/profile.tsx");
+test("every field of the profile can be edited, the saved searches on a page of their own", () => {
+  const page = read("pages/profile.tsx") + read("pages/searches.tsx");
+  assert.doesNotMatch(read("pages/profile.tsx"), /searches/i);
   // Names no user sees, and the reasons for refusing a role type, which only setting up asks for.
   // `salary` is one line for every role that nothing reads: forms are given `salaryByRole`.
-  const kept = new Set(["id", "story", "excludedRoleTypes", "filters", "workplace", "salary"]);
+  const kept = new Set(["id", "story", "excludedRoleTypes", "filters", "salary"]);
   const shape = (s: any): any => (s?.def?.innerType ? shape(s.def.innerType) : s?.def?.type === "array" ? shape(s.def.element) : s);
   const names = Object.entries(profileShape.shape).flatMap(([part, s]) => [part, ...Object.keys(shape(s)?.shape ?? {})]);
   assert.ok(names.length > 60, "the walk sees the fields inside each part");

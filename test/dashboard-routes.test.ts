@@ -12,16 +12,15 @@ const place = (hash: string): string => {
 };
 
 test("Jobs is the first page, and an unknown address opens it", () => {
-  for (const hash of ["", "#", "#jobs", "#jobs?text=python&page=2", "#nowhere", "#/jobs"]) assert.equal(place(hash), "jobs");
+  for (const hash of ["", "#", "#jobs", "#jobs?text=python&page=2", "#nowhere", "#/jobs"]) assert.equal(place(hash), "jobs/list");
 });
 
 test("every page of the navigation and each of its views opens itself", () => {
   for (const { href, view } of NAV) assert.equal(routeFromHash(href).view, view);
-  for (const view of ["applications", "cvs", "profile", "settings"] as const) {
+  for (const view of ["jobs", "applications", "cvs", "profile", "settings"] as const) {
     assert.ok(viewsOf(view).length > 1, view);
     for (const { id, href } of viewsOf(view)) assert.equal(place(href), `${view}/${id}`);
   }
-  assert.deepEqual(viewsOf("jobs"), []);
 });
 
 test("earlier addresses open the page their content moved to", () => {
@@ -44,9 +43,14 @@ test("earlier addresses open the page their content moved to", () => {
     "#settings/mailbox": "profile/accounts",
     "#vault": "profile/accounts",
     "#settings/secrets": "settings/advanced",
-    "#settings/boards": "settings/sources",
+    "#settings/boards": "jobs/searches",
+    "#settings/sources": "jobs/searches",
+    "#settings/search": "jobs/searches",
+    "#profile/searches": "jobs/searches",
+    "#settings/scoring": "jobs/searches",
     "#limits": "settings/advanced",
-    "#settings/nothing": "settings/search",
+    "#settings": "settings/applying",
+    "#settings/nothing": "settings/applying",
   };
   for (const [hash, to] of Object.entries(moved)) assert.equal(place(hash), to, hash);
 });
