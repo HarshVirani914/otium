@@ -323,9 +323,11 @@ Settings that the sections above do not cover. Defaults are in the code that rea
 - Review UI: `AUTOPILOT_REVIEW_STATIC`: default `web/dist` next to `src/`. The built web app.
 - `AUTOPILOT_SERVICES_DIR`: default `runs/services`. Where the pids and logs of the services and of a started agent go, where `scripts/otium.sh status` and `down` find them.
 - Settings: `AUTOPILOT_ENV_FILE`: default `autopilot.env` in the repository. Imported into the settings at the first start, then not read for settings; it still holds `AUTOPILOT_DATA` and the other folders.
+- `AUTOPILOT_APPS_DIR`: default `/Applications`, or `~/Applications` where that is locked. Where `otium app install` puts the Mac app.
 - `AUTOPILOT_LAUNCHER`: default `scripts/otium.sh`. The launcher a scheduled start calls to bring the services up.
 - `AUTOPILOT_NOTIFY=mac`: the launcher's default. Posts a macOS notification instead, which opens the job in the review UI when clicked.
 - `AUTOPILOT_TERMINAL_NOTIFIER`: with `AUTOPILOT_NOTIFY=mac`, names the terminal-notifier command (a name on PATH, or a path).
+- `AUTOPILOT_APP_SOCKET`: with `AUTOPILOT_NOTIFY=mac`, the socket of the Mac app, which is given each notification first; the launcher sets `runs/services/app.sock`.
 - `MOCK_SITE_LIST_UNLISTED=1`: list every job-board posting in the search results. The acceptance run sets it (`docs/acceptance.md`).
 - `MOCK_SITE_LOCAL_LINKS=1`: point job-board links to a mocked ATS at the mock site's own flows. The acceptance run sets it.
 - `MOCK_SITE_ONLY=scenario`: list only the postings the acceptance scenario runs (`src/acceptance/scenario.ts`); the others are still served at their own addresses.

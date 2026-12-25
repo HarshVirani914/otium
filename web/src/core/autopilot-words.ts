@@ -46,6 +46,21 @@ export function headlineOf(a: Autopilot): { title: string; text: string } {
   return { title: `Up to ${limit} a day, by itself`, text: `${dailyLine(a.daily)} You can stop it at any moment.` }
 }
 
+/** What the panel in the Mac's menu bar says first; `resting` when nothing goes out by itself. */
+export function panelOf(a: Autopilot | null, waiting: number, unreachable: boolean): { title: string; text: string; resting: boolean } {
+  if (unreachable) return { title: "Not answering", text: "Otium does not answer right now.", resting: true }
+  if (a === null) return { title: "Otium", text: "One moment.", resting: true }
+  const needs = waiting === 0 ? "" : waiting === 1 ? " One job needs you." : ` ${waiting} jobs need you.`
+  const mode = modeOf(a)
+  if (mode === "") return { title: "You decide, job by job", text: `Autopilot is not set up.${needs}`, resting: true }
+  if (mode === "off") return { title: a.now ? "Applying once" : "Paused until you say so", text: `${a.now ? "It stops when the good jobs are done." : a.parts.search ? "It goes on finding jobs, but sends nothing." : "Nothing is sent."}${needs}`, resting: !a.now }
+  if (a.waits) return { title: "Waiting", text: `${a.waits}${needs}`, resting: false }
+  if (mode === "practise") return { title: "Practising", text: `Nothing is sent.${needs}`, resting: false }
+  const { limit, sent, used } = a.daily
+  const left = Math.max(0, limit - used)
+  return { title: left === 0 ? `${sent} out, done for now` : `${sent} out, ${left} to go`, text: `Autopilot is on.${needs}`, resting: false }
+}
+
 /** How the daily number stands: what went out, and what holds a place without having gone out. */
 export function dailyLine({ limit, used, sent }: Autopilot["daily"]): string {
   const held = used - sent

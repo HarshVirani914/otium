@@ -88,7 +88,8 @@ async function handle(opts: ReviewOptions, hosts: Set<string>, req: IncomingMess
     if (method !== "GET" && method !== "HEAD") return send(res, 405, { error: "Method not allowed." });
     return serveStatic(opts.staticDir, path, res);
   }
-  touchActivity();
+  // The Mac app looks every few seconds also when nobody does; that alone is no use of Otium.
+  if (req.headers["x-otium-watch"] === undefined) touchActivity();
   let body: Record<string, unknown> = {};
   if (method === "POST") {
     const refusal = crossSite(req);

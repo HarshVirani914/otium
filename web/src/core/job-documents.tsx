@@ -1,4 +1,4 @@
-// The PDFs written for one job, each opened in a new tab; nothing is changed here.
+// The PDFs written for one job, each opened as openPdf does; nothing is changed here.
 
 import { useState } from "react"
 
@@ -17,7 +17,7 @@ export function JobDocuments({ jobId, title }: { jobId: string; title: string })
   if (files.length === 0) return null
   const open = async (file: string) => {
     try {
-      openPdf((await core.jobDocument(jobId, file)).content)
+      await openPdf((await core.jobDocument(jobId, file)).content, LABELS[file] ?? file)
       setFailure(null)
     } catch (error) {
       setFailure(errorText(error))

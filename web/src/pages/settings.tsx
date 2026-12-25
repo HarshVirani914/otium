@@ -9,6 +9,7 @@ import { NoticeAlert, errorText } from "@/components/frame"
 import { TimePicker } from "@/components/time-picker"
 import { Skeleton } from "@/components/ui/skeleton"
 import { core, type Autopilot } from "@/core/api"
+import { macApp, useMacApp } from "@/core/mac-app"
 import { AGENT, letsOut, partsLine, TIME_ZONE, type Parts } from "@/core/autopilot-words"
 import { useSettings } from "@/lib/use-settings"
 import { AgentsPage, SchedulePanel } from "@/pages/agents"
@@ -53,6 +54,7 @@ export function SettingsPage({ state }: { state: State }) {
         </Part>
         <Part title="This Mac">
           <div className="flex flex-col gap-4">
+            <InTheApp />
             <Named name="Light or dark"><LookField /></Named>
             <div className="border-b">
               <Fold title="Start Otium by itself"><SchedulePanel /></Fold>
@@ -83,6 +85,31 @@ export function SettingsPage({ state }: { state: State }) {
         </Part>
       </div>
     </div>
+  )
+}
+
+/** The Mac app's own two switches; a browser has none of them. */
+function InTheApp() {
+  const state = useMacApp()
+  if (!macApp || !state) return null
+  const rows = [
+    { name: "Start when I log in", about: "Otium runs without a window until you open one.", on: state.openAtLogin, set: (on: boolean) => macApp?.set({ openAtLogin: on }) },
+    { name: "Show the sun in the menu bar", about: "How the day stands, and a pause, one click away.", on: state.menuBar, set: (on: boolean) => macApp?.set({ menuBar: on }) },
+  ]
+  return (
+    <ul className="border-b-2 border-foreground">
+      {rows.map(({ name, about, on, set }) => (
+        <li key={name} className="border-t-2 border-foreground">
+          <label className="flex min-h-14 cursor-pointer items-center gap-5 py-3">
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">{name}</span>
+              <span className="block text-sm text-muted-foreground">{about}</span>
+            </span>
+            <OnOff label={name} checked={on} onChange={(to) => void set(to)} />
+          </label>
+        </li>
+      ))}
+    </ul>
   )
 }
 

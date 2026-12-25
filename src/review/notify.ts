@@ -11,6 +11,7 @@
 
 import { spawn } from "node:child_process";
 
+import { tell } from "../../app/src/socket.ts";
 
 /** One announcement, for notifiers that show a title and a short line. */
 export interface Notice {
@@ -73,22 +74,31 @@ export class HermesSendNotifier implements ChatNotifier {
 }
 
 /**
- * A macOS notification through terminal-notifier (`brew install terminal-notifier`),
- * whose click opens the job in the review UI; without it, osascript's notification, which
- * opens nothing. Every value goes as an argument, never through a shell. Never waits.
+ * A macOS notification through the Mac app while it is open, else through terminal-notifier
+ * (`brew install terminal-notifier`); a click on either opens the job. Without both, osascript's
+ * notification, which opens nothing. Every value goes as an argument, never through a shell. Never waits.
  */
 export class MacNotifier implements ChatNotifier {
   readonly #review: string;
   readonly #command: string;
+  readonly #app: string | null;
 
-  /** `command` is the terminal-notifier to run (a name on PATH, or a path). */
-  constructor(review: string, command = "terminal-notifier") {
+  /** `command` is the terminal-notifier to run (a name on PATH, or a path); `app` the Mac app's socket. */
+  constructor(review: string, command = "terminal-notifier", app: string | null = null) {
     this.#review = review;
     this.#command = command;
+    this.#app = app;
   }
 
   post(text: string, notice?: Notice): void {
     const n = notice ?? { title: "Otium", message: text.split("\n")[0] ?? text, jobId: null };
+    if (this.#app === null) return this.#terminalNotifier(n);
+    void tell(this.#app, { do: "notify", title: clip(n.title, 120), message: clip(n.message, 240), jobId: n.jobId }).then((shown) => {
+      if (!shown) this.#terminalNotifier(n);
+    });
+  }
+
+  #terminalNotifier(n: Notice): void {
     const open = n.jobId ? `${this.#review.replace(/#.*$/, "")}#job=${encodeURIComponent(n.jobId)}` : this.#review;
     const args = [
       "-title", "Otium", "-subtitle", clip(n.title, 120), "-message", clip(n.message, 240),
@@ -122,7 +132,7 @@ export function notifierFromEnv(env: Record<string, string | undefined>): ChatNo
   const target = env["AUTOPILOT_CHAT_TARGET"];
   if (target) return new HermesSendNotifier(target);
   if (env["AUTOPILOT_NOTIFY"] === "mac") {
-    return new MacNotifier(env["AUTOPILOT_REVIEW_URL"] ?? defaultChatLinks.review, env["AUTOPILOT_TERMINAL_NOTIFIER"] || "terminal-notifier");
+    return new MacNotifier(env["AUTOPILOT_REVIEW_URL"] ?? defaultChatLinks.review, env["AUTOPILOT_TERMINAL_NOTIFIER"] || "terminal-notifier", env["AUTOPILOT_APP_SOCKET"] || null);
   }
   return new LogNotifier();
 }

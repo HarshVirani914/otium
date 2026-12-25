@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import { flushSync } from "react-dom"
 import { core } from "@/core/api"
 import { Accounts } from "@/core/accounts"
@@ -9,6 +9,7 @@ import { Mailbox } from "@/core/mailbox"
 import { useProfile } from "@/core/profile-state"
 import { headlineOf, type ApplicationsView } from "@/core/track-words"
 import { usePoll } from "@/lib/use-poll"
+import { MenuBarPage } from "@/pages/menu-bar"
 import { ApplicationsPage } from "@/pages/applications"
 import { BaseCvsPage } from "@/pages/base-cvs"
 import { JobsPage } from "@/pages/jobs"
@@ -46,7 +47,18 @@ const jobFromHash = (): string | null => {
   return m?.[1] ? decodeURIComponent(m[1]) : null
 }
 
+const onHashChange = (told: () => void) => {
+  window.addEventListener("hashchange", told)
+  return () => window.removeEventListener("hashchange", told)
+}
+
+/** The dashboard, or the panel the Mac app shows under its sun in the menu bar. */
 export function App() {
+  const panel = useSyncExternalStore(onHashChange, () => window.location.hash === "#menu-bar")
+  return panel ? <MenuBarPage /> : <Dashboard />
+}
+
+function Dashboard() {
   const [hash, setHash] = useState(window.location.hash)
   const autopilot = usePoll(core.autopilot, POLL_MS)
   const parts = autopilot.data?.parts ?? ALL_ON

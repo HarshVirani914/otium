@@ -82,6 +82,35 @@ pipeline, the model proxy and the browser proxy refuse any request from a web pa
 as in DNS rebinding), so no site open in a browser on the Mac can use them. What Docker added and this setup does not have: a network
 allowlist for the pipeline and a Chrome that cannot see the Mac's files.
 
+## The Mac app
+
+```bash
+otium app install      # build it, put it in Applications and open it
+otium app status       # where it is, and whether it is current
+otium app uninstall    # remove it; data and services stay
+```
+
+`app/` is a small Electron app around the dashboard: its window, a sun in the menu bar with a panel
+of its own, notifications and starting at login. The dashboard in a browser works as before.
+
+- **It is built on your Mac**, so macOS opens it without a paid Apple developer signature: Gatekeeper
+  checks apps that were downloaded, and this one was not. A ready-made copy sent to someone else would
+  be stopped, so everyone runs `otium app install`. The first build downloads Electron. `otium update`
+  builds an installed app again when `app/` changed.
+- **The services stay their own processes.** Opening the app starts them, or joins those that run.
+  They outlive the app: quitting stops them, but asks first when Autopilot is on or an agent is at
+  work, and can let them go on. What `otium stop` stopped stays stopped until you start it again.
+- **It watches them.** When the pipeline has died it starts everything again, three times in ten
+  minutes at most. When only another process has died it says so and leaves the restart to you, as an
+  application may be under way.
+- **Links** to postings open in your browser; only the dashboard is shown in the app.
+- **PDFs** open in Quick Look, the Mac's own viewer, which has a button to open them in Preview. The app
+  keeps a copy of each for it, readable only by you, until it quits.
+- **Its own state** is only whether the sun is shown, in `~/Library/Application Support/otium-app`.
+
+To work on it: `npm --prefix app ci`, then `npm --prefix app run typecheck`. `app/src/main.ts` holds
+what needs Electron; the rest is tested by `test/mac-app.test.ts` and `test/mac-app-install.test.ts`.
+
 ## Mock application site
 
 `npm run mock-site` serves Greenhouse-, Workday- and Personio-style application flows

@@ -64,7 +64,7 @@ export function Made({ made, onChange }: { made: MadeDocuments; onChange: () => 
       {made.files.length > 0 ? (
         <div className="flex flex-wrap gap-2">
           {made.files.map(({ file }) => (
-            <Button key={file} onClick={() => act(async () => openPdf((await core.madeDocument(made.id, file)).content))}>Open {LABELS[file]?.toLowerCase().replace("cv", "CV") ?? file}</Button>
+            <Button key={file} onClick={() => act(async () => openPdf((await core.madeDocument(made.id, file)).content, `${LABELS[file] ?? file}, ${made.company}`))}>Open {LABELS[file]?.toLowerCase().replace("cv", "CV") ?? file}</Button>
           ))}
         </div>
       ) : null}
