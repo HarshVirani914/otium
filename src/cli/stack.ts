@@ -1,9 +1,10 @@
 // Whether the autopilot's services are running, read from the pid files scripts/otium.sh writes
 // in runs/services. Reads files only: no port is probed and nothing is started or stopped.
 
-import { existsSync, readFileSync } from "node:fs";
+import { uptime } from "node:os";
 import { join } from "node:path";
 
+import { seenAt } from "../../app/src/keeper.ts";
 import type { Context } from "./context.ts";
 
 /** The services that make up the stack, in the order they are listed. */
@@ -16,17 +17,7 @@ export interface StackState {
   awake: boolean;
 }
 
-function alive(pidFile: string): boolean {
-  if (!existsSync(pidFile)) return false;
-  const pid = Number(readFileSync(pidFile, "utf8").trim());
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
+const alive = (pidFile: string): boolean => seenAt(pidFile, new Date(Date.now() - uptime() * 1000)) === "up";
 
 /** Which services run now, and whether the Mac is kept awake. */
 export function stackState(ctx: Context): StackState {

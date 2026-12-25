@@ -22,6 +22,7 @@ import { openBoardBrowser } from "./login-browser.ts";
 import { runInit, stepId, STEPS } from "./init.ts";
 import { Cancelled, clackPrompter } from "./prompter.ts";
 import { macSystem } from "./system.ts";
+import { runApp } from "./app.ts";
 import { runMenubar } from "./menubar.ts";
 import { runQuiet } from "./quiet.ts";
 import { nearest } from "./readable.ts";
@@ -74,6 +75,8 @@ Every day
   secrets status|set|delete|rotate
                        the keys and passwords in your Keychain (stored or missing, never shown)
   status               which services run
+  app install|open|status|uninstall
+                       Otium as a Mac app, with its sun in the menu bar (built on this Mac)
   menubar install|uninstall|status
                        a menu bar dot (SwiftBar) that shows whether the services run
   open                 open the dashboard
@@ -243,7 +246,7 @@ async function home(ctx: Context): Promise<number> {
 }
 
 /** The words `otium` takes besides the core's commands, for suggesting one that was mistyped. */
-const WORDS = ["init", "setup", "doctor", "settings", "secrets", "quiet", "menubar", "update", "login", "cv", "tracker", "skills", "start", "stop", "status", "open", "vault", "on-demand", "acceptance", "help", "commands"];
+const WORDS = ["init", "setup", "doctor", "settings", "secrets", "quiet", "app", "menubar", "update", "login", "cv", "tracker", "skills", "start", "stop", "status", "open", "vault", "on-demand", "acceptance", "help", "commands"];
 
 async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
@@ -296,6 +299,8 @@ async function main(argv: string[]): Promise<number> {
       return runSecrets(rest, ctx(), readSecret, (line) => process.stdout.write(`${line}\n`), (line) => process.stderr.write(line));
     case "quiet":
       return runQuiet(rest, openSettings(ctx().env, ROOT), new Date(), (line) => process.stdout.write(`${line}\n`), (line) => process.stderr.write(line));
+    case "app":
+      return runApp(ctx(), rest[0], (line) => process.stdout.write(`${line}\n`));
     case "menubar":
       return runMenubar(ctx(), rest[0], (line) => process.stdout.write(`${line}\n`));
     case "update":

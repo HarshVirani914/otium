@@ -162,6 +162,9 @@ personal cookies, saved passwords or extensions.
 
 ## 7. Notifications
 
+While the [Mac app](../reference/running.md#the-mac-app) is open it shows them itself, and macOS asks once whether Otium may.
+Without the app:
+
 ```bash
 brew install terminal-notifier
 ```

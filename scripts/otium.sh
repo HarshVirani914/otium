@@ -216,9 +216,14 @@ check_data() {
 # --- Processes -------------------------------------------------------------------------
 # Each runs in the background with a pid file and a log in runs/services.
 
+booted="$(/usr/sbin/sysctl -n kern.boottime | sed 's/^{ sec = \([0-9]*\).*/\1/')"
+
 svc_pid() {
   local f="$services/$1.pid" pid
   [ -f "$f" ] || return 1
+  # A file from before the Mac's last start names a process that is gone, though its number may be
+  # another program's by now: counting it would refuse a start, and a stop would end that program.
+  [ "$(stat -f %m "$f")" -ge "$booted" ] || return 1
   pid="$(cat "$f")"
   [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && echo "$pid"
 }
@@ -435,6 +440,7 @@ start_pipeline() {
       AUTOPILOT_STAGING="$state/staging" \
       AUTOPILOT_VAULT="$state/vault.age" \
       AUTOPILOT_NOTIFY=mac \
+      AUTOPILOT_APP_SOCKET="$services/app.sock" \
       AUTOPILOT_KEEP_FOCUS=1 \
       AUTOPILOT_KEEP_AWAKE=1 \
       MAILFLARE_MCP_URL="$MAILFLARE_URL"

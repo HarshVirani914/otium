@@ -29,6 +29,16 @@ test("a place an unfinished job holds is not told as an application that went ou
   assert.match(words.dailyLine({ limit: 15, used: 4, sent: 3 }), /^3 of 15 sent .* 1 unfinished job holds a place too\.$/);
 });
 
+test("the menu bar's panel says what goes out, and never that something does when nothing can", () => {
+  assert.deepEqual(words.panelOf(state(), 1, false), { title: "9 out, 6 to go", text: "Autopilot is on. One job needs you.", resting: false });
+  assert.equal(words.panelOf(state({ daily: { limit: 15, used: 15, sent: 12 } }), 0, false).title, "12 out, done for now");
+  assert.deepEqual(words.panelOf(state({ on: false }), 0, false), { title: "Paused until you say so", text: "It goes on finding jobs, but sends nothing.", resting: true });
+  assert.match(words.panelOf(state({ practice: true }), 0, false).text, /Nothing is sent/);
+  assert.match(words.panelOf(state({ on: false, answered: false }), 2, false).text, /not set up\. 2 jobs need you/);
+  assert.equal(words.panelOf(state({ waits: "Saturday is switched off for Autopilot." }), 0, false).text, "Saturday is switched off for Autopilot.");
+  assert.equal(words.panelOf(state(), 3, true).title, "Not answering");
+});
+
 test("the page never reads as if applications went out when none can", () => {
   assert.equal(words.headlineOf(state()).title, "Up to 15 a day, by itself");
   assert.match(words.headlineOf(state()).text, /^9 of 15 sent in the last 24 hours\. You/);

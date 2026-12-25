@@ -162,6 +162,13 @@ themselves.
 
 The pace, and what each job site allows, are folded below the limits.
 
+## In the menu bar
+
+The [Mac app](reference/running.md#the-mac-app) shows this small page (`#menu-bar`) under its sun: how the
+day stands, the first job that needs you, how many jobs are in line, and **Pause**. **Go on** asks once
+more when real applications would go out again. Settings, This Mac, has the app's two switches, starting
+at login and showing the sun; a browser does not show them.
+
 ## Settings
 
 - **What Otium does for you** switches finding jobs, writing CVs and letters, and sending

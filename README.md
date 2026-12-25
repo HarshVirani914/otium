@@ -49,6 +49,7 @@ otium login        # sign in to the job boards once (you type the passwords)
 otium start        # start Otium: it finds jobs by itself
 otium set_autopilot --on true --practice true   # everything except Submit
 otium open         # the dashboard
+otium app install  # or the same as a Mac app, with an icon in the menu bar
 ```
 
 The dashboard shows the jobs it picked, the CV and letter for each, and what needs you.

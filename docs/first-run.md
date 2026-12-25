@@ -67,8 +67,9 @@ off. `otium help` lists every command.
 ## Is it running?
 
 Bare `otium` shows a status line, and `otium status` lists each service. `otium stop` stops
-everything and keeps your state. For a dot in the
-macOS menu bar, install [SwiftBar](https://swiftbar.app) (`brew install --cask swiftbar`), open it
+everything and keeps your state. For Otium as a Mac app
+with its sun in the menu bar, run `otium app install` ([The Mac app](reference/running.md#the-mac-app)).
+For only a dot in the menu bar, without the app, install [SwiftBar](https://swiftbar.app) (`brew install --cask swiftbar`), open it
 once to choose a plugin folder, then run `otium menubar install`.
 
 ## Updating
