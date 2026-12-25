@@ -622,7 +622,7 @@ password. The Applications page shows it as "Account on site: email, made date, 
 yes/no" with a Show password button, and the run summary lists the accounts made for the run's jobs
 under "Portal accounts made". The user reads them with `list_job_accounts`.
 
-The Portal accounts page (Settings, Accounts) lists each site with its login email, created date, the
+Profile, Accounts and mail lists each site with its login email, created date, the
 jobs whose `account_made` names it, and whether it still has the fixed password; it sets the fixed
 password and shows or copies one password when asked. A password leaves the dashboard server only on a
 POST (`/api/vault/login`, `/api/vault/fixed/login`) from a loopback connection, through the same

@@ -16,11 +16,11 @@ const hint = "text-[0.875rem] text-muted-foreground"
 
 type Common = { name: string; hint?: string; className?: string }
 
-export function TextField({ name, value, onChange, placeholder, type, field, hint: help, className }: Common & { value: string; onChange: (v: string) => void; placeholder?: string; type?: string; /** Its name in a form that is submitted. */ field?: string }) {
+export function TextField({ name, value, onChange, placeholder, type, autoComplete, inputMode, field, hint: help, className }: Common & { value: string; onChange: (v: string) => void; placeholder?: string; type?: string; autoComplete?: string; inputMode?: "numeric"; /** Its name in a form that is submitted. */ field?: string }) {
   return (
     <Field className={cn("flex min-w-0 flex-col gap-1", className)}>
       <FieldLabel className={label}>{name}</FieldLabel>
-      <Input className={cn(control, "h-10")} type={type} name={field} value={value} placeholder={placeholder} onValueChange={(v) => onChange(v)} />
+      <Input className={cn(control, "h-10")} type={type} autoComplete={autoComplete} inputMode={inputMode} name={field} value={value} placeholder={placeholder} onValueChange={(v) => onChange(v)} />
       {help ? <FieldDescription className={hint}>{help}</FieldDescription> : null}
     </Field>
   )
@@ -61,9 +61,9 @@ export function TagField({ name, values, onChange, placeholder = "Type and press
       {values.length > 0 ? (
         <ul className="flex flex-wrap gap-1 pb-1">
           {values.map((v) => (
-            <li key={v} className="flex min-h-6 max-w-full items-center gap-1 rounded-[6px] bg-accent py-0.5 pr-1 pl-2 text-[0.875rem]">
+            <li key={v} className="flex min-h-6 max-w-full items-center gap-1 rounded-[6px] bg-accent py-0.5 pr-0.5 pl-2 text-[0.875rem]">
               <span className="min-w-0 break-words">{v}</span>
-              <button type="button" aria-label={`Remove ${v}`} onClick={() => onChange(values.filter((x) => x !== v))} className="grid size-5 shrink-0 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+              <button type="button" aria-label={`Remove ${v}`} onClick={() => onChange(values.filter((x) => x !== v))} className="grid size-6 shrink-0 cursor-pointer place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
                 <XIcon className="size-3" aria-hidden="true" />
               </button>
             </li>

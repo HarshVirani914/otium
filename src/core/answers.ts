@@ -107,7 +107,7 @@ export function readForSeed(path: string): AnswerEntry[] {
 
 /** Fills an empty bank with the entries of a file; refused once the bank has any. */
 export function seedAnswers(c: Change, entries: AnswerEntry[]): { added: number } {
-  if (answersOf(c.db).length > 0) throw new Refusal("Answers are kept already. An import fills an empty bank; change them on the Answers page.");
+  if (answersOf(c.db).length > 0) throw new Refusal("Answers are kept already. An import fills an empty bank; change them under Profile, What forms ask.");
   for (const entry of entries) keep(c, [...answersOf(c.db), entry], entry.id, "imported from a file", null);
   return { added: entries.length };
 }

@@ -1,22 +1,25 @@
 import { useEffect, useState } from "react"
 import { flushSync } from "react-dom"
 import { core } from "@/core/api"
-import { Answers } from "@/core/answers-page"
+import { Accounts } from "@/core/accounts"
+import { Answers, OpenQuestions } from "@/core/answers"
 import { headlineOf as basesHeadline } from "@/core/cv-words"
+import { Documents } from "@/core/documents"
+import { Mailbox } from "@/core/mailbox"
+import { useProfile } from "@/core/profile-state"
 import { headlineOf, type ApplicationsView } from "@/core/track-words"
 import { usePoll } from "@/lib/use-poll"
 import { ApplicationsPage } from "@/pages/applications"
 import { BaseCvsPage } from "@/pages/base-cvs"
 import { JobsPage } from "@/pages/jobs"
 import { MakeCvPage } from "@/pages/make-cv"
-import { ProfilePage } from "@/pages/profile"
+import { ProfilePart, SaveBar } from "@/pages/profile"
 import { SettingsPage } from "@/pages/settings"
 import { AutopilotPage } from "@/pages/autopilot"
-import { UploadsPage } from "@/pages/uploads"
 import { WhoWritesPage } from "@/pages/who-writes"
 import { NAV, routeFromHash, viewsOf } from "@/routes"
 import { SkyHeader } from "@/sky/header"
-import { Page, SubNav } from "@/ui/page"
+import { SideNav, SubNav } from "@/ui/page"
 
 const POLL_MS = 5000
 
@@ -76,6 +79,15 @@ export function App() {
     if (onCvs) void refreshBases()
   }, [onCvs, refreshBases])
 
+  // Held here so that unsaved changes survive a look at another page.
+  const onProfile = route.view === "profile"
+  const profile = useProfile(onProfile)
+  const answers = usePoll(() => (onProfile ? core.answers() : Promise.resolve(null)), POLL_MS)
+  const { refresh: refreshAnswers } = answers
+  useEffect(() => {
+    if (onProfile) void refreshAnswers()
+  }, [onProfile, refreshAnswers])
+
   const waits = waiting.data?.jobs.length ?? 0
   const views = viewsOf(route.view)
 
@@ -85,23 +97,31 @@ export function App() {
 
   return (
     <div className="flex min-h-svh flex-col">
-      <SkyHeader route={route} autopilot={autopilot.data} unreachable={autopilot.error !== null} waiting={waits} says={applying && tracks.data ? headlineOf(tracks.data) : route.tab === "base" && bases.data ? basesHeadline(bases.data) : null} />
+      <SkyHeader route={route} autopilot={autopilot.data} unreachable={autopilot.error !== null} waiting={waits} says={applying && tracks.data ? headlineOf(tracks.data) : onProfile ? { title: "What Otium knows about you", text: "CVs, letters and forms use what stands here, and nothing else." } : route.tab === "base" && bases.data ? basesHeadline(bases.data) : null} />
       <main className="flex min-w-0 flex-1 flex-col gap-6 px-4 pt-4.5 pb-10 sm:px-10" style={{ viewTransitionName: "main" }}>
-        {views.length > 0 ? <SubNav label="Views of this page" items={views.map((t) => (t.id === "needs-you" ? { ...t, count: waits } : t))} current={route.tab ?? ""} /> : null}
+        {views.length > 0 && !onProfile ? <SubNav label="Views of this page" items={views.map((t) => (t.id === "needs-you" ? { ...t, count: waits } : t))} current={route.tab ?? ""} /> : null}
         {route.view === "jobs" ? <JobsPage hash={hash} /> : null}
         {applying ? <ApplicationsPage key={route.tab} view={route.tab as ApplicationsView} focus={focus} tracks={tracks} onChanged={async () => void (await Promise.all([tracks.refresh(), waiting.refresh()]))} /> : null}
         {onCvs && route.tab === "base" ? <BaseCvsPage bases={bases.data} error={bases.error} onChanged={bases.refresh} /> : null}
         {onCvs && route.tab === "make" ? <MakeCvPage ready={bases.data === null || bases.data.some((b) => b.approved_version !== null)} /> : null}
         {onCvs && route.tab === "models" ? <WhoWritesPage /> : null}
-        {route.view === "profile" ? (
-          <Page>
-            {/* Kept mounted so that unsaved changes survive a look at another view. */}
-            <div hidden={route.tab !== "about"}>
-              <ProfilePage />
+        {onProfile ? (
+          <div className="grid min-w-0 items-start gap-x-14 gap-y-7 lg:grid-cols-[14.5rem_minmax(0,53.75rem)]">
+            <SideNav label="Parts of your profile" items={views.map((t) => (t.id === "forms" ? { ...t, count: answers.data?.pending.length ?? 0 } : t))} current={route.tab ?? ""} />
+            <div className="flex min-w-0 flex-col gap-10">
+              {route.tab === "forms" ? <OpenQuestions bank={answers.data} error={answers.error} onChanged={answers.refresh} /> : null}
+              <ProfilePart key={route.tab} part={route.tab ?? ""} state={profile} />
+              {route.tab === "forms" ? <Answers bank={answers.data} error={answers.error} onChanged={answers.refresh} /> : null}
+              {route.tab === "documents" ? <Documents /> : null}
+              {route.tab === "accounts" ? (
+                <>
+                  <Accounts />
+                  <Mailbox />
+                </>
+              ) : null}
+              <SaveBar state={profile} />
             </div>
-            {route.tab === "answers" ? <Answers /> : null}
-            {route.tab === "documents" ? <UploadsPage /> : null}
-          </Page>
+          </div>
         ) : null}
         {route.view === "autopilot" ? <AutopilotPage /> : null}
         {route.view === "settings" ? <SettingsPage tab={route.tab ?? ""} /> : null}

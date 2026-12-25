@@ -25,6 +25,6 @@ export function applyNeeds(db: DatabaseSync, dataDir: string): { what: string; f
     const missing = (["name", "email", "phone"] as const).filter((field) => about[field].trim() === "");
     if (missing.length > 0) needs.push({ what: `Your profile lacks what every form asks for: ${missing.join(", ")}.`, fix: "Add it on the Profile page." });
   }
-  if (answersOf(db).length === 0) needs.push({ what: "No answers to the usual screening questions are kept yet.", fix: "Add them on the Answers page." });
+  if (answersOf(db).length === 0) needs.push({ what: "No answers to the usual screening questions are kept yet.", fix: "Add them under Profile, What forms ask." });
   return needs;
 }

@@ -49,7 +49,7 @@ to it by Cloudflare Email Routing.
 2. Open **Mailboxes** and create a mailbox on your domain, for example
    `jobs@example.com`. Keep the local part generic: no name, no "autopilot".
 3. Send a test mail to it from another account and check that it arrives.
-4. Put the address in Settings, Mailbox (`pipeline.accounts.address`).
+4. Put the address in Profile, Accounts and mail (`pipeline.accounts.address`).
 
 Do not create the reserve address yet: a second one is made only when a portal blocks
 the first.
@@ -75,7 +75,7 @@ With only **Read mail**, Mailflare allows `list_mailboxes`, `list_emails`, `get_
 for every drafting, moving, send-review and calendar tool. The check script calls
 `draft_email`, `mark_email_read`, `request_send` and `get_schedule` to prove that.
 
-Set the server's MCP URL in the dashboard (Settings, Mailbox) or with
+Set the server's MCP URL in the dashboard (Profile, Accounts and mail) or with
 `otium settings set mail.mailflare_url …`, or in the environment:
 
 ```

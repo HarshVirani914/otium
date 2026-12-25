@@ -1,16 +1,9 @@
-// The portal account a job used, as one line with a click-guarded Show password. The password
-// comes from the vault's own endpoint when asked, stays on screen a short while and is never
-// part of what the core says about a job.
+// The portal account a job used, as one line that shows its password when asked. Fetching it and
+// hiding it again is passwords.ts's; it is never part of what the core says about a job.
 
-import { useEffect, useState } from "react"
-import { EyeIcon, EyeOffIcon } from "lucide-react"
-
-import { vault } from "@/api"
-import { Button } from "@/components/ui/button"
 import type { AccountUse } from "@/core/api"
-
-/** How long a shown password stays on screen. */
-const SHOW_MS = 30_000
+import { usePasswords } from "@/core/passwords"
+import { Button } from "@/ui/button"
 
 const day = (iso: string): string => new Date(iso).toLocaleDateString()
 
@@ -38,42 +31,18 @@ export function JobAccounts({ uses }: { uses: AccountUse[] }) {
 function AccountLine({ use }: { use: AccountUse }) {
   // A rejected sign-in on an account the site never took: the vault dropped it, so there is no password to show.
   const gone = use.kind === "account_rejected" && !use.confirmed
-  const [password, setPassword] = useState<string | null>(null)
-  const [failure, setFailure] = useState<string | null>(null)
-  useEffect(() => {
-    if (password === null) return
-    const timer = window.setTimeout(() => setPassword(null), SHOW_MS)
-    return () => window.clearTimeout(timer)
-  }, [password])
-  const show = async () => {
-    try {
-      setFailure(null)
-      setPassword((await vault.vaultLogin(use.site)).password)
-    } catch (e) {
-      setFailure(e instanceof Error ? e.message : String(e))
-    }
-  }
+  const { shown, failed, show, hide } = usePasswords()
+  const password = shown[use.site]
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span>
+      <span className="min-w-0 break-words">
         Account on {use.site}: {use.email}
         {use.made ? `, made ${day(use.made)}` : ""}, confirmed {use.confirmed ? "yes" : "no"}
         {use.kind === "account_rejected" ? " (the site rejected the sign-in)" : ""}
       </span>
-      {gone ? null : password === null ? (
-        <Button size="sm" variant="outline" onClick={() => void show()}>
-          <EyeIcon data-icon="inline-start" />
-          Show password
-        </Button>
-      ) : (
-        <>
-          <code className="font-mono">{password}</code>
-          <Button size="sm" variant="ghost" aria-label="Hide password" onClick={() => setPassword(null)}>
-            <EyeOffIcon />
-          </Button>
-        </>
-      )}
-      {failure ? <span className="text-destructive">{failure}</span> : null}
+      {password ? <code className="font-semibold break-all">{password}</code> : null}
+      {gone ? null : <Button look="quiet" className="underline" onClick={() => (password ? hide(use.site) : show(use.site))}>{password ? "Hide password" : "Show password"}</Button>}
+      {failed ? <span role="alert" className="break-words text-destructive">{failed}</span> : null}
     </div>
   )
 }

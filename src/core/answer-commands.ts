@@ -78,7 +78,7 @@ export const ANSWER_COMMANDS: readonly Command[] = [
     input: z.strictObject({ path: z.string().trim().min(1).max(1000).describe("An absolute path.") }),
     output: z.strictObject({ added: z.number().int() }),
     start: (change, input) => {
-      if (answersOf(change.db).length > 0) throw new Refusal("Answers are kept already. An import fills an empty bank; change them on the Answers page.");
+      if (answersOf(change.db).length > 0) throw new Refusal("Answers are kept already. An import fills an empty bank; change them under Profile, What forms ask.");
       return input.path;
     },
     work: async (path) => readForSeed(path),

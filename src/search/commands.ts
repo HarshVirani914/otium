@@ -14,6 +14,7 @@ import { keptProfile, saveProfile } from "../profile/store.ts";
 import { Settings } from "../settings/store.ts";
 import { cardShape, findJobs, findShape, foundJob, foundShape, numberOf } from "./find.ts";
 import { matchFound } from "./fits.ts";
+import { skillsAsked } from "./demand.ts";
 import { hideFound } from "./job-list.ts";
 import { unreadable } from "./portals.ts";
 import { configuredSources, type Configured } from "./sources.ts";
@@ -34,6 +35,8 @@ function ready(db: DatabaseSync, places: Places, now: Date): { searches: SavedSe
 
 /** A source read this lately has nothing new, and its host is not asked again for it. */
 const JUST_READ_MS = 10 * 60_000;
+
+const WEEK_MS = 7 * 86_400_000;
 
 type LeftOut = { why: string; from: string | null };
 
@@ -69,6 +72,18 @@ export const JOB_LIST_COMMANDS: readonly Command[] = [
     input: findShape,
     output: foundShape,
     handle: (db, input, places, now) => findJobs(db, input, ready(db, places, now), now),
+  }),
+  reading({
+    name: "count_skills_asked",
+    title: "Which of your skills are asked for",
+    description: "How many of the open jobs found in the last seven days that fit a saved search name each skill of the profile. Read by code from the job list; a skill the profile lacks is not listed.",
+    givenBy: "both",
+    input: z.strictObject({}),
+    output: z.strictObject({ jobs: z.number().int().describe("How many jobs were looked at."), skills: z.array(z.strictObject({ skill: z.string(), jobs: z.number().int() })) }),
+    handle: (db, _input, places, now) => {
+      ready(db, places, now);
+      return skillsAsked(db, keptProfile(db)?.profile.skills ?? [], new Date(now.getTime() - WEEK_MS).toISOString());
+    },
   }),
   reading({
     name: "get_found_job",

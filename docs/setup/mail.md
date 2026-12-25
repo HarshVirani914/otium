@@ -30,7 +30,7 @@ providers. The agent never learns which one you use.
 
 1. Pick the account address. A plus address works with Gmail, Outlook, Fastmail and
    iCloud: mail to `you+jobs@gmail.com` arrives in the `you@gmail.com` inbox, and portals
-   see an address of their own. Set it in the dashboard (Settings, Mailbox, or `otium settings set pipeline.accounts.address you+jobs@gmail.com`):
+   see an address of their own. Set it in the dashboard (Profile, Accounts and mail, or `otium settings set pipeline.accounts.address you+jobs@gmail.com`):
 
    ```yaml
    accounts:
@@ -52,7 +52,7 @@ providers. The agent never learns which one you use.
    bash scripts/keychain-setup.sh imap
    ```
 
-4. Add the server in the dashboard (Settings, Mailbox) or with `otium settings set mail.mailflare_url https://…/mcp`:
+4. Add the server in the dashboard (Profile, Accounts and mail) or with `otium settings set mail.mailflare_url https://…/mcp`:
 
    ```
    AUTOPILOT_IMAP_HOST=imap.gmail.com

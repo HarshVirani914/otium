@@ -10,9 +10,9 @@ from another site.
 | **Jobs** | The first page: every job found, with the open one beside the list. Search, filters, saved searches and links; make a CV for a job or apply to it. |
 | **Applications** | Every application, yours and Otium's, with how far each got: Found, Written, Sent, Arrived, Answered. The open one sits beside the list. Answer what a form asks, place employers' mails, apply to one job by its link, add one you made, or export them all. |
 | **CVs** | **Base CVs** are the ones you approve and every CV is made from. **Make one for a job** writes a CV and letter for any posting and sends nothing. **Who writes and checks** holds the models for both. |
-| **Profile** | **About you** is what every CV and cover letter is written from. **Answers** holds screening questions and your saved answers. **Documents** holds the PDFs sent with applications. |
+| **Profile** | What Otium knows about you, one part at a time: work, studies, skills, how to reach you, searches, what forms ask, documents, and accounts and mail. |
 | **Autopilot** | Whether Otium applies by itself, practises or is off, what it waits for, how much of the daily number is used, and its latest jobs. Open a job for its history and decisions. |
-| **Settings** | Everything else you can change, in five views. |
+| **Settings** | Everything else you can change, in four views. |
 
 The header of Jobs shows the day: the sun stands where the time is between 6:00 and 20:00, each
 application sent today is a mark along the hours, and the words say how many went out and what
@@ -71,6 +71,20 @@ it does not have. Reading that uses no model.
 **Who writes and checks** is the only place in the dashboard where the writer and the checker are
 chosen. The checker must be another model than the writer.
 
+## Profile
+
+CVs, letters and forms use what stands here, and nothing else. Changes to the facts wait for **Save
+changes**, also while you look at another page; answers, documents, accounts and the mailbox save by
+themselves.
+
+- **Skills** shows beside each one how many of this week's jobs that fit your searches name it. It is
+  counted without a model.
+- **What forms ask** holds pay for each kind of job, your address, when and where you can work, and
+  the answers you gave before. A question a job still waits for stands above all of it.
+- **Accounts and mail** lists the accounts Otium opened on company sites. **Show** or **Copy** gets a
+  password only when you press it, and a shown one hides again after 30 seconds. The mailbox is set
+  up below them; its password goes into your Keychain and is never shown again.
+
 ## Settings
 
 | View | What is in it |
@@ -78,8 +92,7 @@ chosen. The checker must be another model than the writer.
 | **Search** | The roles you want, words that rule a job out, places and the German level a posting may ask for, with the rest under More rules. |
 | **Job sources** | One row a source with what its last read gave, its state and its switch, and the job board searches. |
 | **Applying** | Autopilot's daily number, days and lowest score. Watched companies, notifications and agents are folded below. |
-| **Accounts** | The mailbox and who reads a confirmation mail, portal accounts, and keys and passwords. Keys are shown only as stored or missing. |
-| **Advanced** | The model endpoint, scoring and limits, and every change with who made it. |
+| **Advanced** | The model endpoint, scoring and limits, keys and passwords (shown only as stored or missing), and every change with who made it. |
 
 A change is checked before it is saved, and a refused change saves nothing. A setting the services
 read only at start says that it needs a restart.
