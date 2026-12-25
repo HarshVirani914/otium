@@ -79,7 +79,8 @@ function show(window: BrowserWindow): void {
 function guard(contents: WebContents): void {
   contents.on("will-navigate", (event) => {
     const where = whereTo(event.url, config.dashboard);
-    // A window that shows a PDF stays on it, whatever the file links to.
+    // A window that shows a PDF opens with it and stays on it, whatever the file links to.
+    if (where === "window" && contents.getURL() === "") return;
     if (where === "here" && (contents === main?.webContents || contents === panel?.webContents)) return;
     event.preventDefault();
     if (where === "browser") void shell.openExternal(event.url);
