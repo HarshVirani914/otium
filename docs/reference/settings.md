@@ -153,7 +153,7 @@ decides by it and by the checks of what was built:
 | `pipeline.autopilot.evening_hour` | 18 | Hand over unused shares at (hour). From this hour in your time zone, what a saved search's daily share has not used goes to the other searches. |
 
 Whether Autopilot is on, and practice mode, are not settings: `set_autopilot` switches them. A
-search's daily share is part of the saved search, on the Profile page.
+search's daily share is part of the saved search, under Jobs, Saved searches.
 
 ### Following up
 

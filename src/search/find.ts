@@ -90,7 +90,7 @@ interface Row {
 
 const COLUMNS = "number, company, title, place, city, kind, level, work_mode, language, german, salary, posted_at, first_seen, last_seen, dated, hidden, fits";
 const DAY_MS = 86_400_000;
-const daysAgo = (now: Date, days: number): string => new Date(now.getTime() - days * DAY_MS).toISOString();
+export const daysAgo = (now: Date, days: number): string => new Date(now.getTime() - days * DAY_MS).toISOString();
 
 /** What the filters read; every open job is loaded with these for each answer, so they are few. */
 type Slim = Omit<Row, "posted_at" | "first_seen" | "last_seen" | "hidden">;
@@ -240,7 +240,7 @@ function applicationsOf(db: DatabaseSync): (r: Pick<Row, "number" | "company" | 
 }
 
 /** Where each job can be seen now; a job in none is off the list. */
-function sourcesOf(db: DatabaseSync): Map<number, string[]> {
+export function sourcesOf(db: DatabaseSync): Map<number, string[]> {
   const found = new Map<number, string[]>();
   for (const { job, source } of db.prepare("SELECT job, source FROM found_links WHERE gone = 0").all() as { job: number; source: string }[]) {
     const all = found.get(job);

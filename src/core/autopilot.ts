@@ -50,7 +50,7 @@ const NEEDED = ["writer model", "judge model", "cv browser", "proxy chrome"];
 export function lackingFor(db: DatabaseSync, places: Places): (at: Date) => Promise<string | null> {
   let health: Health[] = [];
   return async (at) => {
-    if (applyingSearches(keptProfile(db)?.profile).length === 0) return "No saved search applies to its jobs. Switch one to show and apply on the Profile page.";
+    if (applyingSearches(keptProfile(db)?.profile).length === 0) return "No saved search applies to its jobs. Choose what happens with a match under Jobs, Saved searches.";
     const fresh = health.filter((h) => at.getTime() - Date.parse(h.at) < (h.level === "fail" ? 5 : 30) * MINUTE_MS);
     const old = NEEDED.filter((name) => !fresh.some((h) => h.name === name));
     health = old.length > 0 ? [...fresh, ...(await runHealth(db, places, at, old))] : fresh;

@@ -7,6 +7,7 @@ import { Switch, SwitchThumb } from "@ui-sdk/react/switch"
 import { Textarea } from "@ui-sdk/react/textarea"
 import { XIcon } from "lucide-react"
 import { useState } from "react"
+import { numberTyped } from "@/core/profile-words"
 import { cn } from "@/lib/utils"
 
 const control =
@@ -36,14 +37,36 @@ export function AreaField({ name, value, onChange, placeholder, max, hint: help,
   )
 }
 
+/** The switch by itself, for a row that says in other words what it switches. */
+export function OnOff({ label: named, checked, disabled, onChange }: { label?: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <Switch {...(named ? { "aria-label": named } : {})} checked={checked} disabled={disabled ?? false} onCheckedChange={(v) => onChange(v)} className="relative flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full bg-input p-0.5 outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 data-checked:bg-primary">
+      <SwitchThumb className="size-5 rounded-full bg-background transition-transform data-checked:translate-x-5" />
+    </Switch>
+  )
+}
+
 export function SwitchField({ name, checked, onChange }: { name: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex min-h-10 cursor-pointer items-center gap-3 text-sm">
-      <Switch checked={checked} onCheckedChange={(v) => onChange(v)} className="flex h-5 w-9 shrink-0 items-center rounded-full bg-input p-0.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring data-checked:bg-primary">
-        <SwitchThumb className="size-4 rounded-full bg-foreground transition-transform data-checked:translate-x-4 data-checked:bg-primary-foreground" />
-      </Switch>
+      <OnOff checked={checked} onChange={onChange} />
       {name}
     </label>
+  )
+}
+
+/** Takes digits only, so what is typed is always a number or empty. */
+export function NumberField({ value, onChange, ...field }: { name: string; value: number | null; onChange: (value: number | null) => void; hint?: string; placeholder?: string; className?: string }) {
+  return (
+    <TextField
+      {...field}
+      inputMode="numeric"
+      value={value === null ? "" : String(value)}
+      onChange={(typed) => {
+        const n = numberTyped(typed)
+        if (n !== undefined) onChange(n)
+      }}
+    />
   )
 }
 

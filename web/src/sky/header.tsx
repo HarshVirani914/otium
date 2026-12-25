@@ -50,7 +50,8 @@ export function SkyHeader({ route, autopilot, unreachable, waiting, says }: Prop
   const now = useClock()
   const sky = SKIES[skyOf(hourOf(now))]
   const page = NAV.find((n) => n.view === route.view)!
-  const day = route.view === "jobs"
+  const day = route.view === "jobs" && route.tab !== "searches"
+  const tab = viewsOf(route.view).find((t) => t.id === route.tab)
   return (
     <>
       <header
@@ -81,7 +82,7 @@ export function SkyHeader({ route, autopilot, unreachable, waiting, says }: Prop
             {autopilotWords(autopilot, unreachable)}
           </a>
         </nav>
-        {day ? <Today now={now} autopilot={autopilot} unreachable={unreachable} waiting={waiting} /> : <Title page={says?.title ?? page.label} about={says?.text ?? viewsOf(route.view).find((t) => t.id === route.tab)?.about ?? "Whether Otium applies by itself, and what it is applying to"} />}
+        {day ? <Today now={now} autopilot={autopilot} unreachable={unreachable} waiting={waiting} /> : <Title page={says?.title ?? (route.view === "jobs" ? tab?.label : undefined) ?? page.label} about={says?.text ?? viewsOf(route.view).find((t) => t.id === route.tab)?.about ?? "Whether Otium applies by itself, and what it is applying to"} />}
       </header>
       {day ? (
         <div aria-hidden className="relative h-6.5 shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">

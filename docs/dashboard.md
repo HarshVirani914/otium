@@ -8,11 +8,12 @@ from another site.
 | Page | What it is for |
 | --- | --- |
 | **Jobs** | The first page: every job found, with the open one beside the list. Search, filters, saved searches and links; make a CV for a job or apply to it. |
+| **Jobs, Saved searches** | What you are looking for, what happens with a match, what rules a job out, and where Otium looks. **Edit searches** on the Jobs page opens it. |
 | **Applications** | Every application, yours and Otium's, with how far each got: Found, Written, Sent, Arrived, Answered. The open one sits beside the list. Answer what a form asks, place employers' mails, apply to one job by its link, add one you made, or export them all. |
 | **CVs** | **Base CVs** are the ones you approve and every CV is made from. **Make one for a job** writes a CV and letter for any posting and sends nothing. **Who writes and checks** holds the models for both. |
-| **Profile** | What Otium knows about you, one part at a time: work, studies, skills, how to reach you, searches, what forms ask, documents, and accounts and mail. |
+| **Profile** | What Otium knows about you, one part at a time: work, studies, skills, how to reach you, what forms ask, documents, and accounts and mail. |
 | **Autopilot** | Whether Otium applies by itself, practises or is off, what it waits for, how much of the daily number is used, and its latest jobs. Open a job for its history and decisions. |
-| **Settings** | Everything else you can change, in four views. |
+| **Settings** | Everything else you can change, in two views. |
 
 The header of Jobs shows the day: the sun stands where the time is between 6:00 and 20:00, each
 application sent today is a mark along the hours, and the words say how many went out and what
@@ -23,6 +24,25 @@ your Mac instead, or keeps it light or dark; the choice is kept in that browser.
 
 Stop everything with `otium stop` or the menu
 bar item (the dashboard cannot stop the services it is served by).
+
+## Saved searches
+
+Each search has its own tab: the job titles to type into a job site, the title words a job must
+have, words that leave one out, places, kind of job, ways of working and how recently posted. As you
+change it, the page says how many of the open jobs it would fit and what leaves the others out, before you
+save. Changes to a search wait for **Save changes**.
+
+- **What happens with a match?** Only show it to you, or show it and let Autopilot apply to the good
+  ones. A search can keep part of the day's applications for itself.
+- **Level** does not leave a job out; Autopilot ranks jobs of another level lower. A job that does
+  not say where it is worked is kept.
+- **In every search, leave out a job that** holds the rules for all of them, such as the most German
+  a job may ask for. These save by themselves.
+- **Where Otium looks** lists the job sites, the Bundesagentur and companies' own pages, how often
+  each is read and what went wrong. **Search now** reads them at once. Paste a careers page to add a
+  company; you see its jobs before you add it. How often and how many pages are read is folded below.
+
+A search saved from the job list keeps that list's filters and only shows jobs.
 
 ## Applications
 
@@ -89,10 +109,8 @@ themselves.
 
 | View | What is in it |
 | --- | --- |
-| **Search** | The roles you want, words that rule a job out, places and the German level a posting may ask for, with the rest under More rules. |
-| **Job sources** | One row a source with what its last read gave, its state and its switch, and the job board searches. |
 | **Applying** | Autopilot's daily number, days and lowest score. Watched companies, notifications and agents are folded below. |
-| **Advanced** | The model endpoint, scoring and limits, keys and passwords (shown only as stored or missing), and every change with who made it. |
+| **Advanced** | The model endpoint, limits on applying, keys and passwords (shown only as stored or missing), and every change with who made it. |
 
 A change is checked before it is saved, and a refused change saves nothing. A setting the services
 read only at start says that it needs a restart.

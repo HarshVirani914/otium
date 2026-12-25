@@ -269,6 +269,46 @@ test("each of the user's skills is counted in this week's jobs that fit a search
   assert.deepEqual(counted.skills, [{ skill: "Python 3", jobs: 2 }, { skill: "C++", jobs: 1 }, { skill: "AWS (S3, Lambda)", jobs: 1 }, { skill: "Go", jobs: 0 }, { skill: "Rust", jobs: 0 }]);
 });
 
+test("a search is counted before it is saved, and agrees with the list once it is", async (t) => {
+  const { http, read, find } = await list(t);
+  read({ postings: [
+    posting("1", { title: "AI Engineer" }),
+    posting("2", { title: "AI Engineer Intern", company: "Beta" }),
+    posting("3", { title: "Senior AI Engineer", company: "Gamma" }),
+    posting("4", { title: "AI Engineer", company: "Delta", postedAt: ago(20) }),
+    posting("5", { title: "Accountant", company: "Epsilon" }),
+    posting("6", { title: "AI Engineer", company: "Zeta" }),
+  ] });
+  const zeta = (await find({ company: "Zeta" })).jobs[0].id;
+  await http.give("hide_found_job", { id: zeta, hidden: true });
+  const draft = { name: "", queries: [], keywords: ["AI Engineer"], excluded: ["Senior"], jobTypes: ["full-time"], postedWithinDays: 7 };
+  const counted = await http.give("count_search", { search: draft });
+  assert.equal(counted.refused, null, String(counted.refused));
+  assert.deepEqual(counted.data, { open: 5, fits: 1, leftOut: [{ why: "exclusion", jobs: 1 }, { why: "freshness", jobs: 1 }, { why: "job type", jobs: 1 }] });
+  assert.equal((await http.give("get_profile") as any).data.profile.searches.some((s: any) => s.keywords.includes("AI Engineer") && s.excluded.includes("Senior")), false, "counting saves nothing");
+
+  const { data } = (await http.give("get_profile")) as any;
+  const saved = await http.give("save_profile", { profile: { ...data.profile, searches: [{ ...draft, id: "ai", name: "AI", queries: ["AI Engineer"], enabled: true }] }, based_on: data.version });
+  assert.equal(saved.refused, null, String(saved.refused));
+  assert.equal((await find({ search: "ai" })).total, 1);
+});
+
+test("a search for some ways of working leaves out a job that states another, and keeps one that states none", async (t) => {
+  const { http, read } = await list(t);
+  read({ postings: [posting("1", { location: "Berlin (hybrid)" }), posting("2", { company: "Beta", location: "Berlin (remote)" }), posting("3", { company: "Gamma" })] });
+  const { data } = await http.give("count_search", { search: { keywords: ["AI"], workplace: ["hybrid"] } });
+  assert.deepEqual(data, { open: 3, fits: 2, leftOut: [{ why: "work mode", jobs: 1 }] });
+});
+
+test("a search without title words fits nothing, a switched off one is counted, and one saved from the list counts its filters", async (t) => {
+  const { http, read } = await list(t);
+  read({ postings: [posting("1"), posting("2", { title: "Baker", company: "Beta" })] });
+  const count = async (search: object) => (await http.give("count_search", { search })).data as any;
+  assert.deepEqual(await count({ queries: ["AI Engineer"] }), { open: 2, fits: 0, leftOut: [] });
+  assert.equal((await count({ keywords: ["AI"], enabled: false })).fits, 1);
+  assert.equal((await count({ filters: { text: "baker" } })).fits, 1);
+});
+
 test("jobs come newest first in pages, and no score is given anywhere", async (t) => {
   const { read, find, http } = await list(t);
   read({ postings: Array.from({ length: 7 }, (_, i) => posting(String(i), { title: `Role ${i}`, postedAt: ago(i) })) });

@@ -2,17 +2,16 @@
 // the fields; the draft they change is profile-state.ts's. Answers, documents, accounts and the
 // mailbox are parts of the page with a file each, since they save by themselves.
 
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useState } from "react"
 
 import { Skeleton } from "@/components/ui/skeleton"
-import { addressOf } from "@/core/job-filters"
-import { countSkillsAsked, type Availability, type Credential, type FormDetails, type Language, type Profile, type ProfileState, type Project, type Research, type School, type Search, type Work } from "@/core/profile-state"
-import { askedFor, askedLine, byDemand, datesOf, numberTyped, type Asked } from "@/core/profile-words"
+import { countSkillsAsked, type Availability, type Credential, type FormDetails, type Language, type Profile, type ProfileState, type Project, type Research, type School, type Work } from "@/core/profile-state"
+import { askedFor, askedLine, byDemand, datesOf, type Asked } from "@/core/profile-words"
 import { Articles } from "@/ui/articles"
 import { Button } from "@/ui/button"
 import { PickField } from "@/ui/choices"
 import { Entries } from "@/ui/entries"
-import { AreaField, SwitchField, TagField, TextField } from "@/ui/field"
+import { AreaField, NumberField, SwitchField, TagField, TextField } from "@/ui/field"
 import { Part } from "@/ui/page"
 import { Toggle } from "@ui-sdk/react/toggle"
 
@@ -38,7 +37,6 @@ export function ProfilePart({ part, state }: { part: string; state: ProfileState
       {part === "studies" ? <StudiesPart {...edit} /> : null}
       {part === "skills" ? <SkillsPart {...edit} saved={saved.profile.skills} version={saved.version} /> : null}
       {part === "about" ? <AboutPart {...edit} /> : null}
-      {part === "searches" ? <SearchesPart {...edit} /> : null}
       {part === "forms" ? <FormsPart {...edit} /> : null}
     </>
   )
@@ -56,21 +54,6 @@ export function SaveBar({ state }: { state: ProfileState }) {
         <Button look="main" disabled={!changed} onClick={state.save}>Save changes</Button>
       </div>
     </div>
-  )
-}
-
-/** Takes digits only, so what is typed is always a number or empty. */
-function NumberField({ value, onChange, ...field }: { name: string; value: number | null; onChange: (value: number | null) => void; hint?: string; placeholder?: string; className?: string }) {
-  return (
-    <TextField
-      {...field}
-      inputMode="numeric"
-      value={value === null ? "" : String(value)}
-      onChange={(typed) => {
-        const n = numberTyped(typed)
-        if (n !== undefined) onChange(n)
-      }}
-    />
   )
 }
 
@@ -362,45 +345,3 @@ function FormsPart({ draft, set }: Edit) {
   )
 }
 
-const cell = (field: ReactNode) => <div className="flex items-end">{field}</div>
-
-function SearchesPart({ draft, set }: Edit) {
-  return (
-    <Part title="Searches" about="What to look for, like the saved searches of a job portal. Each one finds the kinds of job it names.">
-      <Entries<Search>
-        items={draft.searches}
-        onChange={(v) => set("searches", v)}
-        add="Add a search"
-        blank={() => ({ id: "", name: "", enabled: true, mode: "show", queries: [], keywords: [], excluded: [], places: [], country: draft.forms.country, remote: false, workplace: [], jobTypes: [], levels: [], postedWithinDays: null, dailyShare: null })}
-        title={(s) => s.name || "New search"}
-        detail={(s) => (s.enabled ? s.jobTypes.join(", ") || "any kind of job" : "off")}
-      >
-        {(s, change) => (
-          <>
-            <TextField name="Name" value={s.name} onChange={(name) => change({ name })} />
-            {cell(<SwitchField name="On" checked={s.enabled} onChange={(enabled) => change({ enabled })} />)}
-            {s.filters ? (
-              <p className={`text-muted-foreground ${wide}`}>
-                Saved from the job list, so it only shows jobs. <a className="underline" href={addressOf({ filters: s.filters, page: 1, job: null })}>Open it on the Jobs page</a> to see its filters.
-              </p>
-            ) : (
-              <>
-                {cell(<SwitchField name="Apply to these jobs" checked={s.mode === "show-and-apply"} onChange={(on) => change({ mode: on ? "show-and-apply" : "show" })} />)}
-                <TagField name="Search for" values={s.queries} onChange={(queries) => change({ queries })} className={wide} hint="Up to 5, as you would type them on a job portal. Each one counts against a portal's daily searches" />
-                <TagField name="Job titles or topics" values={s.keywords} onChange={(keywords) => change({ keywords })} className={wide} hint="A title must start a word with one of these" />
-                <TagField name="Words to leave out" values={s.excluded} onChange={(excluded) => change({ excluded })} className={wide} hint="Whole words in a title" />
-                <TagField name="Kinds of job" values={s.jobTypes} onChange={(jobTypes) => change({ jobTypes })} className={wide} hint="full-time, part-time, working-student, internship, contract. Empty is any" />
-                <TagField name="Levels" values={s.levels} onChange={(levels) => change({ levels })} className={wide} hint="entry, junior, mid, senior, lead. Empty is any" />
-                <TagField name="Places" values={s.places} onChange={(places) => change({ places })} className={wide} />
-                <TextField name="Country" value={s.country} onChange={(country) => change({ country })} />
-                <NumberField name="Posted within (days)" value={s.postedWithinDays} onChange={(postedWithinDays) => change({ postedWithinDays })} placeholder="30" />
-                {s.mode === "show-and-apply" ? <NumberField name="Applications a day" value={s.dailyShare} onChange={(dailyShare) => change({ dailyShare })} hint="Its share of Autopilot's daily number. Empty takes what the other searches leave" /> : null}
-                {cell(<SwitchField name="Remote roles open to the country" checked={s.remote} onChange={(remote) => change({ remote })} />)}
-              </>
-            )}
-          </>
-        )}
-      </Entries>
-    </Part>
-  )
-}

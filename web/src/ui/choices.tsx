@@ -1,9 +1,11 @@
-// The kit's choices in a form: a group of checkboxes with what each would leave, and one value
-// picked from a list. Each takes its value and reports the new one; neither keeps form state.
+// The kit's choices in a form: a group of checkboxes with what each would leave, pills of which
+// several can be on, a few answers to one question, and one value picked from a list. Each takes its value and reports the new one; none keeps form state.
 
 import { Checkbox, CheckboxIndicator } from "@ui-sdk/react/checkbox"
 import { Field, FieldLabel } from "@ui-sdk/react/field"
 import { Select, SelectContent, SelectItem, SelectItemIndicator, SelectTrigger, SelectValue } from "@ui-sdk/react/select"
+import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/react/radio"
+import { Toggle, ToggleGroup } from "@ui-sdk/react/toggle"
 import { CheckIcon, ChevronDownIcon } from "lucide-react"
 import type { ReactNode } from "react"
 import { cn } from "@/lib/utils"
@@ -36,6 +38,42 @@ export function Checks({ name, options, chosen, onChange, children }: { name: st
       {options?.length === 0 ? <p className="text-[0.875rem] text-muted-foreground">Nothing to choose from</p> : null}
       {children}
     </fieldset>
+  )
+}
+
+/** Every option in sight, several of which may be on. */
+export function Pills({ name, hint, options, chosen, onChange, className }: { name: string; hint?: string; options: { value: string; label: string }[]; chosen: string[]; onChange: (chosen: string[]) => void; className?: string }) {
+  return (
+    <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
+      <span className={caption}>{name}</span>
+      <ToggleGroup multiple aria-label={name} value={chosen} onValueChange={(v) => onChange(options.map((o) => o.value).filter((o) => (v as string[]).includes(o)))} className="flex flex-wrap gap-2">
+        {options.map((o) => (
+          <Toggle key={o.value} value={o.value} className="min-h-11 cursor-pointer rounded-full border-2 border-foreground px-4 text-sm font-semibold outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background data-pressed:bg-primary data-pressed:text-primary-foreground">
+            {o.label}
+          </Toggle>
+        ))}
+      </ToggleGroup>
+      {hint ? <p className="text-[0.875rem] text-muted-foreground">{hint}</p> : null}
+    </div>
+  )
+}
+
+/** One answer of a few, each with what it means. */
+export function OneOf({ name, value, options, onChange }: { name: string; value: string; options: { value: string; label: string; about: string }[]; onChange: (value: string) => void }) {
+  return (
+    <RadioGroup aria-label={name} value={value} onValueChange={(v) => onChange(String(v))} className="flex flex-col gap-2">
+      {options.map((o) => (
+        <label key={o.value} className="flex min-h-11 cursor-pointer items-start gap-3 py-1">
+          <Radio value={o.value} aria-label={o.label} className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2 border-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card">
+            <RadioIndicator className="size-2.5 rounded-full bg-foreground" />
+          </Radio>
+          <span className="min-w-0">
+            <span className="block font-semibold">{o.label}</span>
+            <span className="block text-[0.875rem] text-muted-foreground">{o.about}</span>
+          </span>
+        </label>
+      ))}
+    </RadioGroup>
   )
 }
 

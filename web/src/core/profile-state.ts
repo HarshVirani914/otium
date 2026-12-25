@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { post } from "@/api"
 import type { JobFilters } from "@/core/job-filters"
 import type { Asked } from "@/core/profile-words"
+import { whyNotSaved } from "@/core/search-words"
 
 export interface Work { title: string; company: string; location: string; start: string; end: string; what: string; skills: string[] }
 export interface Project { title: string; link: string; start: string; end: string; what: string; skills: string[] }
@@ -106,7 +107,11 @@ export function useProfile(open: boolean): ProfileState {
     changed,
     error,
     set: (part, value) => setDraft((d) => d && { ...d, [part]: value }),
-    save: () => take(give<Kept>("save_profile", { profile: draft, based_on: saved?.version ?? 0 })),
+    save: async () => {
+      const why = whyNotSaved(draft?.searches ?? [])
+      if (why) setError(why)
+      else await take(give<Kept>("save_profile", { profile: draft, based_on: saved?.version ?? 0 }))
+    },
     undo: () => take(give<Kept>("get_profile")),
     importEarlier: () => take(give<Kept>("import_profile")),
   }

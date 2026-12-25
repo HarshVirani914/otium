@@ -35,7 +35,7 @@ export function moduleStates(db: DatabaseSync, places: PreflightPlaces, health: 
     const lacks: ModuleState["lacks"] = [];
     if (module === "apply") lacks.push(...applyNeeds(db, places.dataDir));
     else if (!profile) lacks.push({ what: "No profile is kept yet.", fix: "Fill it in on the Profile page." });
-    else if (module === "search" && !profile.searches.some((s) => s.enabled)) lacks.push({ what: "No saved search is switched on.", fix: "Add or switch one on under Searches on the Profile page." });
+    else if (module === "search" && !profile.searches.some((s) => s.enabled)) lacks.push({ what: "No saved search is switched on.", fix: "Add or switch one on under Jobs, Saved searches." });
     if (module === "tailor" && approvedBases(db).length === 0) lacks.push({ what: "No base CV is approved.", fix: "Draft and approve one on the CVs page." });
     if (module === "apply") lacks.push(...setupProblems(places));
     for (const h of health) if (HEALTH[module].includes(h.name) && h.level === "fail") lacks.push({ what: `${h.name}: ${h.detail}`, fix: h.fix ?? "" });
