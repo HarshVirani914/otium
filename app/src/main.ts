@@ -78,9 +78,11 @@ function show(window: BrowserWindow): void {
 /** Keeps a page to the dashboard: everything else it leads to opens in the user's browser, or not at all. */
 function guard(contents: WebContents): void {
   contents.on("will-navigate", (event) => {
-    if (whereTo(event.url, config.dashboard) === "here") return;
+    const where = whereTo(event.url, config.dashboard);
+    // A window that shows a PDF stays on it, whatever the file links to.
+    if (where === "here" && (contents === main?.webContents || contents === panel?.webContents)) return;
     event.preventDefault();
-    if (whereTo(event.url, config.dashboard) === "browser") void shell.openExternal(event.url);
+    if (where === "browser") void shell.openExternal(event.url);
   });
   contents.setWindowOpenHandler(({ url }) => {
     const where = whereTo(url, config.dashboard);
@@ -96,7 +98,6 @@ function openMain(hash?: string): void {
   if (hash) place = hash;
   if (!main) {
     main = new BrowserWindow({ width: 1320, height: 900, minWidth: 420, minHeight: 560, title: "Otium", backgroundColor: nativeTheme.shouldUseDarkColors ? "#0a1122" : "#ffffff", webPreferences });
-    guard(main.webContents);
     main.on("closed", () => {
       main = null;
       // Without the sun the Dock is the only way back in.
@@ -157,7 +158,6 @@ function togglePanel(): void {
   if (!panel) {
     panel = new BrowserWindow({ width: PANEL_WIDTH, height: 300, show: false, frame: false, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, type: "panel", webPreferences });
     panel.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-    guard(panel.webContents);
     panel.webContents.on("before-input-event", (_event, input) => {
       if (input.key === "Escape") panel?.hide();
     });
@@ -304,6 +304,8 @@ app.on("before-quit", (event) => {
 });
 app.on("will-quit", () => line?.close());
 app.on("window-all-closed", () => {});
+// Every page there is, also one that a page opened.
+app.on("web-contents-created", (_event, contents) => guard(contents));
 app.on("activate", () => openMain());
 app.on("second-instance", () => openMain());
 
