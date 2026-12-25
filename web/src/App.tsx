@@ -20,9 +20,12 @@ const POLL_MS = 5000
 
 /** Changes the page with a cross-fade where the browser has View Transitions and motion is welcome. */
 function changePage(update: () => void) {
-  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown }
-  if (doc.startViewTransition && window.matchMedia("(prefers-reduced-motion: no-preference)").matches) doc.startViewTransition(() => flushSync(update))
-  else update()
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void> } }
+  // Where nothing is drawn, a fade would hold the page back until something is.
+  if (doc.startViewTransition && !document.hidden && window.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+    // A fade cut short by the next page change still changes the page.
+    doc.startViewTransition(() => flushSync(update)).ready.catch(() => {})
+  } else update()
 }
 
 // A notification's click opens #job=<id>: that job, among the applications.
