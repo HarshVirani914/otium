@@ -3,7 +3,8 @@
 
 import { ChevronRightIcon } from "lucide-react"
 
-import { NoticeAlert, clock } from "@/components/frame"
+import { NoticeAlert } from "@/components/frame"
+import { clock } from "@/lib/clock"
 import { Timeline, TimelineContent, TimelineHeader, TimelineIndicator, TimelineItem, TimelineSeparator, TimelineTitle } from "@/components/reui/timeline"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Skeleton } from "@/components/ui/skeleton"

@@ -70,6 +70,8 @@ export function sourceLine(sources: SourceState[], hours: Hours, byItself: boole
     if (first.state === "off") return "Off"
     if (first.state === "paused") return first.why ?? "Paused"
     if (first.error) return `Last read failed: ${first.error}`
+    // An agent opens a job site by itself only for Autopilot; without it no next time is given.
+    if (byItself && first.nextReadAt === null) return "Read while Autopilot is on, or when you press Search now"
     return often.charAt(0).toUpperCase() + often.slice(1)
   }
   const wrong = sources.filter((s) => s.state === "paused" || (s.state === "on" && s.error !== null)).length

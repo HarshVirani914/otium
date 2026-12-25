@@ -61,12 +61,3 @@ export function NoticeAlert({ notice }: { notice: Notice }) {
 export function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
-
-/** "23:04" today, or "Mon 23:04" on another day. */
-export function clock(iso: string | null | undefined): string {
-  if (!iso) return ""
-  const d = new Date(iso)
-  const same = d.toDateString() === new Date().toDateString()
-  const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-  return same ? time : `${d.toLocaleDateString([], { weekday: "short" })} ${time}`
-}
