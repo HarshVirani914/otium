@@ -39,7 +39,8 @@ save. Changes to a search wait for **Save changes**.
 - **In every search, leave out a job that** holds the rules for all of them, such as the most German
   a job may ask for. These save by themselves.
 - **Where Otium looks** lists the job sites, the Bundesagentur and companies' own pages, how often
-  each is read and what went wrong. **Search now** reads them at once. Paste a careers page to add a
+  each is read and what went wrong. An agent reads the job sites, by itself only while Autopilot is on.
+  **Search now** reads them all at once. Paste a careers page to add a
   company; you see its jobs before you add it. How often and how many pages are read is folded below.
 
 A search saved from the job list keeps that list's filters and only shows jobs.

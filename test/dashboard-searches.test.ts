@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { DEFINITIONS } from "../src/settings/definitions.ts";
+import { clock } from "../web/src/lib/clock.ts";
 import { countLine, leftOutLine, sourceLine, RULE_TOPICS, SOURCE_TOPICS, whyNotSaved } from "../web/src/core/search-words.ts";
 
 const WEB = join(import.meta.dirname, "..", "web", "src");
@@ -27,10 +28,11 @@ test("what leaves jobs out is named, the most first", () => {
 });
 
 test("a source says whether it is read, how often, and what is wrong", () => {
-  const source = { key: "linkedin", system: "linkedin", board: "linkedin", kind: "portal" as const, state: "on" as const, why: null, lastReadAt: null, postings: null, nextReadAt: null, failures: 0, error: null, foundBy: null, removable: false };
+  const source = { key: "linkedin", system: "linkedin", board: "linkedin", kind: "portal" as const, state: "on" as const, why: null, lastReadAt: null, postings: null, nextReadAt: "2026-12-25T18:00:00Z", failures: 0, error: null, foundBy: null, removable: false };
   const hours = { portal: 24, agency_search: 6, company_board: 24 };
   assert.equal(sourceLine([source], hours, true), "Read every 24 hours");
   assert.equal(sourceLine([source], hours, false), "Read when you press Search now");
+  assert.equal(sourceLine([{ ...source, nextReadAt: null }], hours, true), "Read while Autopilot is on, or when you press Search now");
   assert.equal(sourceLine([{ ...source, state: "off" }], hours, true), "Off");
   assert.equal(sourceLine([{ ...source, state: "paused", why: "It asked for a login." }], hours, true), "It asked for a login.");
   assert.equal(sourceLine([{ ...source, error: "timed out" }], hours, true), "Last read failed: timed out");
@@ -55,4 +57,15 @@ test("a search without a name is not saved, and the page says so in plain words"
   assert.equal(whyNotSaved([{ name: "Data jobs" }, { name: " " }]), "Give the new search a name, then save.");
   assert.equal(whyNotSaved([{ name: "Data jobs" }]), null);
   assert.equal(whyNotSaved([]), null);
+});
+
+test("a time says its day, and its date once a weekday could mean two days", () => {
+  const now = new Date(2026, 11, 25, 12, 0);
+  const at = (day: number): string => clock(new Date(2026, 11, day, 9, 5).toISOString(), now);
+  assert.doesNotMatch(at(25), /Fri|Dec/);
+  assert.match(at(21), /Mon/);
+  assert.match(at(14), /14/);
+  assert.doesNotMatch(at(14), /Mon/);
+  assert.match(at(18), /18/);
+  assert.equal(clock(null), "");
 });
