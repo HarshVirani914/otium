@@ -240,6 +240,7 @@ export interface PastedPosting {
 
 interface Line { id: string; text: string; from: string }
 /** One version of a base CV, with the lines a CV for a job is chosen from. */
+export interface SkillGroup { name: string; skills: string[] }
 export interface BaseCv {
   id: string
   version: number
@@ -255,6 +256,7 @@ export interface BaseCv {
     projects: { ref: string; title: string; start: string; end: string; bullets: Line[] }[]
     education: { ref: string; degree: string; school: string; start: string; end: string; grade: string }[]
     skills: string[]
+    skill_groups: SkillGroup[]
     languages: { name: string; level: string }[]
     certificates: { name: string; issuer: string; date: string }[]
   }
@@ -263,7 +265,7 @@ export interface BaseCvEdit {
   headline?: string
   summary?: string
   titles?: string[]
-  skills?: string[]
+  skill_groups?: SkillGroup[]
   set_bullets?: { id: string; text: string }[]
   remove_bullets?: string[]
   add_bullets?: { entry: string; text: string }[]

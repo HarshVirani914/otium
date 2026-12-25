@@ -4,7 +4,7 @@
 import type { ReactNode } from "react"
 
 import type { BaseCv, ProfileAbout } from "@/core/api"
-import { periodOf } from "@/core/cv-words"
+import { periodOf, skillGroupsOf } from "@/core/cv-words"
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -42,7 +42,7 @@ export function CvPaper({ base, about }: { base: BaseCv; about: ProfileAbout | n
         {c.education.length > 0 ? <Part title="Education">{c.education.map((e) => <Entry key={e.ref} title={e.degree} at={e.school} when={[periodOf(e.start, e.end), e.grade].filter(Boolean).join(", ")} />)}</Part> : null}
         {c.experience.length > 0 ? <Part title="Work">{c.experience.map((e) => <Entry key={e.ref} title={e.title} at={e.employer} when={periodOf(e.start, e.end)} lines={e.bullets.map((b) => b.text)} />)}</Part> : null}
         {c.projects.length > 0 ? <Part title="Projects">{c.projects.map((p) => <Entry key={p.ref} title={p.title} when={periodOf(p.start, p.end)} lines={p.bullets.map((b) => b.text)} />)}</Part> : null}
-        {c.skills.length > 0 ? <Part title="Skills"><p>{c.skills.join(", ")}</p></Part> : null}
+        {c.skills.length > 0 ? <Part title="Skills"><ul className="flex flex-col gap-1">{skillGroupsOf(c).map((g) => <li key={g.name}><strong>{g.name}:</strong> {g.skills.join(", ")}</li>)}</ul></Part> : null}
         {c.languages.length > 0 ? <Part title="Languages"><p>{c.languages.map((l) => `${l.name} ${l.level}`.trim()).join(", ")}</p></Part> : null}
         {credentials.length > 0 ? <Part title="Certificates"><ul className="list-disc pl-4.5">{credentials.map((x, i) => <li key={i}>{x}</li>)}</ul></Part> : null}
       </article>

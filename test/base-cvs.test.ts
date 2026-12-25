@@ -195,3 +195,29 @@ test("CONTEXT.md defines Base CV and Role family", () => {
   assert.match(text, /^\*\*Base CV\*\*:/m);
   assert.match(text, /^\*\*Role family\*\*:/m);
 });
+
+const GROUPED = { ...ANSWER, skills: [{ group: "Languages", skills: ["Python", "Rust"] }, { group: "Backend", skills: ["FastAPI", "Python"] }, { group: "Cloud", skills: ["Rust"] }] };
+
+test("skills are drafted in named groups, each skill once and only when the profile has it", async (t) => {
+  const kit = await core(t, { answer: GROUPED });
+  const id = (await draft(kit.http))["drafts"][0].id;
+  const { content } = (await done(kit.http, "get_base_cv", { id }))["base"];
+  assert.deepEqual(content.skill_groups, [{ name: "Languages", skills: ["Python"] }, { name: "Backend", skills: ["FastAPI"] }], "a group left empty is not kept");
+  assert.deepEqual(content.skills, ["Python", "FastAPI"], "the plain list holds the same skills");
+  assert.match(kit.prompt(), /groups?/i);
+  assert.match(kit.prompt(), /leave out/i, "the writer is told not to list everything");
+});
+
+test("the user regroups skills in one edit, and a skill taken off the plain list leaves its group", async (t) => {
+  const { http } = await core(t, { answer: GROUPED });
+  const id = (await draft(http))["drafts"][0].id;
+  const groups = [{ name: "Tools", skills: ["FastAPI", "Python", "FastAPI"] }, { name: "Empty", skills: [] }];
+  const edited = (await done(http, "edit_base_cv", { id, based_on: 1, skill_groups: groups }))["base"].content;
+  assert.deepEqual([edited.skill_groups, edited.skills], [[{ name: "Tools", skills: ["FastAPI", "Python"] }], ["FastAPI", "Python"]]);
+
+  const fewer = (await done(http, "edit_base_cv", { id, based_on: 1, skills: ["Python"] }))["base"].content;
+  assert.deepEqual([fewer.skill_groups, fewer.skills], [[{ name: "Tools", skills: ["Python"] }], ["Python"]]);
+
+  const both = await http.give("edit_base_cv", { id, based_on: 1, skills: ["Python"], skill_groups: groups });
+  assert.match(both.refused ?? "", /skill_groups/);
+});
