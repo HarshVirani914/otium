@@ -2,6 +2,7 @@
 // the CLI's and the agents'. Only the fields the dashboard shows are typed.
 
 import { post } from "@/api"
+import type { Autopilot } from "@/core/autopilot-words"
 import type { Listed, Matched } from "@/core/cv-words"
 import type { Tracked } from "@/core/track-words"
 import type { JobFilters, OpenFact } from "@/core/job-filters"
@@ -217,20 +218,12 @@ export interface AskedApplication {
 }
 
 /** Whether Otium applies by itself, and how its day stands. */
-export interface Autopilot {
-  on: boolean
-  practice: boolean
-  answered: boolean
-  now: boolean
-  waits: string | null
-  daily: { limit: number; used: number }
-  /** When each application of the last 24 hours was sent, those asked for by hand too. */
-  sent: string[]
-  shares: { search: string; name: string; share: number | null; used: number }[]
-  /** The agents at work now; job is null for one reading a portal, which `about` then names. */
-  agents: { agent: string; doing: string; job: string | null; about: string }[]
-  lastAgentCall: string | null
-  jobs: { id: string; company: string; title: string; search: string | null; state: string; score: number | null; takenAt: string; rehearsed: boolean }[]
+export type { Autopilot } from "@/core/autopilot-words"
+
+/** The jobs Autopilot takes next, and the scores, from 0 to 1, of all that wait. */
+export interface NextInLine {
+  jobs: { id: string; company: string; title: string; place: string; score: number; search: string }[]
+  scores: number[]
 }
 
 /** A posting the user pastes; what is left out is read from its text. */
@@ -300,6 +293,8 @@ export const core = {
   applyToJob: (input: ApplyInput) => give<{ id: string; already: boolean; warnings: string[] }>("apply_to_job", { ...input }),
   autopilot: () => give<Autopilot>("get_autopilot"),
   setAutopilot: (to: { on?: boolean; practice?: boolean }) => give("set_autopilot", to),
+  nextInLine: () => give<NextInLine>("next_in_line"),
+  backUp: () => give<{ file: string; bytes: number }>("back_up"),
   searchAndApplyNow: () => give("search_and_apply_now"),
   askedApplications: () => give<{ applications: AskedApplication[] }>("list_asked_applications").then((a) => a.applications),
   baseCvs: () => give<{ bases: Listed[] }>("list_base_cvs").then((a) => a.bases),

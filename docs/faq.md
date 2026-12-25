@@ -70,5 +70,5 @@ Switch it off on the **Autopilot** page (or `otium set_autopilot --on false`), o
 
 ## How do I add a company or a job board?
 
-Add a source in Settings, Job boards (company boards) for a system it already reads (see the
+Add a source under Jobs, Edit searches, Where Otium looks for a system it already reads (see the
 [reference](reference/pipeline.md#discovery)). A new system needs an adapter: see [CONTRIBUTING.md](../CONTRIBUTING.md).

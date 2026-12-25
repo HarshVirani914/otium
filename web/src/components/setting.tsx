@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 export function SettingsGroup({ title, aside, children, className }: { title: string; aside?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={cn("flex flex-col", className)}>
-      <header className="flex items-baseline justify-between gap-3 pb-2">
+      <header className={cn("flex items-baseline justify-between gap-3 pb-2", !title && !aside && "hidden")}>
         <h2 className="text-sm font-medium">{title}</h2>
         {aside ? <div className="min-w-0 text-xs text-muted-foreground">{aside}</div> : null}
       </header>

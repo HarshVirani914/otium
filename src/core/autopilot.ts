@@ -1,5 +1,5 @@
 // Autopilot's own work: while it is on, it takes the best new jobs of the list, a few at a time,
-// and puts them on the way every other job goes. Owns which job is next and when a round the user
+// and puts them on the way every other job goes. Owns which job is next, also to show it before it is taken, and when a round the user
 // asked for is over. Search fills the list, the stages do the work; it is the only place that
 // scores a posting.
 
@@ -7,12 +7,13 @@ import type { DatabaseSync } from "node:sqlite";
 
 import { scorePosting, type ScoreBreakdown } from "../discovery/scoring.ts";
 import { loadSearch, type SearchConfig } from "../discovery/search.ts";
-import type { PipelineConfig } from "../pacing/config.ts";
+import type { Posting } from "../jobs/posting.ts";
 import { answeredLogisticsOf, applyingFor, skillsOf } from "../profile/facts.ts";
 import type { Profile, SavedSearch } from "../profile/profile.ts";
 import { keptProfile } from "../profile/store.ts";
 import { fittingJobs, foundPosting } from "../search/find.ts";
 import { matchFound } from "../search/fits.ts";
+import { offWords } from "../settings/parts.ts";
 import { Settings } from "../settings/store.ts";
 import { sha256Hex } from "../util/hash.ts";
 import { autopilotOf, holdsBack, localTime, takenJobs, underWay, usedToday } from "./autopilot-state.ts";
@@ -54,48 +55,95 @@ export function lackingFor(db: DatabaseSync, places: Places): (at: Date) => Prom
     const fresh = health.filter((h) => at.getTime() - Date.parse(h.at) < (h.level === "fail" ? 5 : 30) * MINUTE_MS);
     const old = NEEDED.filter((name) => !fresh.some((h) => h.name === name));
     health = old.length > 0 ? [...fresh, ...(await runHealth(db, places, at, old))] : fresh;
-    const lacks = moduleStates(db, places, health).filter((m) => m.module !== "search").flatMap((m) => m.lacks);
+    const lacks = moduleStates(db, places, health).flatMap((m) => (m.module === "search" ? m.lacks.filter(({ what }) => what === offWords("search").what) : m.lacks));
     return lacks.length === 0 ? null : [...new Set(lacks.map(({ what, fix }) => `${what} ${fix}`.trim()))].join(" ");
   };
+}
+
+/** Kept per database, since a look every few seconds would otherwise score the whole list each time. */
+const SCORES = new WeakMap<DatabaseSync, Map<number, { key: string; breakdown: ScoreBreakdown | null }>>();
+
+/** The open jobs of the applying searches with their scores, best first; one Autopilot took already or whose text is missing is left out. */
+function scoredJobs(db: DatabaseSync, settings: Settings, profile: Profile, at: Date): Candidate[] {
+  const scores = SCORES.get(db) ?? new Map<number, { key: string; breakdown: ScoreBreakdown | null }>();
+  SCORES.set(db, scores);
+  const searches = applyingSearches(profile);
+  const search = loadSearch(settings, { ...profile, searches });
+  const [logistics, skills] = [answeredLogisticsOf(profile), skillsOf(profile)];
+  matchFound(db, settings, profile, at);
+  const by = sha256Hex(JSON.stringify([search, logistics, skills, at.toISOString().slice(0, 10)] satisfies [SearchConfig, ...unknown[]]));
+  const taken = new Set(takenJobs(db).map((t) => t.found));
+  const open = fittingJobs(db, searches, search.keepDays, at).filter((j) => !taken.has(j.number));
+  const scored: Candidate[] = [];
+  for (const j of open) {
+    const key = `${by} ${j.content}`;
+    let kept = scores.get(j.number);
+    if (kept?.key !== key) {
+      const posting = foundPosting(db, j.number);
+      // Without its text a job can neither be judged nor written for; it is looked at again once the text is read.
+      kept = { key, breakdown: posting && posting.description.trim() !== "" ? scorePosting(posting, logistics, search, skills, at) : null };
+      scores.set(j.number, kept);
+    }
+    if (kept.breakdown) scored.push({ number: j.number, searches: j.searches, breakdown: kept.breakdown });
+  }
+  const listed = new Set(open.map((j) => j.number));
+  for (const number of scores.keys()) if (!listed.has(number)) scores.delete(number);
+  return scored.sort((a, b) => b.breakdown.total - a.breakdown.total || b.number - a.number);
+}
+
+export interface InLine {
+  number: number;
+  /** The saved search it would be taken for. */
+  search: string;
+  score: number;
+  posting: Posting;
+}
+
+/**
+ * The jobs Autopilot takes next, in its order, at most `most`, as if every place of the day were
+ * free but for the searches' shares, and the scores of all that wait, below the lowest match too.
+ */
+export function nextInLine(db: DatabaseSync, places: Places, at: Date, most: number): { jobs: InLine[]; scores: number[] } {
+  const profile = keptProfile(db)?.profile;
+  const searches = applyingSearches(profile);
+  if (!profile || searches.length === 0) return { jobs: [], scores: [] };
+  const { pacing } = boardsOf(places);
+  const settings = Settings.open(places.dataDir);
+  let waiting: Candidate[];
+  try {
+    waiting = scoredJobs(db, settings, profile, at);
+  } finally {
+    settings.close();
+  }
+  const known = new Set<Candidate>();
+  const room = roomOf(searches, pacing.autopilot.daily, usedToday(db, at.toISOString()));
+  let list = waiting.filter((j) => j.breakdown.total >= pacing.autopilot.minScore);
+  const jobs: InLine[] = [];
+  while (jobs.length < most) {
+    const next = nextOf(list, room, true);
+    if (!next) break;
+    list = list.filter((j) => j !== next.job);
+    const posting = foundPosting(db, next.job.number);
+    if (!posting || findInLedger(db, roleOf(posting))) {
+      known.add(next.job);
+      continue;
+    }
+    room.took(next.search);
+    jobs.push({ number: next.job.number, search: next.search, score: next.job.breakdown.total, posting });
+  }
+  return { jobs, scores: waiting.filter((j) => !known.has(j)).map((j) => j.breakdown.total) };
 }
 
 /** Takes the next jobs whenever there is room for them; the function returned is one look, which does nothing while Autopilot is off or nothing changed since the last. */
 export function takeJobs(db: DatabaseSync, places: Places, now: () => Date): () => Promise<void> {
   const lacking = lackingFor(db, places);
-  const scores = new Map<number, { key: string; breakdown: ScoreBreakdown | null }>();
   const changes = db.prepare("SELECT total_changes() AS own, (SELECT data_version FROM pragma_data_version) AS others");
   let seen = "";
   let lookedAt = 0;
 
-  /** The open jobs worth applying to, best first. */
-  const candidates = (settings: Settings, profile: Profile, pacing: PipelineConfig, at: Date): Candidate[] => {
-    const searches = applyingSearches(profile);
-    const search = loadSearch(settings, { ...profile, searches });
-    const [logistics, skills] = [answeredLogisticsOf(profile), skillsOf(profile)];
-    matchFound(db, settings, profile, at);
-    const by = sha256Hex(JSON.stringify([search, logistics, skills, at.toISOString().slice(0, 10)] satisfies [SearchConfig, ...unknown[]]));
-    const taken = new Set(takenJobs(db).map((t) => t.found));
-    const open = fittingJobs(db, searches, search.keepDays, at).filter((j) => !taken.has(j.number));
-    const good: Candidate[] = [];
-    for (const j of open) {
-      const key = `${by} ${j.content}`;
-      let kept = scores.get(j.number);
-      if (kept?.key !== key) {
-        const posting = foundPosting(db, j.number);
-        // Without its text a job can neither be judged nor written for; it is looked at again once the text is read.
-        kept = { key, breakdown: posting && posting.description.trim() !== "" ? scorePosting(posting, logistics, search, skills, at) : null };
-        scores.set(j.number, kept);
-      }
-      if (kept.breakdown && kept.breakdown.total >= pacing.autopilot.minScore) good.push({ number: j.number, searches: j.searches, breakdown: kept.breakdown });
-    }
-    const listed = new Set(open.map((j) => j.number));
-    for (const number of scores.keys()) if (!listed.has(number)) scores.delete(number);
-    return good.sort((a, b) => b.breakdown.total - a.breakdown.total || b.number - a.number);
-  };
-
   return async () => {
     const a = autopilotOf(db);
-    if (!a.on && a.nowSince === null) return scores.clear();
+    if (!a.on && a.nowSince === null) return;
     const at = now();
     const { own, others } = changes.get() as { own: number; others: number };
     const state = `${own} ${others}`;
@@ -117,7 +165,7 @@ export function takeJobs(db: DatabaseSync, places: Places, now: () => Date): () 
     if (profile && applyingSearches(profile).length > 0 && used.all < pacing.autopilot.daily) {
       const settings = Settings.open(places.dataDir);
       try {
-        list = candidates(settings, profile, pacing, at);
+        list = scoredJobs(db, settings, profile, at).filter((j) => j.breakdown.total >= pacing.autopilot.minScore);
       } finally {
         settings.close();
       }
@@ -179,12 +227,14 @@ function nextOf(list: Candidate[], room: Room, handOver: boolean): { job: Candid
   return job ? { job, search: job.searches[0] as string } : null;
 }
 
+const roleOf = ({ company, title, applyUrl }: Posting): { company: string; role: string; url: string } => ({ company, role: title, url: applyUrl });
+
 /** Puts a job on its way for a search; false when it has left the list or the ledger already has the role. Call it inside a transaction: the ledger is asked and written under one lock. */
 function take(change: Change, job: Candidate, search: string): boolean {
   const { breakdown } = job;
   const posting = foundPosting(change.db, job.number);
   if (!posting) return false;
-  const role = { company: posting.company, role: posting.title, url: posting.applyUrl };
+  const role = roleOf(posting);
   if (findInLedger(change.db, role)) return false;
   const c = { ...change, reason: `taken by Autopilot for ${search} (score ${breakdown.total})` };
   const { source, board, title, location, applyUrl } = posting;

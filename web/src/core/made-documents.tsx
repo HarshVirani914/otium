@@ -8,6 +8,7 @@ import { core, type MadeDocuments } from "@/core/api"
 import { Apply, ApplyToListed } from "@/core/asked-applications"
 import { Coverage } from "@/core/coverage"
 import { said } from "@/core/found-words"
+import { useParts } from "@/core/parts"
 import { LABELS } from "@/core/job-documents"
 import { openPdf } from "@/lib/open-pdf"
 import { usePoll } from "@/lib/use-poll"
@@ -99,7 +100,7 @@ export function Made({ made, onChange }: { made: MadeDocuments; onChange: () => 
 export function ApplyWithMade({ made }: { made: MadeDocuments }) {
   const [asked, setAsked] = useState(false)
   if (made.state !== "ready" || !made.url) return null
-  if (asked) return <p role="status" className="text-sm">Otium is applying. <a className="underline" href="#autopilot">See how far it is</a></p>
+  if (asked) return <p role="status" className="text-sm">Otium is applying. <a className="underline" href="#applications">See how far it is</a></p>
   return <Apply company={made.company} target={{}} made={made} onAsked={async () => setAsked(true)} />
 }
 
@@ -108,6 +109,7 @@ export function DocumentsOfJob({ job, company, urls, applied }: { job: string; c
   const list = usePoll(() => core.madeDocuments(job), RELOAD_MS)
   const [letter, setLetter] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const parts = useParts()
   const made = list.data?.[0]
   if (!list.data) return list.error ? <p role="alert" className="text-destructive">{list.error}</p> : null
   const make = async () => {
@@ -123,7 +125,7 @@ export function DocumentsOfJob({ job, company, urls, applied }: { job: string; c
     <section aria-label="Documents and applying" className="flex flex-col items-start gap-3 text-sm">
       {made ? (
         <Made made={made} onChange={list.refresh} />
-      ) : (
+      ) : parts.tailor ? (
         <>
           <Coverage job={job} />
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -133,7 +135,7 @@ export function DocumentsOfJob({ job, company, urls, applied }: { job: string; c
           <p className="text-[0.875rem] text-muted-foreground">Written from your approved base CV. It does not apply to the job.</p>
           {error ? <p role="alert" className="text-destructive">{error}</p> : null}
         </>
-      )}
+      ) : null}
       <ApplyToListed job={job} company={company} urls={urls} applied={applied} made={made?.state === "ready" ? made : undefined} />
     </section>
   )

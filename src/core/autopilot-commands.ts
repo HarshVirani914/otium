@@ -7,7 +7,7 @@ import { z } from "zod";
 import { keptProfile } from "../profile/store.ts";
 import { askWhatIsDue } from "../search/commands.ts";
 import { configuredSources } from "../search/sources.ts";
-import { applyingSearches, lackingFor } from "./autopilot.ts";
+import { applyingSearches, lackingFor, nextInLine } from "./autopilot.ts";
 import { allSentLately, autopilotOf, isWorking, since, takenJobs, usedToday, waitsFor } from "./autopilot-state.ts";
 import { startRound, switchAutopilot } from "./autopilot-switch.ts";
 import { boardsOf } from "./boards.ts";
@@ -20,6 +20,8 @@ import { STATES } from "./stages.ts";
 
 /** How many of its latest jobs are listed; the ledger has them all. */
 const LISTED = 50;
+/** How many of the jobs next in line are shown. */
+const IN_LINE = 10;
 const reason = z.string().trim().min(1).max(500).optional().describe("Why, kept in the event log.");
 
 const switchShape = z.strictObject({ on: z.boolean(), practice: z.boolean() });
@@ -29,6 +31,8 @@ export const autopilotShape = switchShape.extend({
   answered: z.boolean(),
   /** Whether a round asked for with search_and_apply_now is under way. */
   now: z.boolean(),
+  /** Which of the things Otium does are switched on; Autopilot needs all of them. */
+  parts: z.strictObject({ search: z.boolean(), tailor: z.boolean(), apply: z.boolean() }),
   /** Why no application moves just now; null while it works or is off. */
   waits: z.string().nullable(),
   daily: z.strictObject({ limit: z.number(), used: z.number() }),
@@ -69,6 +73,7 @@ export const AUTOPILOT_COMMANDS: readonly Command[] = [
         practice,
         answered: answeredAt !== null,
         now: nowSince !== null,
+        parts: pacing.parts,
         waits: isWorking(db) ? waitsFor(db, pacing, at) : null,
         daily: { limit: pacing.autopilot.daily, used: used.all },
         sent: allSentLately(db, at),
@@ -84,6 +89,22 @@ export const AUTOPILOT_COMMANDS: readonly Command[] = [
             return { id: job, company, title: role, search, state, score, takenAt, rehearsed };
           }),
       };
+    },
+  }),
+  reading({
+    name: "next_in_line",
+    title: "Next in line",
+    description:
+      "The jobs Autopilot would apply to next, in its order, whether it is on or off, each with its score and the saved search it is taken for; and the score of every waiting job, those below the lowest match too. Hide a job to skip it.",
+    givenBy: "both",
+    input: z.strictObject({}),
+    output: z.strictObject({
+      jobs: z.array(z.strictObject({ id: z.string(), company: z.string(), title: z.string(), place: z.string(), score: z.number(), search: z.string() })),
+      scores: z.array(z.number()),
+    }),
+    handle: (db, _input, places, now) => {
+      const { jobs, scores } = nextInLine(db, places, now, IN_LINE);
+      return { jobs: jobs.map(({ number, search, score, posting }) => ({ id: `found-${number}`, company: posting.company, title: posting.title, place: posting.location, score, search })), scores };
     },
   }),
   changing({

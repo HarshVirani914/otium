@@ -60,7 +60,6 @@ export function AgentsPage() {
           <HarnessCard key={h.harness} h={h} busy={busy === h.harness} checked={checked[h.harness]} act={(work) => act(h.harness, work)} onChecked={(c) => setChecked((all) => ({ ...all, [h.harness]: c }))} />
         ))}
       </div>
-      {list.data ? <SchedulePanel act={act} /> : null}
     </div>
   )
 }
@@ -68,13 +67,23 @@ export function AgentsPage() {
 const WEEK = [["mon", "Mon"], ["tue", "Tue"], ["wed", "Wed"], ["thu", "Thu"], ["fri", "Fri"], ["sat", "Sat"], ["sun", "Sun"]] as const
 
 /** On which days and when the Mac starts Otium by itself; launchd does the starting. */
-function SchedulePanel({ act }: { act: (harness: string, work: () => Promise<string | void>) => Promise<void> }) {
+export function SchedulePanel() {
   const schedule = usePoll(core.schedule, 15000)
   const now = schedule.data?.schedule ?? null
   const [days, setDays] = useState<string[]>(["mon", "tue", "wed", "thu", "fri"])
   const [time, setTime] = useState("22:30")
-  const change = (work: () => Promise<string | void>) => act("schedule", async () => { const said = await work(); await schedule.refresh(); return said })
+  const [notice, setNotice] = useState<Notice>(null)
+  const change = async (work: () => Promise<string>) => {
+    try {
+      setNotice({ tone: "info", title: "Done", text: await work() })
+      await schedule.refresh()
+    } catch (error) {
+      setNotice({ tone: "error", title: "That did not work", text: errorText(error) })
+    }
+  }
   return (
+    <div className="flex flex-col gap-4">
+    <NoticeAlert notice={notice} />
     <Card>
       <CardHeader>
         <CardTitle>Start Otium by itself</CardTitle>
@@ -100,6 +109,7 @@ function SchedulePanel({ act }: { act: (harness: string, work: () => Promise<str
         ) : null}
       </CardFooter>
     </Card>
+    </div>
   )
 }
 

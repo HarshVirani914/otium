@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { loadPipelineConfig, SITES, type PipelineConfig, type Site, type WarningKind } from "../pacing/config.ts";
 import { PacingError, PERIOD_MS, SiteLimits, type SiteView } from "../pacing/limits.ts";
+import { offWords } from "../settings/parts.ts";
 import { Settings } from "../settings/store.ts";
 import { portalsDue } from "../search/portals.ts";
 import { askedUnderWay } from "../applying/asked.ts";
@@ -60,6 +61,7 @@ export function heldBack(db: DatabaseSync, boards: Boards, at: string): Held {
     return {
       stopped: views.filter((v) => v.stopped).map((v) => v.site),
       full: views.filter((v) => v.stopped || (v.applications.remaining !== null && v.applications.remaining <= 0)).map((v) => v.site),
+      asked: boards.pacing.parts.apply ? null : offWords("apply").what,
       autopilot: waitsFor(db, boards.pacing, at),
     };
   });
@@ -107,7 +109,7 @@ export function atWork(db: DatabaseSync, places: Places, now: Date): boolean {
   const goesOn = isWorking(db) && waitsFor(db, boards.pacing, at) === null;
   // One an agent is applying to is finished even when Autopilot is switched off or its day is over; one that only waits to be tried again is not.
   const applying = new Set(heldNow(db).flatMap((h) => (h.kind === "apply" ? [h.jobId] : [])));
-  const open = [...asked, ...own.filter((t) => goesOn || applying.has(t.job)).map((t) => t.job)];
+  const open = [...asked.filter((job) => boards.pacing.parts.apply || applying.has(job)), ...own.filter((t) => goesOn || applying.has(t.job)).map((t) => t.job)];
   const waiting = new Set(jobsHeldByBoards(db, boards, at).map((w) => w.jobId));
   const stuck = db.prepare("SELECT 1 FROM core_jobs WHERE number = ? AND state = 'retrying' AND retry_at IS NULL");
   return open.some((id) => !waiting.has(id) && !stuck.get(Number(id.slice(4))));

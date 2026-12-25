@@ -11,6 +11,7 @@ import type { SearchConfig } from "../discovery/search.ts";
 import { loadPipelineConfig, SITES, type PipelineConfig, type Site } from "../pacing/config.ts";
 import { PERIOD_MS, SiteLimits } from "../pacing/limits.ts";
 import type { SettingsReader } from "../settings/source.ts";
+import { partOff } from "../settings/parts.ts";
 import { Settings } from "../settings/store.ts";
 
 /** Where the portals' counts and their last seen logins are. */
@@ -83,6 +84,7 @@ export function portalsDue(db: DatabaseSync, places: PortalPlaces, now: Date, by
   if (!byItself && !SITES.some((site) => asked.has(site))) return [];
   const settings = Settings.open(places.dataDir);
   try {
+    if (partOff(settings, "search")) return [];
     const search = searchOf(settings, places.dataDir, "all");
     const due = portalSites(search).flatMap((site) => {
       if (!isRead(db, site)) return [];

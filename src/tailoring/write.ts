@@ -20,6 +20,7 @@ import { Refusal } from "../core/refusal.ts";
 import { profileText, type Profile } from "../profile/profile.ts";
 import { keptProfile } from "../profile/store.ts";
 import { environmentOf } from "../settings/environment.ts";
+import { partOff } from "../settings/parts.ts";
 import { Settings } from "../settings/store.ts";
 import { errorMessage } from "../util/error.ts";
 import { companyBrief, type BriefPoint } from "./brief.ts";
@@ -100,7 +101,9 @@ export function missingToWrite(db: DatabaseSync, places: WriterPlaces): string[]
   const settings = Settings.open(places.dataDir);
   try {
     const writer = roleProblem("writer", { settings, env: environmentOf(places, settings) });
+    const off = partOff(settings, "tailor");
     return [
+      ...(off ? [`${off.what} ${off.fix}`] : []),
       ...(keptProfile(db) ? [] : ["No profile is kept yet. Fill it in on the Profile page."]),
       ...(approvedBases(db).length > 0 ? [] : [NO_BASE]),
       ...(writer ? [`The writer cannot be asked: ${writer} Choose another under CVs, Who writes and checks.`] : []),

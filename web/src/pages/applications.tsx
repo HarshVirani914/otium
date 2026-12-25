@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { core, type Track } from "@/core/api"
 import { ApplicationDetail, STATUSES, statusWord } from "@/core/application-detail"
 import { ApplyByAddress } from "@/core/asked-applications"
+import { FOLLOWING_UP } from "@/core/autopilot-words"
 import { Replies } from "@/core/replies"
 import { inOrder, inView, isDue, matching, whenOf, wordOf, type ApplicationsView, type Standing, type Wanted } from "@/core/track-words"
 import { useWide } from "@/lib/use-wide"
@@ -18,6 +19,8 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/ui/button"
 import { PickField } from "@/ui/choices"
 import { TextField } from "@/ui/field"
+import { TopicsForm } from "@/pages/settings-topics"
+import { Fold } from "@/ui/fold"
 import { Panel } from "@/ui/panel"
 import { moveRows, Nothing } from "@/ui/rows"
 
@@ -122,6 +125,9 @@ export function ApplicationsPage({ view, focus, tracks, onChanged }: Props) {
             {shown.length > room ? <Button className="self-center" onClick={() => setRoom(room + PAGE)}>Show {Math.min(PAGE, shown.length - room)} more</Button> : null}
           </section>
         ) : null}
+        <div className="border-b">
+          <Fold title="When Otium follows up"><TopicsForm only={FOLLOWING_UP} /></Fold>
+        </div>
       </div>
       <Detail key={open?.id} track={open} wide={wide} onClose={() => setOpenId(null)} onChanged={async () => {
         if (open) setOpenId(open.id)

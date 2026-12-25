@@ -105,7 +105,7 @@ function Form({ items, refresh }: { items: Map<string, SettingItem>; refresh: ()
               <TextField name="Address of the model server" value={text("models.local_api")} placeholder="http://localhost:11434/v1" onChange={set("models.local_api")} hint="Ollama, LM Studio or another that speaks the OpenAI format. It needs no key." />
               <TextField name="Model it is asked for" value={text("models.local_model")} onChange={set("models.local_model")} />
             </div>
-            <p className="text-[0.875rem] text-muted-foreground">Your model endpoint and its key are under <a className="underline" href="#settings/advanced">Settings, Advanced</a>.</p>
+            <p className="text-[0.875rem] text-muted-foreground">Your model endpoint and its key are under <a className="underline" href="#settings">Settings</a>.</p>
           </div>
         </Fold>
         <Fold title="Reading about the company first">

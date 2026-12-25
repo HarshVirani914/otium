@@ -1,4 +1,4 @@
-// Settings, Advanced, Model endpoint: the endpoint the agent's model calls go to, the models to use and the key.
+// Settings, The model your agent uses: the endpoint the agent's model calls go to, the models to use and the key.
 // Load the endpoint's own list of models, test one with a real call, then save. The key is write
 // only: it goes to the Keychain and the page never shows it again.
 

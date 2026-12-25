@@ -8,6 +8,7 @@ import { Confirm } from "@/components/confirm"
 import { NoticeAlert, errorText, type Notice } from "@/components/frame"
 import { RestartNotice } from "@/components/restart-notice"
 import { Skeleton } from "@/components/ui/skeleton"
+import { MAILBOX } from "@/core/autopilot-words"
 import { ModelTest } from "@/core/model-test"
 import { usePoll } from "@/lib/use-poll"
 import { TopicsForm } from "@/pages/settings-topics"
@@ -36,7 +37,7 @@ export function Mailbox() {
       <div className="border-b">
         <Fold title="Who reads a confirmation mail">
           <div className="flex flex-col gap-6">
-            <TopicsForm topics={["Mailbox"]} only={["models.mail", "models.mail_model"]} />
+            <TopicsForm only={MAILBOX} />
             <ModelTest role="mail" name="the mail reader" />
           </div>
         </Fold>

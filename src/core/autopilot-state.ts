@@ -5,6 +5,7 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import type { PipelineConfig, Weekday } from "../pacing/config.ts";
+import { offWords, PARTS } from "../settings/parts.ts";
 import { AUTOPILOT } from "./lanes.ts";
 import type { State } from "./stages.ts";
 
@@ -132,9 +133,11 @@ export function usedToday(db: DatabaseSync, at: string): { all: number; bySearch
 }
 
 /** What keeps Autopilot from taking or moving any job, whatever it has done today; null when nothing does. */
-export function holdsBack(db: DatabaseSync, pacing: Pick<PipelineConfig, "autopilot" | "timezone">, at: string): string | null {
+export function holdsBack(db: DatabaseSync, pacing: Pick<PipelineConfig, "autopilot" | "parts" | "timezone">, at: string): string | null {
   const a = autopilotOf(db);
   if (!a.on && a.nowSince === null) return "Autopilot is off.";
+  const off = PARTS.filter((part) => !pacing.parts[part]).map(offWords);
+  if (off.length > 0) return off.map(({ what, fix }) => `${what} ${fix}`).join(" ");
   if (a.paused !== null) return a.paused;
   const { day } = localTime(at, pacing.timezone);
   if (a.nowSince === null && !pacing.autopilot.days.includes(day)) return `${DAY_NAMES[day]} is switched off for Autopilot; it goes on the next day that is on.`;
@@ -142,7 +145,7 @@ export function holdsBack(db: DatabaseSync, pacing: Pick<PipelineConfig, "autopi
 }
 
 /** Why Autopilot moves nothing now, in words for the user; null when it may. An application whose Submit was clicked is finished all the same. */
-export function waitsFor(db: DatabaseSync, pacing: Pick<PipelineConfig, "autopilot" | "timezone">, at: string): string | null {
+export function waitsFor(db: DatabaseSync, pacing: Pick<PipelineConfig, "autopilot" | "parts" | "timezone">, at: string): string | null {
   const held = holdsBack(db, pacing, at) ?? autopilotOf(db).lacking;
   if (held !== null) return held;
   const sent = sentLately(db, at);

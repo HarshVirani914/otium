@@ -182,16 +182,17 @@ function renew(c: Change, r: Row): Task {
 /** The tasks in an agent's hands. */
 const AT_WORK = "SELECT 1 FROM core_tasks h WHERE h.state = 'held'";
 
-/** What holds tasks back: the boards that are stopped or take no more applications, and why Autopilot waits (null when it does not). */
+/** What holds tasks back: the boards that are stopped or take no more applications, and why what was asked for by hand and Autopilot wait (null when they do not). */
 export interface Held {
   stopped: string[];
   full: string[];
+  asked: string | null;
   autopilot: string | null;
 }
 
 /** The queued task of a lane that may be handed out now, best-scored first, or of those asked for by hand in the order asked; the one place that says what a board stop, a one-at-a-time stage or a stale open check holds back. */
 export function nextQueued(db: DatabaseSync, lane: Lane, held: Held, at: string): Row | undefined {
-  if (lane === AUTOPILOT && held.autopilot !== null) return undefined;
+  if ((lane === AUTOPILOT ? held.autopilot : held.asked) !== null) return undefined;
   // Stages that run one at a time, and those whose work needs a posting known to be open.
   const alone = AGENT_STAGES.filter((s) => s.exclusive).map((s) => s.kind);
   const open = AGENT_STAGES.filter((s) => s.needsOpen).map((s) => s.kind);

@@ -33,6 +33,7 @@ import { capturePage, belongs, decodePng } from "../../applying/page.ts";
 import { ApplyingError, applyOrigins, describeSuccess, GENERIC, loadRunbook, rewrite, type Runbook } from "../../applying/runbook.ts";
 import { type DataPaths, userPaths } from "../../config/data-dir.ts";
 import { readStaging } from "../../documents/stage-files.ts";
+import { offWords } from "../../settings/parts.ts";
 import { Settings } from "../../settings/store.ts";
 import { errorMessage } from "../../util/error.ts";
 import type { Places } from "../command.ts";
@@ -306,6 +307,7 @@ function mayClear(c: Change, task: Task, form: Form): Attempt {
   if (attempt.submitClickedAt) {
     throw new Refusal(`Submit was already clicked for job ${task.jobId} at ${attempt.submitClickedAt}; never click it again. Check whether the page is the confirmation (record_submission), or report the task needs_you.`);
   }
+  if (!form.boards.pacing.parts.apply) throw new Refusal(`Not cleared: ${offWords("apply").what} Nothing is sent for job ${task.jobId}. Do not click Submit; leave the page as it is and stop.`);
   // Switching off takes the tasks back; this holds for one still held from before an update, whose agent may have been told it is a dry run.
   if (laneOf(c.db, task.jobId) === AUTOPILOT && !isWorking(c.db)) throw new Refusal(`Not cleared: Autopilot is off, so nothing is sent for job ${task.jobId}. Do not click Submit; leave the page and stop.`);
   if (attempt.steps.length > runbook.stepCap) throw new Refusal(`Job ${task.jobId} is past the step cap of ${runbook.stepCap}; report the task needs_you.`);

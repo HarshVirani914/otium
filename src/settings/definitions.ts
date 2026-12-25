@@ -26,6 +26,7 @@ export type Kind =
 
 /** The topics the dashboard groups settings by, in the order it shows them. */
 export const TOPICS = [
+  "What Otium does",
   "Places and language",
   "Job boards",
   "Company boards",
@@ -175,6 +176,10 @@ export const DEFINITIONS: readonly SettingDef[] = [
   rate("timeout_ms", "Request timeout (ms)", "", { type: "int", min: 1, max: 3600000 }, limits.timeoutMs),
   rate("parallel_boards", "Boards read at once", "Boards on different hosts are read at once; boards sharing a host are read in turn.", { type: "int", min: 1, max: 1000 }, 4),
   rate("details_max_age_days", "Reuse a detail for (days)", "How long a SmartRecruiters or Workday detail is reused before it is read again.", { type: "number", min: 0, max: 3650 }, 7),
+
+  doc("pipeline", "parts.search", { type: "bool" }, "What Otium does", "Find jobs", "Reads the job sites and company pages into the job list. Off, nothing is read; the jobs found stay.", true),
+  doc("pipeline", "parts.tailor", { type: "bool" }, "What Otium does", "Write CVs and letters", "Writes documents from an approved base CV. Off, nothing is written; what was asked for waits.", true),
+  doc("pipeline", "parts.apply", { type: "bool" }, "What Otium does", "Send applications", "Fills in and sends application forms. Off, nothing is sent; what was asked for waits. Autopilot needs all three.", true),
 
   doc("pipeline", "timezone", { type: "text", placeholder: "Europe/Berlin" }, "Caps and pacing", "Time zone", "The time zone clock times (a daily start, quiet hours) are read in.", DEFAULT_PIPELINE_CONFIG.timezone),
 

@@ -6,7 +6,7 @@ Every setting Otium has lives in one place, its settings store: the `otium.db` o
 directory. It is the only store Otium reads and writes: a file in that directory is for a one-time import or an export
 you start (the database is the one the tracker uses; why it is there and not in the state database is in
 [ADR 0002](../adr/0002-settings-in-the-user-database.md)). Nothing is edited in a file. You change a setting in
-the dashboard (Settings, a section per topic) or with `otium settings`; the pipeline server, discovery, the
+the dashboard (on the page of what it changes) or with `otium settings`; the pipeline server, discovery, the
 review UI and the launcher read them from the store, and a change to anything but a restart-only setting
 applies from the next call.
 
@@ -16,7 +16,7 @@ applies from the next call.
   dashboard shows each message beside the setting while you type, and lists what would change (old value
   to new) before you save.
 - **Reset and history.** Reset puts a setting back to its default; every change keeps its old value, when it was
-  made and by what (`dashboard`, `cli`, `init` or `import`): Settings, Changes, or `otium settings history`.
+  made and by what (`dashboard`, `cli`, `init` or `import`): Settings, Every change to a setting, or `otium settings history`.
 - **Defaults.** Only what you set is stored, so a new release's default reaches every setting you never touched.
 - **Restart.** The settings marked below as needing a restart (the model endpoint and the mailbox) are read when the
   services start; the dashboard says so after the save. Everything else applies from the next call.
@@ -40,7 +40,7 @@ applies from the next call.
 
 Secrets are not settings and are never in the store, a file or the dashboard's answers. They live in the login
 Keychain, written with `security -i` on standard input so they never appear on a command line, and the
-dashboard (Settings, Advanced, Keys and passwords) and `otium secrets status|set ID|delete ID|rotate ID` show only
+dashboard (Settings, Keys and passwords) and `otium secrets status|set ID|delete ID|rotate ID` show only
 **stored** or **missing**.
 
 | Id | Keychain item | Notes |
@@ -141,6 +141,14 @@ decides by it and by the checks of what was built:
 | `search.rate_limit.timeout_ms` | 30000 | Request timeout (ms) |
 | `search.rate_limit.parallel_boards` | 4 | Boards read at once. Boards on different hosts are read at once; boards sharing a host are read in turn. |
 | `search.rate_limit.details_max_age_days` | 7 | Reuse a detail for (days). How long a SmartRecruiters or Workday detail is reused before it is read again. |
+
+### What Otium does
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `pipeline.parts.search` | on | Find jobs. Reads the job sites and company pages into the job list. Off, nothing is read; the jobs found stay. |
+| `pipeline.parts.tailor` | on | Write CVs and letters. Writes documents from an approved base CV. Off, nothing is written; what was asked for waits. |
+| `pipeline.parts.apply` | on | Send applications. Fills in and sends application forms. Off, nothing is sent; what was asked for waits. Autopilot needs all three. |
 
 ### Autopilot
 
