@@ -21,7 +21,7 @@ import { NumberField, SwitchField, TagField, TextField } from "@/ui/field"
 import { Part } from "@/ui/page"
 import { SliderField } from "@/ui/slider"
 
-const KINDS = [
+export const KINDS = [
   { value: "full-time", label: "Full-time" },
   { value: "part-time", label: "Part-time" },
   { value: "working-student", label: "Working student" },
@@ -66,10 +66,10 @@ export function SearchesPage({ state, daily }: { state: ProfileState; /** Autopi
   )
 }
 
-const blank = (country: string): Search => ({ id: "", name: "", enabled: true, mode: "show", queries: [], keywords: [], excluded: [], places: [], country, remote: false, workplace: [], jobTypes: [], levels: [], postedWithinDays: null, dailyShare: null })
+export const blankSearch = (country: string): Search => ({ id: "", name: "", enabled: true, mode: "show", queries: [], keywords: [], excluded: [], places: [], country, remote: false, workplace: [], jobTypes: [], levels: [], postedWithinDays: null, dailyShare: null })
 
 function Searches({ state, searches, country, daily, rules }: { state: ProfileState; searches: Search[]; country: string; daily: number; rules: number }) {
-  const list = useEntryList(searches, (v) => state.set("searches", v), () => blank(country))
+  const list = useEntryList(searches, (v) => state.set("searches", v), () => blankSearch(country))
   const [chosen, setChosen] = useState<string | null>(null)
   const open = list.keys.includes(chosen ?? "") ? chosen : (list.keys[0] ?? null)
   const saved = new Map((state.saved?.profile.searches ?? []).map((s) => [s.id, JSON.stringify(s)]))
@@ -107,7 +107,7 @@ function Searches({ state, searches, country, daily, rules }: { state: ProfileSt
 }
 
 /** How many jobs of the list the search fits as it stands, a moment after the last change; null until known. */
-function useCount(search: Search, rules: number): Counted | null {
+export function useCount(search: Search, rules: number): Counted | null {
   const [counted, setCounted] = useState<Counted | null>(null)
   const newest = useRef(0)
   // The name and what happens with a match do not change what fits.

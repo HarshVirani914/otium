@@ -35,7 +35,8 @@ export const autopilotShape = switchShape.extend({
   parts: z.strictObject({ search: z.boolean(), tailor: z.boolean(), apply: z.boolean() }),
   /** Why no application moves just now; null while it works or is off. */
   waits: z.string().nullable(),
-  daily: z.strictObject({ limit: z.number(), used: z.number() }),
+  /** The daily number, how much of it is used, and how many of those used were sent; the others are unfinished. */
+  daily: z.strictObject({ limit: z.number(), used: z.number(), sent: z.number() }),
   /** When each application of the last 24 hours was sent, those asked for by hand too, the oldest first. */
   sent: z.array(z.string()),
   shares: z.array(z.strictObject({ search: z.string(), name: z.string(), share: z.number().nullable(), used: z.number() })),
@@ -75,7 +76,7 @@ export const AUTOPILOT_COMMANDS: readonly Command[] = [
         now: nowSince !== null,
         parts: pacing.parts,
         waits: isWorking(db) ? waitsFor(db, pacing, at) : null,
-        daily: { limit: pacing.autopilot.daily, used: used.all },
+        daily: { limit: pacing.autopilot.daily, used: used.all, sent: used.sent },
         sent: allSentLately(db, at),
         shares: applyingSearches(keptProfile(db)?.profile).map((s) => ({ search: s.id, name: s.name, share: s.dailyShare, used: used.bySearch.get(s.id) ?? 0 })),
         agents: atWorkNow(db),

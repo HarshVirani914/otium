@@ -18,8 +18,8 @@ const PARTS: Record<Part, string[]> = {
   apply: ["accounts/site.ts", "applying", "answers", "replies", "core/answers.ts", "core/answer-commands.ts", "core/attempts.ts", "core/easy-apply.ts", "core/routes.ts", "core/system.ts"],
   shared: [
     "accounts", "boards", "config", "documents", "files", "harnesses", "jobs", "model-proxy", "pacing", "profile", "secrets", "settings", "util",
-    "core/command.ts", "core/db.ts", "core/document-settings.ts", "core/documents.ts", "core/events.ts", "core/ledger.ts", "core/model-call.ts", "core/places.ts",
-    "core/model-scope.ts", "core/model-usage.ts", "core/old-stories.ts", "core/refusal.ts", "core/statuses.ts", "core/change.ts", "core/old-stores.ts", "core/tracker-move.ts",
+    "core/ask-writer.ts", "core/command.ts", "core/db.ts", "core/document-settings.ts", "core/documents.ts", "core/events.ts", "core/ledger.ts", "core/model-call.ts", "core/places.ts",
+    "core/model-scope.ts", "core/model-usage.ts", "core/old-stories.ts", "core/refusal.ts", "core/setup-steps.ts", "core/statuses.ts", "core/change.ts", "core/old-stores.ts", "core/tracker-move.ts",
     // Helpers that live beside the surface they were written for.
     "agents/models.ts", "agents/platform.ts", "cli/envfile.ts", "cli/probes.ts", "cli/system.ts", "review/agents.ts", "service/activity.ts", "service/loopback.ts",
   ],

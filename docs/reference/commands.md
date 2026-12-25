@@ -49,7 +49,9 @@ comes to need you and a submitted application are said above the prompt.
 | `save_search` (yours only) | `name`, `filters` | Keeps filters of `search_jobs` as a saved search that shows exactly the jobs they leave; it never applies, and its text is also what the sources are asked for |
 | `hide_found_job` (yours only) | `id`, `hidden` | Takes a job out of the list, or puts it back |
 | `search_now` | `sources` (optional) | Reads the sources into the job list at once, a portal through an agent; says what is left out, why, and from when it can be read |
-| `get_autopilot` | none | Whether Autopilot is on, in practice or for real, what it waits for, how much of the daily number and of each share is used, its latest jobs, what agents are doing and which `parts` of Otium are switched on |
+| `get_setup` (yours only) | none | The steps of the dashboard's guided setup that the parts you use need, what each still lacks, and where you stopped |
+| `set_setup` (yours only) | any of `at`, `later`, `finished` | Keeps your place in the guided setup, or ends it; changes nothing else |
+| `get_autopilot` | none | Whether Autopilot is on, in practice or for real, what it waits for, how much of the daily number and of each share is used, how many were sent, its latest jobs, what agents are doing and which `parts` of Otium are switched on |
 | `next_in_line` | none | The ten jobs Autopilot would take next, best match first, and the match of every job that waits |
 | `set_autopilot` (yours only) | `on`, `practice`, `reason` | Switches Autopilot on or off, or on without sending |
 | `search_and_apply_now` (yours only) | `reason` | One round of reading and applying, on any day, also with Autopilot off |
@@ -81,6 +83,7 @@ comes to need you and a submitted application are said above the prompt.
 | `run_retention` (yours only) | none | Deletes the artefacts that are due, and says which |
 | `export_data` | `folder` | Writes the ledger and the events to a folder as JSON and CSV |
 | `get_profile` | none | The newest profile: identity, contact, experience, education, skills, availability and form details |
+| `read_cv` (yours only) | `path`, or `file` and `content` | Reads a CV (PDF, Word or text) into profile entries for you to confirm, with the writer role, and saves nothing. Email, phone, links, street and date of birth are kept from the model; what an entry says and the file does not is named under `doubts`, and skills the file does not name are left out |
 | `draft_base_cvs` | `families` (name, titles; 1 to 6) | Draft one base CV per role family from the profile with the writer role: employers, titles, schools and dates are copied from the profile, a bullet that names no profile entry is dropped. Returns each draft's id, version and how many bullets and skills were dropped. A family drafted again gets its next draft version; the approved one stays in use |
 | `list_base_cvs` | none | Every role family with its newest version, status and when that was written, and the approved version in use with when you approved it (null when none) |
 | `get_base_cv` | `id`; `version` or `approved` optional | One base CV: the newest version, a named one, or the approved one in use |

@@ -123,13 +123,13 @@ export function allSentLately(db: DatabaseSync, at: string): string[] {
  * hours and what is under way, so that no 24 hours can hold more. A job that was rehearsed or
  * needs the user counts for a day; one that ended unsent gives its place back.
  */
-export function usedToday(db: DatabaseSync, at: string): { all: number; bySearch: Map<string, number> } {
+export function usedToday(db: DatabaseSync, at: string): { all: number; /** How many of them were sent; the others hold their place. */ sent: number; bySearch: Map<string, number> } {
   const from = since(at);
   const working = new Set(underWay(db).map((t) => t.job));
   const own = takenJobs(db).filter((t) => (t.sentAt !== null ? t.sentAt > from : working.has(t.job) || ((t.rehearsed || t.state === "needs_you") && t.takenAt > from)));
   const bySearch = new Map<string, number>();
   for (const t of own) if (t.search !== null) bySearch.set(t.search, (bySearch.get(t.search) ?? 0) + 1);
-  return { all: own.length, bySearch };
+  return { all: own.length, sent: own.filter((t) => t.sentAt !== null).length, bySearch };
 }
 
 /** What keeps Autopilot from taking or moving any job, whatever it has done today; null when nothing does. */

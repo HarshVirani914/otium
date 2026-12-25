@@ -39,18 +39,6 @@ const obj = (v: unknown): Obj => (typeof v === "object" && v !== null && !Array.
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
-/** The JSON object in a model's answer, which may be wrapped in a code fence or a sentence; null when there is none. */
-export function answerOf(raw: string): Obj | null {
-  const start = raw.indexOf("{");
-  const end = raw.lastIndexOf("}");
-  if (start < 0 || end <= start) return null;
-  try {
-    return obj(JSON.parse(raw.slice(start, end + 1)));
-  } catch {
-    return null;
-  }
-}
-
 export interface Built {
   content: Content;
   /** Bullets and skills the model proposed that the profile does not back. */

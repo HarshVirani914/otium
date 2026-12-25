@@ -7,6 +7,8 @@ export interface CheckContext {
   paths: DataPaths;
   /** The environment, with the stored settings filled in where it says nothing. */
   env: Record<string, string | undefined>;
+  /** The agent Otium starts, or "none". */
+  agent: string;
 }
 
 export interface Check {

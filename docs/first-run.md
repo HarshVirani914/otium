@@ -22,6 +22,10 @@ CV text, asks what you are looking for, sets up the mailbox, the model and the v
 everything. Run it again at any time; each step shows what is set and offers to keep it. Secrets go
 to the macOS Keychain. Every other setting is changed in the dashboard or with `otium settings`.
 
+`init` can be left early: once Otium runs, the dashboard opens its own
+[guided setup](dashboard.md#guided-setup) for whoever has no profile yet, which reads the CV you have
+and asks only what the parts you chose need.
+
 The last step puts the `otium` command on your PATH. Until then, run it as `./otium` in the
 checkout. The setup by hand is in [prerequisites](setup/prerequisites.md).
 

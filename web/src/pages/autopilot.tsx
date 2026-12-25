@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react"
 import { NoticeAlert, errorText } from "@/components/frame"
 import { Skeleton } from "@/components/ui/skeleton"
 import { core, type Autopilot, type NextInLine } from "@/core/api"
-import { AUTOPILOT_LIMITS, DAYS, matchLine, modeOf, MODES, nowLine, percent, type Mode } from "@/core/autopilot-words"
+import { AUTOPILOT_LIMITS, dailyLine, DAYS, matchLine, modeOf, MODES, nowLine, percent, type Mode } from "@/core/autopilot-words"
 import { JobDetail } from "@/core/job-sheet"
 import { stageWords, standOf } from "@/core/words"
 import { usePoll } from "@/lib/use-poll"
@@ -138,7 +138,7 @@ function Now({ a, quiet, onNow, onStop }: { a: Autopilot; quiet: boolean; onNow:
         </ul>
       ) : null}
       <p className="text-sm text-muted-foreground">
-        {a.daily.used} of {a.daily.limit} used in the last 24 hours{shared.length > 0 ? `: ${shared.map((s) => `${s.name} ${s.used}${s.share === null ? "" : ` of ${s.share}`}`).join(", ")}` : ""}.
+        {dailyLine(a.daily)}{shared.length > 0 ? ` Places taken by search: ${shared.map((s) => `${s.name} ${s.used}${s.share === null ? "" : ` of ${s.share}`}`).join(", ")}.` : ""}
       </p>
       <Button look={quiet || a.now ? "secondary" : "main"} className="mt-1 min-h-12 px-6" onClick={a.now ? onStop : onNow}>{a.now ? "Stop" : practises ? "Search and practise now" : "Search and apply now"}</Button>
     </section>

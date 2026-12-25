@@ -4,19 +4,14 @@
 
 import { z } from "zod";
 
-import { macSystem } from "../cli/system.ts";
-import { changing, reading, working, type Command, type Places } from "../core/command.ts";
-import { callModel, ModelCallError } from "../core/model-call.ts";
-import { usageSink } from "../core/model-usage.ts";
-import { environmentOf } from "../settings/environment.ts";
+import { changing, reading, working, type Command } from "../core/command.ts";
+import { answerOf, askWriter } from "../core/ask-writer.ts";
+import { ModelCallError } from "../core/model-call.ts";
 import { Refusal } from "../core/refusal.ts";
 import { keptProfile } from "../profile/store.ts";
-import { Settings } from "../settings/store.ts";
-import { answerOf, buildContent, draftPrompt, type Family } from "./draft.ts";
+import { buildContent, draftPrompt, type Family } from "./draft.ts";
 import { bulletShape, contentShape, entryOf, familyId, type Content } from "./shape.ts";
 import { approve, approvedBase, changeBase, findBase, listBases, retire, saveDraft, type Base } from "./store.ts";
-
-const WRITER_TIMEOUT_MS = 300_000;
 
 const family = z.strictObject({ name: z.string().trim().min(1).max(80), titles: z.array(z.string().trim().min(1).max(100)).max(10).default([]) });
 const id = z.string().trim().min(1).max(60).describe("The role family's id, such as ai-engineer.");
@@ -32,15 +27,6 @@ const baseAnswer = z.strictObject({
   approved_at: z.string().nullable(),
 });
 const shown = (b: Base) => ({ id: b.id, version: b.version, family: b.family, titles: b.titles, status: b.status, content: b.content, at: b.at, approved_at: b.approvedAt });
-
-async function ask(places: Pick<Places, "dataDir" | "env">, prompt: string): Promise<string> {
-  const settings = Settings.open(places.dataDir);
-  try {
-    return await callModel("writer", prompt, { settings, env: environmentOf(places as Places, settings), system: macSystem(), timeoutMs: WRITER_TIMEOUT_MS, usage: usageSink(places.dataDir) });
-  } finally {
-    settings.close();
-  }
-}
 
 export const BASE_CV_COMMANDS: readonly Command[] = [
   working({
@@ -64,7 +50,7 @@ export const BASE_CV_COMMANDS: readonly Command[] = [
       const answers: { family: Family; answer: Record<string, unknown> }[] = [];
       for (const f of families) {
         try {
-          const answer = answerOf(await ask(places, draftPrompt(profile, f)));
+          const answer = answerOf(await askWriter(places, draftPrompt(profile, f)));
           if (!answer) throw new Refusal(`The writer's answer for "${f.name}" held no JSON object, so nothing was drafted.`);
           answers.push({ family: f, answer });
         } catch (error) {

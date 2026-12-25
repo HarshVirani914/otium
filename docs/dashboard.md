@@ -15,6 +15,8 @@ from another site.
 | **Autopilot** | How Otium applies by itself: only when you ask, for practice, or for real. How many a day, on which days, how well a job must match, what comes next and what it took. |
 | **Settings** | Only what concerns the app itself: which parts are on, this Mac, notifications and your data. |
 
+On a first start the dashboard opens the [guided setup](#guided-setup) instead.
+
 The header of Jobs shows the day: the sun stands where the time is between 6:00 and 20:00, each
 application sent today is a mark along the hours, and the words say how many went out and what
 waits for you. The button at its right says on every page what Autopilot is doing.
@@ -24,6 +26,26 @@ your Mac instead, or keeps it light or dark; the choice is kept in that browser.
 
 Stop everything with `otium stop` or the menu
 bar item (the dashboard cannot stop the services it is served by).
+
+## Guided setup
+
+You pick what Otium should do, finding jobs, writing CVs and letters, sending applications or any
+mix, and see only the steps those need. Finding jobs alone needs one search and nothing else.
+
+| Step | What it does |
+| --- | --- |
+| What you are looking for | Makes your first saved search, and Otium starts reading. |
+| Who writes, and who checks | Claude Code or a model server on this Mac for both; the other programs are on the CVs page. |
+| The CV you have | Reads a PDF, Word or text file into your profile. You tick what is true; a line with something your CV does not say starts unticked and says what. |
+| Your first CV | Drafts a base CV, which you read, change and approve. |
+| What every form asks | Your details, when and where you can work, your pay, and two questions employers often ask. |
+| Your mailbox | Signs in to it at once, so that a wrong password shows here. |
+| Who fills in the forms | The agent Otium starts, and adding Otium to it. |
+
+**Do this later** skips a step, **Finish later** leaves the setup, and both keep your place. At the
+end you choose how Otium begins; **Practise first** is chosen already, and sending real applications is asked once
+more. **Go through the setup again** in Settings opens it at any time; it shows what is there and changes
+only what you change.
 
 ## Saved searches
 
@@ -115,7 +137,8 @@ themselves.
 - **Next in line** shows the ten jobs it would take next. **Skip** hides a job from it and from your
   list; **Put it back** undoes that.
 - **Search and apply now** does one round at once, also while Autopilot is off.
-- The marks along the header are the day's applications, filled as they are used.
+- The marks along the header are the day's places. One is filled when an application went out, and
+  while an unfinished job holds it.
 
 The pace, and what each job site allows, are folded below the limits.
 

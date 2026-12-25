@@ -55,6 +55,13 @@ interface Kept { version: number; profile: Profile }
 
 const give = <T>(command: string, input: object = {}) => post<T>(`/api/commands/${command}`, input)
 
+export const readProfile = () => give<Kept>("get_profile")
+/** Changes the newest profile and saves it at once, for a page that is no editor of the whole. */
+export async function changeProfile(change: (profile: Profile) => Profile): Promise<Kept> {
+  const { version, profile } = await readProfile()
+  return give<Kept>("save_profile", { profile: change(profile), based_on: version })
+}
+
 export const countSkillsAsked = () => give<Asked>("count_skills_asked")
 
 export interface ProfileState {

@@ -28,6 +28,7 @@ import { agentBusy, agentSettings } from "./agent-wake.ts";
 import { appendEvent, eventsAbout, eventShape, eventsOf } from "./events.ts";
 import { BASE_CV_COMMANDS } from "../basecv/commands.ts";
 import { PROFILE_COMMANDS } from "../profile/commands.ts";
+import { READ_CV_COMMANDS } from "../profile/read-cv.ts";
 import { keptProfile } from "../profile/store.ts";
 import { backUp } from "./backup.ts";
 import { checkFolder, exportTables, writeExport } from "./export.ts";
@@ -63,6 +64,7 @@ import { entryOf, forgetSource, portalEntry, sourceState, sourceStateShape, swit
 import { sourceKey } from "./sources/list.ts";
 import { foundBoards, removeFound } from "../search/companies.ts";
 import { configuredSources, type Configured } from "../search/sources.ts";
+import { SETUP_COMMANDS } from "./setup.ts";
 import { TASK_COMMANDS } from "./task-commands.ts";
 import { tracks, trackShape } from "./tracks.ts";
 import type { Change } from "./change.ts";
@@ -169,6 +171,7 @@ const describeSchedule = (s: Schedule): string => `${s.days.join(",")} ${s.time}
 export const COMMANDS: readonly Command[] = [
   ...ANSWER_COMMANDS,
   ...PROFILE_COMMANDS,
+  ...READ_CV_COMMANDS,
   ...BASE_CV_COMMANDS,
   ...JOB_DOCUMENT_COMMANDS,
   ...madeCommands(postingOfFound),
@@ -900,5 +903,6 @@ export const COMMANDS: readonly Command[] = [
   }),
   ...JOB_LIST_COMMANDS,
   ...AUTOPILOT_COMMANDS,
+  ...SETUP_COMMANDS,
   ...TASK_COMMANDS,
 ];

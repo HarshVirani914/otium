@@ -6,8 +6,9 @@ import type { Autopilot } from "@/core/autopilot-words"
 import type { Listed, Matched } from "@/core/cv-words"
 import type { Tracked } from "@/core/track-words"
 import type { JobFilters, OpenFact } from "@/core/job-filters"
-import type { Search } from "@/core/profile-state"
+import type { Credential, Project, School, Search, Work } from "@/core/profile-state"
 import type { Counted, SourceState } from "@/core/search-words"
+import type { Place, ReadCv, Setup, SetupStep } from "@/core/setup-words"
 
 export type { SourceState }
 
@@ -291,6 +292,10 @@ export const core = {
   searchNow: () => give<{ reading: string[]; leftOut: { source: string; why: string; from: string | null }[] }>("search_now"),
   saveSearch: (name: string, filters: JobFilters) => give<{ id: string }>("save_search", { name, filters }),
   applyToJob: (input: ApplyInput) => give<{ id: string; already: boolean; warnings: string[] }>("apply_to_job", { ...input }),
+  setup: () => give<Setup>("get_setup"),
+  setSetup: (to: { at?: Place; later?: SetupStep[]; finished?: boolean }) => give("set_setup", to),
+  readCv: (file: string, content: string) => give<ReadCv<Work, Project, School, Credential>>("read_cv", { file, content }),
+  checkHealth: () => give("check_health"),
   autopilot: () => give<Autopilot>("get_autopilot"),
   setAutopilot: (to: { on?: boolean; practice?: boolean }) => give("set_autopilot", to),
   nextInLine: () => give<NextInLine>("next_in_line"),

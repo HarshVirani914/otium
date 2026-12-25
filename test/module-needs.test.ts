@@ -45,7 +45,10 @@ test("an approved base CV is no longer missing", async (t) => {
 
 test("without a profile no module is ready, and each says so", async (t) => {
   const kit = await startCore(t, { facts: false });
-  for (const m of Object.values(await modules(kit))) assert.match(lacks(m), /profile/i, m.module);
+  const { search, tailor, apply } = await modules(kit);
+  assert.match(lacks(search), /saved search/, "a search is all it needs of one");
+  assert.match(lacks(tailor), /profile/i);
+  assert.match(lacks(apply), /profile/i);
 });
 
 test("a profile whose searches are all off leaves Search with nothing to look for", async (t) => {
