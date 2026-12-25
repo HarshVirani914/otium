@@ -276,7 +276,7 @@ duplicates, and the store is not changed.
 
 ### Needs you and Applications
 
-The dashboard's **Needs you** page lists the jobs that wait for you, each with Hand back (with a note) and Skip: the commands
+The dashboard's **Applications** page lists under Needs you the jobs that wait for you, each with Hand back (with a note) and Skip: the commands
 `hand_back_job` and `skip_job`. A job whose gate checks failed has no Hand back.
 
 **Applications** lists the ledger's applications: every entry that is `Submitted`, `Applied`,
@@ -312,7 +312,7 @@ and one you remove does not come back by itself.
 ### Autopilot
 
 Autopilot applies to the good new jobs of the job list by itself. It is off until the
-user switches it on (`set_autopilot`, or Today in the dashboard), stays as it was over a restart, and
+user switches it on (`set_autopilot`, or the dashboard's Autopilot page), stays as it was over a restart, and
 no agent can switch it. While it is off nothing is scored, written or applied to.
 
 While it is on, it scores the open jobs that fit a saved search set to show and apply, and takes the

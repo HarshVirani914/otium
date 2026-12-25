@@ -105,6 +105,28 @@ test("the daily number holds for any 24 hours", async (t) => {
   assert.equal((await kit.sent()).length, 4);
 });
 
+test("it says when each application of the last 24 hours was sent, and forgets the older ones", async (t) => {
+  const kit = await autopilotKit(t);
+  await kit.give("set_autopilot", ON);
+  assert.deepEqual((await kit.state()).sent, []);
+  kit.find({}, {});
+  await kit.work();
+  const { sent, daily } = await kit.state();
+  assert.deepEqual([sent.length, daily.used], [2, 2]);
+  assert.deepEqual(sent, [...sent].sort());
+  assert.ok(sent.every((at: string) => at.startsWith("2026-11-16T")));
+  kit.pass(DAY + 1);
+  assert.deepEqual((await kit.state()).sent, []);
+});
+
+test("in practice nothing was sent, so no time is given", async (t) => {
+  const kit = await autopilotKit(t);
+  await kit.give("set_autopilot", { ...ON, practice: true });
+  kit.find({});
+  await kit.work();
+  assert.deepEqual((await kit.state()).sent, []);
+});
+
 test("an application the user asked for by hand does not count towards it", async (t) => {
   const kit = await autopilotKit(t, { set: { "pipeline.autopilot.daily": 1 } });
   await kit.give("set_autopilot", ON);

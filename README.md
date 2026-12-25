@@ -75,8 +75,8 @@ New here? Follow [your first practice](docs/first-run.md).
 - **You choose the agent.** Hermes Agent (default), Claude Code, Codex, Antigravity CLI or OpenCode.
 
 <p align="center">
-  <img src="docs/images/dashboard-today.jpg" alt="The Today page: Autopilot practising, with the jobs it took and how far each one is" width="860"><br>
-  <sub>Autopilot practising, shown with fictional data.</sub>
+  <img src="docs/images/dashboard-jobs.jpg" alt="The Jobs page: the sky of the hour with what Autopilot sent today, the job list, and the open job beside it" width="860"><br>
+  <sub>The Jobs page, shown with fictional data.</sub>
 </p>
 
 ## How it works

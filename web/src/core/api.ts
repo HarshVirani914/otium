@@ -220,6 +220,8 @@ export interface Autopilot {
   now: boolean
   waits: string | null
   daily: { limit: number; used: number }
+  /** When each application of the last 24 hours was sent, those asked for by hand too. */
+  sent: string[]
   shares: { search: string; name: string; share: number | null; used: number }[]
   /** The agents at work now; job is null for one reading a portal, which `about` then names. */
   agents: { agent: string; doing: string; job: string | null; about: string }[]

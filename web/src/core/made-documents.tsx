@@ -98,7 +98,7 @@ export function Made({ made, onChange }: { made: MadeDocuments; onChange: () => 
 export function ApplyWithMade({ made }: { made: MadeDocuments }) {
   const [asked, setAsked] = useState(false)
   if (made.state !== "ready" || !made.url) return null
-  if (asked) return <p role="status" className="text-sm">Otium is applying. <a className="underline" href="#today">See how far it is</a></p>
+  if (asked) return <p role="status" className="text-sm">Otium is applying. <a className="underline" href="#autopilot">See how far it is</a></p>
   return <Apply company={made.company} target={{}} made={made} onAsked={async () => setAsked(true)} />
 }
 
@@ -119,14 +119,16 @@ export function DocumentsOfJob({ job, company, urls, applied }: { job: string; c
     }
   }
   return (
-    <section aria-label="Documents and applying" className="flex flex-col gap-3 border-y py-4">
+    <section aria-label="Documents and applying" className="flex flex-col items-start gap-3 text-sm">
       {made ? (
         <Made made={made} onChange={list.refresh} />
       ) : (
         <>
-          <Check checked={letter} onChange={setLetter}>With a cover letter</Check>
-          <Button look="primary" className="self-start" onClick={make}>{letter ? "Make a CV and letter" : "Make a CV"}</Button>
-          <p className="text-[13px] text-muted-foreground">Written from your approved base CV. It does not apply to the job.</p>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <Button look="primary" className="min-h-12 px-6" onClick={make}>{letter ? "Make a CV and letter" : "Make a CV"}</Button>
+            <Check checked={letter} onChange={setLetter}>With a cover letter</Check>
+          </div>
+          <p className="text-[0.875rem] text-muted-foreground">Written from your approved base CV. It does not apply to the job.</p>
           {error ? <p role="alert" className="text-destructive">{error}</p> : null}
         </>
       )}

@@ -22,11 +22,5 @@ export const FILTER_WORDS: Record<JobFilter, string> = {
   levels: "Level", posted_within_days: "Posted", languages: "Language", german_max: "German asked for", salary: "Salary", applied: "Applied",
 }
 
-const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" })
-export const dayOf = (iso: string): string => date.format(new Date(iso))
-
-/** When it was posted, or when Otium first found it if the posting does not say. */
-export const datedAs = (job: FoundJob): string => (job.postedAt ? `Posted ${dayOf(job.postedAt)}` : `Found ${dayOf(job.firstSeen)}, posting date not stated`)
-
 const money = (n: number, currency: string): string => new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: n % 1 ? 2 : 0 }).format(n)
 export const payOf = (s: FoundJob["salary"]): string => (s ? `${money(s.from, s.currency)}${s.to ? ` to ${money(s.to, s.currency)}` : ""} a ${s.period}` : NOT_STATED)

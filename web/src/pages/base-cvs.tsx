@@ -85,13 +85,13 @@ export function BaseCvsPage() {
     <div className="flex w-full flex-col gap-6 pb-12">
       <section className="flex flex-col gap-3">
         <h2 className="text-base font-medium">Role families</h2>
-        <p className="text-[13px] text-muted-foreground">One base CV per kind of role. The agent drafts it from your profile; you edit and approve it once. Only an approved one is used.</p>
+        <p className="text-[0.875rem] text-muted-foreground">One base CV per kind of role. The agent drafts it from your profile; you edit and approve it once. Only an approved one is used.</p>
         {bases.length === 0 ? <p className="text-sm text-muted-foreground">No base CV yet. Draft one below.</p> : null}
         <ul className="flex flex-col divide-y border-y">
           {bases.map((l) => (
             <li key={l.id} className="flex items-center gap-3 py-2">
               <button type="button" className="min-w-0 flex-1 text-left text-sm font-medium" onClick={() => load(l.id)} aria-current={open === l.id}>{l.family}</button>
-              <span className="text-[13px] text-muted-foreground">{state(l)}</span>
+              <span className="text-[0.875rem] text-muted-foreground">{state(l)}</span>
             </li>
           ))}
         </ul>
@@ -118,10 +118,10 @@ export function BaseCvsPage() {
               {entry.bullets.map((b) => (
                 <AreaField key={b.id} name={`Bullet ${b.id}`} value={edit.bullets[b.id] ?? ""} onChange={(text) => setEdit({ ...edit, bullets: { ...edit.bullets, [b.id]: text } })} />
               ))}
-              {entry.bullets.length === 0 ? <p className="text-[13px] text-muted-foreground">No bullets backed by your profile.</p> : null}
+              {entry.bullets.length === 0 ? <p className="text-[0.875rem] text-muted-foreground">No bullets backed by your profile.</p> : null}
             </div>
           ))}
-          <p className="text-[13px] text-muted-foreground">Employers, titles and dates come from your profile. Change them there.</p>
+          <p className="text-[0.875rem] text-muted-foreground">Employers, titles and dates come from your profile. Change them there.</p>
           <div className="flex gap-2">
             <Button look="quiet" onClick={() => void save()} disabled={busy || base.status === "retired"}>Save changes</Button>
             <Button look="primary" onClick={() => void approve()} disabled={busy || base.status !== "draft"}>Approve this version</Button>
@@ -129,7 +129,7 @@ export function BaseCvsPage() {
           </div>
         </section>
       ) : null}
-      {error ? <p role="alert" className="text-[13px] text-destructive">{error}</p> : null}
+      {error ? <p role="alert" className="text-[0.875rem] text-destructive">{error}</p> : null}
     </div>
   )
 }

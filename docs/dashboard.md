@@ -7,14 +7,21 @@ from another site.
 
 | Page | What it is for |
 | --- | --- |
-| **Today** | Autopilot: whether Otium applies by itself, practises or is off, what it waits for, how much of the daily number is used, and its latest jobs. Below, the applications you asked for. Open a job for its history and decisions. |
-| **Jobs** | Every job found, with filters, saved searches and links; make a CV for one or apply to it. |
-| **Needs you** | Jobs that wait for you: a failed check, or a step only you can do. |
-| **Applications** | Every application, yours and Otium's. Search and filter, open one to change its status, contacts, notes and dates, or export them all. |
+| **Jobs** | The first page: every job found, with the open one beside the list. Search, filters, saved searches and links; make a CV for a job or apply to it. |
+| **Applications** | **All** holds every application, yours and Otium's: search and filter, open one to change its status, contacts, notes and dates, or export them all. **Needs you** holds the jobs that wait for you: a failed check, or a step only you can do. |
+| **CVs** | **Base CVs** are the ones you approve and every CV is made from. **Make one for a job** writes a CV and letter for any posting and sends nothing. |
 | **Profile** | **About you** is what every CV and cover letter is written from. **Answers** holds screening questions and your saved answers. **Documents** holds the PDFs sent with applications. |
-| **Settings** | Everything you can change, in five views. |
+| **Autopilot** | Whether Otium applies by itself, practises or is off, what it waits for, how much of the daily number is used, and its latest jobs. Below, the applications you asked for. Open a job for its history and decisions. |
+| **Settings** | Everything else you can change, in five views. |
 
-The foot of the sidebar says what Otium is doing. Stop everything with `otium stop` or the menu
+The header of Jobs shows the day: the sun stands where the time is between 6:00 and 20:00, each
+application sent today is a mark along the hours, and the words say how many went out and what
+waits for you. The button at its right says on every page what Autopilot is doing.
+
+The dashboard is light by day and dark from the evening on. Settings, Advanced, Look makes it follow
+your Mac instead, or keeps it light or dark; the choice is kept in that browser.
+
+Stop everything with `otium stop` or the menu
 bar item (the dashboard cannot stop the services it is served by).
 
 ## Needs you

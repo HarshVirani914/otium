@@ -31,7 +31,7 @@ function PdfField({ name, onPick }: { name: string; onPick: (file: File | null) 
         type="file"
         accept="application/pdf"
         onChange={(e) => onPick(e.target.files?.[0] ?? null)}
-        className="rounded-[6px] text-[13px] outline-none file:mr-3 file:h-8 file:rounded-[6px] file:border file:border-solid file:border-input file:bg-transparent file:px-3 file:text-[13px] file:font-medium focus-visible:ring-2 focus-visible:ring-ring"
+        className="rounded-[6px] text-[0.875rem] outline-none file:mr-3 file:h-10 file:rounded-full file:border file:border-solid file:border-input file:bg-transparent file:px-3 file:text-[0.875rem] file:font-medium focus-visible:ring-2 focus-visible:ring-ring"
       />
     </label>
   )
@@ -39,10 +39,12 @@ function PdfField({ name, onPick }: { name: string; onPick: (file: File | null) 
 
 /**
  * Sends one application after a second click: with a made set of documents when there is one, else
- * with the PDFs the user picks. `target` says where; null keeps it from being sent yet.
+ * with the PDFs the user picks. `target` says where; null keeps it from being sent yet. `folded`
+ * asks for the PDFs only once the user wants to apply with them.
  */
-export function Apply({ company, target, made, onAsked }: { company: string; target: Pick<ApplyInput, "job" | "posting"> | null; made?: MadeDocuments | undefined; onAsked: () => Promise<void> }) {
+export function Apply({ company, target, made, folded, onAsked }: { folded?: boolean; company: string; target: Pick<ApplyInput, "job" | "posting"> | null; made?: MadeDocuments | undefined; onAsked: () => Promise<void> }) {
   const [own, setOwn] = useState(made === undefined)
+  const [picking, setPicking] = useState(!folded)
   const [cv, setCv] = useState<File | null>(null)
   const [letter, setLetter] = useState<File | null>(null)
   const [asking, setAsking] = useState(false)
@@ -53,6 +55,7 @@ export function Apply({ company, target, made, onAsked }: { company: string; tar
   }, [asking])
   const ready = target !== null && (!own || cv !== null)
   const withLetter = own ? letter !== null : (made?.files.some((f) => f.file === "cover-letter.pdf") ?? false)
+  if (own && !picking) return <Button onClick={() => setPicking(true)}>Apply with my own CV</Button>
   const send = async () => {
     if (!target) return
     try {
@@ -81,13 +84,13 @@ export function Apply({ company, target, made, onAsked }: { company: string; tar
           </p>
           <div className="flex flex-wrap gap-2">
             <Button ref={back} onClick={() => setAsking(false)}>Not yet</Button>
-            <Button look="primary" onClick={send}>Send the application</Button>
+            <Button look="main" onClick={send}>Send the application</Button>
           </div>
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <Button disabled={!ready} onClick={() => setAsking(true)}>{own ? "Apply with my own CV" : "Apply with these documents"}</Button>
-          {made ? <Button look="quiet" onClick={() => setOwn(!own)}>{own ? "Use the documents Otium made" : "Use my own CV instead"}</Button> : null}
+          <Button look={own ? "secondary" : "main"} disabled={!ready} onClick={() => setAsking(true)}>{own ? "Apply with my own CV" : "Apply with these documents"}</Button>
+          {made ? <Button look="quiet" className="min-h-12" onClick={() => { setOwn(!own); setPicking(true) }}>{own ? "Use the documents Otium made" : "Use my own CV instead"}</Button> : null}
         </div>
       )}
       {error ? <p role="alert" className="break-words text-destructive">{error}</p> : null}
@@ -101,7 +104,7 @@ export function ApplyToListed({ job, company, urls, made, applied }: { job: stri
   const asked = list.data?.find((a) => urls.includes(a.url))
   if (asked) return <div role="status"><Stand asked={asked} /></div>
   if (!list.data) return list.error ? <p role="alert" className="text-destructive">{list.error}</p> : null
-  return applied ? null : <Apply key={made?.id ?? "own"} company={company} target={{ job }} made={made} onAsked={list.refresh} />
+  return applied ? null : <Apply folded key={made?.id ?? "own"} company={company} target={{ job }} made={made} onAsked={list.refresh} />
 }
 
 const EMPTY = { company: "", title: "", url: "" }
@@ -117,7 +120,7 @@ export function AskedApplications() {
   const shown = list.data?.find((a) => a.id === open)
   return (
     <section aria-labelledby="asked" className="flex flex-col gap-2">
-      <h2 id="asked" className="text-[13px] text-muted-foreground">Applications you asked for{list.data?.length ? ` · ${list.data.length}` : ""}</h2>
+      <h2 id="asked" className="text-[0.875rem] text-muted-foreground">Applications you asked for{list.data?.length ? ` · ${list.data.length}` : ""}</h2>
       {list.error ? <NoticeAlert notice={{ tone: "error", title: "Could not load the applications you asked for", text: list.error }} /> : null}
       {list.data && list.data.length > 0 ? (
         <Rows label="Applications you asked for">
@@ -141,7 +144,7 @@ export function AskedApplications() {
               await list.refresh()
             }}
           />
-          <p className="text-[13px] text-muted-foreground">This works with Autopilot off, and it does not count towards your daily number. To have a CV written first, open the job under <a className="underline" href="#jobs">Jobs</a> or use <a className="underline" href="#make-cv">Make a CV</a>.</p>
+          <p className="text-[0.875rem] text-muted-foreground">This works with Autopilot off, and it does not count towards your daily number. To have a CV written first, open the job under <a className="underline" href="#jobs">Jobs</a> or use <a className="underline" href="#make-cv">Make a CV</a>.</p>
         </div>
       </Fold>
       <Panel open={open !== null} onClose={() => setOpen(null)} title={shown?.company ?? "Job"} about={shown?.title ?? ""}>

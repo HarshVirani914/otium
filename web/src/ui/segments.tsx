@@ -6,7 +6,7 @@ export function Segments({ label, value, options, onChange }: { label: string; v
   return (
     <SegmentedControl aria-label={label} value={value} onValueChange={(v) => onChange(String(v))} className="flex flex-wrap gap-1">
       {options.map((o) => (
-        <SegmentedControlItem key={o.value} value={o.value} className="h-8 min-w-10 rounded-[6px] border border-input px-3 text-[13px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-checked:border-foreground data-checked:text-foreground">
+        <SegmentedControlItem key={o.value} value={o.value} className="h-10 min-w-11 cursor-pointer rounded-full border border-input px-3 text-[0.875rem] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-checked:border-foreground data-checked:text-foreground">
           {o.label}
         </SegmentedControlItem>
       ))}

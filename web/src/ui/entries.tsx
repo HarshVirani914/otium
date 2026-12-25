@@ -36,7 +36,7 @@ export function Entries<T>({
                 <AccordionTrigger className="flex min-h-10 w-full items-center gap-2 px-3 py-2 text-left outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&[data-open]>svg]:rotate-90">
                   <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground transition-transform" />
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">{title(item) || "Untitled"}</span>
-                  <span className="hidden max-w-[45%] shrink-0 truncate text-[13px] text-muted-foreground sm:block">{detail(item)}</span>
+                  <span className="hidden max-w-[45%] shrink-0 truncate text-[0.875rem] text-muted-foreground sm:block">{detail(item)}</span>
                 </AccordionTrigger>
               </AccordionHeader>
               <AccordionPanel>

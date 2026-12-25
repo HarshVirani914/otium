@@ -54,7 +54,7 @@ function Answer({ title, about, children }: { title: string; about: string; chil
     <div className="grid gap-x-6 gap-y-2 py-4 sm:grid-cols-[11rem_minmax(0,1fr)]">
       <dt className="text-sm font-medium">
         {title}
-        <span className="block text-[13px] font-normal text-muted-foreground">{about}</span>
+        <span className="block text-[0.875rem] font-normal text-muted-foreground">{about}</span>
       </dt>
       <dd className="flex min-w-0 items-start gap-3">{children}</dd>
     </div>

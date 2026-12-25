@@ -234,7 +234,7 @@ the job goes to needs you with them. Claude calls per job: the writer once, plus
 judge only when `models.judge` is set to Claude (the default is LISA). A judge that cannot answer
 is named as a problem and costs no rewrite.
 
-Documents made on request (`make_documents`, the dashboard's Make a CV page and any job of the job
+Documents made on request (`make_documents`, the dashboard's CVs page and any job of the job
 list) differ in two things: code reads the posting (`src/tailoring/read-posting.ts`) where a run has
 an agent read it, and no company brief is given. They are kept in `tailored/` of the user data
 directory until the user removes them. A set half written when Otium stops is not written again by

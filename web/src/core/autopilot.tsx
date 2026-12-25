@@ -1,4 +1,4 @@
-// Autopilot on the Today page: whether Otium applies by itself, why it waits, what of the daily
+// Autopilot on its page: whether Otium applies by itself, why it waits, what of the daily
 // number is used and the jobs it took. Everything that would send real applications is asked once
 // more, in place; the service does the work.
 
@@ -60,25 +60,24 @@ export function AutopilotSection() {
   const shared = a.shares.filter((s) => s.share !== null || s.used > 0)
 
   return (
-    <section aria-labelledby="autopilot" className="flex flex-col gap-3 rounded-[10px] bg-card p-4">
-      <h2 id="autopilot" className="text-sm font-medium">Autopilot</h2>
+    <section aria-label="Autopilot" className="flex flex-col gap-3 rounded-3xl bg-card p-6">
       {asking ? (
         <div role="group" aria-label={ASKED[asking].title} className="flex flex-col gap-2 text-sm">
-          <p className="font-medium">{ASKED[asking].title}</p>
+          <h2 className="text-2xl font-semibold">{ASKED[asking].title}</h2>
           <p className="max-w-prose">{ASKED[asking].text}</p>
           <div className="flex flex-wrap gap-2">
             <Button ref={back} onClick={() => setAsking(null)}>Not yet</Button>
-            <Button look="primary" onClick={yes[asking]}>{ASKED[asking].yes}</Button>
+            <Button look="main" onClick={yes[asking]}>{ASKED[asking].yes}</Button>
           </div>
         </div>
       ) : !a.answered ? (
         <div role="group" aria-label="Should Otium apply by itself?" className="flex flex-col gap-2 text-sm">
-          <p className="font-medium">Should Otium apply by itself?</p>
+          <h2 className="text-2xl font-semibold">Should Otium apply by itself?</h2>
           <p className="max-w-prose">It would write a CV and letter for each good new job and send up to {a.daily.limit} real applications a day in your name, without asking you first. In practice it does the same but sends nothing. You can change this here at any time.</p>
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => change({ on: false })}>No, only show me jobs</Button>
             <Button onClick={() => change({ on: true, practice: true })}>Practise first</Button>
-            <Button look="primary" onClick={yes.on}>Yes, send applications</Button>
+            <Button look="main" onClick={yes.on}>Yes, send applications</Button>
           </div>
         </div>
       ) : (
@@ -89,13 +88,13 @@ export function AutopilotSection() {
             {a.now ? null : <Button onClick={() => (a.practice ? act(core.searchAndApplyNow) : setAsking("now"))}>Search and apply now</Button>}
           </div>
           <div role="status" className="flex gap-2 text-sm">
-            <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${{ working: "bg-[#ff4d1f]", waiting: "bg-warning", quiet: "bg-muted-foreground/50" }[tone]}`} />
+            <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${{ working: "bg-sun", waiting: "bg-warning", quiet: "bg-muted-foreground/50" }[tone]}`} />
             <span className="min-w-0 break-words">{words}</span>
           </div>
           {a.agents.map((w) => (
-            <p key={`${w.agent} ${w.about}`} className="text-[13px] text-muted-foreground">{w.agent.replace(/^agent:/, "")} {w.job === null ? `is reading ${stageWords(w.about)}` : w.doing === "apply" ? `is applying to ${w.about}` : `is writing for ${w.about}`}</p>
+            <p key={`${w.agent} ${w.about}`} className="text-[0.875rem] text-muted-foreground">{w.agent.replace(/^agent:/, "")} {w.job === null ? `is reading ${stageWords(w.about)}` : w.doing === "apply" ? `is applying to ${w.about}` : `is writing for ${w.about}`}</p>
           ))}
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-[0.875rem] text-muted-foreground">
             {a.daily.used} of {a.daily.limit} applications used in the last 24 hours
             {shared.length > 0 ? `: ${shared.map((s) => `${s.name} ${s.used}${s.share === null ? "" : ` of ${s.share}`}`).join(", ")}` : ""}
           </p>

@@ -23,7 +23,7 @@ Logs of each service are in `runs/services/` (`pipeline.log`, `browser.log`, `re
 
 | Symptom | Cause and fix |
 | --- | --- |
-| Autopilot is on and takes no job | **Today** says what it waits for (`otium get_autopilot`, `waits`): a base CV you approved, answers, a model, the mailbox, or a day that is switched off. |
+| Autopilot is on and takes no job | The **Autopilot** page says what it waits for (`otium get_autopilot`, `waits`): a base CV you approved, answers, a model, the mailbox, or a day that is switched off. |
 | A board is "stopped for 24 hours" | It showed a warning, a checkpoint or a login wall, so the pipeline stopped working it. Run `otium login <board>` with the services stopped, then it works again after the 24 hours. |
 | A board's daily cap is reached | Caps are over the last 24 hours and set in Settings, Caps and pacing (`pipeline.caps.*`, or `otium settings set pipeline.caps.linkedin.applications 8`). The remaining jobs wait, staged, until the cap has room. |
 | Few jobs are found | Look at the Sources page first: it shows which boards are off, paused or failed. Then check Settings, What to look for and your saved searches in the profile. |

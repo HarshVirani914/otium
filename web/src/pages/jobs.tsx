@@ -1,22 +1,25 @@
-// Jobs: the job list searched by hand, like any job portal. Every filter is in the address, so a
-// search can be reopened and Back undoes one. The filtering, the counts and the saved searches
-// are the commands'; only making a CV for a job needs a model and a base CV.
+// Jobs: the job list searched by hand, like any job portal, with the open job beside it where there
+// is room. Every filter is in the address, so a search can be reopened and Back undoes one. The
+// filtering, the counts and the saved searches are the commands'; only making a CV for a job
+// needs a model and a base CV.
 
-import { EyeIcon, EyeOffIcon, SearchIcon } from "lucide-react"
+import { EyeIcon, EyeOffIcon, SearchIcon, SlidersHorizontalIcon } from "lucide-react"
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import { NoticeAlert, errorText, type Notice } from "@/components/frame"
 import { Skeleton } from "@/components/ui/skeleton"
 import { core, type FoundJob, type FoundJobs, type JobFilter, type SavedSearch } from "@/core/api"
-import { datedAs, dayOf, FILTER_WORDS, payOf, said } from "@/core/found-words"
+import { agoOf, dayOf } from "@/core/ages"
+import { FILTER_WORDS, payOf, said } from "@/core/found-words"
 import { addressOf, changed, filterCount, viewOf, type JobFilters, type JobView, type OpenFact } from "@/core/job-filters"
 import { DocumentsOfJob } from "@/core/made-documents"
 import { usePoll } from "@/lib/use-poll"
+import { useWide } from "@/lib/use-wide"
+import { cn } from "@/lib/utils"
+import { Scene } from "@/sky/scene"
 import { Button } from "@/ui/button"
 import { Check, Checks, PickField } from "@/ui/choices"
 import { TextField } from "@/ui/field"
-import { Fold } from "@/ui/fold"
-import { Page } from "@/ui/page"
 import { Panel } from "@/ui/panel"
 import { Nothing } from "@/ui/rows"
 
@@ -37,8 +40,10 @@ const go = (view: JobView): void => {
   window.location.hash = addressOf(view)
 }
 const change = (changes: Parameters<typeof changed>[1]): void => go(changed(now(), changes))
-/** Opens or closes a job; closing replaces the entry, so that Back leaves the search and does not open it again. */
-const openJob = (job: string | null): void => (job ? go({ ...now(), job }) : window.location.replace(addressOf({ ...now(), job })))
+/** Opens a job over the list, where Back closes it. */
+const openJob = (job: string): void => go({ ...now(), job })
+/** Shows another job, or none, in place of the one shown, so that Back leads to the search before and not through every job. */
+const swapJob = (job: string | null): void => window.location.replace(addressOf({ ...now(), job }))
 
 /** The jobs an address asks for. The last answer stays until the next one is there, and an answer that was overtaken is dropped. */
 function useJobs(filters: JobFilters, page: number) {
@@ -66,6 +71,8 @@ export function JobsPage({ hash }: { hash: string }) {
   const searches = usePoll(core.savedSearches, 0)
   const [notice, setNotice] = useState<Notice>(null)
   const [hid, setHid] = useState<FoundJob | null>(null)
+  const [filtering, setFiltering] = useState(false)
+  const wide = useWide()
   const undo = useRef<HTMLButtonElement>(null)
   const results = useRef<HTMLElement>(null)
   const { found } = list
@@ -79,7 +86,7 @@ export function JobsPage({ hash }: { hash: string }) {
     try {
       await core.hideJob(job.id, hidden)
       setNotice(null)
-      if (openId === job.id) openJob(null)
+      if (openId === job.id) swapJob(null)
       setHid(hidden ? job : null)
       await list.reload()
       // The button that was pressed is gone with its row or its line.
@@ -92,38 +99,40 @@ export function JobsPage({ hash }: { hash: string }) {
   const pages = found ? Math.ceil(found.total / PAGE) : 0
   const to = (p: number) => addressOf({ ...view, page: p, job: null })
 
-  return (
-    <Page wide title="Jobs" about="Every job Otium has found, from all your sources in one list">
-      <form
-        role="search"
-        className="flex items-end gap-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          change({ text: String(new FormData(e.currentTarget).get("text") ?? "").trim() })
-        }}
-      >
-        <Typed name="Search titles, companies, places and texts" field="text" type="search" value={filters.text ?? ""} onCommit={(text) => change({ text })} className="flex-1" />
-        <Button type="submit" look="primary">
-          <SearchIcon aria-hidden />
-          Search
-        </Button>
-      </form>
-      <Saved searches={searches.data ?? []} filters={filters} onSaved={searches.refresh} />
-      <NoticeAlert notice={notice ?? (list.error ? { tone: "error", title: "Could not search", text: list.error } : null)} />
+  // Beside the list there is always a job, the first unless another was chosen.
+  const shownId = openId ?? (wide ? (found?.jobs[0]?.id ?? null) : null)
 
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8">
-        <Fold title="Filters" aside={on > 0 ? `${on} on` : undefined} open={window.matchMedia("(min-width: 64rem)").matches}>
-          <Filters filters={filters} found={found} />
-        </Fold>
-        <section ref={results} tabIndex={-1} aria-label="Results" aria-busy={!list.current} className="flex outline-none min-w-0 flex-col gap-3">
-          <div className="flex min-h-8 flex-wrap items-center justify-between gap-2 text-[13px] text-muted-foreground">
+  return (
+    <div className="grid min-w-0 items-start gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <div className="flex min-w-0 flex-col gap-3.5">
+        <form
+          role="search"
+          className="flex flex-wrap items-center gap-2.5"
+          onSubmit={(e) => {
+            e.preventDefault()
+            change({ text: String(new FormData(e.currentTarget).get("text") ?? "").trim() })
+          }}
+        >
+          <SearchField value={filters.text ?? ""} onCommit={(text) => change({ text })} />
+          <Button className="min-h-12 px-5" aria-expanded={filtering} aria-controls="filters" onClick={() => setFiltering((f) => !f)}>
+            <SlidersHorizontalIcon aria-hidden />
+            Filters{on > 0 ? ` (${on})` : ""}
+          </Button>
+        </form>
+        <div id="filters" hidden={!filtering}>
+          {filtering ? <Filters filters={filters} found={found} /> : null}
+        </div>
+        <Saved searches={searches.data ?? []} filters={filters} onSaved={searches.refresh} />
+        <NoticeAlert notice={notice ?? (list.error ? { tone: "error", title: "Could not search", text: list.error } : null)} />
+        <section ref={results} tabIndex={-1} aria-label="Results" aria-busy={!list.current} className="flex min-w-0 flex-col gap-3 outline-none">
+          <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 text-[0.875rem] text-muted-foreground">
             <p role="status">{found ? `${count(found.total, filters.hidden ? "hidden job" : "job", filters.hidden ? "hidden jobs" : "jobs")}${found.total > 0 ? ", newest first" : ""}` : list.error ? "" : "Searching"}</p>
             {on > 0 ? <Button look="quiet" onClick={() => go({ filters: {}, page: 1, job: null })}>Clear all filters</Button> : null}
           </div>
           {hid ? (
-            <div role="status" className="flex items-center justify-between gap-3 rounded-[6px] bg-accent px-3 py-1.5 text-[13px]">
+            <div role="status" className="flex items-center justify-between gap-3 rounded-xl bg-card py-1 pr-1 pl-4 text-sm">
               <span className="min-w-0 truncate">Hidden: {hid.title}, {hid.company}</span>
-              <Button ref={undo} look="quiet" onClick={() => hide(hid, false)}>Undo</Button>
+              <Button ref={undo} look="quiet" className="underline" onClick={() => hide(hid, false)}>Undo</Button>
             </div>
           ) : null}
           {!found && !list.error ? <Skeleton className="h-64" /> : null}
@@ -134,23 +143,46 @@ export function JobsPage({ hash }: { hash: string }) {
             </Nothing>
           ) : null}
           {found && found.jobs.length > 0 ? (
-            <ul aria-label="Jobs" className="divide-y border-y">
+            <ul aria-label="Jobs" className="flex flex-col gap-1">
               {found.jobs.map((job) => (
-                <JobRow key={job.id} job={job} onHide={() => hide(job, !job.hidden)} />
+                <JobRow key={job.id} job={job} shown={job.id === shownId} onOpen={() => (wide ? swapJob(job.id) : openJob(job.id))} onHide={() => hide(job, !job.hidden)} />
               ))}
             </ul>
           ) : null}
           {pages > 1 && page <= pages ? (
-            <nav aria-label="Pages of results" className="flex items-center justify-between gap-3 text-[13px]">
-              {page > 1 ? <a className="underline" href={to(page - 1)}>Newer jobs</a> : <span />}
+            <nav aria-label="Pages of results" className="flex min-h-11 items-center justify-between gap-3 text-sm">
+              {page > 1 ? <a className="font-semibold underline" href={to(page - 1)}>Newer jobs</a> : <span />}
               <span className="text-muted-foreground tabular-nums">Page {page.toLocaleString("en")} of {pages.toLocaleString("en")}</span>
-              {page < pages ? <a className="underline" href={to(page + 1)}>Older jobs</a> : <span />}
+              {page < pages ? <a className="font-semibold underline" href={to(page + 1)}>Older jobs</a> : <span />}
             </nav>
           ) : null}
         </section>
       </div>
-      <Detail id={openId} onHide={hide} />
-    </Page>
+      <Detail id={shownId} listed={found?.jobs.find((j) => j.id === shownId)} wide={wide} onHide={hide} />
+    </div>
+  )
+}
+
+/** The one search field of the page: it searches with Enter, or once it is left. */
+function SearchField({ value, onCommit }: { value: string; onCommit: (value: string) => void }) {
+  const [typed, setTyped] = useState(value)
+  useEffect(() => setTyped(value), [value])
+  return (
+    <div className="flex min-h-12 min-w-0 flex-[1_1_11rem] items-center rounded-full bg-card pl-4 focus-within:ring-3 focus-within:ring-ring">
+      <input
+        type="search"
+        name="text"
+        aria-label="Search titles, companies, places and texts"
+        placeholder="Title, company or place"
+        value={typed}
+        onChange={(e) => setTyped(e.target.value)}
+        onBlur={() => typed.trim() !== value && onCommit(typed.trim())}
+        className="min-w-0 flex-1 bg-transparent text-base font-medium outline-none placeholder:text-muted-foreground"
+      />
+      <button type="submit" aria-label="Search" className="grid size-12 shrink-0 cursor-pointer place-items-center rounded-full outline-none hover:bg-accent focus-visible:bg-accent">
+        <SearchIcon aria-hidden className="size-5" />
+      </button>
+    </div>
   )
 }
 
@@ -180,7 +212,7 @@ function Filters({ filters, found }: { filters: JobFilters; found: FoundJobs | n
     change({ salary: from > 0 ? { from, period: changes.period ?? now().filters.salary?.period ?? "year" } : undefined })
   }
   return (
-    <div className="flex flex-col gap-5">
+    <div className="grid gap-x-8 gap-y-5 rounded-3xl bg-card p-5 sm:grid-cols-2">
       <Typed name="Place" value={filters.place ?? ""} onCommit={(place) => change({ place })} />
       <Typed name="Company" value={filters.company ?? ""} onCommit={(company) => change({ company })} />
       <PickField
@@ -260,20 +292,17 @@ function Saved({ searches, filters, onSaved }: { searches: SavedSearch[]; filter
       setError(errorText(e))
     }
   }
-  if (shown.length === 0 && !canSave) return null
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {shown.length > 0 ? (
-          <nav ref={list} aria-label="Saved searches" className="flex min-w-0 flex-1 flex-wrap gap-x-4 gap-y-2 text-[13px]">
-            <span aria-hidden className="text-muted-foreground">Saved searches</span>
-            {shown.map((s) => (
-              <a key={s.id} href={hrefOf(s)} aria-current={hrefOf(s) === here ? "page" : undefined} className="rounded-[4px] underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:font-medium aria-[current=page]:underline">
-                {s.name}
-              </a>
-            ))}
-          </nav>
-        ) : null}
+        <nav ref={list} aria-label="Saved searches" className="flex min-w-0 flex-1 flex-wrap gap-x-5.5 text-sm font-semibold">
+          {[{ id: "", name: "Everything", href: "#jobs" }, ...shown.map((s) => ({ id: s.id, name: s.name, href: hrefOf(s) }))].map((s) => (
+            <a key={s.id} href={s.href} aria-current={s.href === here ? "page" : undefined} className="inline-flex min-h-11 items-center border-b-3 border-transparent text-muted-foreground outline-none hover:text-foreground focus-visible:bg-accent aria-[current=page]:border-sun aria-[current=page]:text-foreground">
+              {s.name}
+            </a>
+          ))}
+          <a href="#profile" className="inline-flex min-h-11 items-center border-b-3 border-transparent underline outline-none focus-visible:bg-accent">Edit searches</a>
+        </nav>
         {canSave ? <Button aria-expanded={naming} onClick={() => setNaming((n) => !n)}>Save this search</Button> : null}
       </div>
       {naming && canSave ? (
@@ -288,26 +317,30 @@ function Saved({ searches, filters, onSaved }: { searches: SavedSearch[]; filter
             <TextField name="Name of the search" value={name} onChange={setName} className="flex-1" />
             <Button type="submit" look="primary" disabled={name.trim() === ""}>Save</Button>
           </div>
-          {error ? <p role="alert" className="text-[13px] text-destructive">{error}</p> : null}
-          <p className="text-[13px] text-muted-foreground">It only shows jobs and never applies.{own.text ? ` Otium also asks your sources for "${own.text}".` : ""}</p>
+          {error ? <p role="alert" className="text-[0.875rem] text-destructive">{error}</p> : null}
+          <p className="text-[0.875rem] text-muted-foreground">It only shows jobs and never applies.{own.text ? ` Otium also asks your sources for "${own.text}".` : ""}</p>
         </form>
       ) : null}
     </div>
   )
 }
 
-function JobRow({ job, onHide }: { job: FoundJob; onHide: () => void }) {
+function JobRow({ job, shown, onOpen, onHide }: { job: FoundJob; shown: boolean; onOpen: () => void; onHide: () => void }) {
   const sources = [...new Set(job.links.map((l) => said(l.source)))].join(", ")
   return (
-    <li className="flex items-start gap-2 transition-colors hover:bg-accent/60">
-      <button type="button" onClick={() => openJob(job.id)} className="flex min-w-0 flex-1 flex-col gap-0.5 px-2 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
-        <span className="text-sm font-medium">{job.title}</span>
-        <span className="text-sm text-muted-foreground">{job.company}, {job.place || "place not stated"}</span>
-        <span className="text-[13px] text-muted-foreground">
-          {[said(job.kind), datedAs(job), `on ${sources}`, ...(job.application ? [`your application: ${job.application.status}`] : [])].join(" · ")}
+    <li className={cn("flex items-center rounded-[1.125rem] transition-colors", shown ? "bg-accent" : "hover:bg-card")}>
+      <button type="button" aria-current={shown ? "true" : undefined} onClick={onOpen} className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 rounded-[1.125rem] p-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring">
+        <Scene job={job} className="h-18 w-20 shrink-0 rounded-xl sm:w-27" />
+        <span className="min-w-0 flex-1 text-sm break-words">
+          <span className="block font-heading text-lg leading-tight font-semibold">{job.title}</span>
+          <span className="block">{job.company}, {job.place || "place not stated"}</span>
+          <span className="block text-[0.875rem] text-muted-foreground">
+            {[said(job.kind), ...(job.workMode ? [said(job.workMode).toLowerCase()] : []), agoOf(job, new Date()), `on ${sources}`].join(", ")}
+          </span>
+          {job.application ? <span className="block text-[0.875rem] font-semibold">Your application: {job.application.status}</span> : null}
         </span>
       </button>
-      <Button look="quiet" className="mt-2 mr-1 px-2" aria-label={`${job.hidden ? "Show again" : "Hide"}: ${job.title}, ${job.company}`} title={job.hidden ? "Show again" : "Hide"} onClick={onHide}>
+      <Button look="quiet" className="mr-1 size-11 px-0" aria-label={`${job.hidden ? "Show again" : "Hide"}: ${job.title}, ${job.company}`} title={job.hidden ? "Show again" : "Hide"} onClick={onHide}>
         {job.hidden ? <EyeIcon aria-hidden /> : <EyeOffIcon aria-hidden />}
       </Button>
     </li>
@@ -341,8 +374,8 @@ function NoJobs({ filters, found }: { filters: JobFilters; found: FoundJobs }) {
 
 const web = (url: string): boolean => /^https?:\/\//i.test(url)
 
-/** One job beside the list: its facts, every link and its text. */
-function Detail({ id, onHide }: { id: string | null; onHide: (job: FoundJob, hidden: boolean) => Promise<void> }) {
+/** The open job, beside the list or over it. What the list knows of it is there at once, its text a moment later. */
+function Detail({ id, listed, wide, onHide }: { id: string | null; listed: FoundJob | undefined; wide: boolean; onHide: (job: FoundJob, hidden: boolean) => Promise<void> }) {
   const [state, setState] = useState<{ id: string; job?: FoundJob; text?: string; open?: boolean; error?: string } | null>(null)
   useEffect(() => {
     if (!id) return
@@ -355,49 +388,74 @@ function Detail({ id, onHide }: { id: string | null; onHide: (job: FoundJob, hid
       wanted = false
     }
   }, [id])
-  const shown = state?.id === id ? state : null
-  const job = shown?.job
-  const facts: [string, ReactNode][] = job
-    ? [
-        ["Kind of job", said(job.kind)],
-        ["Level", said(job.level)],
-        ["Work mode", said(job.workMode)],
-        ["Language", said(job.language)],
-        ["German asked for", said(job.german)],
-        ["Salary", payOf(job.salary)],
-        ["Posted", job.postedAt ? dayOf(job.postedAt) : said(null)],
-        ["First found", dayOf(job.firstSeen)],
-        ["Last seen", dayOf(job.lastSeen)],
-      ]
-    : []
+  const loaded = state?.id === id ? state : null
+  const job = loaded?.job ?? listed
+  const about = job ? `${job.company}, ${job.place || "place not stated"}` : ""
+  const body = (
+    <>
+      {loaded?.error ? <p role="alert" className="text-destructive">{loaded.error}</p> : null}
+      {!job && !loaded ? <Skeleton className="h-64" /> : null}
+      {job ? <Facts key={job.id} job={job} loaded={loaded} onHide={onHide} /> : null}
+    </>
+  )
+  if (!wide) {
+    return (
+      <Panel open={id !== null} onClose={() => swapJob(null)} title={job?.title ?? "Job"} about={about}>
+        {body}
+      </Panel>
+    )
+  }
+  if (!id) return null
   return (
-    <Panel open={id !== null} onClose={() => openJob(null)} title={job?.title ?? "Job"} about={job ? `${job.company}, ${job.place || "place not stated"}` : ""}>
-      {shown?.error ? <p role="alert" className="text-destructive">{shown.error}</p> : null}
-      {!shown ? <Skeleton className="h-64" /> : null}
-      {job && shown ? (
-        <>
-          {!shown.open ? <p role="status">No source has this job any more.</p> : null}
-          {job.application ? <p>You have an application here: {job.application.status}. <a className="underline" href="#applications">Applications</a></p> : null}
-          <ul aria-label="Links" className="flex flex-col gap-1.5">
-            {job.links.filter((l) => web(l.url)).map((l) => (
-              <li key={l.url}>
-                <a className="underline" href={l.url} target="_blank" rel="noopener noreferrer">{l.companyPage ? `The company's own page (${said(l.source)})` : `Open on ${said(l.source)}`}</a>
-              </li>
-            ))}
-          </ul>
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1">
-            {facts.map(([name, value]) => (
-              <div key={name} className="contents">
-                <dt className="text-muted-foreground">{name}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <DocumentsOfJob key={job.id} job={job.id} company={job.company} urls={job.links.map((l) => l.url)} applied={job.application !== null} />
-          <Button className="self-start" onClick={() => onHide(job, !job.hidden)}>{job.hidden ? "Show this job again" : "Hide this job"}</Button>
-          <p className="border-t pt-4 leading-6 break-words whitespace-pre-line">{shown.text || "This source gave no text. Open the job to read it."}</p>
-        </>
-      ) : null}
-    </Panel>
+    <article aria-label="Open job" tabIndex={0} className="sticky top-4 max-h-[calc(100svh-2rem)] min-w-0 overflow-y-auto rounded-3xl bg-card outline-none focus-visible:ring-3 focus-visible:ring-ring">
+      {job ? <Scene job={job} wide className="h-59 w-full" /> : null}
+      <div className="flex flex-col gap-4.5 px-7 pt-6 pb-7 text-sm">
+        {job ? (
+          <header>
+            <h2 className="text-[2rem] leading-[1.1] font-bold tracking-[-0.01em] text-balance break-words">{job.title}</h2>
+            <p className="mt-1.5 text-[1.0625rem]">{about}</p>
+          </header>
+        ) : null}
+        {body}
+      </div>
+    </article>
+  )
+}
+
+function Facts({ job, loaded, onHide }: { job: FoundJob; loaded: { text?: string; open?: boolean } | null; onHide: (job: FoundJob, hidden: boolean) => Promise<void> }) {
+  const facts: [string, ReactNode][] = [
+    ["Kind of job", said(job.kind)],
+    ["Level", said(job.level)],
+    ["Work mode", said(job.workMode)],
+    ["Pay", payOf(job.salary)],
+    ["German asked for", said(job.german)],
+    ["Language", said(job.language)],
+    ["Posted", job.postedAt ? dayOf(job.postedAt) : said(null)],
+    ["First found", dayOf(job.firstSeen)],
+    ["Last seen", dayOf(job.lastSeen)],
+  ]
+  return (
+    <>
+      {loaded?.open === false ? <p role="status">No source has this job any more.</p> : null}
+      {job.application ? <p>You have an application here: {job.application.status}. <a className="underline" href="#applications">Applications</a></p> : null}
+      <DocumentsOfJob job={job.id} company={job.company} urls={job.links.map((l) => l.url)} applied={job.application !== null} />
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-x-6 gap-y-3.5">
+        {facts.map(([name, value]) => (
+          <div key={name}>
+            <dt className="text-[0.875rem] text-muted-foreground">{name}</dt>
+            <dd className="font-semibold">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <ul aria-label="Links" className="flex flex-wrap gap-x-5 gap-y-1.5 font-semibold">
+        {job.links.filter((l) => web(l.url)).map((l) => (
+          <li key={l.url}>
+            <a className="underline" href={l.url} target="_blank" rel="noopener noreferrer">{l.companyPage ? `The company's own page (${said(l.source)})` : `Open on ${said(l.source)}`}</a>
+          </li>
+        ))}
+      </ul>
+      {loaded ? <p className="max-w-[68ch] text-base leading-7 break-words whitespace-pre-line">{loaded.text || "This source gave no text. Open the job to read it."}</p> : <Skeleton className="h-40" />}
+      <Button className="self-start" onClick={() => onHide(job, !job.hidden)}>{job.hidden ? "Show this job again" : "Hide this job"}</Button>
+    </>
   )
 }

@@ -14,8 +14,8 @@ anything while you work: what needs the user waits for them in the dashboard.
 
 ## 1. Before you start
 
-Whether Otium applies by itself, and whether it only practises, is the user's switch on the Today
-page. Never switch Autopilot on or off, and start no search round, unless the user asks you to in
+Whether Otium applies by itself, and whether it only practises, is the user's switch on the
+dashboard's Autopilot page. Never switch Autopilot on or off, and start no search round, unless the user asks you to in
 so many words in this conversation. When they ask why nothing happens, `get_autopilot` says in
 `waits` what it waits for.
 

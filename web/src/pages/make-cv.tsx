@@ -6,14 +6,13 @@ import { useState } from "react"
 import { errorText } from "@/components/frame"
 import { Skeleton } from "@/components/ui/skeleton"
 import { core } from "@/core/api"
-import { dayOf } from "@/core/found-words"
+import { dayOf } from "@/core/ages"
 import { ApplyWithMade, Made, RELOAD_MS, summaryOf } from "@/core/made-documents"
 import { usePoll } from "@/lib/use-poll"
 import { Button } from "@/ui/button"
 import { Check, PickField } from "@/ui/choices"
 import { AreaField, TextField } from "@/ui/field"
 import { Fold } from "@/ui/fold"
-import { Page } from "@/ui/page"
 
 const READ = "read"
 const KINDS = [
@@ -54,7 +53,7 @@ export function MakeCvPage() {
   }
 
   return (
-    <Page title="Make a CV" about="A CV and cover letter for any job, written from your approved base CV. Nothing is sent until you ask for it.">
+    <>
       <form
         aria-label="The posting"
         className="flex flex-col gap-4"
@@ -94,6 +93,6 @@ export function MakeCvPage() {
           </Fold>
         ))}
       </section>
-    </Page>
+    </>
   )
 }
