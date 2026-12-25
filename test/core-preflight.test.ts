@@ -129,6 +129,7 @@ interface HealthOptions {
   mail?: MailSource | null;
   model?: ModelWatch;
   accounts?: { address: string; reserve?: string };
+  agent?: string;
 }
 
 /** A core whose machine has every dependency: a headless shell, Chrome, the writer, no schedule. */
@@ -141,6 +142,11 @@ function healthy(t: TestContext, o: HealthOptions = {}) {
   writeFileSync(join(browsers, `chromium_headless_shell-${SHELL}`, "INSTALLATION_COMPLETE"), "");
   const agents = join(data, "LaunchAgents");
   mkdirSync(agents);
+  if (o.agent) {
+    const settings = Settings.open(data);
+    settings.apply({ set: { "agent.start": o.agent } }, "test");
+    settings.close();
+  }
   if (o.accounts) {
     const settings = Settings.open(data);
     settings.apply({ set: { "pipeline.accounts.address": o.accounts.address, ...(o.accounts.reserve ? { "pipeline.accounts.reserve": o.accounts.reserve } : {}) } }, "test");
@@ -230,6 +236,11 @@ for (const [what, name, level, options, says] of BROKEN_HEALTH) {
     assert.doesNotMatch(JSON.stringify(found), /482913/);
   });
 }
+
+test("health: an agent with a model of its own does not need the endpoint", async (t) => {
+  const { check } = healthy(t, { model: { state: () => "down", error: () => "connection refused", check: async () => undefined }, agent: "claude" });
+  assert.deepEqual([(await check("agent model")).level, (await check("agent model")).detail], ["ok", "The agent brings a model of its own."]);
+});
 
 test("health: a job of an earlier version is reported, one schedule is not", async (t) => {
   const { agents, give, check } = healthy(t, { model: UP });

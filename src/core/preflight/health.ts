@@ -24,6 +24,7 @@ import type { ModelWatch } from "../places.ts";
 import { hasOldJob, readSchedule } from "../schedule.ts";
 import type { PreflightPlaces } from "./preflight.ts";
 import { environmentOf } from "../../settings/environment.ts";
+import { usesEndpoint } from "../agent-wake.ts";
 
 export const LEVELS = ["ok", "warn", "fail"] as const;
 export type Level = (typeof LEVELS)[number];
@@ -193,7 +194,7 @@ const agentModel: HealthCheck = {
   async run({ places, settings }) {
     const watch = places.model;
     const agent = String(settings.get("agent.start"));
-    if (!watch && agent !== "hermes" && agent !== "none") return ok("The agent brings a model of its own.");
+    if (!usesEndpoint(agent)) return ok("The agent brings a model of its own.");
     if (!watch) return endpointAnswers(String(settings.get("model.api")));
     await Promise.race([watch.check().catch(() => undefined), new Promise((done) => setTimeout(done, 10_000).unref())]);
     const state = watch.state();
