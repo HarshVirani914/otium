@@ -388,6 +388,9 @@ orientation, …) falls back to "Prefer not to say" by rule; a required one stay
 salutation (per form language), salary expectation (per role type: werkstudent,
 internship, full-time) and date of birth from `application_details` in the profile.
 An empty field is `unknown`; the date of birth is `withheld` unless the form requires it.
+The earliest start date is the day the job's letter gave, or, when there is none or it has passed, the one
+the notice period gives today, so that form and letter say the same. A user who relocates is answered as
+willing to; one who did not say so is asked.
 
 `record_form_value` records each value the browser agent writes into a form, for a job
 in `applying`, with its source: `answers`, `profile` and `rule` values are resolved

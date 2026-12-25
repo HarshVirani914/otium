@@ -25,7 +25,7 @@ export class LogisticsError extends Error {}
  * The earliest start the user can give on `date`: `noticeDays` later, or the 1st of
  * the next month when the date is on or after the month-end cutoff day.
  */
-export function earliestStart(l: Logistics, date: Date): Date {
+export function earliestStart(l: Pick<Logistics, "noticeDays" | "monthEndCutoffDay">, date: Date): Date {
   const day = startOfDay(date);
   if (day.getUTCDate() >= l.monthEndCutoffDay) {
     return new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 1));
