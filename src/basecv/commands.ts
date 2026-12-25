@@ -28,9 +28,10 @@ const baseAnswer = z.strictObject({
   titles: z.array(z.string()),
   status: z.enum(["draft", "approved", "retired"]),
   content: contentShape,
+  at: z.string().describe("When this version was last written."),
   approved_at: z.string().nullable(),
 });
-const shown = (b: Base) => ({ id: b.id, version: b.version, family: b.family, titles: b.titles, status: b.status, content: b.content, approved_at: b.approvedAt });
+const shown = (b: Base) => ({ id: b.id, version: b.version, family: b.family, titles: b.titles, status: b.status, content: b.content, at: b.at, approved_at: b.approvedAt });
 
 async function ask(places: Pick<Places, "dataDir" | "env">, prompt: string): Promise<string> {
   const settings = Settings.open(places.dataDir);
@@ -157,11 +158,11 @@ export const BASE_CV_COMMANDS: readonly Command[] = [
     destructive: false,
     idempotent: true,
     title: "Approve a base CV",
-    description: "Approve a draft version so jobs may be tailored from it. The approved version before it is retired. Only the user approves.",
+    description: "Approve a draft version so jobs may be tailored from it, refused when it changed after `read_at`. The approved version before it is retired. Only the user approves.",
     givenBy: "user",
-    input: z.strictObject({ id, version: z.number().int().min(1) }),
+    input: z.strictObject({ id, version: z.number().int().min(1), read_at: z.string().optional().describe("The draft's `at` as you read it.") }),
     output: z.strictObject({ base: baseAnswer }),
-    handle: (change, input) => ({ base: shown(approve(change, input.id, input.version)) }),
+    handle: (change, input) => ({ base: shown(approve(change, input.id, input.version, input.read_at)) }),
   }),
   changing({
     name: "retire_base_cv",

@@ -2,7 +2,7 @@
 // the list, to read, reword, approve or take out of use; and having another drafted. The words are
 // cv-words.ts's; what a base CV may hold and who may approve it is the service's.
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { errorText } from "@/components/frame"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -33,19 +33,17 @@ export function BaseCvsPage({ bases, error, onChanged }: { bases: Listed[] | nul
     if (id && !openId) setOpenId(id)
   }, [id, openId])
 
-  const load = useCallback(async (which: string) => {
-    try {
-      setBase(await core.baseCv(which))
-      setFailed(null)
-    } catch (e) {
-      setFailed(errorText(e))
-    }
-  }, [])
   const version = listed?.latest_version
   const status = listed?.latest_status
+  const writtenAt = listed?.at
   useEffect(() => {
-    if (id) void load(id)
-  }, [id, version, status, load])
+    if (!id) return
+    let wanted = true
+    core.baseCv(id).then((b) => wanted && setBase(b), (e) => wanted && setFailed(errorText(e)))
+    return () => {
+      wanted = false
+    }
+  }, [id, version, status, writtenAt])
   useEffect(() => {
     // The sheet reads without the name when the profile cannot be had.
     core.profileAbout().then(setAbout, () => {})
@@ -72,6 +70,8 @@ export function BaseCvsPage({ bases, error, onChanged }: { bases: Listed[] | nul
 
   if (!bases) return error ? <p role="alert" className="text-destructive">{error}</p> : <Skeleton className="h-96" />
   const shown = base?.id === id ? base : null
+  // A yes is for the draft on the sheet, so there is none to give while a newer one loads.
+  const readable = shown !== null && shown.version === version && shown.at === writtenAt
   const editing = doing === "edit" && shown !== null
   return (
     <div className="grid min-w-0 items-start gap-x-10 gap-y-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
@@ -100,8 +100,8 @@ export function BaseCvsPage({ bases, error, onChanged }: { bases: Listed[] | nul
           </ul>
         ) : null}
 
-        {listed && !editing && doing !== "draft" ? <Actions listed={listed} asking={doing === "stop"} onAsk={(on) => setDoing(on ? "stop" : null)}
-          onApprove={() => act(() => core.approveBase(listed.id, listed.latest_version), `Otium may write from ${listed.family} from now on.`)}
+        {listed && !editing && doing !== "draft" ? <Actions listed={listed} readable={readable} asking={doing === "stop"} onAsk={(on) => setDoing(on ? "stop" : null)}
+          onApprove={() => act(() => core.approveBase(shown!), `Otium may write from ${listed.family} from now on.`)}
           onStop={() => act(() => core.retireBase(listed.id), `Otium writes nothing from ${listed.family} any more.`)}
           onEdit={() => { setNotice(""); setDoing("edit") }}
           onDraft={() => { setNotice(""); setDoing("draft") }} /> : null}
@@ -124,7 +124,7 @@ export function BaseCvsPage({ bases, error, onChanged }: { bases: Listed[] | nul
   )
 }
 
-function Actions({ listed, asking, onAsk, onApprove, onStop, onEdit, onDraft }: { listed: Listed; asking: boolean; onAsk: (on: boolean) => void; onApprove: () => Promise<void>; onStop: () => Promise<void>; onEdit: () => void; onDraft: () => void }) {
+function Actions({ listed, readable, asking, onAsk, onApprove, onStop, onEdit, onDraft }: { listed: Listed; /** Whether the sheet shows the newest version. */ readable: boolean; asking: boolean; onAsk: (on: boolean) => void; onApprove: () => Promise<void>; onStop: () => Promise<void>; onEdit: () => void; onDraft: () => void }) {
   const keep = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (asking) keep.current?.focus()
@@ -145,7 +145,7 @@ function Actions({ listed, asking, onAsk, onApprove, onStop, onEdit, onDraft }: 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2.5">
-        {draft ? <Button look="main" onClick={onApprove}>Approve this one</Button> : null}
+        {draft ? <Button look="main" disabled={!readable} onClick={onApprove}>Approve this one</Button> : null}
         {listed.latest_status !== "retired" ? <Button className="min-h-12 px-6" onClick={onEdit}>Change the wording</Button> : null}
         {used ? <Button look="quiet" className="min-h-12 underline" onClick={() => onAsk(true)}>Take back my yes</Button> : null}
         <Button look="quiet" className="min-h-12 underline" onClick={onDraft}>Draft another</Button>

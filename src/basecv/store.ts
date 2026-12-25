@@ -112,11 +112,15 @@ export function changeBase(c: Change, id: string, basedOn: number, change: (b: B
   return findBase(c.db, id, version)!;
 }
 
-/** Approves a draft; the approved version before it is retired. Refused for a version that is not a draft or has no headline. */
-export function approve(c: Change, id: string, version: number): Base {
+/**
+ * Approves a draft; the approved version before it is retired. Refused for a version that is not a draft or
+ * has no headline, and, as a draft is edited in place, for one written again after `readAt`.
+ */
+export function approve(c: Change, id: string, version: number, readAt?: string): Base {
   const base = findBase(c.db, id, version);
   if (!base) throw new Refusal(`There is no base CV "${id}" at version ${version}.`);
   if (base.status !== "draft") throw new Refusal(`Version ${version} of "${id}" is ${base.status}, not a draft.`);
+  if (readAt !== undefined && readAt !== base.at) throw new Refusal(`The draft of "${id}" has changed since you read it. Read it again, then approve it.`);
   if (base.content.headline === "") throw new Refusal(`Version ${version} of "${id}" has no headline. Edit it first.`);
   c.db.prepare("UPDATE core_base_cvs SET status = 'retired' WHERE id = ? AND status = 'approved'").run(id);
   c.db.prepare("UPDATE core_base_cvs SET status = 'approved', approved_at = ? WHERE id = ? AND version = ?").run(c.at, id, version);

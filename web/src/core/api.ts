@@ -264,6 +264,8 @@ export interface BaseCv {
   family: string
   titles: string[]
   status: Listed["latest_status"]
+  /** When this version was last written. */
+  at: string
   content: {
     headline: string
     summary: string
@@ -314,7 +316,7 @@ export const core = {
   baseCv: (id: string) => give<{ base: BaseCv }>("get_base_cv", { id }).then((a) => a.base),
   draftBase: (family: string, titles: string[]) => give<{ drafts: { id: string; dropped: number }[] }>("draft_base_cvs", { families: [{ name: family, titles }] }).then(({ drafts: [d] }) => ({ id: d!.id, dropped: d!.dropped })),
   editBase: (id: string, basedOn: number, edit: BaseCvEdit) => give<{ base: BaseCv }>("edit_base_cv", { id, based_on: basedOn, ...edit }).then((a) => a.base),
-  approveBase: (id: string, version: number) => give("approve_base_cv", { id, version }),
+  approveBase: (read: BaseCv) => give("approve_base_cv", { id: read.id, version: read.version, read_at: read.at }),
   retireBase: (id: string) => give("retire_base_cv", { id }),
   profileAbout: () => give<{ profile: { about: ProfileAbout } }>("get_profile").then((p) => p.profile.about),
   matchKeywords: (job: string) => give<Matched>("match_keywords", { job }),
