@@ -5,6 +5,7 @@
 import { existsSync } from "node:fs";
 
 import { z } from "zod";
+import { PARTS, type Part } from "../settings/parts.ts";
 import { readDocument, type SettingsReader } from "../settings/source.ts";
 import { errorMessage } from "../util/error.ts";
 
@@ -59,6 +60,8 @@ export interface PipelineConfig {
   followUpDays: number;
   /** A job whose Submit was clicked but nothing proves: how often its confirmation mail is looked for, and for how long before it goes to the user. */
   unconfirmed: { recheckMinutes: number; windowHours: number };
+  /** Which of the things Otium does are switched on. */
+  parts: Record<Part, boolean>;
   /** How much Autopilot applies to by itself, and when. */
   autopilot: {
     /** Applications sent in any 24 hours; what the user asked for by hand never counts. */
@@ -92,6 +95,7 @@ export const DEFAULT_PIPELINE_CONFIG: PipelineConfig = {
   accounts: { address: "", reserve: null },
   followUpDays: 14,
   unconfirmed: { recheckMinutes: 30, windowHours: 24 },
+  parts: { search: true, tailor: true, apply: true },
   autopilot: { daily: 15, atATime: 3, minScore: 0.6, days: ["mon", "tue", "wed", "thu", "fri"], eveningHour: 18 },
 };
 
@@ -127,6 +131,7 @@ const schema = z.object({
   accounts: z.object({ address: z.union([z.literal(""), z.email()]).optional(), reserve: z.email().nullable().optional() }).optional(),
   tracker: z.object({ follow_up_days: z.number().int().min(1).max(365).optional() }).optional(),
   unconfirmed: z.object({ recheck_minutes: z.number().int().min(5).max(30).optional(), window_hours: z.number().int().min(1).max(336).optional() }).optional(),
+  parts: z.object(Object.fromEntries(PARTS.map((part) => [part, z.boolean().optional()]))).optional(),
   autopilot: z
     .object({
       daily: z.number().int().min(1).max(100).optional(),
@@ -204,6 +209,7 @@ export function parsePipeline(doc: unknown, where: string): PipelineConfig {
     accounts,
     followUpDays: raw.tracker?.follow_up_days ?? d.followUpDays,
     unconfirmed: { recheckMinutes: raw.unconfirmed?.recheck_minutes ?? d.unconfirmed.recheckMinutes, windowHours: raw.unconfirmed?.window_hours ?? d.unconfirmed.windowHours },
+    parts: Object.fromEntries(PARTS.map((part) => [part, raw.parts?.[part] ?? d.parts[part]])) as Record<Part, boolean>,
     autopilot: {
       daily: raw.autopilot?.daily ?? d.autopilot.daily,
       atATime: raw.autopilot?.at_a_time ?? d.autopilot.atATime,

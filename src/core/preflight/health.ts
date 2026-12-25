@@ -189,7 +189,7 @@ const mailModel = roleModel("mail", "mail reader model", false, "Profile, Accoun
 const agentModel: HealthCheck = {
   name: "agent model",
   required: false,
-  fix: "Check that the model endpoint (Settings, Advanced) is up; applications wait while it is away.",
+  fix: "Check that the model endpoint (Settings, The model your agent uses) is up; applications wait while it is away.",
   async run({ places, settings }) {
     const watch = places.model;
     if (!watch) return endpointAnswers(String(settings.get("model.api")));

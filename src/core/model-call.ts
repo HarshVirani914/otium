@@ -171,7 +171,7 @@ async function ask(choice: ModelChoice, prompt: string, deps: CallDeps, timeoutM
   if (provider === "lisa" || provider === "local") {
     const local = provider === "local";
     const api = String(deps.settings.get(local ? "models.local_api" : "model.api")).replace(/\/+$/, "");
-    return callEndpoint(local ? "The local model server" : "LISA", local ? "CVs, Who writes and checks" : "Settings, Advanced, Model endpoint", api, model, prompt, deps, timeoutMs, local);
+    return callEndpoint(local ? "The local model server" : "LISA", local ? "CVs, Who writes and checks" : "Settings, The model your agent uses", api, model, prompt, deps, timeoutMs, local);
   }
   const harness = provider === CUSTOM_HARNESS ? customHarness(deps.settings) : harnessById(provider, deps.harnesses ?? HARNESSES);
   if (!harness?.prompt) {

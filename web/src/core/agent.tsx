@@ -53,7 +53,7 @@ export function WaitingForAgent({ job }: { job?: string }) {
   const says = stopped
     ? "Autopilot took this job and is off. The job goes on once you switch Autopilot on."
     : agent === "none"
-      ? "Waiting for an agent. Pick one under Settings, Applying, Agents on this Mac, or run `otium work` in a terminal."
+      ? "Waiting for an agent. Pick one in Settings, under The agents on this Mac, or run `otium work` in a terminal."
       : `Waiting for an agent. ${label} starts by itself after a few minutes, or start it now.`
   return (
     <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">

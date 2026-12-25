@@ -9,6 +9,7 @@ import type { DatabaseSync } from "node:sqlite";
 
 import { SENDS_LABEL, SENDS_OTHER } from "../boards/labels.ts";
 import { samePage } from "../boards/tabs.ts";
+import { offWords } from "../settings/parts.ts";
 import { attemptOf, keepAttempt } from "./attempts.ts";
 import { appendEvent } from "./events.ts";
 
@@ -52,9 +53,10 @@ const NOT_YOURS = "there is no application of yours under way: its task ended or
  * What the browser proxy asks before it passes an agent's call on: the job being applied to
  * now, if cleared and not clicked yet, takes the click on its Submit control and nothing else;
  * that click is recorded as sent before it reaches the browser. After it, a second click on the
- * same control on the same page is refused. Returns the refusal, or null to pass the call on.
+ * same control on the same page is refused. With `off`, sending is switched off and the first
+ * click is refused too. Returns the refusal, or null to pass the call on.
  */
-export function submitClick(db: DatabaseSync, name: string, args: Record<string, unknown>, page: SubmitPage, at: string): string | null {
+export function submitClick(db: DatabaseSync, name: string, args: Record<string, unknown>, page: SubmitPage, at: string, off = false): string | null {
   const held = db.prepare("SELECT number, job FROM core_tasks WHERE kind = 'apply' AND state = 'held' ORDER BY number DESC LIMIT 1").get() as { number: number; job: number } | undefined;
   const sends = name === "browser_click" && !page.signIn && page.label !== null && sendsApplication(page.label);
   if (!held) {
@@ -100,6 +102,7 @@ export function submitClick(db: DatabaseSync, name: string, args: Record<string,
   if (onSubmit && attempt.clearedPage !== null && page.url !== null && !samePage(page.url, attempt.clearedPage)) {
     return `Refused by the autopilot: this is not the page that was cleared for ${jobId}. On its form, take a snapshot and call ready_to_submit again.`;
   }
+  if (onSubmit && off) return `Refused by the autopilot: ${offWords("apply").what} Nothing is sent for ${jobId}. Leave the page as it is and stop.`;
   if (onSubmit) {
     keepAttempt(db, jobId, { ...attempt, submitClickedAt: at, submitPage: page.url });
     appendEvent(db, { subject: { kind: "job", id: jobId }, kind: "submit_clicked", who: "pipeline", reason: `the click on Submit (${attempt.submitRef}) was sent to the browser`, change: { from: attempt.clearedAt, to: at }, at });

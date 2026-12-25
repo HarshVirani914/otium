@@ -40,10 +40,6 @@ const TABS: Partial<Record<View, Tab[]>> = {
     { id: "documents", label: "Documents", href: "#documents", about: "Files Otium may attach when a form asks for them" },
     { id: "accounts", label: "Accounts and mail", href: "#profile/accounts", about: "Your logins on company portals, and the mailbox Otium reads" },
   ],
-  settings: [
-    { id: "applying", label: "Applying", href: "#settings/applying", about: "How many, when you hear of it, and who does the work" },
-    { id: "advanced", label: "Advanced", href: "#settings/advanced", about: "Rarely needed: the model, limits, keys and the change history" },
-  ],
 }
 
 /** A page's views, in order; none for a page without any. */
@@ -52,6 +48,11 @@ export const viewsOf = (view: View): Tab[] => TABS[view] ?? []
 /** Where each address leads that is not a page or a settings view by that name, as page/view. */
 const MOVED: Record<string, string> = {
   today: "autopilot",
+  "settings/applying": "autopilot",
+  "settings/limits": "autopilot",
+  "settings/gate": "autopilot",
+  limits: "autopilot",
+  gate: "autopilot",
   "profile/searches": "jobs/searches",
   "settings/search": "jobs/searches",
   "settings/sources": "jobs/searches",
@@ -77,11 +78,8 @@ const MOVED: Record<string, string> = {
   "settings/vault": "profile/accounts",
 }
 
-/** Settings views by the names they had before. */
-const SETTINGS: Record<string, string> = {
-  limits: "advanced", model: "advanced", changes: "advanced", secrets: "advanced",
-  gate: "applying", work: "applying", notifications: "applying", agents: "applying",
-}
+/** What Settings holds, by the names its views had before. */
+const IN_SETTINGS = ["model", "changes", "secrets", "work", "notifications", "agents"]
 
 const at = (view: View, tab?: string): Route => {
   const tabs = viewsOf(view)
@@ -102,8 +100,19 @@ export function routeFromHash(hash: string): Route {
   if (page) return at(page.view)
   const [view, tab] = id.split("/") as [View, string?]
   if (Object.hasOwn(TABS, view) && viewsOf(view).some((t) => t.id === tab)) return at(view, tab)
-  const name = id.replace(/^settings\//, "")
-  const section = Object.hasOwn(SETTINGS, name) ? SETTINGS[name] : name
-  if (id.startsWith("settings/") || viewsOf("settings").some((t) => t.id === section)) return at("settings", section)
+  if (id.startsWith("settings/") || IN_SETTINGS.includes(id)) return at("settings")
   return at("jobs")
 }
+
+export type Part = "search" | "tailor" | "apply"
+const PARTS: Partial<Record<View, Part>> = { jobs: "search", cvs: "tailor", applications: "apply", autopilot: "apply" }
+
+/** The part of Otium a page belongs to and goes away with when it is switched off; null for one that always stays. */
+export const partOf = (view: View): Part | null => PARTS[view] ?? null
+
+/** The first page of the navigation that is not switched off. */
+export const homeOf = (parts: Record<Part, boolean>): string =>
+  (NAV.find(({ view }) => {
+    const part = partOf(view)
+    return part === null || parts[part]
+  }) as (typeof NAV)[number]).href

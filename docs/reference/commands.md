@@ -33,6 +33,7 @@ comes to need you and a submitted application are said above the prompt.
 |---|---|---|
 | `modules` | none | Search, Tailor and Apply, each usable alone: whether it is ready, and what it lacks with what to do about it. Uses the last `check_health` for what lies outside Otium |
 | `health` | none | The latest result of every health check, and the newest loop errors and service starts and stops |
+| `back_up` (yours only) | none | Copies the whole database to a new file in the folder `backup` of the data directory, readable by you alone. Passwords and keys are in the Keychain and not in it |
 | `check_health` | `reason` | Runs the health checks now and records them |
 | `model_usage` | `run` (optional) | What the models were asked, summed per job and split by role: calls, failures, seconds, tokens where the backend says them; also per run for the time Otium worked in runs |
 | `list_sources` | | Every source Otium may read: its state, when it was last read and is read next, what it gave, what failed and which job added a company |
@@ -48,7 +49,8 @@ comes to need you and a submitted application are said above the prompt.
 | `save_search` (yours only) | `name`, `filters` | Keeps filters of `search_jobs` as a saved search that shows exactly the jobs they leave; it never applies, and its text is also what the sources are asked for |
 | `hide_found_job` (yours only) | `id`, `hidden` | Takes a job out of the list, or puts it back |
 | `search_now` | `sources` (optional) | Reads the sources into the job list at once, a portal through an agent; says what is left out, why, and from when it can be read |
-| `get_autopilot` | none | Whether Autopilot is on, in practice or for real, what it waits for, how much of the daily number and of each share is used, its latest jobs and what agents are doing |
+| `get_autopilot` | none | Whether Autopilot is on, in practice or for real, what it waits for, how much of the daily number and of each share is used, its latest jobs, what agents are doing and which `parts` of Otium are switched on |
+| `next_in_line` | none | The ten jobs Autopilot would take next, best match first, and the match of every job that waits |
 | `set_autopilot` (yours only) | `on`, `practice`, `reason` | Switches Autopilot on or off, or on without sending |
 | `search_and_apply_now` (yours only) | `reason` | One round of reading and applying, on any day, also with Autopilot off |
 | `open_portal_page` (agents) | `task_id`, `action` | Counts a portal page against its caps and pacing before it is opened |

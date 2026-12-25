@@ -12,14 +12,14 @@ from another site.
 | **Applications** | Every application, yours and Otium's, with how far each got: Found, Written, Sent, Arrived, Answered. The open one sits beside the list. Answer what a form asks, place employers' mails, apply to one job by its link, add one you made, or export them all. |
 | **CVs** | **Base CVs** are the ones you approve and every CV is made from. **Make one for a job** writes a CV and letter for any posting and sends nothing. **Who writes and checks** holds the models for both. |
 | **Profile** | What Otium knows about you, one part at a time: work, studies, skills, how to reach you, what forms ask, documents, and accounts and mail. |
-| **Autopilot** | Whether Otium applies by itself, practises or is off, what it waits for, how much of the daily number is used, and its latest jobs. Open a job for its history and decisions. |
-| **Settings** | Everything else you can change, in two views. |
+| **Autopilot** | How Otium applies by itself: only when you ask, for practice, or for real. How many a day, on which days, how well a job must match, what comes next and what it took. |
+| **Settings** | Only what concerns the app itself: which parts are on, this Mac, notifications and your data. |
 
 The header of Jobs shows the day: the sun stands where the time is between 6:00 and 20:00, each
 application sent today is a mark along the hours, and the words say how many went out and what
 waits for you. The button at its right says on every page what Autopilot is doing.
 
-The dashboard is light by day and dark from the evening on. Settings, Advanced, Look makes it follow
+The dashboard is light by day and dark from the evening on. **Light or dark** in Settings makes it follow
 your Mac instead, or keeps it light or dark; the choice is kept in that browser.
 
 Stop everything with `otium stop` or the menu
@@ -106,12 +106,34 @@ themselves.
   password only when you press it, and a shown one hides again after 30 seconds. The mailbox is set
   up below them; its password goes into your Keychain and is never shown again.
 
+## Autopilot
+
+- **Only when I ask** sends nothing by itself. **Practise first** fills in everything and stops
+  before Send. **Send by itself** sends real applications, so the page asks you once more first.
+- **At most a day**, **On these days** and **Only jobs that match at least** save by themselves. While
+  you move the last one, the page says how many of the waiting jobs match that well.
+- **Next in line** shows the ten jobs it would take next. **Skip** hides a job from it and from your
+  list; **Put it back** undoes that.
+- **Search and apply now** does one round at once, also while Autopilot is off.
+- The marks along the header are the day's applications, filled as they are used.
+
+The pace, and what each job site allows, are folded below the limits.
+
 ## Settings
 
-| View | What is in it |
-| --- | --- |
-| **Applying** | Autopilot's daily number, days and lowest score. Watched companies, notifications and agents are folded below. |
-| **Advanced** | The model endpoint, limits on applying, keys and passwords (shown only as stored or missing), and every change with who made it. |
+- **What Otium does for you** switches finding jobs, writing CVs and letters, and sending
+  applications on or off. A part that is off disappears from the dashboard and does no work, whoever asks;
+  nothing is deleted. Autopilot needs all three. Where switching a part on would let applications out
+  again, you are asked first.
+- **This Mac** holds the look, the days Otium starts by itself, the agents, the model your agent uses
+  and the time zone.
+- **Tell me when a job needs me** sets when notifications stay quiet.
+- **Your data:** **Back up now** copies the database into the folder `backup` of your data directory.
+  Passwords are in the Keychain and not in the copy, nor are your PDFs. Keys and passwords are shown only as stored or
+  missing, and every change to a setting is listed with who made it.
+
+Every other setting is on the page of what it changes: searches and job sites under Jobs, when to
+follow up under Applications, the models under CVs, accounts and mail under Profile.
 
 A change is checked before it is saved, and a refused change saves nothing. A setting the services
 read only at start says that it needs a restart.

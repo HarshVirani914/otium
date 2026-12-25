@@ -17,8 +17,12 @@ import { ProfilePart, SaveBar } from "@/pages/profile"
 import { SearchesPage } from "@/pages/searches"
 import { SettingsPage } from "@/pages/settings"
 import { AutopilotPage } from "@/pages/autopilot"
+import { headlineOf as autopilotHeadline } from "@/core/autopilot-words"
+import { ALL_ON, PartsContext } from "@/core/parts"
+import { SwitchedOff } from "@/pages/switched-off"
+import { KeptForYou } from "@/core/kept-for-you"
 import { WhoWritesPage } from "@/pages/who-writes"
-import { NAV, routeFromHash, viewsOf } from "@/routes"
+import { homeOf, NAV, partOf, routeFromHash, viewsOf } from "@/routes"
 import { SkyHeader } from "@/sky/header"
 import { SideNav, SubNav } from "@/ui/page"
 
@@ -42,7 +46,12 @@ const jobFromHash = (): string | null => {
 
 export function App() {
   const [hash, setHash] = useState(window.location.hash)
-  const route = routeFromHash(hash)
+  const autopilot = usePoll(core.autopilot, POLL_MS)
+  const parts = autopilot.data?.parts ?? ALL_ON
+  // An address that names no page opens the first one that is not switched off.
+  const route = routeFromHash(/^#?\/?$/.test(hash) ? homeOf(parts) : hash)
+  const part = partOf(route.view)
+  const off = part !== null && !parts[part]
   const [focus, setFocus] = useState(jobFromHash)
 
   useEffect(() => {
@@ -63,7 +72,6 @@ export function App() {
   }, [])
 
   const waiting = usePoll(core.needsYou, POLL_MS)
-  const autopilot = usePoll(core.autopilot, POLL_MS)
 
   // Only the Applications page needs them, so no other page asks.
   const applying = route.view === "applications"
@@ -98,9 +106,11 @@ export function App() {
   }, [route.view])
 
   return (
+    <PartsContext value={parts}>
     <div className="flex min-h-svh flex-col">
-      <SkyHeader route={route} autopilot={autopilot.data} unreachable={autopilot.error !== null} waiting={waits} says={applying && tracks.data ? headlineOf(tracks.data) : onProfile ? { title: "What Otium knows about you", text: "CVs, letters and forms use what stands here, and nothing else." } : route.tab === "base" && bases.data ? basesHeadline(bases.data) : null} />
+      <SkyHeader route={route} autopilot={autopilot.data} unreachable={autopilot.error !== null} waiting={waits} says={applying && tracks.data ? headlineOf(tracks.data) : onProfile ? { title: "What Otium knows about you", text: "CVs, letters and forms use what stands here, and nothing else." } : route.view === "autopilot" && autopilot.data ? autopilotHeadline(autopilot.data) : route.tab === "base" && bases.data ? basesHeadline(bases.data) : null} />
       <main className="flex min-w-0 flex-1 flex-col gap-6 px-4 pt-4.5 pb-10 sm:px-10" style={{ viewTransitionName: "main" }}>
+        {off ? <SwitchedOff part={part} /> : <>
         {views.length > 0 && !onProfile && route.view !== "jobs" ? <SubNav label="Views of this page" items={views.map((t) => (t.id === "needs-you" ? { ...t, count: waits } : t))} current={route.tab ?? ""} /> : null}
         {route.view === "jobs" && !onSearches ? <JobsPage hash={hash} /> : null}
         {onSearches ? <SearchesPage state={profile} daily={autopilot.data?.daily.limit ?? null} /> : null}
@@ -115,6 +125,7 @@ export function App() {
               {route.tab === "forms" ? <OpenQuestions bank={answers.data} error={answers.error} onChanged={answers.refresh} /> : null}
               <ProfilePart key={route.tab} part={route.tab ?? ""} state={profile} />
               {route.tab === "forms" ? <Answers bank={answers.data} error={answers.error} onChanged={answers.refresh} /> : null}
+              {route.tab === "forms" ? <KeptForYou /> : null}
               {route.tab === "documents" ? <Documents /> : null}
               {route.tab === "accounts" ? (
                 <>
@@ -126,10 +137,12 @@ export function App() {
             </div>
           </div>
         ) : null}
-        {route.view === "autopilot" ? <AutopilotPage /> : null}
-        {route.view === "settings" ? <SettingsPage tab={route.tab ?? ""} /> : null}
+        {route.view === "autopilot" ? <AutopilotPage state={autopilot} /> : null}
+        {route.view === "settings" ? <SettingsPage state={autopilot} /> : null}
+        </>}
       </main>
     </div>
+    </PartsContext>
   )
 }
 

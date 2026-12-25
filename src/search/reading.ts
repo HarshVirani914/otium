@@ -16,6 +16,7 @@ import { loadSearch } from "../discovery/search.ts";
 import { SITES } from "../pacing/config.ts";
 import { keptProfile } from "../profile/store.ts";
 import { environmentOf } from "../settings/environment.ts";
+import { partOff } from "../settings/parts.ts";
 import { Settings } from "../settings/store.ts";
 import { errorMessage } from "../util/error.ts";
 import { growCompanies, lookUpIn } from "./companies.ts";
@@ -82,6 +83,7 @@ export function backgroundReader(db: DatabaseSync, places: SearchPlaces, now: ()
     if (!profile?.searches.some((s) => s.enabled)) return;
     const settings = Settings.open(places.dataDir);
     try {
+      if (partOff(settings, "search")) return;
       const search = loadSearch(settings, profile);
       if (!search.reading.on && asked.size === 0) return;
       if (inHand.size === 0) {

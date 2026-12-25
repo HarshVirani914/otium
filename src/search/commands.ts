@@ -11,6 +11,7 @@ import { loadSearch } from "../discovery/search.ts";
 import type { Site } from "../pacing/config.ts";
 import { jobFiltersShape, profileShape, savedSearchShape, type SavedSearch } from "../profile/profile.ts";
 import { keptProfile, saveProfile } from "../profile/store.ts";
+import { partOff } from "../settings/parts.ts";
 import { Settings } from "../settings/store.ts";
 import { countSearch, countShape } from "./count.ts";
 import { cardShape, findJobs, findShape, foundJob, foundShape, numberOf } from "./find.ts";
@@ -40,6 +41,16 @@ const JUST_READ_MS = 10 * 60_000;
 const WEEK_MS = 7 * 86_400_000;
 
 type LeftOut = { why: string; from: string | null };
+
+function refuseWhenOff(places: Places): void {
+  const settings = Settings.open(places.dataDir);
+  try {
+    const off = partOff(settings, "search");
+    if (off) throw new Refusal(`${off.what} ${off.fix}`);
+  } finally {
+    settings.close();
+  }
+}
 
 /** What keeps each portal that is on the list from being read now; one an agent will read is left out. */
 function portalsHeldBack(places: Places, configured: Configured, now: Date): Map<string, LeftOut> {
@@ -174,6 +185,7 @@ export const JOB_LIST_COMMANDS: readonly Command[] = [
     output: z.strictObject({ reading: z.array(z.string()), leftOut: z.array(z.strictObject({ source: z.string(), why: z.string(), from: z.string().nullable() })) }),
     before: (places, now, db) => {
       const configured = configuredSources(db, places, now);
+      refuseWhenOff(places);
       return { configured, held: portalsHeldBack(places, configured, now) };
     },
     handle: (change, input, { configured, held }) => {

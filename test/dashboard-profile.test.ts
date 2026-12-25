@@ -51,7 +51,7 @@ test("every field of the profile can be edited, the saved searches on a page of 
 
 test("mailbox, portal accounts and answers are on the Profile page and not in Settings", () => {
   const settings = read("pages/settings.tsx");
-  assert.doesNotMatch(settings, /mailbox"|accounts"|answers"/);
+  assert.doesNotMatch(settings, /from "@\/core\/(mailbox|accounts|answers)"/);
   for (const part of ["mailbox", "accounts", "answers"]) assert.deepEqual(holding(new RegExp(`from "@/core/${part}"`)), ["App.tsx"], part);
 });
 

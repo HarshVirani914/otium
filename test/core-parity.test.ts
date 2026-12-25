@@ -15,6 +15,7 @@ const REFUSALS: [setup: string[], command: string, input: Record<string, unknown
   [[], "count_skills_asked", { verbose: true }],
   [[], "count_search", {}],
   [[], "get_autopilot", { verbose: true }],
+  [[], "next_in_line", { verbose: true }],
   [[], "search_now", { sources: ["greenhouse:nobody"] }],
   [[], "get_found_job", { id: "found-999" }],
   [[], "make_documents", {}],
@@ -58,6 +59,7 @@ const REFUSALS: [setup: string[], command: string, input: Record<string, unknown
 
 /** Refusals of the commands only the user may give, so the agent tools do not have them. */
 const USER_REFUSALS: [command: string, input: Record<string, unknown>][] = [
+  ["back_up", { verbose: true }],
   ["get_made_document", { id: "made-999", file: "cv.pdf" }],
   ["remove_made_documents", { id: "made-999" }],
   ["list_job_documents", { job_id: "job-9" }],
@@ -146,7 +148,7 @@ test("MCP, HTTP and the CLI list the same commands with the same inputs", async 
   const listed = async (s: Surface) => (await s.commands()).map((c) => ({ name: c.name, input: c.input })).sort((a, b) => a.name.localeCompare(b.name));
   const all = await listed(mcp);
   const tools = all.filter((c) => !FOR_AGENTS.has(c.name));
-  assert.deepEqual(tools.map((c) => c.name), ["add_application", "check_health", "count_search", "count_skills_asked", "draft_base_cvs", "drop_job", "export_data", "get_autopilot", "get_base_cv", "get_found_job", "get_job", "get_letter", "get_made_documents", "get_profile", "get_reply", "hand_back_job", "health", "import_ledger", "list_answers", "list_applications", "list_base_cvs", "list_documents", "list_events", "list_ledger", "list_made_documents", "list_needs_you", "list_replies", "list_searches", "list_sources", "make_documents", "make_documents_again", "match_keywords", "model_usage", "modules", "read_replies", "retry_job", "search_jobs", "search_now", "settle_reply", "skip_job", "update_application"]);
+  assert.deepEqual(tools.map((c) => c.name), ["add_application", "check_health", "count_search", "count_skills_asked", "draft_base_cvs", "drop_job", "export_data", "get_autopilot", "get_base_cv", "get_found_job", "get_job", "get_letter", "get_made_documents", "get_profile", "get_reply", "hand_back_job", "health", "import_ledger", "list_answers", "list_applications", "list_base_cvs", "list_documents", "list_events", "list_ledger", "list_made_documents", "list_needs_you", "list_replies", "list_searches", "list_sources", "make_documents", "make_documents_again", "match_keywords", "model_usage", "modules", "next_in_line", "read_replies", "retry_job", "search_jobs", "search_now", "settle_reply", "skip_job", "update_application"]);
   assert.deepEqual(all.filter((c) => FOR_AGENTS.has(c.name)).map((c) => c.name), [...FOR_AGENTS].sort());
   const users = await listed(http);
   assert.deepEqual(users.filter((c) => !FOR_USERS.has(c.name)), tools);

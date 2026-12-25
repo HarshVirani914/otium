@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react"
 
 import { errorText } from "@/components/frame"
+import { useParts } from "@/core/parts"
 import { core, type ApplyInput, type AskedApplication, type MadeDocuments } from "@/core/api"
 import { standOf } from "@/core/words"
 import { asBase64 } from "@/lib/files"
@@ -40,6 +41,7 @@ function PdfField({ name, onPick }: { name: string; onPick: (file: File | null) 
  * asks for the PDFs only once the user wants to apply with them.
  */
 export function Apply({ company, target, made, folded, onAsked }: { folded?: boolean; company: string; target: Pick<ApplyInput, "job" | "posting"> | null; made?: MadeDocuments | undefined; onAsked: () => Promise<void> }) {
+  const parts = useParts()
   const [own, setOwn] = useState(made === undefined)
   const [picking, setPicking] = useState(!folded)
   const [cv, setCv] = useState<File | null>(null)
@@ -52,6 +54,7 @@ export function Apply({ company, target, made, folded, onAsked }: { folded?: boo
   }, [asking])
   const ready = target !== null && (!own || cv !== null)
   const withLetter = own ? letter !== null : (made?.files.some((f) => f.file === "cover-letter.pdf") ?? false)
+  if (!parts.apply) return null
   if (own && !picking) return <Button onClick={() => setPicking(true)}>Apply with my own CV</Button>
   const send = async () => {
     if (!target) return

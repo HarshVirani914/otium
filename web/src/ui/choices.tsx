@@ -42,10 +42,10 @@ export function Checks({ name, options, chosen, onChange, children }: { name: st
 }
 
 /** Every option in sight, several of which may be on. */
-export function Pills({ name, hint, options, chosen, onChange, className }: { name: string; hint?: string; options: { value: string; label: string }[]; chosen: string[]; onChange: (chosen: string[]) => void; className?: string }) {
+export function Pills({ name, big, hint, options, chosen, onChange, className }: { name: string; /** Its name as large as a slider's. */ big?: boolean; hint?: string; options: { value: string; label: string }[]; chosen: string[]; onChange: (chosen: string[]) => void; className?: string }) {
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
-      <span className={caption}>{name}</span>
+      <span className={big ? "font-semibold" : caption}>{name}</span>
       <ToggleGroup multiple aria-label={name} value={chosen} onValueChange={(v) => onChange(options.map((o) => o.value).filter((o) => (v as string[]).includes(o)))} className="flex flex-wrap gap-2">
         {options.map((o) => (
           <Toggle key={o.value} value={o.value} className="min-h-11 cursor-pointer rounded-full border-2 border-foreground px-4 text-sm font-semibold outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background data-pressed:bg-primary data-pressed:text-primary-foreground">
@@ -58,18 +58,18 @@ export function Pills({ name, hint, options, chosen, onChange, className }: { na
   )
 }
 
-/** One answer of a few, each with what it means. */
-export function OneOf({ name, value, options, onChange }: { name: string; value: string; options: { value: string; label: string; about: string }[]; onChange: (value: string) => void }) {
+/** One answer of a few, each with what it means; `big` for the choice a page is about. */
+export function OneOf({ name, value, options, big, onChange }: { big?: boolean; name: string; value: string; options: { value: string; label: string; about: string }[]; onChange: (value: string) => void }) {
   return (
-    <RadioGroup aria-label={name} value={value} onValueChange={(v) => onChange(String(v))} className="flex flex-col gap-2">
+    <RadioGroup aria-label={name} value={value} onValueChange={(v) => onChange(String(v))} className={big ? "flex flex-col border-b-2 border-foreground" : "flex flex-col gap-2"}>
       {options.map((o) => (
-        <label key={o.value} className="flex min-h-11 cursor-pointer items-start gap-3 py-1">
-          <Radio value={o.value} aria-label={o.label} className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2 border-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card">
-            <RadioIndicator className="size-2.5 rounded-full bg-foreground" />
+        <label key={o.value} className={cn("flex min-h-11 cursor-pointer items-start gap-3 py-1", big && "gap-4 border-t-2 border-foreground py-4")}>
+          <Radio value={o.value} aria-label={o.label} className={cn("mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2 border-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card", big && "size-6.5")}>
+            <RadioIndicator className={cn("size-2.5 rounded-full bg-foreground", big && "size-3.5")} />
           </Radio>
           <span className="min-w-0">
-            <span className="block font-semibold">{o.label}</span>
-            <span className="block text-[0.875rem] text-muted-foreground">{o.about}</span>
+            <span className={cn("block font-semibold", big && "font-heading text-xl font-bold")}>{o.label}</span>
+            <span className={cn("block text-[0.875rem] text-muted-foreground", big && "text-base text-foreground")}>{o.about}</span>
           </span>
         </label>
       ))}

@@ -6,7 +6,8 @@ import { useEffect, useState, type CSSProperties } from "react"
 
 import { cn } from "@/lib/utils"
 import type { Autopilot } from "@/core/api"
-import { NAV, viewsOf, type Route } from "@/routes"
+import { useParts } from "@/core/parts"
+import { homeOf, NAV, partOf, viewsOf, type Route } from "@/routes"
 import { alongDay, headlineOf, hourOf, marksOf, skyOf, sunOf, type Sky } from "@/sky/day"
 import { Logo } from "@/sky/logo"
 
@@ -47,10 +48,15 @@ function autopilotWords(a: Autopilot | null, unreachable: boolean): string {
 type Props = { route: Route; autopilot: Autopilot | null; unreachable: boolean; waiting: number; /** What the page says of itself, in place of its name. */ says?: { title: string; text: string } | null }
 
 export function SkyHeader({ route, autopilot, unreachable, waiting, says }: Props) {
+  const parts = useParts()
+  const open = (view: Route["view"]) => {
+    const part = partOf(view)
+    return part === null || parts[part]
+  }
   const now = useClock()
   const sky = SKIES[skyOf(hourOf(now))]
   const page = NAV.find((n) => n.view === route.view)!
-  const day = route.view === "jobs" && route.tab !== "searches"
+  const day = route.view === "jobs" && route.tab !== "searches" && open("jobs")
   const tab = viewsOf(route.view).find((t) => t.id === route.tab)
   return (
     <>
@@ -59,12 +65,13 @@ export function SkyHeader({ route, autopilot, unreachable, waiting, says }: Prop
         style={{ "--top": sky.top, "--mid": sky.mid, "--low": sky.low, "--ink": sky.ink } as CSSProperties}
       >
         {day ? <Horizon now={now} sent={autopilot?.sent ?? []} /> : <div aria-hidden className="absolute inset-x-0 bottom-3.5 -z-10 h-[7px] bg-(--low)" />}
+        {route.view === "autopilot" && autopilot ? <Places {...autopilot.daily} /> : null}
         <nav aria-label="Main" className="flex flex-wrap items-center gap-x-5 gap-y-0 px-4 pt-3 text-sm font-semibold sm:px-10 sm:pt-4.5 md:gap-x-7">
-          <a href="#jobs" className="inline-flex min-h-11 items-center gap-2.5 rounded-lg font-heading text-2xl font-bold outline-offset-2 focus-visible:outline-3 md:mr-3">
+          <a href={homeOf(parts)} className="inline-flex min-h-11 items-center gap-2.5 rounded-lg font-heading text-2xl font-bold outline-offset-2 focus-visible:outline-3 md:mr-3">
             <Logo className="size-7.5" />
             Otium
           </a>
-          {NAV.filter((n) => n.view !== "autopilot").map((n) => (
+          {NAV.filter((n) => n.view !== "autopilot" && open(n.view)).map((n) => (
             <a
               key={n.view}
               href={n.href}
@@ -78,11 +85,11 @@ export function SkyHeader({ route, autopilot, unreachable, waiting, says }: Prop
               {n.view === "applications" && waiting > 0 && !day ? <span className="grid h-6 min-w-6 place-items-center rounded-full bg-notice px-1.5 text-xs text-notice-foreground tabular-nums"><span className="sr-only">, needing you: </span>{waiting}</span> : null}
             </a>
           ))}
-          <a href="#autopilot" role="status" aria-current={route.view === "autopilot" ? "page" : undefined} className="inline-flex min-h-11 items-center rounded-full bg-(--ink) px-4.5 text-(--top) decoration-2 underline-offset-4 outline-offset-3 hover:underline focus-visible:outline-3">
+          {open("autopilot") ? <a href="#autopilot" role="status" aria-current={route.view === "autopilot" ? "page" : undefined} className="inline-flex min-h-11 items-center rounded-full bg-(--ink) px-4.5 text-(--top) decoration-2 underline-offset-4 outline-offset-3 hover:underline focus-visible:outline-3">
             {autopilotWords(autopilot, unreachable)}
-          </a>
+          </a> : null}
         </nav>
-        {day ? <Today now={now} autopilot={autopilot} unreachable={unreachable} waiting={waiting} /> : <Title page={says?.title ?? (route.view === "jobs" ? tab?.label : undefined) ?? page.label} about={says?.text ?? viewsOf(route.view).find((t) => t.id === route.tab)?.about ?? "Whether Otium applies by itself, and what it is applying to"} />}
+        {day ? <Today now={now} autopilot={autopilot} unreachable={unreachable} waiting={waiting} /> : <Title page={says?.title ?? (route.view === "jobs" ? tab?.label : undefined) ?? page.label} about={says?.text ?? viewsOf(route.view).find((t) => t.id === route.tab)?.about ?? (route.view === "settings" ? "Only what belongs to the app itself. Everything else sits where you use it." : "Whether Otium applies by itself, and what it is applying to")} />}
       </header>
       {day ? (
         <div aria-hidden className="relative h-6.5 shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">
@@ -92,6 +99,17 @@ export function SkyHeader({ route, autopilot, unreachable, waiting, says }: Prop
         </div>
       ) : null}
     </>
+  )
+}
+
+/** One mark on the horizon for each application the day has room for, filled once it is used. */
+function Places({ limit, used }: { limit: number; used: number }) {
+  return (
+    <div role="img" aria-label={`${used} of ${limit} applications used in the last 24 hours`} className="absolute inset-x-4 bottom-0 -z-10 flex h-3.5 items-end justify-between gap-px sm:inset-x-10">
+      {Array.from({ length: limit }, (_, i) => (
+        <span key={i} className={cn("h-full max-w-7 min-w-0 flex-1 rounded-t-full", i < used ? "bg-(--ink)" : "border-(--ink) shadow-[inset_0_0_0_2px_var(--ink)]")} />
+      ))}
+    </div>
   )
 }
 

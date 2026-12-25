@@ -74,8 +74,8 @@ function show(value: unknown): string {
   return text.length > 90 ? `${text.slice(0, 87)}...` : text
 }
 
-/** The topics' settings as a form; `only` and `skip` narrow it to some keys. */
-export function TopicsForm({ topics, only, skip }: { topics: string[]; only?: string[]; skip?: string[] }) {
+/** The topics' settings as a form; `only` and `skip` narrow it to some keys. Without topics, `only` names them all and no topic is written above. */
+export function TopicsForm({ topics, only, skip }: { topics?: string[]; only?: string[]; skip?: string[] }) {
   const all = usePoll(control.settingsAll, 0)
   // Raw JSON settings have editors of their own or belong to the command line.
   const wanted = (item: SettingItem) => item.kind.type !== "json" && (!only || only.includes(item.key)) && !skip?.includes(item.key)
@@ -154,7 +154,7 @@ export function TopicsForm({ topics, only, skip }: { topics: string[]; only?: st
       setRestart(done.restart)
       undo()
       await all.refresh()
-      setNotice({ tone: "info", title: done.changes.length === 1 ? "Saved one setting" : `Saved ${done.changes.length} settings`, text: done.restart ? "Part of this takes effect when the services restart." : "The next run uses these settings." })
+      setNotice({ tone: "info", title: done.changes.length === 1 ? "Saved one setting" : `Saved ${done.changes.length} settings`, text: done.restart ? "Part of this takes effect when the services restart." : "Otium uses them from now on." })
     } catch (e) {
       setNotice({ tone: "error", title: "Nothing was saved", text: errorText(e) })
     } finally {
@@ -168,11 +168,11 @@ export function TopicsForm({ topics, only, skip }: { topics: string[]; only?: st
     <div className="flex flex-col gap-6">
       <NoticeAlert notice={notice} />
       {notice?.tone === "info" && restart ? <RestartNotice /> : null}
-      {topics.map((name) => {
+      {(topics ?? all.data.topics.map((t) => t.name)).map((name) => {
         const topic = all.data?.topics.find((t) => t.name === name)
         if (!topic?.settings.some(wanted)) return null
         return (
-          <SettingsGroup key={name} title={name}>
+          <SettingsGroup key={name} title={topics ? name : ""}>
             {topic.settings.filter(wanted).map((item) => {
               const raw = item.key in raws ? (raws[item.key] as Raw) : toRaw(item.kind, item.value)
               const atDefault = same(fromRaw(item.kind, raw), { ok: true, value: item.default })

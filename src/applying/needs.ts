@@ -6,6 +6,7 @@ import type { DatabaseSync } from "node:sqlite";
 
 import { answersOf } from "../core/answers.ts";
 import { keptProfile } from "../profile/store.ts";
+import { partOff } from "../settings/parts.ts";
 import { Settings } from "../settings/store.ts";
 
 /** What is missing and what the user does about it; empty when an application can be made. */
@@ -15,6 +16,8 @@ export function applyNeeds(db: DatabaseSync, dataDir: string): { what: string; f
   let agent: string;
   try {
     agent = String(settings.get("agent.start") ?? "");
+    const off = partOff(settings, "apply");
+    if (off) needs.push(off);
   } finally {
     settings.close();
   }

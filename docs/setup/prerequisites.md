@@ -123,7 +123,7 @@ removes it (close other terminals first, open a new one afterwards).
 
 The pipeline server proxies the agent's model calls to an OpenAI-compatible endpoint and
 watches it (the code calls it the model proxy). There is no built-in
-endpoint or model: `otium init model` asks for yours, or set it in Settings, Advanced, or with
+endpoint or model: `otium init model` asks for yours, or set it in Settings, or with
 `otium settings set model.api …` and `model.models …` (`doctor` fails until you do):
 
 ```

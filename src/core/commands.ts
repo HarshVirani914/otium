@@ -29,6 +29,7 @@ import { appendEvent, eventsAbout, eventShape, eventsOf } from "./events.ts";
 import { BASE_CV_COMMANDS } from "../basecv/commands.ts";
 import { PROFILE_COMMANDS } from "../profile/commands.ts";
 import { keptProfile } from "../profile/store.ts";
+import { backUp } from "./backup.ts";
 import { checkFolder, exportTables, writeExport } from "./export.ts";
 import { addDocument, documentListShape, documentOf, exportDocuments, hasDocuments, incoming, listDocuments, pagesOf, perLanguageShape, readForSeed, removeDocument, restoreDocument, seedDocuments, setBuilt, setDocument, setOrder } from "./documents.ts";
 import { addByHand, applicationShape, applications, APPLICATION_STATUSES, updateApplication, importOldStores, importShape, imports, jobShape, ledgerJob, ledgerJobs, reportShape, type Name } from "./ledger.ts";
@@ -870,6 +871,19 @@ export const COMMANDS: readonly Command[] = [
       const [ledger, events] = tables.map((t) => t.rows.length) as [number, number];
       return { folder, files, ledger, events };
     },
+    finish: (_change, _input, _started, result) => result,
+  }),
+  working({
+    name: "back_up",
+    destructive: false,
+    idempotent: false,
+    title: "Back up now",
+    description: "Copy the whole database to a new file in the folder backup of the user data directory. It holds the profile, the applications, the documents and the settings; passwords and keys stay in the Keychain and are not in it.",
+    givenBy: "user",
+    input: z.strictObject({}),
+    output: z.strictObject({ file: z.string(), bytes: z.number() }),
+    start: (change, _input, places) => ({ dataDir: resolve(places.dataDir), at: change.at }),
+    work: async ({ dataDir, at }) => backUp(dataDir, at),
     finish: (_change, _input, _started, result) => result,
   }),
   changing({

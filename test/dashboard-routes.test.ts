@@ -17,7 +17,7 @@ test("Jobs is the first page, and an unknown address opens it", () => {
 
 test("every page of the navigation and each of its views opens itself", () => {
   for (const { href, view } of NAV) assert.equal(routeFromHash(href).view, view);
-  for (const view of ["jobs", "applications", "cvs", "profile", "settings"] as const) {
+  for (const view of ["jobs", "applications", "cvs", "profile"] as const) {
     assert.ok(viewsOf(view).length > 1, view);
     for (const { id, href } of viewsOf(view)) assert.equal(place(href), `${view}/${id}`);
   }
@@ -42,15 +42,20 @@ test("earlier addresses open the page their content moved to", () => {
     "#settings/accounts": "profile/accounts",
     "#settings/mailbox": "profile/accounts",
     "#vault": "profile/accounts",
-    "#settings/secrets": "settings/advanced",
+    "#settings/secrets": "settings",
+    "#settings/advanced": "settings",
+    "#agents": "settings",
+    "#notifications": "settings",
+    "#settings/applying": "autopilot",
+    "#gate": "autopilot",
     "#settings/boards": "jobs/searches",
     "#settings/sources": "jobs/searches",
     "#settings/search": "jobs/searches",
     "#profile/searches": "jobs/searches",
     "#settings/scoring": "jobs/searches",
-    "#limits": "settings/advanced",
-    "#settings": "settings/applying",
-    "#settings/nothing": "settings/applying",
+    "#limits": "autopilot",
+    "#settings": "settings",
+    "#settings/nothing": "settings",
   };
   for (const [hash, to] of Object.entries(moved)) assert.equal(place(hash), to, hash);
 });

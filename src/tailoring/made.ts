@@ -17,6 +17,7 @@ import { LANGUAGES, WORK_MODES } from "../jobs/terms.ts";
 import { answeredLogisticsOf } from "../profile/facts.ts";
 import { JOB_TYPES } from "../profile/profile.ts";
 import { environmentOf } from "../settings/environment.ts";
+import { partOff } from "../settings/parts.ts";
 import { Settings } from "../settings/store.ts";
 import { errorMessage } from "../util/error.ts";
 import { frontMatterFor, writeJobPosting } from "./application.ts";
@@ -113,8 +114,18 @@ export function listMade(db: DatabaseSync, dataDir: string, job?: string): Made[
   return rows.map((r) => madeOf(dataDir, r));
 }
 
-/** Whether any documents are waiting to be written or being written. */
-export const makingDocuments = (db: DatabaseSync): boolean => db.prepare("SELECT 1 FROM made_documents WHERE state IN ('waiting', 'writing') LIMIT 1").get() !== undefined;
+/** Whether documents are being written, or are waiting to be while writing is switched on. */
+export const makingDocuments = (db: DatabaseSync, dataDir: string): boolean =>
+  db.prepare("SELECT 1 FROM made_documents WHERE state = 'writing' LIMIT 1").get() !== undefined || (db.prepare("SELECT 1 FROM made_documents WHERE state = 'waiting' LIMIT 1").get() !== undefined && !writingOff(dataDir));
+
+function writingOff(dataDir: string): boolean {
+  const settings = Settings.open(dataDir);
+  try {
+    return partOff(settings, "tailor") !== null;
+  } finally {
+    settings.close();
+  }
+}
 
 /** The path of one of their PDFs; refused when they have no such file. */
 export function madeFile(db: DatabaseSync, dataDir: string, id: string, file: string): string {
@@ -226,6 +237,7 @@ export function documentsWriter(db: DatabaseSync, places: WriterPlaces, now: () 
       for (const row of db.prepare("SELECT * FROM made_documents WHERE state = 'writing'").all() as unknown as Row[]) fail(row, "Otium stopped while they were being written.");
       cleared = true;
     }
+    if (!makingDocuments(db, places.dataDir)) return;
     const row = transaction(db, (): Row | null => {
       const next = db.prepare("SELECT * FROM made_documents WHERE state = 'waiting' ORDER BY asked_at, number LIMIT 1").get() as Row | undefined;
       if (!next) return null;

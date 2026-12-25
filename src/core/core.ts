@@ -6,6 +6,7 @@ import type { EasyApplyHold } from "../boards/guard.ts";
 import { easyApplyHold } from "./easy-apply.ts";
 import { submitClick, type SubmitPage } from "./submit-click.ts";
 import { researchBudget, researchPage } from "./research.ts";
+import { partOff } from "../settings/parts.ts";
 import { Settings } from "../settings/store.ts";
 import { z } from "zod";
 
@@ -156,7 +157,7 @@ export function openCore(dataDir: string, now: () => Date = () => new Date(), op
       const before = (await command.before?.(places, at, db)) as never;
       return transaction(db, () => command.output.parse(command.handle(change(at), value, before)));
     },
-    makingDocuments: () => makingDocuments(db),
+    makingDocuments: () => makingDocuments(db, dataDir),
     atWork: () => atWork(db, places, now()),
     staysUp: () => isWorking(db) || atWork(db, places, now()),
     leftTabs: () => heldTabs(db),
@@ -164,13 +165,15 @@ export function openCore(dataDir: string, now: () => Date = () => new Date(), op
     submitClick: (name, args, page) => {
       const settings = Settings.open(dataDir);
       let budget;
+      let off;
       try {
         budget = researchBudget(settings);
+        off = partOff(settings, "apply") !== null;
       } finally {
         settings.close();
       }
       const at = now().toISOString();
-      return transaction(db, () => researchPage(db, name, args, budget, at) ?? submitClick(db, name, args, page, at));
+      return transaction(db, () => researchPage(db, name, args, budget, at) ?? submitClick(db, name, args, page, at, off));
     },
     orchestrate: (everyMs) => orchestrate(db, places, now, everyMs, options.model, options.mail, options.notify),
     recordService: (kind, reason) => recordService(db, kind, reason, now()),

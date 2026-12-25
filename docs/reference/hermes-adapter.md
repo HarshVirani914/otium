@@ -39,7 +39,7 @@ same way:
 - **The dashboard names the agent.** Every tool call is noted with the MCP client's own name: the Autopilot
   page shows which agent works on which job and when one last called, and the service never starts a second
   agent next to one that is at work.
-- **Start from the dashboard in another agent.** Settings, Applying picks
+- **Start from the dashboard in another agent.** Settings, The agents on this Mac picks
   Hermes, Claude Code or Codex (`agent.start`). It is then started
   headless with only the two MCP servers connected: Claude Code with `--strict-mcp-config`,
   `--permission-mode dontAsk` and only the MCP tools allowed; Antigravity CLI is not started
