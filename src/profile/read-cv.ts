@@ -3,6 +3,7 @@
 // code and kept from the model. It saves nothing: what the user confirms is saved with the profile.
 
 import { execFile } from "node:child_process";
+import { existsSync, realpathSync } from "node:fs";
 import { extname } from "node:path";
 import { promisify } from "node:util";
 
@@ -200,7 +201,8 @@ export const READ_CV_COMMANDS: readonly Command[] = [
     input: z.strictObject({ file: z.string().trim().min(1).max(200).optional(), content: z.string().max(15_000_000).optional(), path: z.string().trim().min(1).max(1000).optional() }),
     output: readShape,
     start: (_change, input) => {
-      const given = givenFile(input);
+      // The kind is that of the file really read: a name given for it, or a link to it, says nothing.
+      const given = givenFile(input.path !== undefined && existsSync(input.path) ? { content: input.content, path: realpathSync(input.path) } : input);
       if (!(extname(given.file).toLowerCase() in READERS)) throw new Refusal(`${given.file} is not a PDF, Word or text file.`);
       return given;
     },
