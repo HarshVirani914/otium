@@ -169,10 +169,10 @@ async function endpointAnswers(api: string): Promise<Result> {
 
 // A role whose backend is not there stops the work that needs it: every job is written by the
 // writer and checked by the judge, so those are required; the mail reader only reads confirmations.
-const roleModel = (role: Role, name: string, required: boolean, label: string): HealthCheck => ({
+const roleModel = (role: Role, name: string, required: boolean, where: string): HealthCheck => ({
   name,
   required,
-  fix: `Install the harness or change Settings, Model, ${label}.`,
+  fix: `Install the harness or choose another under ${where}.`,
   async run({ env, settings }) {
     const { provider } = modelChoice(settings, role);
     if (provider === "lisa" || provider === "local") return endpointAnswers(String(settings.get(provider === "local" ? "models.local_api" : "model.api")));
@@ -181,15 +181,15 @@ const roleModel = (role: Role, name: string, required: boolean, label: string): 
   },
 });
 
-const writerModel = roleModel("writer", "writer model", true, "Writer");
-const judgeModel = roleModel("judge", "judge model", true, "Judge");
-const mailModel = roleModel("mail", "mail reader model", false, "Mail reader");
+const writerModel = roleModel("writer", "writer model", true, "CVs, Who writes and checks");
+const judgeModel = roleModel("judge", "judge model", true, "CVs, Who writes and checks");
+const mailModel = roleModel("mail", "mail reader model", false, "Settings, Accounts, Mailbox");
 
 // An application waits while the agent's model is away, so this only reports.
 const agentModel: HealthCheck = {
   name: "agent model",
   required: false,
-  fix: "Check that the model endpoint (Settings, Model) is up; applications wait while it is away.",
+  fix: "Check that the model endpoint (Settings, Advanced) is up; applications wait while it is away.",
   async run({ places, settings }) {
     const watch = places.model;
     if (!watch) return endpointAnswers(String(settings.get("model.api")));

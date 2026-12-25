@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react"
 import { errorText } from "@/components/frame"
 import { core, type MadeDocuments } from "@/core/api"
 import { Apply, ApplyToListed } from "@/core/asked-applications"
+import { Coverage } from "@/core/coverage"
 import { said } from "@/core/found-words"
 import { LABELS } from "@/core/job-documents"
 import { openPdf } from "@/lib/open-pdf"
@@ -74,7 +75,7 @@ export function Made({ made, onChange }: { made: MadeDocuments; onChange: () => 
           </ul>
         </div>
       ) : null}
-      {made.base ? <p className="text-muted-foreground">Written from your base CV {made.base.id}, version {made.base.version}.{lacking.length > 0 ? ` The posting also asks for what that CV does not have: ${lacking.join(", ")}.` : ""}</p> : null}
+      {made.base ? <p className="break-words text-muted-foreground">{made.keywords?.asked.length ? <strong className="text-foreground">Covers {made.keywords.found.length} of {made.keywords.asked.length} keywords. </strong> : null}Written from your base CV {made.base.id}, version {made.base.version}.{lacking.length > 0 ? ` That one does not have ${lacking.join(", ")}.` : ""}</p> : null}
       {missing.length > 0 ? <p className="text-muted-foreground">Otium could not find in the posting: {missing.join("; ")}.</p> : null}
       {error ? <p role="alert" className="text-destructive">{error}</p> : null}
       {idle && !asking ? (
@@ -124,6 +125,7 @@ export function DocumentsOfJob({ job, company, urls, applied }: { job: string; c
         <Made made={made} onChange={list.refresh} />
       ) : (
         <>
+          <Coverage job={job} />
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <Button look="primary" className="min-h-12 px-6" onClick={make}>{letter ? "Make a CV and letter" : "Make a CV"}</Button>
             <Check checked={letter} onChange={setLetter}>With a cover letter</Check>

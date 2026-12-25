@@ -18,6 +18,12 @@ test("docs/reference/settings.md lists every setting by its key, under its topic
   assert.deepEqual(SECRETS.filter((s) => !reference.includes(`| \`${s.id}\` |`)).map((s) => s.id), []);
 });
 
+test("what writes and checks a CV is one topic, and the mail reader is set with the mailbox", () => {
+  const keys = (topic: string) => DEFINITIONS.filter((d) => d.topic === topic).map((d) => d.key);
+  assert.deepEqual(keys("Tailoring"), ["pipeline.research.pages", "pipeline.research.minutes", "models.writer", "models.writer_model", "models.judge", "models.judge_model"]);
+  assert.deepEqual(keys("Mailbox").filter((k) => k.startsWith("models.")), ["models.mail", "models.mail_model"]);
+});
+
 test("every setting has a label and a unique key", () => {
   assert.equal(new Set(DEFINITIONS.map((d) => d.key)).size, DEFINITIONS.length);
   for (const d of DEFINITIONS) assert.ok(d.label.length > 0, d.key);

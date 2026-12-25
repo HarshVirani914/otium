@@ -3,6 +3,7 @@
 // Secrets are written to the Keychain and never shown again.
 
 import { LookField } from "@/components/look-field"
+import { ModelTest } from "@/core/model-test"
 import { VaultPage } from "@/core/vault"
 import { AgentsPage } from "@/pages/agents"
 import { MailPage } from "@/pages/mail-settings"
@@ -12,7 +13,6 @@ import { SecretsPage } from "@/pages/settings-secrets"
 import { SearchSettings } from "@/pages/search-settings"
 import { TopicsForm } from "@/pages/settings-topics"
 import { SourcesPage } from "@/pages/sources"
-import { TailoringTest } from "@/pages/tailoring-settings"
 import { Fold } from "@/ui/fold"
 import { Page } from "@/ui/page"
 
@@ -26,12 +26,6 @@ export function SettingsPage({ tab }: { tab: string }) {
           <>
             <TopicsForm topics={["Autopilot", "Following up"]} />
             <div className="border-b">
-              <Fold title="How CVs and letters are written">
-                <div className="flex flex-col gap-6">
-                  <TopicsForm topics={["Tailoring"]} />
-                  <TailoringTest />
-                </div>
-              </Fold>
               <Fold title="Notifications">
                 <TopicsForm topics={["Notifications"]} />
               </Fold>
@@ -48,6 +42,12 @@ export function SettingsPage({ tab }: { tab: string }) {
           <>
             <Fold title="Mailbox" open>
               <MailPage />
+            </Fold>
+            <Fold title="Who reads a confirmation mail">
+              <div className="flex flex-col gap-6">
+                <TopicsForm topics={["Mailbox"]} only={["models.mail", "models.mail_model"]} />
+                <ModelTest role="mail" name="the mail reader" />
+              </div>
             </Fold>
             <Fold title="Portal accounts">
               <VaultPage />

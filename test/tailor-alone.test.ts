@@ -304,3 +304,25 @@ test("headings written as a company speaks are told apart: what it asks for, and
   const read = readPosting({ company: "Acme GmbH", title: "Softwareentwickler", text: "Dein Spielfeld\n- Du entwickelst Dienste\n\nDamit punktest Du bei uns\n- Erfahrung mit Java\n\nDamit punkten wir bei Dir\n- 30 Tage Urlaub" });
   assert.deepEqual([read.responsibilities, read.must_haves], [["Du entwickelst Dienste"], ["Erfahrung mit Java"]]);
 });
+
+test("the keywords of a posting are matched with the closest approved base CV, by code alone", async (t) => {
+  const kit = await alone(t);
+  const matched = await kit.give("match_keywords", { posting: POSTING });
+  assert.deepEqual(matched.base, { id: "ai-engineer", family: "AI engineer", version: 1 });
+  assert.ok(matched.asked.includes("Python") && matched.found.includes("Python"), JSON.stringify(matched));
+  assert.ok(!matched.asked.includes("Hamburg"), "a place is no skill");
+  const lacking = await kit.give("match_keywords", { posting: { ...POSTING, text: `${TEXT}\nTools: Python, Kafka, Terraform` } });
+  assert.deepEqual(["Kafka", "Terraform"].map((k) => [lacking.asked.includes(k), lacking.found.includes(k)]), [[true, false], [true, false]]);
+  assert.deepEqual([kit.prompts("writer"), kit.prompts("judge")], [[], []], "no model is asked");
+
+  // The same words the documents are then written with.
+  const made = await kit.settled((await kit.give("make_documents", { posting: POSTING })).id);
+  assert.deepEqual(made.keywords, { asked: matched.asked, found: matched.found });
+});
+
+test("without an approved base CV there is nothing to match, and a job that is not in the list is refused", async (t) => {
+  const kit = await alone(t, { base: false });
+  assert.deepEqual(await kit.give("match_keywords", { posting: POSTING }), { base: null, asked: [], found: [] });
+  await assert.rejects(kit.give("match_keywords", { job: "found-99" }), /no job found-99/);
+  await assert.rejects(kit.give("match_keywords", {}), /either a posting or a job/);
+});

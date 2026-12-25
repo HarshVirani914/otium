@@ -98,12 +98,12 @@ const env = (key: string, envName: string, kind: Kind, topic: Topic, label: stri
   ...more,
 });
 
-const modelRole = (role: ModelRole, label: string, what: string): SettingDef[] => [
-  env(`models.${role}`, `AUTOPILOT_ROLE_${role.toUpperCase()}`, { type: "choice", options: PROVIDER_CHOICES }, "Model", label, `${what} A harness (claude, codex, opencode) runs on this computer, on your own subscription. lisa: the endpoint above. local: the local model server below. custom: the program set from the terminal under harness.custom.`, ROLE_DEFAULTS[role], {
+const modelRole = (role: ModelRole, topic: Topic, label: string, what: string): SettingDef[] => [
+  env(`models.${role}`, `AUTOPILOT_ROLE_${role.toUpperCase()}`, { type: "choice", options: PROVIDER_CHOICES }, topic, label, `${what} A harness (claude, codex, opencode) runs on this computer, on your own subscription. lisa: the model endpoint of Settings, Advanced. local: the model server on this computer. custom: the program set from the terminal under harness.custom.`, ROLE_DEFAULTS[role], {
     restart: false,
     check: (value, get) => (value === CUSTOM_HARNESS && !String(get("harness.custom.command")) ? "The custom harness has no command yet. Set it from the terminal: otium settings set harness.custom.command <program>." : (toolsProblem(String(value), get) ?? (role === "mail" ? null : judgeProblem(get)))),
   }),
-  env(`models.${role}_model`, `AUTOPILOT_ROLE_${role.toUpperCase()}_MODEL`, { type: "text" }, "Model", `${label} model`, "Empty means the harness's own default (sonnet or haiku on claude), the first model of Models on lisa, and the local model on local.", "", {
+  env(`models.${role}_model`, `AUTOPILOT_ROLE_${role.toUpperCase()}_MODEL`, { type: "text" }, topic, `${label} model`, "Empty means the harness's own default (sonnet or haiku on claude), the first model of Models on lisa, and the local model on local.", "", {
     restart: false,
     // Letters, digits and . _ : / - [ ] only, so a name can never reach a shell or a program as more than a name.
     check: (value, get) => modelProblem("claude", String(value), "") ?? (role === "mail" ? null : judgeProblem(get)),
@@ -204,8 +204,8 @@ export const DEFINITIONS: readonly SettingDef[] = [
   doc("pipeline", "notifications.quiet_hours.end", { type: "clock" }, "Notifications", "Quiet hours until", "HH:MM; must differ from the start.", "08:00"),
 
   doc("pipeline", "accounts.address", { type: "email" }, "Portal accounts", "Address for portal accounts", "In the mailbox the pipeline reads, for example you+jobs@gmail.com. Empty makes no accounts.", ""),
-  doc("pipeline", "research.pages", { type: "int", min: 0, max: 100 }, "Agent", "Pages read for a company brief", "Pages the agent may open while tailoring one job. When they are used up the letter is written from what was recorded.", 8),
-  doc("pipeline", "research.minutes", { type: "number", min: 0, max: 120 }, "Agent", "Minutes spent on a company brief", "Minutes from the first page opened while tailoring one job; after them no further page is opened.", 5),
+  doc("pipeline", "research.pages", { type: "int", min: 0, max: 100 }, "Tailoring", "Pages read for a company brief", "Pages the agent may open while tailoring one job. When they are used up the letter is written from what was recorded.", 8),
+  doc("pipeline", "research.minutes", { type: "number", min: 0, max: 120 }, "Tailoring", "Minutes spent on a company brief", "Minutes from the first page opened while tailoring one job; after them no further page is opened.", 5),
   doc("pipeline", "personal.withheld", { type: "terms" }, "Agent", "Personal fields kept for you", "Personal fields (for example date_of_birth) the agent never gets, even when a form requires them: the job waits for you instead. Empty gives every field the profile holds.", [], {
     check: (value) => {
       const unknown = (value as string[]).filter((entry) => !fieldNamed(entry));
@@ -233,9 +233,9 @@ export const DEFINITIONS: readonly SettingDef[] = [
   env("model.models", "AUTOPILOT_MODEL_MODELS", { type: "terms" }, "Model", "Models", "Tried in this order.", []),
   env("model.vision_models", "AUTOPILOT_MODEL_VISION_MODELS", { type: "terms" }, "Model", "Vision models", "Models that read screenshots, tried in this order.", []),
 
-  ...modelRole("writer", "Writer", "Writes each CV and cover letter."),
-  ...modelRole("judge", "Judge", "Checks each claim the writer made against its facts, so a small model is enough. It must not be the writer's model."),
-  ...modelRole("mail", "Mail reader", "Reads a confirmation mail when more than one could be the one."),
+  ...modelRole("writer", "Tailoring", "Writer", "Writes each CV and cover letter."),
+  ...modelRole("judge", "Tailoring", "Judge", "Checks each claim the writer made against its facts, so a small model is enough. It must not be the writer's model."),
+  ...modelRole("mail", "Mailbox", "Mail reader", "Reads a confirmation mail when more than one could be the one."),
   env("models.allow_tool_harnesses", "AUTOPILOT_ALLOW_TOOL_HARNESSES", { type: "bool" }, "Model", "Allow harnesses that can use tools", "Codex, OpenCode and the custom harness can run commands and edit files while they answer a prompt, and a job posting is part of what they read. Off, a role can use only a harness that cannot (Claude Code, which gets no tools). On, you accept that a posting could make them act on this computer.", false, { restart: false }),
   env("harness.custom.command", "AUTOPILOT_CUSTOM_COMMAND", { type: "text" }, "Model", "Custom harness program", "A program that reads a prompt and prints an answer, for a role set to custom. Changed from the terminal only: it names a program to run.", "", { restart: false, cliOnly: true }),
   env("harness.custom.args", "AUTOPILOT_CUSTOM_ARGS", { type: "json" }, "Model", "Custom harness arguments", "The arguments the program is started with, as a list. {model} is replaced by the role's model name. No shell is involved: each entry is one argument.", [], { restart: false, cliOnly: true, check: argsProblem }),

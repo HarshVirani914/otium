@@ -31,7 +31,7 @@ export async function stepCv(w: Wizard): Promise<void> {
   p.note(
     [
       "Your education and experience are still the example person's.",
-      "An AI agent can read your CV, interview you, and write them, showing you each file first. Then approve a base CV on the Profile page.",
+      "An AI agent can read your CV, interview you, and write them, showing you each file first. Then approve a base CV on the CVs page.",
       "Or edit the files yourself: examples/user-data/README.md explains each one.",
     ].join("\n"),
     "Your CV",

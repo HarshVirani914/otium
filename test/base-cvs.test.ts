@@ -163,6 +163,19 @@ test("drafting a family again makes the next draft version and keeps the approve
   assert.equal((await done(http, "list_base_cvs"))["bases"][0].approved_version, 1);
 });
 
+test("the list says when each was drafted and when the one in use was approved", async (t) => {
+  const { http } = await core(t);
+  const id = (await draft(http))["drafts"][0].id;
+  const drafted = (await done(http, "list_base_cvs"))["bases"][0];
+  assert.match(drafted.at, /^\d{4}-/);
+  assert.equal(drafted.approved_at, null);
+  await done(http, "approve_base_cv", { id, version: 1 });
+  await done(http, "edit_base_cv", { id, based_on: 1, headline: "AI engineer, tools" });
+  const edited = (await done(http, "list_base_cvs"))["bases"][0];
+  assert.deepEqual([edited.latest_status, edited.approved_version], ["draft", 1]);
+  assert.match(edited.approved_at, /^\d{4}-/, "the approved one stays in use while the draft is read");
+});
+
 test("CONTEXT.md defines Base CV and Role family", () => {
   const text = readFileSync(join(ROOT, "CONTEXT.md"), "utf8");
   assert.match(text, /^\*\*Base CV\*\*:/m);

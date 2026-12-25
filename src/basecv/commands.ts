@@ -84,10 +84,10 @@ export const BASE_CV_COMMANDS: readonly Command[] = [
   reading({
     name: "list_base_cvs",
     title: "Base CVs",
-    description: "Every role family with its newest version and status, and the approved version that is in use (null when none is).",
+    description: "Every role family with its newest version and status, and the approved version that is in use (null when none is), each with its date.",
     givenBy: "both",
     input: z.strictObject({}),
-    output: z.strictObject({ bases: z.array(z.strictObject({ id: z.string(), family: z.string(), titles: z.array(z.string()), latest_version: z.number().int(), latest_status: z.enum(["draft", "approved", "retired"]), approved_version: z.number().int().nullable() })) }),
+    output: z.strictObject({ bases: z.array(z.strictObject({ id: z.string(), family: z.string(), titles: z.array(z.string()), latest_version: z.number().int(), latest_status: z.enum(["draft", "approved", "retired"]), approved_version: z.number().int().nullable(), at: z.string(), approved_at: z.string().nullable() })) }),
     handle: (db) => ({ bases: listBases(db) }),
   }),
   reading({

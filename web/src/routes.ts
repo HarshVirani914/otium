@@ -25,6 +25,7 @@ const TABS: Partial<Record<View, Tab[]>> = {
   cvs: [
     { id: "base", label: "Base CVs", href: "#cvs", about: "Every CV Otium writes starts from one you have approved" },
     { id: "make", label: "Make one for a job", href: "#make-cv", about: "A CV and letter for any posting; nothing is sent" },
+    { id: "models", label: "Who writes and checks", href: "#cvs/models", about: "The models that write each CV and letter, and check every claim in them" },
   ],
   profile: [
     { id: "about", label: "About you", href: "#profile", about: "Every CV and cover letter is written from this" },
@@ -34,7 +35,7 @@ const TABS: Partial<Record<View, Tab[]>> = {
   settings: [
     { id: "search", label: "Search", href: "#settings/search", about: "Which jobs to look for, and what rules one out" },
     { id: "sources", label: "Job sources", href: "#settings/sources", about: "Where jobs are read from" },
-    { id: "applying", label: "Applying", href: "#settings/applying", about: "How many, how CVs and letters are written, and who does the work" },
+    { id: "applying", label: "Applying", href: "#settings/applying", about: "How many, when you hear of it, and who does the work" },
     { id: "accounts", label: "Accounts", href: "#settings/accounts", about: "Your mailbox, portal logins and keys" },
     { id: "advanced", label: "Advanced", href: "#settings/advanced", about: "Rarely needed: the model, scoring, limits and the change history" },
   ],
@@ -51,6 +52,9 @@ const MOVED: Record<string, string> = {
   "applications/answered": "applications/answered",
   "base-cvs": "cvs/base",
   "make-cv": "cvs/make",
+  "cvs/models": "cvs/models",
+  "settings/tailoring": "cvs/models",
+  tailoring: "cvs/models",
   answers: "profile/answers",
   documents: "profile/documents",
   uploads: "profile/documents",
@@ -59,7 +63,7 @@ const MOVED: Record<string, string> = {
 /** Settings views by the names they had before. */
 const SETTINGS: Record<string, string> = {
   boards: "sources", limits: "advanced", scoring: "advanced", model: "advanced", changes: "advanced",
-  gate: "applying", work: "applying", notifications: "applying", tailoring: "applying", agents: "applying",
+  gate: "applying", work: "applying", notifications: "applying", agents: "applying",
   mailbox: "accounts", vault: "accounts", secrets: "accounts",
 }
 

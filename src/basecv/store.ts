@@ -61,6 +61,10 @@ export interface Listed {
   latest_version: number;
   latest_status: Status;
   approved_version: number | null;
+  /** When the newest version was last written. */
+  at: string;
+  /** When the version in use was approved. */
+  approved_at: string | null;
 }
 
 /** Every role family with its newest version and the version in use. */
@@ -68,7 +72,8 @@ export function listBases(db: DatabaseSync): Listed[] {
   const ids = db.prepare("SELECT DISTINCT id FROM core_base_cvs ORDER BY id").all() as { id: string }[];
   return ids.map(({ id }) => {
     const latest = findBase(db, id)!;
-    return { id, family: latest.family, titles: latest.titles, latest_version: latest.version, latest_status: latest.status, approved_version: approvedBase(db, id)?.version ?? null };
+    const used = approvedBase(db, id);
+    return { id, family: latest.family, titles: latest.titles, latest_version: latest.version, latest_status: latest.status, approved_version: used?.version ?? null, at: latest.at, approved_at: used?.approvedAt ?? null };
   });
 }
 

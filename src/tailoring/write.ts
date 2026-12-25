@@ -93,7 +93,7 @@ export function evidenceOf(db: DatabaseSync): Evidence {
   return { own: kept.profile, profileVersion: kept.version, profile: profileText(kept.profile), bases: approvedBases(db) };
 }
 
-export const NO_BASE = "Approve a base CV on the Profile page: documents are written only from one you approved.";
+export const NO_BASE = "Approve a base CV on the CVs page: documents are written only from one you approved.";
 
 /** What stands in the way of writing anything, each with what the user does about it; empty when nothing does. */
 export function missingToWrite(db: DatabaseSync, places: WriterPlaces): string[] {
@@ -103,7 +103,7 @@ export function missingToWrite(db: DatabaseSync, places: WriterPlaces): string[]
     return [
       ...(keptProfile(db) ? [] : ["No profile is kept yet. Fill it in on the Profile page."]),
       ...(approvedBases(db).length > 0 ? [] : [NO_BASE]),
-      ...(writer ? [`The writer cannot be asked: ${writer} Choose another under Settings, Model, Writer.`] : []),
+      ...(writer ? [`The writer cannot be asked: ${writer} Choose another under CVs, Who writes and checks.`] : []),
     ];
   } finally {
     settings.close();
@@ -223,7 +223,7 @@ export async function writeByHand(places: WriterPlaces, name: string): Promise<{
 
 /** A letter for a posting and how it was written, for the eval; keeps no file. Throws when no base is approved or no letter came of it. */
 export async function letterFor(places: WriterPlaces, evidence: Evidence, posting: string, options: { /** False leaves the judge out, for an eval whose judge reads every letter itself. */ judge?: boolean; brief?: BriefPoint[] } = {}): Promise<{ plan: string; letter: string }> {
-  if (evidence.bases.length === 0) throw new Error("no base CV is approved, so there is nothing to write from; draft and approve one on the Profile page");
+  if (evidence.bases.length === 0) throw new Error("no base CV is approved, so there is nothing to write from; draft and approve one on the CVs page");
   const dir = mkdtempSync(join(tmpdir(), "otium-eval-"));
   try {
     const front = { ...frontOf(posting), cover_letter: true };

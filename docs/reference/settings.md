@@ -198,8 +198,6 @@ search's daily share is part of the saved search, on the Profile page.
 | Key | Default | What it does |
 | --- | --- | --- |
 | `pipeline.accounts.address` | (empty) | Address for portal accounts. In the mailbox the pipeline reads, for example you+jobs@gmail.com. Empty makes no accounts. |
-| `pipeline.research.pages` | 8 | Pages the agent may open while tailoring one job, for the company brief. Over it, a page is refused and the letter is written from what was recorded. |
-| `pipeline.research.minutes` | 5 | Minutes from the first such page after which no further page is opened. |
 | `pipeline.personal.withheld` | none | Personal fields (for example `date_of_birth`) the agent never gets, even when a form requires them; the job waits for you. Empty gives every field the profile holds. |
 | `pipeline.accounts.reserve` | none | Reserve address. For a portal that blocks the first. Empty has none. |
 
@@ -222,6 +220,12 @@ search's daily share is part of the saved search, on the Profile page.
 | `model.api` | (empty) | Endpoint. An OpenAI-compatible endpoint. The key is in the Keychain. Needs a restart. |
 | `model.models` | (none) | Models. Tried in this order. Needs a restart. |
 | `model.vision_models` | (none) | Vision models. Models that read screenshots, tried in this order. Needs a restart. |
+| `models.allow_tool_harnesses` | off | Lets a role use Codex, OpenCode or the custom harness, which can run commands and edit files while they answer. Off, only Claude Code (no tools) can be chosen. |
+| `harness.custom.command` | (empty) | The custom harness's program. Terminal only. |
+| `harness.custom.args` | `[]` | Its arguments, a JSON list; `{model}` is replaced by the role's model. Terminal only. |
+| `harness.custom.input` | stdin | Where the prompt goes: `stdin`, or `arg` as the last argument. Terminal only. |
+| `models.local_api` | (empty) | The local model server's OpenAI-compatible address, such as Ollama's `http://localhost:11434/v1`. |
+| `models.local_model` | (empty) | The model name the local server is asked for. |
 
 ### Tailoring
 
@@ -230,7 +234,7 @@ reads what was written against what it was written from. The **mail reader** pic
 it. Each role runs on one backend: a **harness** on this computer (`claude`, `codex` or `opencode`, signed
 in with your own subscription, so no API key is needed), `lisa` (the OpenAI-compatible endpoint of
 `model.api`, whose key is in the Keychain), `local` (an OpenAI-compatible server on this computer,
-`models.local_api`, which needs no key) or `custom` (a program you set from the terminal, below). Defaults: the writer on `claude`, the judge and the mail reader on `lisa`, so the
+`models.local_api`, which needs no key) or `custom` (a program you set from the terminal, `harness.custom.*` above). Defaults: the writer on `claude`, the judge and the mail reader on `lisa`, so the
 weekly limit is spent on writing only. A change applies to the next call.
 
 The judge is always on and must not be the writer's own model: a setting that would make them the same
@@ -238,7 +242,9 @@ provider and model is refused, and a call that finds them the same fails. A role
 another backend by itself. When LISA or the local server is away (no connection, HTTP 429 or 5xx), the
 call waits 15 s, 1 min and 4 min and tries again; if the backend is still away the call fails with
 that reason. Other failures (not signed in, request refused, no answer in time, empty answer)
-are not retried. Settings, Model has a button that sends each role a short prompt.
+are not retried. The dashboard chooses the writer and
+the judge under CVs, Who writes and checks, and the mail reader under Settings, Accounts; each has a
+button that sends it a short prompt.
 
 A harness is run headless with the prompt on its input, in an empty folder of its own, with no saved
 session and without your hooks, plugins, instructions or MCP servers, and without any secret-looking
@@ -270,14 +276,8 @@ not, tokens when the backend says them; Claude Code does not); `model_usage` sum
 | `models.writer_model` | (empty) | Writer's model. Empty means `sonnet` on claude (the harness's own default on the others), the first of `model.models` on lisa, `models.local_model` on local. |
 | `models.judge` | lisa | Judge's backend. |
 | `models.judge_model` | (empty) | Judge's model. Empty means `haiku` on claude, the first of `model.models` on lisa, `models.local_model` on local. Never the writer's. |
-| `models.mail` | lisa | Mail reader's backend. |
-| `models.mail_model` | (empty) | Mail reader's model. Empty means `haiku` on claude, the first of `model.models` on lisa, `models.local_model` on local. |
-| `models.allow_tool_harnesses` | off | Lets a role use Codex, OpenCode or the custom harness, which can run commands and edit files while they answer. Off, only Claude Code (no tools) can be chosen. |
-| `harness.custom.command` | (empty) | The custom harness's program. Terminal only. |
-| `harness.custom.args` | `[]` | Its arguments, a JSON list; `{model}` is replaced by the role's model. Terminal only. |
-| `harness.custom.input` | stdin | Where the prompt goes: `stdin`, or `arg` as the last argument. Terminal only. |
-| `models.local_api` | (empty) | The local model server's OpenAI-compatible address, such as Ollama's `http://localhost:11434/v1`. |
-| `models.local_model` | (empty) | The model name the local server is asked for. |
+| `pipeline.research.pages` | 8 | Pages the agent may open while tailoring one job, for the company brief. Over it, a page is refused and the letter is written from what was recorded. |
+| `pipeline.research.minutes` | 5 | Minutes from the first such page after which no further page is opened. |
 
 ### Mailbox
 
@@ -288,6 +288,8 @@ not, tokens when the backend says them; Claude Code does not); `model_usage` sum
 | `mail.imap_user` | (empty) | IMAP user. Needs a restart. |
 | `mail.imap_port` | 993 | IMAP port. Needs a restart. |
 | `mail.mailflare_url` | (empty) | Mailflare address. The key is in the Keychain. Needs a restart. |
+| `models.mail` | lisa | Mail reader's backend. |
+| `models.mail_model` | (empty) | Mail reader's model. Empty means `haiku` on claude, the first of `model.models` on lisa, `models.local_model` on local. |
 
 ## More settings
 
