@@ -78,7 +78,7 @@ comes to need you and a submitted application are said above the prompt.
 | `match_keywords` | `posting` (as in `make_documents`) or `job` (of the job list) | The approved base CV closest to a posting, the keywords the posting asks for and those that base CV has. Asks no model; the base CV is null while none is approved |
 | `apply_to_job` (yours only) | `documents`: `made` (a set of `make_documents`) or `cv` and optionally `letter` (your own PDFs); `posting` (`url`, `company`, `title`; `place`, `kind`, `language` optional) or `job` (of the job list), left out for a set that names its job | Applies to one job in the background with those documents, in the order asked, whether Autopilot is on or not. Refused, saying what is missing, without an agent to start, a profile with your name, email and phone, or answers; refused when the ledger has the role. Asking again returns the same application |
 | `list_asked_applications` (yours only) | none | The applications asked for this way: where each stands, why one waits, and what your saved searches would have left it out for |
-| `remove_made_documents` (yours only) | `id` | Deletes a set with its files |
+| `remove_made_documents` (yours only) | `id` | Deletes a set with its files, also while it is first written |
 | `add_application` | `company`, `role`, `url`, `status`, `reason` | Adds an application you made yourself; refused when the ledger has the role |
 | `run_retention` (yours only) | none | Deletes the artefacts that are due, and says which |
 | `export_data` | `folder` | Writes the ledger and the events to a folder as JSON and CSV |

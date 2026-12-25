@@ -262,6 +262,34 @@ test("removing them deletes the files, and the job stays in the list", async (t)
   assert.equal((await kit.give("search_jobs", {})).total, 1);
 });
 
+test("documents asked for by mistake can be taken back while they are first written, and nothing of them stays", async (t) => {
+  const kit = await alone(t);
+  found(kit.data);
+  const [job] = (await kit.give("search_jobs", {})).jobs;
+  const command = kit.env["AUTOPILOT_CLAUDE_COMMAND"]!;
+  const quick = readFileSync(command, "utf8");
+  const started = join(kit.data, "..", "started");
+  const go = join(kit.data, "..", "go");
+  writeFileSync(command, quick.replace("\n", `\ntouch "${started}"; until [ -e "${go}" ]; do sleep 0.05; done\n`));
+  const { id } = await kit.give("make_documents", { job: job.id });
+  const other = (await kit.give("make_documents", { posting: POSTING })).id;
+  const working = kit.settled(other);
+  let again: string;
+  try {
+    for (let i = 0; i < 200 && !existsSync(started); i++) await sleep(25);
+    assert.equal((await kit.give("get_made_documents", { id })).made.state, "writing");
+    await kit.give("remove_made_documents", { id });
+    assert.deepEqual((await kit.give("list_made_documents", { job: job.id })).made, []);
+    // Asked for again before the first writing has ended: what that one still brings is not taken for the new one's.
+    again = (await kit.give("make_documents", { job: job.id })).id;
+  } finally {
+    writeFileSync(go, "");
+  }
+  const made = [await working, await kit.settled(again)];
+  assert.deepEqual(made.map((m) => [m.state, m.files.length]), [["ready", 2], ["ready", 2]]);
+  assert.deepEqual(readdirSync(join(kit.data, "tailored")).sort(), made.map((m) => m.folder.split("/")[1]).sort());
+});
+
 test("what the judge finds is shown with the documents, and a judge that is away costs no second write", async (t) => {
   const strict = await alone(t, { problems: ["The letter promises Kubernetes."] });
   const judged = await strict.settled((await strict.give("make_documents", { posting: POSTING })).id);

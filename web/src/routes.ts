@@ -19,6 +19,7 @@ const TABS: Partial<Record<View, Tab[]>> = {
   jobs: [
     { id: "list", label: "Jobs", href: "#jobs", about: "Every job found" },
     { id: "searches", label: "What you are looking for", href: "#jobs/searches", about: "Each search finds jobs on every site Otium reads, and says what happens with a match." },
+    { id: "travel", label: "One at a time", href: "#jobs/travel", about: "The jobs of a search one after the other, full size" },
   ],
   applications: [
     { id: "all", label: "Everything", href: "#applications", about: "Every application, and how far it got" },
@@ -90,8 +91,9 @@ const at = (view: View, tab?: string): Route => {
 /** The route a hash names; an unknown or empty hash opens Jobs. */
 export function routeFromHash(hash: string): Route {
   const id = hash.replace(/^#\/?/, "")
-  // The Jobs page keeps its filters behind its name.
+  // The Jobs page keeps its filters behind its name, one at a time as well.
   if (id.startsWith("jobs?")) return at("jobs")
+  if (id.startsWith("jobs/travel?")) return at("jobs", "travel")
   // A notification's address names its job, which may be dealt with by the time it is opened.
   if (id.startsWith("job=")) return at("applications", "all")
   const moved = Object.hasOwn(MOVED, id) ? (MOVED[id] as string).split("/") : null
