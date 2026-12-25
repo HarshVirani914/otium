@@ -140,13 +140,13 @@ export function withRead<W extends object, P extends object, E extends object, C
   }
 }
 
-const APP_PASSWORD = "It needs an app password, which you make in your account's security settings. Your usual password does not work here."
+const NEEDS_ONE_FOR_APPS = "It needs an app password, which you make in your account's security settings. Your usual password does not work here."
 const SWITCH_ON = "Allow IMAP in your mail settings there first."
 /** The servers of common mailboxes, and what each wants before it lets a program read. */
 const MAIL: [domains: string[], server: string, hint: string][] = [
-  [["gmail.com", "googlemail.com"], "imap.gmail.com", APP_PASSWORD],
-  [["icloud.com", "me.com", "mac.com"], "imap.mail.me.com", APP_PASSWORD],
-  [["yahoo.com", "yahoo.de"], "imap.mail.yahoo.com", APP_PASSWORD],
+  [["gmail.com", "googlemail.com"], "imap.gmail.com", NEEDS_ONE_FOR_APPS],
+  [["icloud.com", "me.com", "mac.com"], "imap.mail.me.com", NEEDS_ONE_FOR_APPS],
+  [["yahoo.com", "yahoo.de"], "imap.mail.yahoo.com", NEEDS_ONE_FOR_APPS],
   [["gmx.de", "gmx.net", "gmx.at", "gmx.ch"], "imap.gmx.net", SWITCH_ON],
   [["web.de"], "imap.web.de", SWITCH_ON],
   [["outlook.com", "outlook.de", "hotmail.com", "hotmail.de", "live.com", "live.de"], "", "Microsoft does not let a program sign in to this mailbox with a password. Use another address for applications."],
