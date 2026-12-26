@@ -42,4 +42,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           node scripts/release-notes.ts packages/create-otium/CHANGELOG.md "${GITHUB_REF_NAME#create-otium-v}" > notes.md
-          gh release create "${GITHUB_REF_NAME}" --title "create-otium ${GITHUB_REF_NAME#create-otium-v}" --notes-file notes.md --verify-tag
+          gh release create "${GITHUB_REF_NAME}" --title "create-otium ${GITHUB_REF_NAME#create-otium-v}" --notes-file notes.md --verify-tag --latest=false # the latest release is Otium itself
