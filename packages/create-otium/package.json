@@ -1,7 +1,7 @@
 {
   "name": "create-otium",
-  "version": "0.1.2",
-  "description": "Set up Otium, the overnight job-application pipeline: npm create otium",
+  "version": "0.1.3",
+  "description": "Set up Otium, which finds jobs, writes a CV and cover letter for each and applies for you: npm create otium",
   "license": "MIT",
   "type": "module",
   "bin": { "create-otium": "bin/create-otium.js" },

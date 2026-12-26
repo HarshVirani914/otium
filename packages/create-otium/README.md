@@ -16,7 +16,7 @@ you already use. It runs on your own Mac, and hands back to you what only you ca
 ## What this command does
 
 1. Checks that you have Node 26 or newer and git.
-2. Clones Otium into `./otium` (or the folder you name).
+2. Clones the newest release of Otium into `./otium` (or the folder you name).
 3. Installs its npm packages and starts the guided setup, `./otium init`, which sets up your data folder, the mailbox, the
    model, the vault and your agent, and checks everything.
 

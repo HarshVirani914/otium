@@ -41,7 +41,7 @@ export async function readNewer(config: AppConfig): Promise<Newer> {
   try {
     return JSON.parse(stdout.trim().split("\n").at(-1) ?? "") as Newer;
   } catch {
-    return { kind: "unknown", changes: [], blocked: null };
+    return { kind: "unknown", version: null, changes: [], blocked: null };
   }
 }
 

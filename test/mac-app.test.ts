@@ -236,7 +236,7 @@ test("the app's socket takes only what it knows", async (t) => {
   assert.equal(await tell(join(dir, "none.sock"), { do: "relaunch" }), false);
 });
 
-const NEWER: Newer = { kind: "newer", changes: ["A better thing"], blocked: null };
+const NEWER: Newer = { kind: "newer", version: "1.1.0", changes: ["A better thing"], blocked: null };
 
 function updating(first: Services, found: Newer) {
   const k = kept(first);
@@ -275,7 +275,7 @@ test("an update that fails says why, and Otium runs again", async () => {
 });
 
 test("nothing is stopped when there is nothing to update to, or an update could not go through", async () => {
-  for (const found of [{ kind: "current", changes: [], blocked: null }, { kind: "unknown", changes: [], blocked: null }, { ...NEWER, blocked: "You changed files." }] as Newer[]) {
+  for (const found of [{ kind: "current", version: "1.0.0", changes: [], blocked: null }, { kind: "unknown", version: null, changes: [], blocked: null }, { ...NEWER, blocked: "You changed files." }] as Newer[]) {
     const u = updating(UP, NEWER);
     await u.keeper.open();
     await u.updates.look();
@@ -288,7 +288,7 @@ test("nothing is stopped when there is nothing to update to, or an update could 
 test("a look that finds no connection keeps what was found before", async () => {
   const u = updating(UP, NEWER);
   await u.updates.look();
-  u.there.found = { kind: "unknown", changes: [], blocked: null };
+  u.there.found = { kind: "unknown", version: null, changes: [], blocked: null };
   await u.updates.look();
   assert.deepEqual(u.updates.state.changes, NEWER.changes);
 });

@@ -1,12 +1,14 @@
-// `otium update` and the doctor's "is this copy current" checks: whether the clone is behind
-// origin/main, whether the installed packages or the dashboard build are older than their
-// sources, and the update that fixes all three. Works on a git clone only; changes nothing
-// the user wrote (data, autopilot.env and runs/ are untracked), and copies the database first.
+// `otium update` and the doctor's "is this copy current" checks: whether a newer version is
+// released than the clone has, whether the installed packages or the dashboard build are older than
+// their sources, and the update that fixes all three. A release is a tag `vX.Y.Z`; what is merged
+// after it reaches nobody. Works on a git clone only; changes nothing the user wrote (data,
+// autopilot.env and runs/ are untracked), and copies the database first.
 
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import type { Newer } from "../../app/src/updates.ts";
+import { compareVersions, highlights, RELEASE_TAG } from "../../scripts/release-notes.ts";
 import { backUpBeforeUpdate } from "../core/backup.ts";
 import { errorMessage } from "../util/error.ts";
 import type { Check } from "./checks.ts";
@@ -15,63 +17,67 @@ import { refreshApp } from "./app.ts";
 import { refreshMenubar } from "./menubar.ts";
 
 const BRANCH = "main";
-const REMOTE = `origin/${BRANCH}`;
 const GIT_ENV = { GIT_TERMINAL_PROMPT: "0" };
 
 export type Position =
   | { kind: "no-git" }
   | { kind: "other-branch"; branch: string }
   | { kind: "unknown"; reason: string }
-  | { kind: "current"; head: string }
-  | { kind: "behind"; head: string; commits: number | null };
+  | { kind: "current"; version: string }
+  | { kind: "behind"; version: string; newest: string };
 
 async function git(ctx: Context, ...args: string[]): Promise<{ code: number; out: string }> {
   const r = await ctx.system.run("git", args, { cwd: ctx.root, env: GIT_ENV });
   return { code: r.code, out: r.stdout.trim() };
 }
 
-/** Where this clone stands against origin/main. `fetch` asks the remote; without it the last fetched state is used. */
-export async function position(ctx: Context, fetch: boolean): Promise<Position> {
+function versionHere(ctx: Context): string {
+  return (JSON.parse(readFileSync(join(ctx.root, "package.json"), "utf8")) as { version?: string }).version ?? "0.0.0";
+}
+
+/**
+ * Where this clone stands against the newest release. `ask` asks the remote and fetches a newer release;
+ * without it the tags already here are used. Versions are compared, not commits: a shallow clone does not
+ * know the history that would say it already holds an older tag.
+ */
+export async function position(ctx: Context, ask: boolean): Promise<Position> {
   if (!ctx.system.exists(join(ctx.root, ".git"))) return { kind: "no-git" };
   const branch = (await git(ctx, "rev-parse", "--abbrev-ref", "HEAD")).out;
   if (branch !== BRANCH) return { kind: "other-branch", branch };
-  if (fetch) {
-    const f = await git(ctx, "fetch", "--quiet", "origin", BRANCH);
-    if (f.code !== 0) return { kind: "unknown", reason: "could not reach the remote" };
+  const listed = ask ? await git(ctx, "ls-remote", "--tags", "--refs", "origin", "v*") : await git(ctx, "tag", "--list", "v*");
+  if (listed.code !== 0) return { kind: "unknown", reason: "could not reach the remote" };
+  const newest = listed.out.split("\n").map((line) => RELEASE_TAG.exec(line)?.[1]).filter((v) => v !== undefined).sort(compareVersions).at(-1);
+  const version = versionHere(ctx);
+  if (newest === undefined || compareVersions(newest, version) <= 0) return { kind: "current", version };
+  const tag = `refs/tags/v${newest}`;
+  if (ask) {
+    // No force on the tag: a release that was moved after this copy saw it is refused.
+    if ((await git(ctx, "fetch", "--quiet", "--no-tags", "origin", `${tag}:${tag}`, `+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}`)).code !== 0) return { kind: "unknown", reason: "could not fetch the new version" };
+    // As the Release workflow does, so a tag alone cannot bring in code that never reached main.
+    if ((await git(ctx, "merge-base", "--is-ancestor", tag, `refs/remotes/origin/${BRANCH}`)).code !== 0) return { kind: "unknown", reason: `version ${newest} is not on ${BRANCH}, so it is not trusted` };
   }
-  const head = (await git(ctx, "rev-parse", "HEAD")).out;
-  const remote = await git(ctx, "rev-parse", REMOTE);
-  if (remote.code !== 0) return { kind: "unknown", reason: `no ${REMOTE} to compare with` };
-  if (remote.out === head) return { kind: "current", head: head.slice(0, 7) };
-  // Ahead of the remote (a contributor's own commits) counts as current.
-  if ((await git(ctx, "merge-base", "--is-ancestor", REMOTE, "HEAD")).code === 0) return { kind: "current", head: head.slice(0, 7) };
-  // A shallow clone cannot count the commits it does not have the history for.
-  const shallow = (await git(ctx, "rev-parse", "--is-shallow-repository")).out === "true";
-  const n = shallow ? null : Number((await git(ctx, "rev-list", "--count", `HEAD..${REMOTE}`)).out);
-  return { kind: "behind", head: head.slice(0, 7), commits: n !== null && Number.isFinite(n) ? n : null };
+  return { kind: "behind", version, newest };
 }
 
 /** Why this copy cannot be updated as it stands, in words for the user, or null. */
 async function blockedBy(ctx: Context, at: Position): Promise<string | null> {
   if (at.kind === "no-git") return "This copy is not a git clone, so it cannot update itself. Install again with: npm create otium";
-  if (at.kind === "other-branch") return `You are on branch ${at.branch}; otium update follows ${BRANCH}. Switch with: git switch ${BRANCH}`;
+  if (at.kind === "other-branch") return `You are on branch ${at.branch}; otium update works on ${BRANCH}. Switch with: git switch ${BRANCH}`;
   if (at.kind !== "behind") return null;
   if ((await git(ctx, "status", "--porcelain", "--untracked-files=no")).out !== "") {
     return "You have uncommitted changes to files Otium ships. Commit or stash them, then run otium update again.";
   }
-  return (await git(ctx, "merge-base", "--is-ancestor", "HEAD", REMOTE)).code === 0 ? null : `This copy has commits that are not on ${REMOTE}, so it cannot be updated by itself.`;
+  return (await git(ctx, "merge-base", "--is-ancestor", "HEAD", `refs/tags/v${at.newest}`)).code === 0 ? null : `This copy has commits that are not in ${at.newest}, so it cannot be updated by itself.`;
 }
 
-const MOST_CHANGES = 20;
-
-/** `otium update --check`, for the Mac app: whether a newer version is out, what it changes and what stands in the way. Changes nothing but what git knows of the remote. */
+/** `otium update --check`, for the Mac app: the newer version that is out, its notes and what stands in the way. Changes nothing but the tags git knows. */
 export async function newer(ctx: Context): Promise<Newer> {
   const at = await position(ctx, true);
   const blocked = await blockedBy(ctx, at);
-  if (at.kind === "current") return { kind: "current", changes: [], blocked };
-  if (at.kind !== "behind") return { kind: "unknown", changes: [], blocked };
-  const log = await git(ctx, "log", "--no-merges", "--format=%s", `--max-count=${MOST_CHANGES}`, `HEAD..${REMOTE}`);
-  return { kind: "newer", changes: log.out.split("\n").filter(Boolean).map((s) => s.replace(/(?: \(#\d+\))+$/, "")), blocked };
+  if (at.kind === "current") return { kind: "current", version: at.version, changes: [], blocked };
+  if (at.kind !== "behind") return { kind: "unknown", version: null, changes: [], blocked };
+  const changelog = await git(ctx, "show", `refs/tags/v${at.newest}:CHANGELOG.md`);
+  return { kind: "newer", version: at.newest, changes: highlights(changelog.out, at.version, at.newest), blocked };
 }
 
 function newest(path: string): number {
@@ -92,7 +98,7 @@ export function stale(root: string): { packages: boolean; web: boolean } {
   return { packages, web };
 }
 
-/** The doctor's "Otium" section: the command on the PATH, behind origin/main, packages or dashboard build out of date. */
+/** The doctor's "Otium" section: the command on the PATH, a newer release, packages or dashboard build out of date. */
 export async function updateChecks(ctx: Context, options: { online: boolean }): Promise<Check[]> {
   const S = "Otium";
   const fix = "otium update";
@@ -104,11 +110,11 @@ export async function updateChecks(ctx: Context, options: { online: boolean }): 
   );
   const at = await position(ctx, options.online);
   if (at.kind === "behind") {
-    out.push({ section: S, label: "Version", status: "warn", detail: at.commits ? `${at.commits} new commits on ${REMOTE}` : `behind ${REMOTE}`, fix });
+    out.push({ section: S, label: "Version", status: "warn", detail: `${at.newest} is out, this is ${at.version}`, fix });
   } else if (at.kind === "current") {
-    out.push({ section: S, label: "Version", status: "ok", detail: `${at.head}, up to date` });
+    out.push({ section: S, label: "Version", status: "ok", detail: `${at.version}, up to date` });
   } else if (at.kind === "other-branch") {
-    out.push({ section: S, label: "Version", status: "ok", detail: `on branch ${at.branch}, not compared with ${REMOTE}` });
+    out.push({ section: S, label: "Version", status: "ok", detail: `on branch ${at.branch}, not compared with the releases` });
   } else if (at.kind === "unknown") {
     out.push({ section: S, label: "Version", status: "warn", detail: `not checked: ${at.reason}` });
   }
@@ -119,7 +125,7 @@ export async function updateChecks(ctx: Context, options: { online: boolean }): 
   return out;
 }
 
-/** `otium update`: copy the database, fast-forward to origin/main, then reinstall packages and rebuild the dashboard where they are behind. Returns the exit code. */
+/** `otium update`: copy the database, fast-forward to the newest release, then reinstall packages and rebuild the dashboard where they are behind. Returns the exit code. */
 export async function runUpdate(ctx: Context, say: (line: string) => void): Promise<number> {
   const at = await position(ctx, true);
   const blocked = await blockedBy(ctx, at);
@@ -137,14 +143,14 @@ export async function runUpdate(ctx: Context, say: (line: string) => void): Prom
       say(`${errorMessage(error)}. Nothing was updated.`);
       return 1;
     }
-    const pull = await ctx.system.run("git", ["pull", "--ff-only", "--quiet", "origin", BRANCH], { cwd: ctx.root, env: GIT_ENV });
-    if (pull.code !== 0) {
-      say(`git pull did not fast-forward (your commits are not on ${REMOTE}): ${pull.stderr.trim()}`);
+    const merge = await ctx.system.run("git", ["merge", "--ff-only", "--quiet", `refs/tags/v${at.newest}`], { cwd: ctx.root, env: GIT_ENV });
+    if (merge.code !== 0) {
+      say(`git could not move this copy to ${at.newest}: ${merge.stderr.trim()}`);
       return 1;
     }
     const after = (await git(ctx, "rev-parse", "HEAD")).out;
     changed = (await git(ctx, "diff", "--name-only", before, after)).out.split("\n").filter(Boolean);
-    say(`Updated ${before.slice(0, 7)} to ${after.slice(0, 7)}.`);
+    say(`Updated ${at.version} to ${at.newest}.`);
   } else {
     say("Already on the newest version.");
   }

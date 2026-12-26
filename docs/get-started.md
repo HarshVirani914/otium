@@ -11,7 +11,8 @@ You need a Mac, [Node.js 26](https://nodejs.org) or newer, git, Google Chrome, a
 npm create otium
 ```
 
-This downloads Otium into `./otium` and starts the guided setup. Without npm create:
+This downloads the newest release of Otium into `./otium` and starts the guided setup.
+Without npm create you get what was merged last, released or not:
 
 ```bash
 git clone https://github.com/HarshVirani914/otium.git

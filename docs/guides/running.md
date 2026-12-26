@@ -48,7 +48,7 @@ otium update
 ```
 
 The update first copies your database to `backup/` in your data folder and keeps the last three copies.
-Running services keep the old version until `otium stop` and `otium start`. It works only on a clone of
+You get released versions only, each with its notes in the [changelog](../../CHANGELOG.md). Running services keep the old version until `otium stop` and `otium start`. It works only on a clone of
 `main` without changes of your own. Your data and settings are not touched.
 
 ## Start on a schedule

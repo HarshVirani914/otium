@@ -10,6 +10,8 @@ export interface MacAppState {
   /** Missing in an app that was built before it could update Otium. */
   update?: {
     kind: "newer" | "current" | "unknown"
+    /** The newer version when there is one, else the one here. Missing in an app built before updates had one. */
+    version?: string | null
     /** What the newer version changes, newest first. */
     changes: string[]
     /** Why an update would not go through. */

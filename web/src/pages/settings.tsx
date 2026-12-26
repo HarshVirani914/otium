@@ -122,12 +122,13 @@ function Newest() {
   const [offline, setOffline] = useState(false)
   if (!macApp || !update) return null
   const newer = update.kind === "newer"
+  const named = update.version ? `Otium ${update.version}` : newer ? "A new version of Otium" : "Otium"
   const more = update.changes.length - SHOWN
   const look = async () => setOffline(!(await macApp?.look()))
   return (
     <section aria-labelledby="newest" className="flex flex-col items-start gap-3">
       <div role="status">
-        <h3 id="newest" className="font-semibold">{newer ? "A new version of Otium is out" : update.kind === "current" ? "Otium is up to date" : "Updates"}</h3>
+        <h3 id="newest" className="font-semibold">{newer ? `${named} is out` : update.kind === "current" ? `${named} is up to date` : "Updates"}</h3>
         <p className="text-sm text-muted-foreground">
           {newer ? "Otium stops for a minute or a few, copies your data, updates and starts again." : update.checkedAt ? `Checked ${new Date(update.checkedAt).toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" })}.` : "Otium has not found out yet whether there is a new version."}
         </p>

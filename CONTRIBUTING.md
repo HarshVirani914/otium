@@ -130,6 +130,19 @@ Agents are driven through MCP, so most work is detection, install and the headle
 - Update the docs and the [CHANGELOG](CHANGELOG.md) when behaviour changes.
 - Never commit secrets, your user data directory, `runs/` or `autopilot.env`; they are git-ignored.
 
+## Releasing
+
+Users get releases, not merges: the installer, `otium update` and the Mac app all take the newest tag `vX.Y.Z`.
+Below 1.0, raise the middle number for new features or changed behaviour and the last one for fixes only.
+
+1. Read the notes under `[Unreleased]` in the [CHANGELOG](CHANGELOG.md) as a user would. Start each with a few bold words: the
+   Mac app shows those as what is new.
+2. On a branch, run `npm run release 0.10.0` with the new version. It dates the notes and sets the version; commit and merge that.
+3. Push the tag: `git fetch origin && git tag v0.10.0 origin/main && git push origin v0.10.0`. The Release workflow checks it and
+   publishes the GitHub release with those notes.
+
+The installer in `packages/create-otium` has its own version, changelog and tags `create-otium-vX.Y.Z`; its tag publishes it to npm.
+
 ## Docs
 
 The docs live in [`docs/`](docs/index.md): `get-started.md` teaches, `guides/` solve one task each, `reference/`

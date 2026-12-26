@@ -2,50 +2,65 @@
 
 All notable changes are listed here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project follows [Semantic Versioning](https://semver.org/); while it is below 1.0, a minor version may change behaviour.
-Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-otium-vX.Y.Z` tags).
+Releases are tagged `vX.Y.Z` (0.4.2, 0.6.0, 0.6.1 and 0.7.0 have no tag; the `create-otium` installer has its own `create-otium-vX.Y.Z` tags).
 
 ## [Unreleased]
 
-### Changed
+## [0.10.0] - 2026-12-26
 
-- **New documentation.** A short README, one tutorial ([Get started](docs/get-started.md)), guides for one task each, and reference pages checked against the code. Pages about the first pipeline are gone, and the credits moved to `CREDITS.md`. The setup step `otium init nights` is now `otium init notifications`.
+Otium is rebuilt around three parts that each work alone (search, tailoring, applying) and Autopilot, which connects them.
+Before you switch Autopilot on, approve a base CV on the **CVs** page: without one, a job waits for you.
 
 ### Added
 
-- **Search works by itself.** While Otium runs, it reads the Bundesagentur every 2 hours and company boards once a day into the job list, with no run, agent or model, and `otium search_now` reads them at once. A source that fails is tried again later and holds up no other. Switch it off with `search.reading.on`.
-- **The company list grows.** An employer whose job fits one of your saved searches has its own board read from then on, with the reason shown; one you remove stays away.
-- **A job list.** Every job found is kept once, with links to every place it is listed, and can be searched by words, place, kind, level, work mode, language, German level, salary, source and date (`otium search_jobs`).
-- **A Jobs page.** Search and filter every found job in the dashboard, open its links, hide what does not interest you, and save the filters as a search. The filters are in the address, so Back undoes one. It needs no run, model, agent or CV.
-- **A saved search can only show jobs.** New ones do, unless you switch on applying; the ones you have are still applied for.
-- **Your saved searches decide what every source is asked for.** Each has up to five queries, sent to the Bundesagentur and to every job portal; the separate keyword lists for both are gone. Your old keywords move into the search whose kind of job they name. No portal is read until you name it; portals you already used stay on.
-- **Every claim in a written letter is traced.** The writer now says which of your facts, your profile, the posting or the logistics paragraph each claim rests on, and the application keeps that list. A claim with no source, a source the writer was not given, a number that differs from the fact it names or a dropped qualifier keeps the job in Needs you, like the other letter checks.
-- **Start date, hours, location, permit and availability are written by code.** Every cover letter now gets one logistics paragraph built from your profile and the posting, in English or German, in both letter modes; your library's `logistics` sentences are no longer used. A student profile never says full-time, in the letter, its sidebar or the CV's availability line. Where you fall short of the posting (say, a contract longer than you are enrolled), the writer may frame it. The truth check fails a letter whose logistics differ.
-- **Moving story cards into the evidence store.** Your agent reads a story card with the library sentences about it (`list_card_moves`, `get_card_move`) and proposes it as a structured story (`propose_story`). A proposal that drops a number, a qualifier ("about", "co-developed", "in testing") or an item of `facts_i_must_not_claim` is refused. The new **Move story cards** page shows each proposal beside the old card; only you approve or reject it. Cards are not changed, and tailoring still reads them.
-- **Cover letters written from your stories** (Settings, Tailoring, Cover letter: `writer`). The writer model first plans (what the company needs, which of your facts answer it and where the gap is), then writes the letter in the posting's language from your profile and the evidence store. The letter is built and ATS-checked as before, and each application keeps the plan, the letter and the versions of the facts it was written from. The default stays `rules`; the CV is unchanged. A letter is sent without you reading it when it passes the checks: no number your facts, your logistics and the posting lack, no qualifier ("about", "co-developed") dropped, no skill or tool without evidence, no stock phrase and nothing from your absence list. One that fails waits in Needs you with each reason, and the run goes on. The checks match words, so a claim put in other words passes them. With no story kept, you get the `rules` letter and the reason is recorded. `npm run eval -- write --system NAME --real` scores this step.
-- **Every MCP tool says what it may do.** Each tool declares the four annotation hints (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), so a harness can tell a read from a deletion before it calls one, and tool directories that require them accept the list. The Mailflare stand-in's three tools declare them too.
-- **Evidence store.** A story can now be kept as single facts with stable ids, each with its tools, qualifiers ("co-developed", "in testing") and, for a number, its value, meaning, basis and source; with facets (the ways the story can be told) and an absence list. Every save is a new version and only you save. New commands: `list_stories`, `get_story`, `save_story`, `list_skills` (each profile skill as backed by a fact or listed only), `export_stories` and `import_stories` (`evidence/<id>.yml`). The example user has its stories in this shape. Tailoring still reads the story cards.
-- **Writer and judge model settings** (Settings, Tailoring). Choose the model that writes your CVs and cover letters and the one that checks them claim by claim: Claude Code or Codex on your own subscription, or your OpenAI-compatible endpoint. The default writer is Claude Code's `sonnet`, the default judge its small `haiku`; the judge can also be turned off, which leaves the decision to the code checks. A test button shows each model's answer or why there is none, and the page notes when both are the same model. Only the `writer` cover letter calls the writer; nothing calls the judge yet.
-- **A tailoring eval** (`npm run eval`): writes cover letters for a fixed set of past postings with any model command, scores each with checks that need no model (numbers the facts lack, mentions of a requirement you cannot back, stock phrases) and a judge model's rubric, and compares the systems. Cases and results stay in your data directory under `eval/`. `docs/research/tailoring-survey.md` records how other tailoring tools work and what the first run found.
+- **Autopilot.** It applies to good new jobs as they appear, best match first, up to your daily limit and on the days you choose. It is off until you switch it on, and **Practise first** fills in everything and stops before Send.
+- **A new dashboard.** Jobs, Applications, CVs, Profile, saved searches and Autopilot each have a page, in light or dark by the time of day. Settings holds only what concerns the app itself.
+- **A Mac app** (`otium app install`), built on your Mac: the dashboard in a window, a sun in the menu bar that shows how the day stands, PDFs in Quick Look, and services that are started again when they stop.
+- **Updates with one click.** The Mac app says when a new version is out and what it changes, copies your data, updates and starts Otium again.
+- **Guided setup** when you first open the dashboard.
+- **One job list.** Every job found is kept once, with links to every place it is listed. Search it by words, place, kind, level, work mode, language, German level, salary, source and date, on the Jobs page or with `otium search_jobs`.
+- **Search works by itself.** While Otium runs, it reads the Bundesagentur every 2 hours and company boards once a day, with no agent or model. `otium search_now` reads them at once.
+- **The company list grows.** An employer whose job fits one of your saved searches has its own board read from then on; one you remove stays away.
+- **Go through new jobs one at a time**, and hide what does not interest you.
+- **Base CVs.** Otium drafts one CV for each kind of role from your profile. You approve it once, and every application starts from it: lines are chosen, ordered and shortened, never invented. Skills are printed in named groups.
+- **German CVs.** A German posting gets a CV wholly in German, from lines you approved.
+- **A CV and letter for any job**, and **applying to one job you pick**, both without Autopilot.
+- **Accounts Otium made for you** are listed with their jobs, and a password is shown only when you ask for it on your own Mac.
+- **More agents.** Claude Code, Codex, OpenCode and a command of your own can write and check. Each role has its own model.
+- **Every MCP tool says what it may do**, so an agent can tell a read from a deletion before it calls one.
+
+### Changed
+
+- **Your profile lives in one place**, the Profile page. Otium reads and writes only its database while it works; YAML files are no longer read then.
+- **Your saved searches decide what every source is asked for.** The separate keyword lists are gone. A new search only shows jobs until you let it apply. No job portal is read until you name it; portals you already used stay on.
+- **What is sent is proven better.** The page, its frames and the confirmation mail are weighed, a Submit is recorded when it is clicked, and a job that nothing proves is shown as unconfirmed instead of being sent again.
+- **Routine questions are answered by rule** from your profile: start date, relocation and where you found the job.
+- **Start date, hours, place and permit in a letter are written by code** from your profile and the posting. A checking model reads every letter against your facts.
+- **The installer and `otium update` take the newest release**, not whatever was merged last.
+- **New documentation.** A short README, one tutorial, guides for one task each and a checked reference. The setup step `otium init nights` is now `otium init notifications`.
 
 ### Removed
 
-- **The scheduled GitHub collection.** Otium reads every job source on your own machine, so the Collect workflow, `npm run collect`, the fetch before each start with its `--no-fetch`, `AUTOPILOT_COLLECTED` and the leak check with its Keychain and Actions key are gone. Starting Otium no longer waits for a collection. If you set them up, you can delete the Keychain entry `otium.collection-guard`, the Actions secret `COLLECTION_GUARD_KEY` and the folder `runs/collected`.
-- **Per-job approval.** Otium applies fully automatically: the gate's switches (`pipeline.approval.*`, the watch list), `approve_job`, `edit_letter` and the dashboard's Approve and letter editor are gone. A job whose checks pass is staged whatever its match band or application system; one whose checks fail waits in Needs you with every reason and is never sent as it is, so Hand back is refused for it: apply yourself and drop it, or skip it. A fit check that would skip ends the job. Values you set for the removed settings are kept but ignored. The `Queued` ledger status is gone: an entry that had it takes the status its stage says, `Drafting` when it has none.
+- **Runs.** Autopilot replaces `otium run` and its dry run.
+- **Approving each job.** A job whose checks pass is sent; one whose checks fail waits for you with every reason. The settings under `pipeline.approval` are ignored.
+- **The sentence library and story cards.** Base CVs replace them.
+- **The scheduled GitHub collection.** Otium reads every source on your own Mac. If you set it up, you can delete the Keychain entry `otium.collection-guard`, the Actions secret `COLLECTION_GUARD_KEY` and the folder `runs/collected`.
 
 ### Fixed
 
-- **JOIN boards are read again**, after join.com changed its pages.
-- **The employer's own application link of a Bundesagentur job is read again.** The service had renamed the field, so every such job led to its page on arbeitsagentur.de.
-- **A company board is no longer given up after three failures on one day**, such as while the Mac was offline: only a board not found on three separate days is.
-- **Chrome no longer opens on its own while no run goes.** A job waiting for you kept the agent's browser open to protect its tab, and opened a new window for it after every restart, when that tab was long gone. Closing the window yourself now works too.
+- JOIN boards are read again, after join.com changed its pages.
+- The employer's own application link of a Bundesagentur job is read again.
+- A company board is given up only when it is not found on three separate days, not after three failures while the Mac was offline.
+- Chrome no longer opens by itself while nothing is being applied to.
+- Updating a second copy of Otium leaves the menu bar item of the first one alone.
 
 ## [0.9.3] - 2026-12-09
 
 ### Fixed
 
-- **One folder per posting.** A posting that came back in a later run got a new job number and so a new `applications/` folder with a `_2`, `_3` suffix (Fiege had three, Pleil five). Tailoring now looks for the folder an earlier run made for the same posting, by its address or by company and a near-identical role, and goes on in it. The old PDFs are replaced; earlier versions of your uploads are untouched.
+- **One folder per posting.** A posting that came back in a later run got a new job number and so a new `applications/` folder with a `_2`, `_3` suffix. Tailoring now looks for the folder an earlier run made for the same posting, by its address or by company and a near-identical role, and goes on in it. The old PDFs are replaced; earlier versions of your uploads are untouched.
 - **A job's documents are found from the ledger.** Tailoring writes the folder on the job's ledger row, so the dashboard lists a job's CV and letter even after the run that made them is gone.
-- **A skipped role that was applied to anyway can be set to Applied** with `update_application`. It was refused ("not an application"), so a proof that arrived after a skip (Mercedes) could not be recorded.
+- **A skipped role that was applied to anyway can be set to Applied** with `update_application`. It was refused ("not an application"), so a proof that arrived after a skip could not be recorded.
 - **Clearer refusals for `hand_back_job` and `retry_job`.** Each now says which tool fits the job's state, and the `hand_back_job` description says it is for resuming a job after the user acted; an agent gives a job to the user with `report_task` needs_you.
 
 - **A handed-back job goes on in its open tab.** The task now carries `openTab`, the page the application stood on when it went to you, and the apply skill says to select that tab and never open the apply URL again while it exists. A second tab started a second application, which then asked for you again.
@@ -402,7 +417,9 @@ restart Otium. Your documents, rules and an `answers.yml` are carried into the d
 - A completed fake CAPTCHA no longer blocks the browser proxy, so an agent can submit once you solved the check.
 - Acceptance: the checker reads every run, the dashboard criterion compares the latest run, a deferred job needs no hand-back.
 
-[Unreleased]: https://github.com/HarshVirani914/otium/compare/v0.9.2...HEAD
+[Unreleased]: https://github.com/HarshVirani914/otium/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/HarshVirani914/otium/compare/v0.9.3...v0.10.0
+[0.9.3]: https://github.com/HarshVirani914/otium/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/HarshVirani914/otium/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/HarshVirani914/otium/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/HarshVirani914/otium/compare/v0.8.0...v0.9.0

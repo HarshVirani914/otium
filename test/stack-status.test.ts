@@ -117,11 +117,18 @@ test("otium update refreshes an installed menu bar plugin and never installs one
   assert.equal(await refreshMenubar(ctxOf(root, none)), false);
 
   const { file, system } = await install(root);
-  writeFileSync(file, "#!/bin/sh\n# an older version\n");
+  writeFileSync(file, `#!/bin/sh\n# an older version\nROOT="${root}"\n`);
   assert.equal(await refreshMenubar(ctxOf(root, system)), true);
-  assert.ok(readFileSync(file, "utf8").includes(`ROOT="${root}"`), "rewritten from the current template");
+  assert.doesNotMatch(readFileSync(file, "utf8"), /an older version/, "rewritten from the current template");
 
   rmSync(file);
   assert.equal(await refreshMenubar(ctxOf(root, system)), false);
   assert.equal(existsSync(file), false, "an update does not add the plugin");
+});
+
+test("an update of a second copy leaves the first one's menu bar item alone", async () => {
+  const mine = await install(scratch().root);
+  const before = readFileSync(mine.file, "utf8");
+  assert.equal(await refreshMenubar(ctxOf(scratch().root, mine.system)), false);
+  assert.equal(readFileSync(mine.file, "utf8"), before);
 });

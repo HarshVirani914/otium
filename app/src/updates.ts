@@ -7,6 +7,8 @@ import type { Keeper } from "./keeper.ts";
 export interface Newer {
   /** `unknown`: it could not be found out, as without a connection. */
   kind: "newer" | "current" | "unknown";
+  /** The newer version when there is one, else the one here; null when that is not known. */
+  version: string | null;
   /** What the newer version changes, newest first. */
   changes: string[];
   /** Why an update would not go through, for the user to settle first. */
@@ -28,7 +30,7 @@ interface UpdatesOptions {
 }
 
 export class Updates {
-  state: UpdateState = { kind: "unknown", changes: [], blocked: null, checkedAt: null, problem: null };
+  state: UpdateState = { kind: "unknown", version: null, changes: [], blocked: null, checkedAt: null, problem: null };
   readonly #o: UpdatesOptions;
   #running = false;
 
