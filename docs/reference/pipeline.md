@@ -384,6 +384,12 @@ diversity or disability question the bank does not cover (veteran status, sexual
 orientation, …) falls back to "Prefer not to say" by rule; a required one stays
 `unknown`. The file is read on every call, and two entries sharing a variant are refused.
 
+Where the user found the job or heard of the company never stops an application that offers a true
+answer: unless the bank has one the form takes, a rule answers it with where Otium found the job. In a
+list that is the option naming that portal or the company's own job page, then a job board, the
+internet, "Other" or an AI assistant; never a portal or a person that had no part in it. Only a list
+without any true option leaves a required question to the user.
+
 `get_personal_field` reads street, postal code, city, country, nationality,
 salutation (per form language), salary expectation (per role type: werkstudent,
 internship, full-time) and date of birth from `application_details` in the profile.
