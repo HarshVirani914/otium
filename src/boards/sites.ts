@@ -23,7 +23,7 @@ export const SITE_ORIGINS: Record<Site, string> = {
   indeed: "https://de.indeed.com",
 };
 
-/** Origins that take the place of a board's own (tests and the acceptance run use the mock site). Settings: see docs/reference.md. */
+/** Origins that take the place of a board's own (tests and the acceptance run use the mock site). Settings: see docs/reference/settings.md. */
 export type SiteOrigins = Partial<Record<string, string>>;
 
 /** What a portal is asked for: a query of the saved searches. */

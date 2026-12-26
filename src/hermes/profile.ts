@@ -1,6 +1,6 @@
 // The Hermes job profile: a thin adapter that turns the launcher's settings into Hermes Agent's
 // config.yaml for the `otium` profile. The pipeline server and Playwright (through the redacting
-// proxy) are the only tools the job profile has; docs/hermes.md records what each setting does.
+// proxy) are the only tools the job profile has; docs/reference/hermes.md records what each setting does.
 // It builds and checks the config; writing files is src/hermes/main.ts.
 
 export const PROFILE_NAME = "otium";

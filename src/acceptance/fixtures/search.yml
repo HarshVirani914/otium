@@ -1,4 +1,4 @@
-# FROZEN COPY of the repository search.yml for the acceptance run (issue #110): the run reads this,
+# FROZEN COPY of the repository search.yml for the acceptance run: the run reads this,
 # never the user's search.yml, so its verdicts do not change when they tune theirs. Change it only on purpose.
 
 # What discovery searches for and how it scores what it finds (spec user stories 8, 9,
@@ -186,7 +186,7 @@ german:
 # cross-source merging would not match.
 #
 # Systems: greenhouse, lever, ashby, smartrecruiters, workday, personio, recruitee,
-# join, workable, softgarden, dvinci, bundesagentur. docs/reference.md lists what each takes
+# join, workable, softgarden, dvinci, bundesagentur. docs/reference/search.md lists what each takes
 # as its board. Bundesagentur searches are set under `bundesagentur` below.
 # Nightly company-board reads, kept short on purpose (2026-11-20): LinkedIn, XING, StepStone and
 # Indeed (`job_boards` below) are the main sources now, and reading hundreds of ATS boards plus

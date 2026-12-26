@@ -1,6 +1,6 @@
 // Reads the model endpoint settings from the environment, under the neutral names or the
 // older ones. Has no built-in endpoint or model name: the user chooses them (`otium init model`).
-// Settings: see docs/reference.md.
+// Settings: see docs/reference/settings.md.
 
 export type ModelSetting = "API" | "PROXY" | "MODELS" | "VISION_MODELS" | "MODEL" | "VISION_MODEL" | "TIME_SCALE" | "KEY";
 

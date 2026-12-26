@@ -1,5 +1,3 @@
-[Reference](../reference.md)
-
 ## Settings
 
 Every setting Otium has lives in one place, its settings store: the `otium.db` of your user data
@@ -7,7 +5,7 @@ directory. It is the only store Otium reads and writes: a file in that directory
 you start (the database is the one the tracker uses; why it is there and not in the state database is in
 [ADR 0002](../adr/0002-settings-in-the-user-database.md)). Nothing is edited in a file. You change a setting in
 the dashboard (on the page of what it changes) or with `otium settings`; the pipeline server, discovery, the
-review UI and the launcher read them from the store, and a change to anything but a restart-only setting
+dashboard and the launcher read them from the store, and a change to anything but a restart-only setting
 applies from the next call.
 
 - **Checked as the pipeline checks.** A value is checked by the same schema the pipeline loads its configuration
@@ -28,7 +26,7 @@ applies from the next call.
   environment of a command wins over the stored value for that command.
 - **Services get them as environment variables.** `scripts/otium.sh` asks `otium settings env` for the stored
   settings that are environment variables (`AUTOPILOT_AGENT`, `AUTOPILOT_MODEL_API`, `AUTOPILOT_IMAP_HOST`, ...) and
-  exports those not already set; the pipeline server and the review UI also fill what is still unset from the store.
+  exports those not already set; the pipeline server and the dashboard also fill what is still unset from the store.
 - **`otium settings`**: `list [topic]` (a `*` marks what you set), `get KEY`, `set KEY VALUE...` (a list is one
   word per entry or comma-separated; `on`/`off` for a switch; `none` for no limit; JSON for the company boards),
   `reset KEY`, `history [KEY]`, `import`, `export`, `env`.
@@ -318,17 +316,17 @@ Settings that the sections above do not cover. Defaults are in the code that rea
 - `AUTOPILOT_PIPELINE_MCP_URL`: the pipeline server over HTTP, with the bearer token in `AUTOPILOT_PIPELINE_TOKEN`, which must then be set (the launcher's way). The installer refuses without it.
 - Hermes adapter: `AUTOPILOT_APP`: default this checkout. Where this repository is installed; the pipeline server and the orchestration skill are there.
 - Hermes adapter: `AUTOPILOT_RUN_SKILLS`: default `hermes/skills` in the app. The skills folder with the orchestration and tailoring skills; the launcher passes a read-only copy, `runs/hermes-skills/run`.
-- Review UI: `AUTOPILOT_REVIEW_LISTEN`: default `127.0.0.1:6090`. Where it listens, `host:port`; port 0 picks a free one.
-- Review UI: `AUTOPILOT_REVIEW_HOSTS`: further host names it answers to, comma-separated.
-- Review UI: `AUTOPILOT_REVIEW_STATIC`: default `web/dist` next to `src/`. The built web app.
+- Dashboard: `AUTOPILOT_REVIEW_LISTEN`: default `127.0.0.1:6090`. Where it listens, `host:port`; port 0 picks a free one.
+- Dashboard: `AUTOPILOT_REVIEW_HOSTS`: further host names it answers to, comma-separated.
+- Dashboard: `AUTOPILOT_REVIEW_STATIC`: default `web/dist` next to `src/`. The built web app.
 - `AUTOPILOT_SERVICES_DIR`: default `runs/services`. Where the pids and logs of the services and of a started agent go, where `scripts/otium.sh status` and `down` find them.
 - Settings: `AUTOPILOT_ENV_FILE`: default `autopilot.env` in the repository. Imported into the settings at the first start, then not read for settings; it still holds `AUTOPILOT_DATA` and the other folders.
 - `AUTOPILOT_APPS_DIR`: default `/Applications`, or `~/Applications` where that is locked. Where `otium app install` puts the Mac app.
 - `AUTOPILOT_LAUNCHER`: default `scripts/otium.sh`. The launcher a scheduled start calls to bring the services up.
-- `AUTOPILOT_NOTIFY=mac`: the launcher's default. Posts a macOS notification instead, which opens the job in the review UI when clicked.
+- `AUTOPILOT_NOTIFY=mac`: the launcher's default. Posts a macOS notification instead, which opens the job in the dashboard when clicked.
 - `AUTOPILOT_TERMINAL_NOTIFIER`: with `AUTOPILOT_NOTIFY=mac`, names the terminal-notifier command (a name on PATH, or a path).
 - `AUTOPILOT_APP_SOCKET`: with `AUTOPILOT_NOTIFY=mac`, the socket of the Mac app, which is given each notification first; the launcher sets `runs/services/app.sock`.
-- `MOCK_SITE_LIST_UNLISTED=1`: list every job-board posting in the search results. The acceptance run sets it (`docs/acceptance.md`).
+- `MOCK_SITE_LIST_UNLISTED=1`: list every job-board posting in the search results. The acceptance run sets it (`docs/contributing/acceptance.md`).
 - `MOCK_SITE_LOCAL_LINKS=1`: point job-board links to a mocked ATS at the mock site's own flows. The acceptance run sets it.
 - `MOCK_SITE_ONLY=scenario`: list only the postings the acceptance scenario runs (`src/acceptance/scenario.ts`); the others are still served at their own addresses.
 - `MOCK_SITE_URL` (default `http://127.0.0.1:4319`): the mock site's origin, read by the fake Mailflare server.
@@ -338,7 +336,7 @@ Settings that the sections above do not cover. Defaults are in the code that rea
 - `AUTOPILOT_LISA_<name>`: the earlier names of the model settings, from when the author's university model was the only endpoint. Still read when the `AUTOPILOT_MODEL_<name>` one is not set.
 - `AUTOPILOT_BROWSER_PROFILE`: default `runs/browser-profile`. The profile the agent's Chrome uses; the service looks in it to tell whether that Chrome is open.
 - `AUTOPILOT_BOARD_SESSIONS`: default `runs/board-sessions.json`. The login preflight's result; a board it says is signed out is not read.
-- `acceptance-check` options (`node src/acceptance/check-main.ts`, run by `scripts/otium.sh acceptance-check`): `--site URL`; `--data DIR` the user data directory the run wrote (default `AUTOPILOT_DATA`, else `runs/acceptance/data`); `--pipeline PATH` the acceptance pipeline.yml, for the LinkedIn cap (default `runs/acceptance/config/pipeline.yml`; the default config's cap when missing); `--review URL` the review UI, for the dashboard criterion (default `http://127.0.0.1:6091`); `--stage night|morning` (default night; morning is after `morning.ts` acted and the agent resumed); `--morning PATH` what morning.ts wrote (default `runs/acceptance/morning.json`); `--result PATH` where to write the result record, the stage's criteria merged into it; `--agent`, `--agent-version`, `--model`, `--effort`, `--commit`, `--started` what the record says ran it; `--keep-dir DIR` a folder the record is also copied to, named by date, agent and model, with the agent's final answer (`--answer FILE`) beside it. Prints one line per criterion; exits 1 when any fails.
+- `acceptance-check` options (`node src/acceptance/check-main.ts`, run by `scripts/otium.sh acceptance-check`): `--site URL`; `--data DIR` the user data directory the run wrote (default `AUTOPILOT_DATA`, else `runs/acceptance/data`); `--pipeline PATH` the acceptance pipeline.yml, for the LinkedIn cap (default `runs/acceptance/config/pipeline.yml`; the default config's cap when missing); `--review URL` the dashboard, for the dashboard criterion (default `http://127.0.0.1:6091`); `--stage night|morning` (default night; morning is after `morning.ts` acted and the agent resumed); `--morning PATH` what morning.ts wrote (default `runs/acceptance/morning.json`); `--result PATH` where to write the result record, the stage's criteria merged into it; `--agent`, `--agent-version`, `--model`, `--effort`, `--commit`, `--started` what the record says ran it; `--keep-dir DIR` a folder the record is also copied to, named by date, agent and model, with the agent's final answer (`--answer FILE`) beside it. Prints one line per criterion; exits 1 when any fails.
 - `AUTOPILOT_ACCEPTANCE_DIR` (acceptance pipeline): where `src/acceptance/pipeline.ts` writes the acceptance configs; default `runs/acceptance/config`. It then points `AUTOPILOT_SEARCH`, `AUTOPILOT_PIPELINE` and `AUTOPILOT_COMPANIES` at the files it wrote and starts the pipeline server as usual. The inputs are fixed ones from the repository (the frozen `src/acceptance/fixtures/search.yml` and `examples/user-data/pipeline.yml`); the user's own search.yml and pipeline.yml are never read.
 - `launch.ts` usage: `node src/acceptance/launch.ts --agent claude --model opus --effort high --dir <folder> --message <text>`; `--check` only checks the choice. Exit codes: 0 the agent finished, 2 the choice cannot be run, 3 the agent cannot be started unattended (the instructions are printed so the user starts it in their own agent).
 - `morning.ts` usage: `node src/acceptance/morning.ts [--review URL] [--site URL] [--data DIR] [--out PATH]`. Writes its steps to `runs/acceptance/morning.json`; exits 1 when a step failed.

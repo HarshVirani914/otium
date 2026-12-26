@@ -3,7 +3,7 @@
 //
 //   scripts/otium.sh acceptance verify runs/acceptance-results/<result>.json
 //
-// The list (verified.json, docs/verified.md) is what `doctor`, `init` and Settings read.
+// The list (verified.json, docs/contributing/acceptance.md) is what `doctor`, `init` and Settings read.
 
 import { parseArgs } from "node:util";
 

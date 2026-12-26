@@ -45,7 +45,7 @@ Every implementation follows these conventions:
   itself (keep a reference only when the link is the explanation, such as an ADR or a vendor
   bug). Environment variables and settings go in `docs/reference/settings.md`, not in file headers.
   Exported functions get a one-line summary of behaviour and failure. Use the CONTEXT.md terms.
-- When porting code from another project, credit it in the README with its licence.
+- When porting code from another project, credit it in `CREDITS.md` with its licence.
 
 ## ui-sdk
 

@@ -1,7 +1,7 @@
 # Mock application site
 
 A local site with Greenhouse-, Workday- and Personio-style application flows, a test
-mailbox and an inspection API (issue #19). The runbooks (#21, #22) and the acceptance
+mailbox and an inspection API. The runbooks and the acceptance
 run are checked against it, and it records every submission so a test can see what an
 agent sent. It uses only `node:http`, keeps everything in memory and never sends mail
 or contacts another host.
@@ -20,7 +20,7 @@ the unlisted job-board postings in the search results too, and `localLinks`
 (`https://job-boards.greenhouse.io/mockco/...`) at the site's own flow, so a browser
 with internet access never leaves the site; the acceptance run sets both.
 
-The acceptance run ([`docs/acceptance.md`](acceptance.md)) runs real Hermes on the Mac
+The acceptance run ([acceptance run](acceptance.md)) runs real Hermes on the Mac
 against this site and checks its records.
 
 ## Flows
@@ -87,7 +87,7 @@ flagged. A submission without the token answers 422 and logs `captcha-missing`.
 LinkedIn-, XING-, StepStone- and Indeed-style pages under `/boards/{site}`, at the paths
 the real boards use, so `AUTOPILOT_{SITE}_BOARDS=http://…/boards/{site}` points
 `get_board_searches` and `next_application` at them. XING takes applications on its own
-form, and LinkedIn through its Easy Apply modal (#71).
+form, and LinkedIn through its Easy Apply modal.
 
 | Board | Pages | Exercises |
 | --- | --- | --- |
@@ -124,15 +124,14 @@ it starts a draft, and each step posts to itself and redirects (303) to the next
 A step can be opened again by its URL (`step=resume` after the review, say) to change it.
 
 XING's apply button (`data-apply="board"`, "Jetzt bewerben") links to `/jobs/{…}/apply`
-for every posting, as on the real board: the page does not say where it leads (issue
-#68). For a board posting that path is XING's own form (`data-page="board-application-form"`:
+for every posting, as on the real board: the page does not say where it leads. For a board posting that path is XING's own form (`data-page="board-application-form"`:
 name, e-mail, a CV upload and the posting's questions); its Submit posts to the same path,
 records a submission with flow `board` and redirects to `/apply/confirmation`
 (`data-page="application-sent"`). For the others it redirects (302) to the Greenhouse or
 Personio flow, to `/careers/{company}/jobs/{id}` (company careers pages with no runbook:
 Nordlicht asks for an e-mail, Lindo links to LinkedIn's Easy Apply) or to
 `/boards/xing/login` (a login page with a password field). Unlisted postings have job
-pages but are left out of the search results, so the #26 tests read the boards as before.
+pages but are left out of the search results, so the tests read the boards as before.
 
 ## Test mailbox
 
@@ -143,7 +142,7 @@ confirmation mail, and confirmation mail from Greenhouse
 links clickable, so the Workday flow can be completed by hand.
 
 `Mailbox` (`src/mock-site/mailbox.ts`) has no dependency on the rest of the site, so a
-fake Mailflare server (#23) can wrap the same class, or read the site's mailbox over
+fake Mailflare server can wrap the same class, or read the site's mailbox over
 HTTP. `search({ to, from, since, until })` matches the recipient and sender
 case-insensitively (`from: "@example.mock"` matches a domain and its subdomains),
 `since` inclusive and `until` exclusive, oldest first.

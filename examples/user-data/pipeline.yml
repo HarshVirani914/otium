@@ -33,7 +33,7 @@ pacing:
   max_gap_seconds: 60
 
 # The addresses the agent creates ATS accounts with (Workday, SuccessFactors and
-# similar), in the mailbox the pipeline reads (docs/setup/mail.md): a plus address such
+# similar), in the mailbox the pipeline reads (docs/guides/mail.md): a plus address such
 # as you+jobs@gmail.com with IMAP, or a dedicated Mailflare address. reserve stays null
 # until a portal blocks the first address (another plus address, or a second Mailflare
 # mailbox allowed for its key). CVs, letters and the email field of application forms

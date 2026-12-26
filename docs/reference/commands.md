@@ -1,5 +1,3 @@
-[Reference](../reference.md)
-
 ## The core's commands
 
 The pipeline has one command list, and each surface is generated from it, with the same
@@ -392,7 +390,7 @@ sources is refused. `remove_board` takes a listed board, or one Otium added, out
 ### Employer replies
 
 The service that has the mailbox (the pipeline server, with the settings of
-[mail](../setup/mail.md)) reads it every 30 minutes, and at once after `read_replies`. It opens only
+[mail](../guides/mail.md)) reads it every 30 minutes, and at once after `read_replies`. It opens only
 mail to the account address, the reserve or your profile's email, from a sender that can be an
 employer of an application of the last 90 days, and each mail once. A mail whose subject is about a
 portal account (verifying an address, a code, a password reset) answers no application. A rejection moves the

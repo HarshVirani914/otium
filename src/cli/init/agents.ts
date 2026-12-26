@@ -93,7 +93,7 @@ export async function stepAgents(w: AgentsStepEnv): Promise<void> {
       "     It reads how from the otium-run skill that comes with Otium.",
       "  3. watch it in the dashboard (otium open), where you switch Autopilot on; what needs you waits there.",
       "The agent asks before using its own tools as it normally does; only an unattended",
-      "start needs Hermes, Claude Code or Codex. Details: docs/setup/own-agent.md",
+      "start needs Hermes, Claude Code or Codex. Details: docs/guides/agents.md",
     ].join("\n"),
     "Using your own agent",
   );

@@ -72,8 +72,8 @@ pages it visits** and the **model's output** are not.
 
 - Keep the repository outside `~/Desktop`, `~/Documents` and `~/Downloads` if you use the on-demand start.
 - Use a **dedicated mailbox** for portal accounts, and a dedicated Chrome profile (the pipeline does).
-- Start with a **dry run** and read the drafts before a live one.
-- Keep your agent and Node up to date, and review `autopilot.env` and `pipeline.yml` before sharing logs.
+- Let Autopilot **practise** first and read what it wrote before it sends anything.
+- Keep your agent and Node up to date, and read logs and exported settings before you share them.
 - Do not share `runs/`, `autopilot.env` or your user data directory. They hold your state and personal details.
 
 ## Disclosure

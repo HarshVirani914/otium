@@ -1,7 +1,7 @@
 // Idle shutdown for the on-demand stack: every request a local server answers touches an
 // activity file, and the idle watch stops the stack once nothing has used it for a while.
 // Owns the touch and the watch; the stop itself is the launcher script's job.
-// Settings: see docs/reference.md.
+// Settings: see docs/reference/settings.md.
 
 import { spawn } from "node:child_process";
 import { closeSync, existsSync, openSync, readFileSync, statSync, utimesSync } from "node:fs";

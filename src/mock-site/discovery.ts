@@ -2,7 +2,7 @@
 // Workday and Personio adapters read, listing the mock site's own postings (Greenhouse 1001 to 1003,
 // Workday 2001 and 2002, Personio 3001). Apply URLs name the real hosts, as the real APIs do. Every
 // posting is dated two days before the site's clock, so it stays fresh whenever the acceptance run starts.
-// Settings: see docs/reference.md.
+// Settings: see docs/reference/settings.md.
 
 import { esc, json, listed, notFound, type Reply, type Request, type Site } from "./html.ts";
 import { GREENHOUSE_BOARD, GREENHOUSE_JOBS } from "./greenhouse.ts";

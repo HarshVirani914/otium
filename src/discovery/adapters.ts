@@ -84,7 +84,7 @@ export function boardHost(system: Source, board: string, apis: SourceApis): stri
   }
 }
 
-/** The source API base URLs, with the environment's overrides applied (tests point them at fixture servers). Settings: see docs/reference.md. */
+/** The source API base URLs, with the environment's overrides applied (tests point them at fixture servers). Settings: see docs/reference/settings.md. */
 export function apisFromEnv(env: NodeJS.ProcessEnv): SourceApis {
   const d = DEFAULT_APIS;
   return {

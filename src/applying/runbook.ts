@@ -126,7 +126,7 @@ export function findRunbook(dir: string, system: string, applyUrl: string): Runb
   return undefined;
 }
 
-/** The apply-URL origins per system taken from the environment. Settings: see docs/reference.md. */
+/** The apply-URL origins per system taken from the environment. Settings: see docs/reference/settings.md. */
 export function applyOrigins(env: Record<string, string | undefined>): Partial<Record<string, string>> {
   const origins: Partial<Record<string, string>> = {};
   for (const [name, value] of Object.entries(env)) {

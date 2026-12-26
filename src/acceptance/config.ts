@@ -73,7 +73,7 @@ export interface AcceptancePaths {
 export function writeAcceptanceConfigs(dir: string, real: { search: string; pipeline: string }): AcceptancePaths {
   mkdirSync(dir, { recursive: true });
   const paths = { search: join(dir, "search.yml"), pipeline: join(dir, "pipeline.yml"), companies: join(dir, "companies.yml") };
-  const header = "# Written by src/acceptance/config.ts for the acceptance run (docs/acceptance.md); not the user's config.\n";
+  const header = "# Written by src/acceptance/config.ts for the acceptance run (docs/contributing/acceptance.md); not the user's config.\n";
   writeFileSync(paths.search, header + stringify(acceptanceSearch(readFileSync(real.search, "utf8"))));
   // pipeline.yml may be missing: the defaults then take the acceptance changes.
   let pipeline = "";

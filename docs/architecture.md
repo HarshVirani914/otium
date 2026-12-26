@@ -1,7 +1,7 @@
 # Architecture
 
 A short map of Otium: the processes, the stages of a job, and where things live.
-The detail is in the [reference](reference.md); the vocabulary is in
+The detail is in the [reference pages](index.md#reference); the vocabulary is in
 [CONTEXT.md](../CONTEXT.md).
 
 ## The idea
@@ -20,9 +20,9 @@ Everything runs on one Mac as plain processes, started by the launcher
 | --- | --- |
 | **pipeline** | The MCP server over HTTP with a bearer token. It holds the state (SQLite), runs the CV and tracker commands, enforces pacing, and serves the model proxy and the browser proxy. |
 | **browser** | Playwright MCP driving Google Chrome with a profile of its own. The agent reaches it only through the pipeline's browser proxy. |
-| **review UI** | The dashboard and its API (`http://127.0.0.1:6090`): jobs, Autopilot, needs you, profile, settings. |
+| **review** | The dashboard and its API (`http://127.0.0.1:6090`): jobs, Autopilot, needs you, profile, settings. |
 | **agent** | Hermes Agent by default, or Claude Code, Codex, Antigravity CLI or OpenCode. It holds no secret and has no shell, file or web tool while it works. |
-| **launchd** (optional) | The on-demand start and the daily schedule. |
+| **launchd** (optional) | The on-demand start and the schedule. |
 
 The **browser proxy** redacts secrets from what the agent sees, refuses CAPTCHA elements, uploads only
 files from the staging folder, and opens only http(s) pages. Details and the threat model are in
@@ -63,11 +63,11 @@ breaks still to be ended, are in [`test/module-boundary.test.ts`](../test/module
 ## Limits on volume
 
 Caps per board over any 24 hours (Otium works at any hour), a random gap between actions on a
-board, board stops after a warning or login wall, and rotation across boards. They are
-settings; see [pacing in the reference](reference/settings.md#caps-and-pacing).
+board, board stops after a warning or login wall, and rotation across boards. See
+[limits](reference/limits.md).
 
 ## Verification
 
-The [acceptance run](acceptance.md) plays the whole way of a job and the user's part after it against a mock
+The [acceptance run](contributing/acceptance.md) plays the whole way of a job and the user's part after it against a mock
 application site and checks every criterion. An agent and model that pass are added to the
-[verified list](verified.md).
+[verified list](contributing/acceptance.md#verified-agents).

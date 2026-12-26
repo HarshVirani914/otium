@@ -55,7 +55,7 @@ function resolve(root: string, system: System, envFile: EnvFile, processEnv: Rec
 
 export type MailProviderName = "imap" | "mailflare" | "none";
 
-/** The mailbox the launcher would pick (docs/setup/mail.md). */
+/** The mailbox the launcher would pick (docs/guides/mail.md). */
 export function mailProvider(env: Record<string, string | undefined>): MailProviderName {
   const chosen = env["AUTOPILOT_MAIL"]?.trim().toLowerCase();
   if (chosen === "imap" || chosen === "mailflare" || chosen === "none") return chosen;

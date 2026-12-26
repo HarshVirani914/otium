@@ -118,7 +118,7 @@ async function mailImap(w: Wizard): Promise<boolean> {
 
 async function mailMailflare(w: Wizard): Promise<boolean> {
   const { ctx, p } = w;
-  p.note("Create a mailbox and a read-only MCP key first: docs/setup/prerequisites.md, steps 2 and 3.", "Mailflare");
+  p.note("Create a mailbox and a read-only MCP key first: docs/guides/manual-setup.md, steps 2 and 3.", "Mailflare");
   const url = await p.text({
     message: "Mailflare MCP URL",
     initial: ctx.env["MAILFLARE_MCP_URL"],

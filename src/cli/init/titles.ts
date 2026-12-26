@@ -1,6 +1,6 @@
 // The setup steps, in order, and their titles.
 
-export const STEPS = ["tools", "agents", "data", "you", "cv", "search", "mail", "model", "passwords", "nights", "finish"] as const;
+export const STEPS = ["tools", "agents", "data", "you", "cv", "search", "mail", "model", "passwords", "notifications", "finish"] as const;
 export type StepId = (typeof STEPS)[number];
 
 export const TITLES: Record<StepId, string> = {
@@ -13,6 +13,6 @@ export const TITLES: Record<StepId, string> = {
   mail: "Mailbox for portal accounts",
   model: "Model endpoint",
   passwords: "Portal passwords",
-  nights: "Notifications and schedule",
+  notifications: "Notifications and schedule",
   finish: "Finish",
 };

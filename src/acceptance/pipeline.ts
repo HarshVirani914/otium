@@ -1,7 +1,7 @@
 // The pipeline's entry point in the acceptance run (scripts/otium.sh acceptance): writes the
 // acceptance configs (config.ts), points the pipeline's config settings at them and starts
 // the service (src/service/main.ts) as usual. The user's own search.yml and
-// pipeline.yml are never read. Settings: see docs/reference.md.
+// pipeline.yml are never read. Settings: see docs/reference/settings.md.
 
 import { writeAcceptanceConfigs } from "./config.ts";
 

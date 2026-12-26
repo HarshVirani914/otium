@@ -10,9 +10,8 @@ Set up [Otium](https://github.com/HarshVirani914/otium) with one command.
 npm create otium
 ```
 
-Otium is an overnight job-application pipeline that runs on your own Mac. It finds relevant jobs, tailors a CV and cover
-letter for each from facts you approved, applies one by one through the agent you already use (Hermes, Claude Code, Codex,
-Antigravity CLI, OpenCode), and leaves anything it is unsure about for your morning review.
+Otium finds jobs, writes a CV and cover letter for each from facts you approved, and applies for you through the AI agent
+you already use. It runs on your own Mac, and hands back to you what only you can do. Nothing is sent until you switch it on.
 
 ## What this command does
 
@@ -37,6 +36,7 @@ uncertain (a CAPTCHA, a login, a question your facts do not answer) is handed ba
 
 ## More
 
+- [Get started](https://github.com/HarshVirani914/otium/blob/main/docs/get-started.md)
 - [Documentation](https://github.com/HarshVirani914/otium/blob/main/docs/index.md)
 - [Report a problem](https://github.com/HarshVirani914/otium/issues)
 - MIT licence

@@ -1,7 +1,7 @@
 // Starts the dashboard's server: a process of its own next to the service (scripts/otium.sh up).
 // This file only reads the settings and wires the parts together; the server and the core's
 // commands live in their own modules. It works no run.
-// Settings: see docs/reference.md.
+// Settings: see docs/reference/settings.md.
 
 import type { AddressInfo } from "node:net";
 

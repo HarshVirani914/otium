@@ -1,4 +1,4 @@
-// Init step "nights": a test notification and the schedule that starts Otium. Reads the schedule
+// Init step "notifications": a test notification and the schedule that starts Otium. Reads the schedule
 // the core wrote and changes it only through the core's commands. It starts no service.
 
 import { DAYS, readSchedule, type Day } from "../../core/schedule.ts";
@@ -15,7 +15,7 @@ function daysWords(days: readonly Day[]): string {
 }
 
 /** Offers a test notification and a scheduled start. */
-export async function stepNights(w: Wizard): Promise<void> {
+export async function stepNotifications(w: Wizard): Promise<void> {
   const { p } = w;
   const ctx = w.ctx;
   p.section("Notifications");

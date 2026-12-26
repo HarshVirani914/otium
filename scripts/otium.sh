@@ -36,7 +36,7 @@
 #       ports higher, behind launchd. `down` stops them until the next connection;
 #       uninstall removes the launchd jobs.
 #   scripts/otium.sh acceptance [--live] [--yes] [--agent hermes|claude|codex|antigravity|opencode] [--model M] [--effort E]
-#       The acceptance run (docs/acceptance.md): processes of their own on other ports, the
+#       The acceptance run (docs/contributing/acceptance.md): processes of their own on other ports, the
 #       mock application site and a fake Mailflare, fresh state and a scratch copy of the
 #       user data directory under runs/acceptance. Switches that stack's Autopilot on (in practice
 #       unless --live; live submits to the mock site only), starts Hermes on the real model endpoint, waits for it, then runs
@@ -59,7 +59,7 @@
 #                                      the earlier name (job-autopilot).
 #   scripts/otium.sh acceptance-down   Stop the acceptance processes.
 #
-# Settings: see docs/reference.md. Any of them can also be set in autopilot.env (below).
+# Settings: see docs/reference/settings.md. Any of them can also be set in autopilot.env (below).
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd -P)"
@@ -514,7 +514,7 @@ stop_stack() {
 
 # --- Mac awake -------------------------------------------------------------------------
 
-# Seconds from now until HH:MM, today or tomorrow. Tests can fix "now" (docs/reference.md).
+# Seconds from now until HH:MM, today or tomorrow. Tests can fix "now" (docs/reference/settings.md).
 seconds_until() {
   local now h m s uh um now_s end_s d
   now="${AUTOPILOT_CLOCK:-$(date +%H:%M:%S)}"
@@ -903,7 +903,7 @@ acceptance_agent() {
 
 # After a run only the result stays: the stack is stopped and the scratch state, the Chrome
 # profile, the services' logs and the Hermes profile's sessions are removed. A run that
-# failed keeps them for finding out why; so does the keep setting (docs/reference.md).
+# failed keeps them for finding out why; so does the keep setting (docs/reference/settings.md).
 acceptance_finish() {
   if [ "$1" != 0 ] || [ "${AUTOPILOT_ACCEPTANCE_KEEP:-}" = 1 ]; then
     echo "The acceptance files stay in $state ($([ "$1" != 0 ] && echo "a criterion failed" || echo "AUTOPILOT_ACCEPTANCE_KEEP=1")); '$0 acceptance clean' removes them."

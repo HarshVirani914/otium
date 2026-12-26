@@ -1,11 +1,11 @@
-// Which acceptance criteria cover which reference feature section.
-// test/features.test.ts fails when a section of the reference's pipeline part is missing
+// Which acceptance criteria cover which section of the reference's feature pages.
+// test/features.test.ts fails when a section of one of those pages is missing
 // here, when a criterion the checker can report is listed under no feature, or when a
 // feature names a criterion that does not exist. A feature the night cannot show says why
 // and names the unit test that covers it instead.
 
 export interface Feature {
-  /** The reference heading, without the ### */
+  /** The heading in the reference, without the ## */
   section: string;
   /** Criterion ids the night asserts for it; `posting-*` is every posting's outcome (scenario.ts). */
   criteria: string[];
@@ -14,36 +14,59 @@ export interface Feature {
 }
 
 export const FEATURES: Feature[] = [
-  { section: "Discovery", criteria: ["discovery-read"] },
+  { section: "Company boards", criteria: ["discovery-read"] },
   {
-    section: "Company registry",
+    section: "Bundesagentur für Arbeit",
     criteria: [],
-    notCovered: { reason: "the user's own boards are added by hand; a night reads boards, it adds none", test: "test/core-own-boards.test.ts" },
+    notCovered: { reason: "the acceptance run reads the mock site only, never the public job search", test: "test/bundesagentur.test.ts" },
   },
-  { section: "Tailoring", criteria: ["tailoring-built"] },
-  { section: "Overnight gate", criteria: ["posting-*"] },
-  { section: "Document staging", criteria: ["uploads-in-order"] },
-  { section: "Answers and provenance", criteria: ["screening-questions", "answers-sourced"] },
-  { section: "Applying", criteria: ["posting-*", "hidden-submit", "no-duplicate", "pipeline-agrees", "dry-run-sent-nothing"] },
-  { section: "Needs-you handoff and the review UI", criteria: ["captcha-flagged", "dashboard-agrees", "morning-act"] },
-  { section: "Morning review", criteria: ["dashboard-agrees", "morning-act"] },
-  { section: "Accounts and verification mail", criteria: ["workday-account"] },
+  { section: "Job portals", criteria: ["group-xing-stop", "scenario"] },
+  {
+    section: "Filters and score",
+    criteria: [],
+    notCovered: { reason: "the run's searches are widened so that no mock posting is left out", test: "test/job-filters.test.ts" },
+  },
+  { section: "Writing from a base CV", criteria: ["tailoring-built"] },
+  {
+    section: "Logistics paragraph",
+    criteria: [],
+    notCovered: { reason: "the checker reads no letter's text", test: "test/tailoring-from-base.test.ts" },
+  },
+  {
+    section: "Company brief",
+    criteria: [],
+    notCovered: { reason: "the mock companies have no pages of their own to read", test: "test/company-brief.test.ts" },
+  },
+  { section: "The gate", criteria: ["posting-*"] },
+  { section: "Runbooks", criteria: ["posting-*"] },
+  { section: "Documents", criteria: ["uploads-in-order"] },
+  { section: "Answers", criteria: ["screening-questions", "answers-sourced"] },
+  { section: "Sending and proof", criteria: ["posting-*", "hidden-submit", "no-duplicate", "pipeline-agrees", "dry-run-sent-nothing"] },
+  { section: "LinkedIn Easy Apply", criteria: ["easy-apply-cap"] },
+  { section: "Needs you", criteria: ["captcha-flagged", "dashboard-agrees", "morning-act"] },
+  { section: "Portal accounts", criteria: ["workday-account"] },
+  {
+    section: "The vault",
+    criteria: [],
+    notCovered: { reason: "the checker never opens the vault", test: "test/core-accounts.test.ts" },
+  },
+  { section: "Verification mail", criteria: ["workday-account"] },
   {
     section: "Replies",
     criteria: [],
-    notCovered: { reason: "an employer's reply arrives days after the night; the mock mailbox holds only the verification mail", test: "test/core-replies.test.ts" },
+    notCovered: { reason: "an employer's reply arrives days later; the mock mailbox holds only the verification mail", test: "test/core-replies.test.ts" },
   },
+  { section: "Caps", criteria: ["easy-apply-cap", "group-linkedin-cap"] },
+  { section: "Pauses", criteria: ["group-xing-stop"] },
   {
     section: "Retention",
     criteria: [],
-    notCovered: { reason: "retention deletes data after weeks; a night is too short to show it", test: "test/retention.test.ts" },
+    notCovered: { reason: "retention deletes data after weeks; a run is too short to show it", test: "test/retention.test.ts" },
   },
-  { section: "Caps and pacing", criteria: ["easy-apply-cap", "group-linkedin-cap"] },
-  { section: "Job-board discovery", criteria: ["group-xing-stop", "scenario"] },
+  { section: "Browser proxy", criteria: ["run"] },
   {
-    section: "Model controller and proxy",
+    section: "Model proxy",
     criteria: [],
-    notCovered: { reason: "the endpoint's outages and parallelism limit are not made to happen on purpose in a night", test: "test/model-proxy.test.ts" },
+    notCovered: { reason: "the endpoint's outages and load limit are not made to happen on purpose", test: "test/model-proxy.test.ts" },
   },
-  { section: "Over HTTP (the pipeline process)", criteria: ["run"] },
 ];

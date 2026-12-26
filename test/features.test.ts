@@ -1,4 +1,4 @@
-// Every feature section of the reference's pipeline part is covered by an acceptance criterion or says
+// Every section of the reference's feature pages is covered by an acceptance criterion or says
 // why not, and every criterion the checker can report belongs to a feature. Pure: no server, no model.
 
 import assert from "node:assert/strict";
@@ -13,11 +13,12 @@ import { checkScenario } from "../src/acceptance/check-scenario.ts";
 import { FEATURES } from "../src/acceptance/features.ts";
 
 const ROOT = new URL("../", import.meta.url);
-const readme = readFileSync(new URL("docs/reference/pipeline.md", ROOT), "utf8");
+/** The reference pages that describe what Otium does; the others list commands, settings and the Hermes profile. */
+const PAGES = ["search", "tailoring", "applying", "accounts-and-mail", "limits", "proxies"];
 
-/** The ### headings of the pipeline page: the pipeline's features. */
+/** The ## headings of those pages: the features. */
 function featureSections(): string[] {
-  return [...readme.matchAll(/^### (.+)$/gm)].map((m) => (m[1] as string).trim());
+  return PAGES.flatMap((p) => [...readFileSync(new URL(`docs/reference/${p}.md`, ROOT), "utf8").matchAll(/^## (.+)$/gm)].map((m) => (m[1] as string).trim()));
 }
 
 /** Every criterion id the checker can report, from a live and a dry run with nothing in them. */
@@ -35,7 +36,7 @@ function reportedIds(): string[] {
 }
 
 describe("the acceptance run covers the reference's features", () => {
-  test("every feature section of the pipeline part is listed, and every listed section exists", () => {
+  test("every section of the feature pages is listed, and every listed section exists", () => {
     assert.deepEqual(FEATURES.map((f) => f.section).sort(), featureSections().sort());
   });
 

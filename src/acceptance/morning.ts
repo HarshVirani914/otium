@@ -2,7 +2,7 @@
 // core commands (no clicks). It reads what waits, solves the fake CAPTCHA, answers the one
 // question no fact covers and hands the jobs back; the script then starts
 // the same agent again, and the jobs must reach the outcomes scenario.ts names under
-// `morning`. It records its steps for check-morning.ts. Usage: docs/reference.md.
+// `morning`. It records its steps for check-morning.ts. Usage: docs/contributing/acceptance.md.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";

@@ -1,7 +1,7 @@
 // The tailoring eval: writes letters for a fixed set of past postings with the tailoring step as
 // an application runs it, scores every system's letters with the checks and a judge, and compares
 // the systems. It measures letters only and never sends anything; the cases and results stay in
-// the user data directory. Commands: write, score, prompts, report. Settings: see docs/reference.md.
+// the user data directory. Commands: write, score, prompts, report. Settings: see docs/contributing/tailoring-eval.md.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

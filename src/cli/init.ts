@@ -15,7 +15,7 @@ import { stepData } from "./init/data.ts";
 import { stepFinish } from "./init/finish.ts";
 import { stepMail } from "./init/mail.ts";
 import { stepModel } from "./init/model.ts";
-import { stepNights } from "./init/nights.ts";
+import { stepNotifications } from "./init/notifications.ts";
 import { stepPasswords } from "./init/passwords.ts";
 import { stepSearch } from "./init/search.ts";
 import { saveEnv, type Wizard } from "./init/shared.ts";
@@ -62,7 +62,7 @@ const STEP: Record<StepId, (w: Wizard) => Promise<void>> = {
   mail: stepMail,
   model: stepModel,
   passwords: stepPasswords,
-  nights: stepNights,
+  notifications: stepNotifications,
   finish: stepFinish,
 };
 
