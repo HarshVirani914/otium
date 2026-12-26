@@ -122,6 +122,16 @@ test("update refuses uncommitted changes to tracked files and other branches", a
   assert.match(said.join(" "), /branch mine/);
 });
 
+test("packages that do not install are said to be what went wrong, last", async () => {
+  const { install, push } = repos();
+  const { ctx } = context(install);
+  ctx.system.interactive = async () => 1;
+  push("package-lock.json", '{"lockfileVersion":3}');
+  const said: string[] = [];
+  assert.equal(await runUpdate(ctx, (l) => said.push(l)), 1);
+  assert.match(said.at(-1) ?? "", /packages could not be installed/);
+});
+
 test("a copy that is not a git clone says how to reinstall", async () => {
   const dir = mkdtempSync(join(tmpdir(), "otium-update-"));
   const { ctx } = context(dir);

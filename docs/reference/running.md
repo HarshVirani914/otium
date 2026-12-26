@@ -103,6 +103,10 @@ of its own, notifications and starting at login. The dashboard in a browser work
 - **It watches them.** When the pipeline has died it starts everything again, three times in ten
   minutes at most. When only another process has died it says so and leaves the restart to you, as an
   application may be under way.
+- **It updates Otium.** It asks GitHub for a new version when it opens and every six hours, and changes
+  nothing until you click **Update now** in Settings or the menu of the sun. Then it stops the services, runs
+  `otium update`, starts them again whether that worked or not, and opens itself anew when `app/` changed.
+  It asks first when an agent is at work on a job, and does not quit half way through.
 - **Links** to postings open in your browser; only the dashboard is shown in the app.
 - **PDFs** open in Quick Look, the Mac's own viewer, which has a button to open them in Preview. The app
   keeps a copy of each for it, readable only by you, until it quits.

@@ -30,7 +30,9 @@ const give = (config: AppConfig, args: string[], timeout: number): Promise<{ fai
 /** Runs `otium start`, `otium stop` or `otium update`; why it failed, or null. */
 export async function runOtium(config: AppConfig, command: "start" | "stop" | "update"): Promise<string | null> {
   const { failed, stdout, stderr } = await give(config, [command], command === "update" ? LONGEST_UPDATE_MS : LONGEST_MS);
-  return failed ? reasonIn(`${stdout}\n${stderr}`) : null;
+  if (!failed) return null;
+  // An update ends with its own reason, which npm's many lines would bury.
+  return command === "update" && stdout.trim() ? (stdout.trim().split("\n").at(-1) as string) : reasonIn(`${stdout}\n${stderr}`);
 }
 
 /** Whether a newer Otium is out; `unknown` when that cannot be found out. */

@@ -153,11 +153,11 @@ export async function runUpdate(ctx: Context, say: (line: string) => void): Prom
   const web = changed.some((f) => f.startsWith("web/"));
   if (lock || s.packages) {
     say("Installing the npm packages...");
-    if ((await ctx.system.interactive("npm", ["ci", "--no-audit", "--no-fund"], { cwd: ctx.root })) !== 0) return 1;
+    if ((await ctx.system.interactive("npm", ["ci", "--no-audit", "--no-fund"], { cwd: ctx.root })) !== 0) return say("The new version is there, but its packages could not be installed. Check your connection, then start Otium: it tries again."), 1;
   }
   if (web || s.web) {
     say("Building the dashboard...");
-    if ((await ctx.system.interactive("npm", ["run", "build:web"], { cwd: ctx.root })) !== 0) return 1;
+    if ((await ctx.system.interactive("npm", ["run", "build:web"], { cwd: ctx.root })) !== 0) return say("The new version is there, but its dashboard could not be built. Start Otium to try again."), 1;
   }
   if (await refreshApp(ctx, say)) say("Updated the Mac app.");
   if (await refreshMenubar(ctx)) say("Refreshed the menu bar item.");
