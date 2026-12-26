@@ -43,6 +43,9 @@ export const PERSONAL_FIELDS = [
   "weekly_hours_semester",
   "weekly_hours_breaks",
   "available_until",
+  // The day a letter gave as the earliest start, or the one the notice period gives, and whether they move for a job.
+  "earliest_start_date",
+  "willing_to_relocate",
 ] as const;
 export type PersonalField = (typeof PERSONAL_FIELDS)[number];
 

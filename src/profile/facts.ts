@@ -2,7 +2,7 @@
 // scoring matches and the details a form asks for. Owns the mapping from the profile's shape to
 // those readers' shapes; it reads no file and no table, so every reader sees the one profile.
 
-import { LogisticsError, REMOTE_PREFERENCES, type Logistics } from "./logistics.ts";
+import { earliestStart, LogisticsError, REMOTE_PREFERENCES, startOfDay, type Logistics } from "./logistics.ts";
 import { ProfileSkillsError, skillForms } from "./skills.ts";
 import type { Profile } from "./profile.ts";
 
@@ -67,8 +67,20 @@ function previousDegree(p: Profile) {
     .sort((a, b) => b.end.localeCompare(a.end))[0];
 }
 
-/** The details a form asks for, in the shape get_personal_field reads; a value the profile leaves empty stays empty. */
-export function applicationDetailsOf(p: Profile): Record<string, unknown> {
+/** The start a form gets, as YYYY-MM-DD; empty when no letter gave one and the profile has no notice period. */
+function startOn(p: Profile, today: Date, letterStart: string | null): string {
+  const { noticeDays, monthEndCutoffDay } = p.availability;
+  if (letterStart && letterStart >= startOfDay(today).toISOString().slice(0, 10)) return letterStart;
+  if (noticeDays === null || monthEndCutoffDay === null) return "";
+  return earliestStart({ noticeDays, monthEndCutoffDay }, today).toISOString().slice(0, 10);
+}
+
+/**
+ * The details a form asks for, in the shape get_personal_field reads; a value the profile leaves empty stays empty.
+ * `today` is the day the form is filled in, and `letterStart` the start its letter gave: the form says the same day
+ * unless that has passed.
+ */
+export function applicationDetailsOf(p: Profile, today: Date, letterStart: string | null = null): Record<string, unknown> {
   const [first = "", ...rest] = p.about.name.trim().split(/\s+/);
   const now = currentDegree(p);
   const before = previousDegree(p);
@@ -98,7 +110,7 @@ export function applicationDetailsOf(p: Profile): Record<string, unknown> {
     job: job ? { id: job.id || "first", employer: job.company, job_title: job.title, start_date: job.start, end_date: job.end } : {},
     languages: Object.fromEntries(p.languages.filter((l) => filled(l.name)).map((l) => [l.name, l.level])),
     notice: { days: a.noticeDays },
-    logistics: { weekly_hours_semester: a.hoursSemester, weekly_hours_breaks: a.hoursBreaks, available_until: a.studentUntil },
+    logistics: { weekly_hours_semester: a.hoursSemester, weekly_hours_breaks: a.hoursBreaks, available_until: a.studentUntil, earliest_start_date: startOn(p, today, letterStart), willing_to_relocate: a.willRelocate ? "yes" : "" },
   };
 }
 

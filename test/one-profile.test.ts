@@ -118,7 +118,7 @@ test("the readers take their values from the profile alone", (t) => {
   assert.equal(l.studentUntil?.toISOString().slice(0, 10), "2027-09-30");
   assert.ok(skillsOf(p).includes("react") && skillsOf(p).includes("fastapi"));
 
-  const d = applicationDetailsOf(p) as Record<string, any>;
+  const d = applicationDetailsOf(p, new Date("2026-12-01")) as Record<string, any>;
   assert.deepEqual([d["address"].street, d["nationality"], d["contact"].first_name, d["contact"].last_name], ["Musterstraße 1", "German", "Alex", "Muster"]);
   assert.equal(d["job"].job_title, "Working Student Software Development");
   assert.equal(d["logistics"].weekly_hours_semester, 20);
@@ -147,4 +147,14 @@ test("no code reads core_facts, the .approved folder or the YAML profile outside
   };
   walk(SRC);
   assert.deepEqual(offenders, []);
+});
+
+test("a form's start date is empty when the profile has no notice period, and is never a day that has passed", () => {
+  const at = new Date("2026-12-10");
+  const p = profileShape.parse({ availability: { noticeDays: 14, monthEndCutoffDay: 32 } });
+  const start = (profile: typeof p, letter: string | null = null) => (applicationDetailsOf(profile, at, letter) as Record<string, any>)["logistics"].earliest_start_date;
+  assert.equal(start(p), "2026-12-24");
+  assert.equal(start(p, "2027-02-01"), "2027-02-01", "the letter's day wins");
+  assert.equal(start(p, "2026-12-09"), "2026-12-24");
+  assert.equal(start({ ...p, availability: { ...p.availability, noticeDays: null } }), "");
 });

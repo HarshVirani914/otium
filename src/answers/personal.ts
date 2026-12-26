@@ -45,6 +45,8 @@ const LOGISTICS_KEYS: Record<string, string> = {
   weekly_hours_semester: "weekly_hours.semester",
   weekly_hours_breaks: "weekly_hours.breaks",
   available_until: "study_end.available_as_student_until",
+  earliest_start_date: "earliest_start",
+  willing_to_relocate: "relocation.willing",
 };
 
 /** The profile keys each education field comes from. */
@@ -168,6 +170,8 @@ function pathOf(req: PersonalRequest): string[] {
     case "weekly_hours_semester":
     case "weekly_hours_breaks":
     case "available_until":
+    case "earliest_start_date":
+    case "willing_to_relocate":
       return ["logistics", req.field];
     case "nationality":
     case "date_of_birth":

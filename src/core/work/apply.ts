@@ -164,16 +164,27 @@ function handBackNote(db: DatabaseSync, jobId: string): string | null {
   return note === undefined || note === "no reason given" ? null : note;
 }
 
+/** What tailoring kept about the application; empty for one it did not write. */
+function frontMatterOf(db: DatabaseSync, jobId: string): Record<string, unknown> {
+  const row = db.prepare("SELECT front_matter FROM core_applications WHERE job = ?").get(Number(jobId.slice(4))) as { front_matter: string | null } | undefined;
+  return row?.front_matter ? (JSON.parse(row.front_matter) as Record<string, unknown>) : {};
+}
+
+/** The user's details for this job's form, with the start date its letter gave. */
+function detailsOf(c: Change, task: Task, form: Form): Record<string, unknown> {
+  const start = frontMatterOf(c.db, task.jobId)["start_date"];
+  return refusing(() => applicationDetailsOf(readProfile(form.paths.dataDir), new Date(c.at), typeof start === "string" ? start : null));
+}
+
 function handOut(c: Change, task: Task, form: Form): z.infer<typeof handed> {
   const { posting } = postingOfJob(c.db, task.jobId);
   const { system, applyUrl, runbook } = target(c.db, task, form);
   const staging = readStaging({ stagingDir: form.stagingDir }, task.jobId);
   if (!staging) throw new Refusal(`The documents of job ${task.jobId} are not in the staging folder yet; ask again shortly.`);
-  const row = c.db.prepare("SELECT front_matter FROM core_applications WHERE job = ?").get(Number(task.jobId.slice(4))) as { front_matter: string | null } | undefined;
-  const fm = row?.front_matter ? (JSON.parse(row.front_matter) as Record<string, unknown>) : {};
+  const fm = frontMatterOf(c.db, task.jobId);
   const language = fm["posting_language"] === "de" || fm["posting_language"] === "en" ? (fm["posting_language"] as FormLang) : undefined;
   const roleType = typeof fm["role_type"] === "string" ? (fm["role_type"] as RoleType) : undefined;
-  const details = refusing(() => applicationDetailsOf(readProfile(form.paths.dataDir)));
+  const details = detailsOf(c, task, form);
   const personal = PERSONAL_FIELDS.map((field) => {
     // A form of address needs the form's language: when nobody told the posting's, the agent asks for the field with it.
     if (form.withheld.includes(field) || (field === "salutation" && !language)) return { field, status: "withheld", value: null };
@@ -213,7 +224,7 @@ type Handed = { field: string; status: "answered" | "unknown" | "withheld"; valu
  * the value never reaches an event. A field the profile lacks, or the user keeps for themself, parks the job.
  */
 function handPersonalField(c: Change, task: Task, form: Form, input: { field: PersonalField; reason: string; lang?: FormLang | undefined; role_type?: RoleType | undefined }): Handed {
-  const details = refusing(() => applicationDetailsOf(readProfile(form.paths.dataDir)));
+  const details = detailsOf(c, task, form);
   const found = refusing(() => personalField(details, { field: input.field, required: true, lang: input.lang, roleType: input.role_type }));
   const stop = (why: string): Handed => {
     park({ ...c, reason: why }, task.jobId, "needs_you", why);
@@ -274,13 +285,13 @@ function recordValue(c: Change, task: Task, form: Form, value: WrittenValue, sho
   // Only the bank, the profile and the diversity rule may answer for the user; whatever else the value rests on, the kind rules apply.
   if (value.source === "written" || value.source === "story" || value.source === "document") {
     // The bank is tried first: a value it holds is recorded with its own source, as before.
-    if (value.source === "written" && lookupAnswer(bank, value.field, value.required).status === "answered") refusing(() => resolveValue({ answers: bank, details: applicationDetailsOf(readProfile(form.paths.dataDir)) }, value));
+    if (value.source === "written" && lookupAnswer(bank, value.field, value.required).status === "answered") refusing(() => resolveValue({ answers: bank, details: detailsOf(c, task, form) }, value));
     if (kind !== "free_text") return askUser(c, task, value, shown.options, `The form asks “${value.field}” (${kind.replace("_", "/")}), which only your profile or your answer bank may answer, and neither has it. Answer it, then hand the job back.`);
     if (!isMotivationQuestion(value.field)) return askUser(c, task, value, undefined, `The form asks “${value.field}” in free text, which is not a question about why you want the job. Answer it yourself, then hand the job back.`);
     const problems = problemsOfWrittenText(c.db, value.value);
     if (problems.length > 0) throw new Refusal(`The answer to “${value.field}” says what your profile and approved CVs do not back: ${problems.join("; ")}. Write it again without that, or report the task needs_you.`);
   }
-  const resolved = refusing(() => resolveValue({ answers: bank, details: applicationDetailsOf(readProfile(form.paths.dataDir)) }, value));
+  const resolved = refusing(() => resolveValue({ answers: bank, details: detailsOf(c, task, form) }, value));
   const matches = resolved.resolved === null ? null : normalise(resolved.resolved) === normalise(value.value);
   if (kind === "choice" && shown.options && value.source !== "written") {
     const listed = shown.options.some((o) => normalise(o) === normalise(value.value));

@@ -2,6 +2,8 @@
 // never written to events. A field the profile lacks, or the user keeps for themself, parks the job.
 
 import assert from "node:assert/strict";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 
 import { Settings } from "../src/settings/store.ts";
@@ -82,4 +84,42 @@ test("a withheld field is not in the task's personal list either, so the handout
   assert.deepEqual([listed["phone"].status, listed["phone"].value], ["withheld", null]);
   assert.equal(listed["date_of_birth"].value, null);
   assert.equal(listed["email"].status, "answered", "a field not listed is handed out as before");
+});
+
+const personalOf = (task: any): Record<string, any> => Object.fromEntries(task.personal.map((p: any) => [p.field, p]));
+
+/** The first day of the month after the kit's own day, which is in November 2026. */
+const NEXT_MONTH = "2026-12-01";
+
+async function available(t: TestContext, availability: Record<string, unknown>, letterStart?: string) {
+  const kit = await applyingCore(t);
+  const saved = await kit.give("get_profile", {}, "dashboard");
+  await kit.give("save_profile", { profile: { ...saved["profile"], availability: { ...saved["profile"].availability, ...availability } }, based_on: saved["version"] }, "dashboard");
+  // The start date a letter gave is kept by tailoring only, which this kit replaces with ready documents.
+  const db = new DatabaseSync(join(kit.data, "otium.db"));
+  const job = Number(kit.jobId.slice(4));
+  db.prepare("UPDATE core_applications SET front_matter = json_set(coalesce(front_matter, '{}'), '$.start_date', ?) WHERE job = ?").run(letterStart ?? null, job);
+  db.close();
+  const task = (await kit.give("next_task"))["task"];
+  return { ...kit, task, personal: personalOf(task), on: (command: string, input: Record<string, unknown> = {}) => kit.give(command, { task_id: task.id, ...input }) };
+}
+
+test("a form's start date is answered with the day the letter gave", async (t) => {
+  const { personal, on, give } = await available(t, { noticeDays: 0, monthEndCutoffDay: 1 }, "2099-03-01");
+  assert.deepEqual([personal["earliest_start_date"].status, personal["earliest_start_date"].value], ["answered", "2099-03-01"]);
+  const out = await on("record_form_value", { field: "Verfügbar ab", value: "2099-03-01", required: true, source: "profile", profile_field: "earliest_start_date", control: "text" });
+  assert.equal(out["needsYou"], null);
+  assert.equal(out["matchesResolved"], true);
+  assert.equal((await give("list_needs_you"))["jobs"].length, 0);
+});
+
+test("without a letter's day, or once it has passed, the start date is worked out from the profile's notice", async (t) => {
+  const rule = { noticeDays: 0, monthEndCutoffDay: 1 };
+  assert.equal((await available(t, rule)).personal["earliest_start_date"].value, NEXT_MONTH);
+  assert.equal((await available(t, rule, "2020-01-01")).personal["earliest_start_date"].value, NEXT_MONTH);
+});
+
+test("only a user who said they relocate is answered as willing to", async (t) => {
+  assert.equal((await available(t, { willRelocate: true })).personal["willing_to_relocate"].value, "yes");
+  assert.deepEqual((await available(t, { willRelocate: false })).personal["willing_to_relocate"].value, null);
 });
