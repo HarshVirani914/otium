@@ -123,7 +123,7 @@ function approveExampleBase(dir: string): void {
         skills: ["Python"],
         skill_groups: [],
         languages: [],
-        certificates: [],
+        certificates: [], german: [],
       });
       approve(change, "ai-engineer", 1);
     });

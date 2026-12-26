@@ -126,6 +126,9 @@ Until you approve one, the page says so and nothing can be written.
   **Change the wording** where you like, then **Approve this one**.
 - Changing an approved one makes a new draft. The approved one stays in use until you approve the
   draft.
+- **Write it in German too** puts its lines into German once. Read them under **German**, change
+  what you like and approve them with the rest. Jobs posted in German then get a German CV; while a
+  line has no German, they get the whole CV in English.
 - **Take back my yes** stops Otium from writing from it.
 
 An open job under Jobs says how many of the posting's keywords your closest base CV has, and which

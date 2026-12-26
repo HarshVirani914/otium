@@ -40,6 +40,8 @@ Answer with one JSON object and nothing else:
 - `summary`: claim only what the chosen base says. Use only its numbers, employers, skills and
   tools. Do not name a tool or skill the base lacks, even if the posting asks for it. No web
   addresses.
+- German text says nothing of the candidate's gender: "allein entwickelt", not "als alleiniger
+  Entwickler".
 - `skills`: only items of the chosen base's "Skills" lines, about 15 to 25 of them. Put the ones the
   posting asks for first, then those that support this kind of work, and leave out the rest. Give the
   skill alone; code prints it under the base's heading.

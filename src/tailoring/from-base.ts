@@ -8,6 +8,7 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
+import { germanMissing, germanOf } from "../basecv/german.ts";
 import { entryOf, groupedSkills, type Content } from "../basecv/shape.ts";
 import type { Base } from "../basecv/store.ts";
 import type { Profile } from "../profile/profile.ts";
@@ -28,6 +29,7 @@ export interface BaseGiven {
   postingTitle: string;
   company: string;
   brief: BriefPoint[];
+  /** The language wanted for the CV; German only when the base chosen has all its lines in German. */
   cvLang: Lang;
   /** The letter's language; null when the application takes no cover letter. */
   letter: Lang | null;
@@ -84,13 +86,20 @@ const EXPLAINED_AWAY = /\b(?:not (?:a )?(?:listed|problems?|issues?)|so (?:it|th
 const problemText = (p: string | { quote: string; why: string }): string => (typeof p === "string" ? p : `“${p.quote}”: ${p.why}`);
 
 const words = (s: string): string[] => s.toLowerCase().match(/\p{L}{3,}/gu) ?? [];
-const plain = (s: string): string => s.toLowerCase().replace(/\([^)]*\)/g, " ").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const plain = (s: string): string => s.toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 /** The text of a base's lines and skills, the evidence a claim is checked against. */
 export function baseText(base: Base): string {
   const c = base.content;
   return [c.headline, c.summary, ...c.experience.flatMap((e) => [e.employer, e.title, e.start, e.end, ...e.bullets.map((b) => b.text)]), ...c.projects.flatMap((p) => [p.title, ...p.bullets.map((b) => b.text)]), ...c.skills].join("\n");
 }
+
+/** Whether a CV from this base is written in German: asked for, and every line approved in German. */
+const isGerman = (given: BaseGiven, base: Base): boolean => given.cvLang === "de" && germanMissing(base.content, given.profile).length === 0;
+
+/** The base as the CV prints it and the texts are checked against: with its approved German lines when it is written in German. */
+const evidenceText = (given: BaseGiven, base: Base): string =>
+  isGerman(given, base) ? [baseText(base), "", "The same lines in German, as approved:", ...base.content.german.map((g) => g.german)].join("\n") : baseText(base);
 
 /** When an entry ran, so that the writer can tell an ended role from a current one. */
 const when = (start: string, end: string): string => (start || end ? ` (${start || "?"} to ${end || "now"})` : "");
@@ -130,12 +139,13 @@ const template = (name: keyof typeof TEMPLATES): string => readFileSync(TEMPLATE
 /** The headings for skills a base has in no group. */
 const SKILL_HEADINGS: Record<Lang, { all: string; other: string }> = { en: { all: "Skills", other: "Other" }, de: { all: "Kenntnisse", other: "Weitere" } };
 
-function basesSection(bases: Base[]): string {
+function basesSection(given: BaseGiven, bases: Base[]): string {
   return bases
     .map((b) =>
       [
         `### Base "${b.id}": ${b.family}`,
         `Titles it may use as a headline: ${b.titles.join("; ") || "(none)"}`,
+        ...(given.cvLang === "de" ? [`Write the summary in ${language(isGerman(given, b) ? "de" : "en")} when you choose this base: its CV is in that language, whatever the letter's is.`] : []),
         `Headline: ${b.content.headline}`,
         `Summary: ${b.content.summary}`,
         ...sectionsOf(b.content).flatMap((s) => [`Section ${s.ref}: ${s.name}`, ...s.bullets.map((x) => `  [${x.id}] ${x.text}`)]),
@@ -171,7 +181,7 @@ function writerPrompt(given: BaseGiven, shortlisted: Base[], facts: LogisticsFac
   const { letter } = given;
   const gaps = facts.gaps.length ? `\nWhere the candidate falls short of the posting:\n${facts.gaps.map((g) => `- ${g}`).join("\n")}\nYou may frame this in one sentence of your own, honestly and without apology, saying what the candidate can do within it. Do not change a date, an hour or a place.` : "";
   return filled(template("writer"), {
-    bases: basesSection(shortlisted),
+    bases: basesSection(given, shortlisted),
     profile: otherFacts(given.profile),
     posting: given.posting.trim(),
     company_brief: briefSection(given.brief),
@@ -195,6 +205,9 @@ function selectionProblems(sel: Selection, base: Base): string[] {
   if (sel.sections.every((s) => s.bullets.length === 0)) out.push("no bullet of the base was chosen");
   return out;
 }
+
+/** The mark a posting's title carries for every gender, such as (m/w/d): the job's, not the candidate's. */
+const GENDER_MARK = /\s*[([]\s*(?:all genders|gn|[mwfdxi](?:\s*[/|,]\s*[mwfdxi*])+)\s*[)\]]/gi;
 
 function headlineProblem(headline: string, base: Base, title: string): string[] {
   const allowed = [title, ...base.titles].map(plain).filter(Boolean);
@@ -228,7 +241,7 @@ interface Attempt {
 }
 
 function checkAnswer(given: BaseGiven, base: Base, sel: Selection, facts: LogisticsFacts, kw: Keywords): Built {
-  const evidence = baseText(base);
+  const evidence = evidenceText(given, base);
   const profile = given.profile;
   const lines = new Map(sectionsOf(base.content).flatMap((s) => s.bullets.map((b) => [`${s.ref}#${b.id}`, b.text] as const)));
   const entries = sel.sections.map((s) => ({ id: s.ref, bullets: [...new Set(s.bullets)].flatMap((id) => lines.get(`${s.ref}#${id}`) ?? []) }));
@@ -271,13 +284,15 @@ function checkAnswer(given: BaseGiven, base: Base, sel: Selection, facts: Logist
 /** What the CV page is built from: the base's own lines, by the profile's entry ids. */
 function answerOf(given: BaseGiven, base: Base, sel: Selection, built: Built, facts: LogisticsFacts): Answer {
   const profile = given.profile;
+  const german = isGerman(given, base);
+  const say = german ? germanOf(base.content) : (t: string) => t;
   const entries = built.entries.flatMap((e) => {
     const found = entryOf(profile, e.id);
-    return found && (found.section === "experience" || found.section === "projects") ? [{ id: `${found.section === "experience" ? "job" : "project"}${found.index + 1}`, bullets: e.bullets }] : [];
+    return found && (found.section === "experience" || found.section === "projects") ? [{ id: `${found.section === "experience" ? "job" : "project"}${found.index + 1}`, bullets: e.bullets.map(say) }] : [];
   });
-  const skills = groupedSkills(base.content, built.skills, SKILL_HEADINGS[given.cvLang]).map((g) => ({ group: g.name, items: g.skills }));
+  const skills = groupedSkills(base.content, built.skills, SKILL_HEADINGS[german ? "de" : "en"]).map((g) => ({ group: say(g.name), items: g.skills }));
   const letter = given.letter ? { salutation: built.salutation, paragraphs: [...built.paragraphs, ...(facts.paragraph ? [facts.paragraph] : [])], closing: built.closing.replace(profile.about.name, "").trim() } : null;
-  return { headline: sel.headline || base.content.headline, summary: sel.summary || base.content.summary, entries, skills, letter };
+  return { headline: sel.headline.replace(GENDER_MARK, "").trim() || say(base.content.headline), summary: sel.summary || say(base.content.summary), entries, skills, letter };
 }
 
 /** The judge's part on company claims: each with the only statements that may back it. */
@@ -291,7 +306,7 @@ function claimsSection(claims: CompanyClaim[]): string {
 async function judged(given: BaseGiven, base: Base, answer: Answer, claims: CompanyClaim[], facts: LogisticsFacts, ask: Ask): Promise<{ problems: string[]; unread: boolean }> {
   const shown = [`Headline: ${answer.headline}`, `Summary: ${answer.summary}`, ...answer.entries.flatMap((e) => [`[${e.id}]`, ...e.bullets.map((b) => `- ${b}`)]), `Skills: ${answer.skills.flatMap((g) => g.items).join(", ")}`, answer.letter ? ["Letter:", answer.letter.salutation, ...answer.letter.paragraphs, answer.letter.closing].join("\n\n") : "(no letter)"].join("\n");
   try {
-    const prompt = filled(template("judge"), { base: baseText(base), posting: given.posting.trim(), company_brief: briefSection(given.brief), profile: otherFacts(given.profile), logistics: facts.paragraph || "(none stated)", claims: claimsSection(claims), text: shown });
+    const prompt = filled(template("judge"), { base: evidenceText(given, base), posting: given.posting.trim(), company_brief: briefSection(given.brief), profile: otherFacts(given.profile), logistics: facts.paragraph || "(none stated)", claims: claimsSection(claims), text: shown });
     return { problems: jsonIn(await ask(prompt), judgeShape, "judge").problems.map(problemText).filter((p) => !EXPLAINED_AWAY.test(p)), unread: false };
   } catch (error) {
     return { problems: [`nobody read it against your base CV: ${(error as Error).message}`], unread: true };
@@ -346,7 +361,8 @@ export async function writeFromBase(appDir: string, given: BaseGiven, asks: Asks
   }
   const { base, sel, built, kw } = last;
   const answer = answerOf(given, base, sel, built, facts);
-  writeFileSync(join(appDir, "cv.json"), JSON.stringify(cvView(profile, answer, given.company, given.cvLang, given.dataDir), null, 2));
+  const german = isGerman(given, base);
+  writeFileSync(join(appDir, "cv.json"), JSON.stringify(cvView(profile, answer, given.company, german ? "de" : "en", given.dataDir, german ? germanOf(base.content) : undefined), null, 2));
   if (given.letter && answer.letter) writeFileSync(letterFile, JSON.stringify(letterView(profile, answer.letter, given.company, given.letter, given.date, given.dataDir), null, 2));
   else rmSync(letterFile, { force: true });
   return {

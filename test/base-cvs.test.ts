@@ -221,3 +221,73 @@ test("the user regroups skills in one edit, and a skill taken off the plain list
   const both = await http.give("edit_base_cv", { id, based_on: 1, skills: ["Python"], skill_groups: groups });
   assert.match(both.refused ?? "", /skill_groups/);
 });
+
+/** A stand-in writer that drafts, and then answers each line it is asked to translate by `rule`. */
+async function translating(t: TestContext, rule: string) {
+  const dir = mkdtempSync(join(tmpdir(), "otium-german-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const command = join(dir, "writer.mjs");
+  writeFileSync(
+    command,
+    `#!${process.execPath}
+import { appendFileSync, readFileSync } from "node:fs";
+const prompt = readFileSync(0, "utf8");
+if (!prompt.startsWith("You translate")) { console.log(${JSON.stringify(JSON.stringify({ ...ANSWER, experience: [{ ref: "experience:northwind_dev", bullets: [{ text: "Cut entry time by 40 percent with Python.", from: "experience:northwind_dev" }] }] }))}); process.exit(0); }
+appendFileSync(${JSON.stringify(join(dir, "asked"))}, "x");
+const asked = readFileSync(${JSON.stringify(join(dir, "asked"))}, "utf8").length;
+const lines = JSON.parse(prompt.slice(prompt.lastIndexOf("\\n[") + 1));
+const rule = ${rule};
+console.log(JSON.stringify({ lines: lines.map((l) => ({ n: l.n, german: rule(l.text, asked) })) }));
+`,
+  );
+  chmodSync(command, 0o755);
+  const kit = await startCore(t, { env: { AUTOPILOT_CLAUDE_COMMAND: command } });
+  const id = (await draft(kit.http))["drafts"][0].id as string;
+  return { ...kit, id, asked: () => readFileSync(join(dir, "asked"), "utf8").length };
+}
+
+test("a German version is a draft of its own that the user approves; the approved one stays in use until then", async (t) => {
+  const { http, id, asked } = await translating(t, `(text) => "DE " + text`);
+  await done(http, "approve_base_cv", { id, version: 1 });
+  const out = await done(http, "translate_base_cv", { id, based_on: 1 });
+  assert.deepEqual([out["base"].version, out["base"].status, out["base"].german_missing], [2, "draft", []]);
+  const line = out["base"].content.german.find((g: any) => g.text.startsWith("Cut entry"));
+  assert.equal(line.german, "DE Cut entry time by 40 percent with Python.");
+  assert.equal(asked(), 1, "one call when every line came back sound");
+  const used = (await done(http, "get_base_cv", { id, approved: true }))["base"];
+  assert.deepEqual([used.version, used.content.german], [1, []]);
+  assert.ok(used.german_missing.length > 0);
+});
+
+test("a German line that changes a number or loses a skill is asked for once more, then left out and named", async (t) => {
+  const wrong = await translating(t, `(text) => text.startsWith("Cut") ? "Senkte den Aufwand um 60 Prozent." : text`);
+  const out = await done(wrong.http, "translate_base_cv", { id: wrong.id, based_on: 1 });
+  assert.equal(wrong.asked(), 2);
+  assert.deepEqual(out["base"].german_missing, ["Cut entry time by 40 percent with Python."]);
+  const fixed = await translating(t, `(text, asked) => text.startsWith("Cut") ? (asked > 1 ? "Senkte den Aufwand mit Python um 40 Prozent." : "Senkte den Aufwand um 40 Prozent.") : text`);
+  assert.deepEqual((await done(fixed.http, "translate_base_cv", { id: fixed.id, based_on: 1 }))["base"].german_missing, []);
+});
+
+test("rewording an English line makes its German one missing, and the user can word the German", async (t) => {
+  const { http, id, asked } = await translating(t, `(text) => "DE " + text`);
+  await done(http, "translate_base_cv", { id, based_on: 1 });
+  const bullet = (await done(http, "get_base_cv", { id }))["base"].content.experience[0].bullets[0];
+  const edited = (await done(http, "edit_base_cv", { id, based_on: 1, set_bullets: [{ id: bullet.id, text: "Cut entry time in half." }] }))["base"];
+  assert.deepEqual(edited.german_missing, ["Cut entry time in half."]);
+  const worded = (await done(http, "edit_base_cv", { id, based_on: 1, set_german: [{ text: "Cut entry time in half.", german: "Halbierte die Eingabezeit." }] }))["base"];
+  assert.deepEqual(worded.german_missing, []);
+  const refused = await http.give("edit_base_cv", { id, based_on: 1, set_german: [{ text: "Never said.", german: "Nie gesagt." }] });
+  assert.match(refused.refused ?? "", /Never said/);
+  assert.equal(asked(), 1);
+  const again = await http.give("translate_base_cv", { id, based_on: 1 });
+  assert.match(again.refused ?? "", /already/i, "nothing is asked when nothing is missing");
+});
+
+test("a project whose last line is taken out leaves the base CV; a job stays, as a gap would raise a question", async (t) => {
+  const { http } = await core(t);
+  const id = (await draft(http))["drafts"][0].id;
+  const { content } = (await done(http, "get_base_cv", { id }))["base"];
+  const lines = [...content.projects, ...content.experience].flatMap((e: any) => e.bullets.map((b: any) => b.id));
+  const left = (await done(http, "edit_base_cv", { id, based_on: 1, remove_bullets: lines }))["base"].content;
+  assert.deepEqual([left.projects.length, left.experience.length], [0, 1]);
+});

@@ -355,3 +355,77 @@ test("the same student keeps the student hours for a working-student posting", a
   assert.match(out.letter ?? "", /20 hours a week during term/);
   assert.doesNotMatch(out.letter ?? "", /full-time/i);
 });
+
+const GERMAN_LINES: Record<string, string> = {
+  "AI engineer": "KI-Entwickler",
+  "Builds tools that dispatchers use.": "Entwickelt Werkzeuge für die Disposition.",
+  "Software Developer": "Softwareentwickler",
+  Intern: "Praktikant",
+  "Bike price tracker": "Preisvergleich für Fahrräder",
+  [BULLET]: "Entwickelte ein Werkzeug, das Lieferscheine liest und das Versandformular ausfüllt.",
+  "Cut manual entry time by 40 percent.": "Senkte den Aufwand für die manuelle Eingabe um 40 Prozent.",
+  "Deployed the services with Docker.": "Stellte die Dienste mit Docker bereit.",
+  "Built a bike price tracker in Python.": "Entwickelte einen Preisvergleich für Fahrräder in Python.",
+  Nuremberg: "Nürnberg",
+  Tools: "Werkzeuge",
+  English: "Englisch",
+  "Native speaker": "Muttersprache",
+};
+const inGerman = (over: Record<string, string | undefined> = {}): Base => ({
+  ...base,
+  content: contentShape.parse({
+    ...base.content,
+    skill_groups: [{ name: "Tools", skills: ["Python", "FastAPI", "Docker"] }],
+    german: Object.entries({ ...GERMAN_LINES, ...over }).flatMap(([text, german]) => (german === undefined ? [] : [{ text, german }])),
+  }),
+});
+const speaker: Profile = profileShape.parse({ ...profile, languages: [{ name: "English", level: "Native speaker" }] });
+const GERMAN_ANSWER = { ...GOOD, summary: "Entwickelt Python-Werkzeuge mit Docker für die Disposition.", letter: { salutation: "Sehr geehrte Damen und Herren,", paragraphs: ["Ich habe ein Werkzeug entwickelt, das Lieferscheine liest."], closing: "Mit freundlichen Grüßen" } };
+
+test("for a German posting every line of the CV is the approved German one", async (t) => {
+  const s = setup(t, [GERMAN_ANSWER]);
+  const out = await s.run({ bases: [inGerman()], profile: speaker, cvLang: "de", letter: "de", postingLang: "de" });
+  assert.deepEqual(out.problems, []);
+  const cv = s.cv();
+  assert.equal(cv.meta.lang, "de");
+  assert.deepEqual(cv.experience.map((e: any) => e.title), ["Softwareentwickler", "Praktikant"]);
+  assert.deepEqual(cv.experience[0].bullets, ["Stellte die Dienste mit Docker bereit.", GERMAN_LINES[BULLET]]);
+  assert.equal(cv.projects[0].name, "Preisvergleich für Fahrräder");
+  assert.deepEqual(cv.languages, [{ language: "Englisch", display: "Muttersprache" }]);
+  assert.deepEqual(cv.sidebar.skills, [{ group: "Werkzeuge", items: ["Docker", "Python"] }], "a skill keeps its name");
+  assert.equal(cv.contact.location, "Nürnberg");
+  assert.match(s.calls.writer[0]!, /summary in German/i);
+  assert.match(s.calls.judge[0]!, /Stellte die Dienste mit Docker bereit/, "the judge reads the approved German lines");
+});
+
+test("without a whole German version the CV is all English, never half of each", async (t) => {
+  for (const b of [base, inGerman({ [BULLET]: undefined })]) {
+    const s = setup(t, [{ ...GERMAN_ANSWER, summary: GOOD.summary }]);
+    await s.run({ bases: [b], profile: speaker, cvLang: "de", letter: "de", postingLang: "de" });
+    const cv = s.cv();
+    assert.equal(cv.meta.lang, "en");
+    assert.equal(cv.experience[0].bullets[1], BULLET);
+    assert.match(s.calls.writer[0]!, /summary in English/i);
+    assert.equal(s.letter().meta.lang, "de", "the letter stays in the posting's language");
+  }
+});
+
+test("an English posting is not touched by the German version", async (t) => {
+  const s = setup(t, [GOOD]);
+  await s.run({ bases: [inGerman()] });
+  assert.equal(s.cv().meta.lang, "en");
+  assert.equal(s.cv().experience[0].bullets[1], BULLET);
+  assert.doesNotMatch(s.calls.writer[0]!, /Lieferscheine/);
+});
+
+test("the marker a posting's title carries for every gender is not printed on the CV", async (t) => {
+  for (const mark of ["(m/w/d)", "(f/m/x)", "(all genders)", "[w|m|d]"]) {
+    const s = setup(t, [{ ...GOOD, headline: `Machine Learning Engineer ${mark}` }]);
+    const out = await s.run({ postingTitle: `Machine Learning Engineer ${mark}` });
+    assert.deepEqual(out.problems, []);
+    assert.equal(s.cv().headline, "Machine Learning Engineer");
+  }
+  const kept = setup(t, [{ ...GOOD, headline: "Machine Learning Engineer (Python)" }]);
+  await kept.run({ postingTitle: "Machine Learning Engineer (Python)" });
+  assert.equal(kept.cv().headline, "Machine Learning Engineer (Python)");
+});

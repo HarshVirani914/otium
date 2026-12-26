@@ -259,7 +259,11 @@ export interface BaseCv {
     skill_groups: SkillGroup[]
     languages: { name: string; level: string }[]
     certificates: { name: string; issuer: string; date: string }[]
+    /** The German of its lines, each by its English text. */
+    german: { text: string; german: string }[]
   }
+  /** The texts that have no German yet. */
+  german_missing: string[]
 }
 export interface BaseCvEdit {
   headline?: string
@@ -269,6 +273,7 @@ export interface BaseCvEdit {
   set_bullets?: { id: string; text: string }[]
   remove_bullets?: string[]
   add_bullets?: { entry: string; text: string }[]
+  set_german?: { text: string; german: string }[]
 }
 export interface ProfileAbout { name: string; email: string; city: string }
 
@@ -308,6 +313,7 @@ export const core = {
   baseCv: (id: string) => give<{ base: BaseCv }>("get_base_cv", { id }).then((a) => a.base),
   draftBase: (family: string, titles: string[]) => give<{ drafts: { id: string; dropped: number }[] }>("draft_base_cvs", { families: [{ name: family, titles }] }).then(({ drafts: [d] }) => ({ id: d!.id, dropped: d!.dropped })),
   editBase: (id: string, basedOn: number, edit: BaseCvEdit) => give<{ base: BaseCv }>("edit_base_cv", { id, based_on: basedOn, ...edit }).then((a) => a.base),
+  translateBase: (id: string, basedOn: number) => give<{ base: BaseCv }>("translate_base_cv", { id, based_on: basedOn }).then((a) => a.base),
   approveBase: (read: BaseCv) => give("approve_base_cv", { id: read.id, version: read.version, read_at: read.at }),
   retireBase: (id: string) => give("retire_base_cv", { id }),
   profileAbout: () => give<{ profile: { about: ProfileAbout } }>("get_profile").then((p) => p.profile.about),
