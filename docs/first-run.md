@@ -78,6 +78,10 @@ once to choose a plugin folder, then run `otium menubar install`.
 otium update
 ```
 
-This pulls the newest Otium, reinstalls packages and rebuilds the dashboard if they changed. Running
-services keep the old code until `otium stop` and `otium start`. It needs a git clone on `main`
+In the [Mac app](reference/running.md#the-mac-app) it is one click: when a new version is out, Settings
+says what it changes and has the button **Update now**, which also restarts Otium.
+
+`otium update` copies your database to `backup/before-update-….db` in your data directory (the last three
+are kept), pulls the newest Otium, and reinstalls packages and rebuilds the dashboard if they changed.
+Running services keep the old code until `otium stop` and `otium start`. `otium update --check` only looks. It needs a git clone on `main`
 with no edits to tracked files; your data, settings and `runs/` are never touched.

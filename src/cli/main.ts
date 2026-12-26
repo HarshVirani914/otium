@@ -33,7 +33,7 @@ import { runSettings } from "./settings.ts";
 import { openSettings } from "../settings/open.ts";
 import { splash } from "./splash.ts";
 import { stackState } from "./stack.ts";
-import { runUpdate } from "./update.ts";
+import { newer, runUpdate } from "./update.ts";
 import { errorMessage } from "../util/error.ts";
 import { readProfile } from "../profile/store.ts";
 
@@ -304,6 +304,7 @@ async function main(argv: string[]): Promise<number> {
     case "menubar":
       return runMenubar(ctx(), rest[0], (line) => process.stdout.write(`${line}\n`));
     case "update":
+      if (rest[0] === "--check") return process.stdout.write(`${JSON.stringify(await newer(ctx()))}\n`), 0;
       return runUpdate(ctx(), (line) => process.stdout.write(`${line}\n`));
     case "login":
       return login(ctx(), rest);

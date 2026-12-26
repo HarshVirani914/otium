@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type MouseEvent } from "react"
 import { errorText } from "@/components/frame"
 import { core } from "@/core/api"
 import { modeOf, panelOf } from "@/core/autopilot-words"
-import { macApp } from "@/core/mac-app"
+import { macApp, useMacApp } from "@/core/mac-app"
 import { usePoll } from "@/lib/use-poll"
 import { cn } from "@/lib/utils"
 import { Ask } from "@/ui/ask"
@@ -27,6 +27,7 @@ export function MenuBarPage() {
   const autopilot = usePoll(core.autopilot, POLL_MS)
   const waiting = usePoll(core.needsYou, POLL_MS)
   const line = usePoll(core.nextInLine, LINE_MS)
+  const newer = useMacApp()?.update?.kind === "newer"
   const [asking, setAsking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const whole = useRef<HTMLElement>(null)
@@ -75,6 +76,7 @@ export function MenuBarPage() {
         {needs ? <Row href={`#job=${encodeURIComponent(needs.job.id)}`} title={`${needs.job.company} needs you`} text={needs.why} /> : null}
         {more > 0 ? <Row href="#needs-you" title={more === 1 ? "One more job needs you" : `${more} more jobs need you`} /> : null}
         {next ? <Row href="#autopilot" title={line.data?.scores.length === 1 ? "One job in line" : `${line.data?.scores.length} jobs in line`} text={`Best match: ${next.title} at ${next.company}`} /> : null}
+        {newer ? <Row href="#settings" title="A new version of Otium is out" text="See what it changes" /> : null}
         {asking ? (
           <div className="pt-3">
             <Ask title="Send again?" text="Real applications go out again, best matches first." yes="Yes, go on" onYes={() => turn(true)} onNo={() => setAsking(false)} />

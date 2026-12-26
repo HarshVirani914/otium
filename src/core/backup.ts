@@ -1,7 +1,7 @@
-// The backup the user asks for: a whole copy of the database in one file of its own. Owns the copy
-// and where it goes; it neither restores one nor deletes old ones.
+// A whole copy of the database in one file of its own, when the user asks for one and before an
+// update. Owns the copy and where it goes, and deletes only old ones made for an update; it restores none.
 
-import { chmodSync, existsSync, mkdirSync, rmSync, statSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -10,9 +10,9 @@ import { errorMessage } from "../util/error.ts";
 import { Refusal } from "./refusal.ts";
 
 /** Writes the copy, readable by the user alone; refuses, leaving no half of one, when it cannot. */
-export function backUp(dataDir: string, at: string): { file: string; bytes: number } {
+export function backUp(dataDir: string, at: string, name = "otium"): { file: string; bytes: number } {
   const folder = join(dataDir, "backup");
-  const file = join(folder, `otium-${at.replaceAll(":", "-")}.db`);
+  const file = join(folder, `${name}-${at.replaceAll(":", "-")}.db`);
   let db: DatabaseSync | undefined;
   try {
     mkdirSync(folder, { recursive: true });
@@ -27,4 +27,16 @@ export function backUp(dataDir: string, at: string): { file: string; bytes: numb
   } finally {
     db?.close();
   }
+}
+
+const BEFORE_UPDATE = "before-update";
+const KEPT = 3;
+
+/** The copy an update makes first, as the new version may change the database when it starts. Keeps the last three; throws when there can be none. */
+export function backUpBeforeUpdate(dataDir: string, at: string): void {
+  if (!existsSync(settingsDb(dataDir))) return;
+  const { file } = backUp(dataDir, at, BEFORE_UPDATE);
+  const folder = join(file, "..");
+  const old = readdirSync(folder).filter((f) => f.startsWith(`${BEFORE_UPDATE}-`) && f.endsWith(".db")).sort().slice(0, -KEPT);
+  for (const f of old) rmSync(join(folder, f));
 }

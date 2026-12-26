@@ -3,14 +3,15 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 
 import { loadContext } from "../src/cli/context.ts";
 import { macSystem, type System } from "../src/cli/system.ts";
-import { runUpdate, updateChecks } from "../src/cli/update.ts";
+import { newer, runUpdate, updateChecks } from "../src/cli/update.ts";
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd, encoding: "utf8" }).trim();
@@ -121,6 +122,16 @@ test("update refuses uncommitted changes to tracked files and other branches", a
   assert.match(said.join(" "), /branch mine/);
 });
 
+test("packages that do not install are said to be what went wrong, last", async () => {
+  const { install, push } = repos();
+  const { ctx } = context(install);
+  ctx.system.interactive = async () => 1;
+  push("package-lock.json", '{"lockfileVersion":3}');
+  const said: string[] = [];
+  assert.equal(await runUpdate(ctx, (l) => said.push(l)), 1);
+  assert.match(said.at(-1) ?? "", /packages could not be installed/);
+});
+
 test("a copy that is not a git clone says how to reinstall", async () => {
   const dir = mkdtempSync(join(tmpdir(), "otium-update-"));
   const { ctx } = context(dir);
@@ -144,4 +155,63 @@ test("doctor warns when the packages or the dashboard are older than their sourc
   for (const f of ["package-lock.json", "web/src/a.ts"]) utimesSync(join(install, f), later, later);
   const labels = (await updateChecks(ctx, { online: false })).filter((c) => c.status === "warn").map((c) => c.label);
   assert.deepEqual(labels, ["npm packages", "Dashboard build"]);
+});
+
+test("the app is told what a newer version changes, in the words of its commits, and nothing is changed", async () => {
+  const { install, push } = repos();
+  const { ctx, ran } = context(install);
+  assert.deepEqual(await newer(ctx), { kind: "current", changes: [], blocked: null });
+  push("src.txt", "one");
+  push("Say truly when job sites are read (#12)", "two");
+  const before = git(install, "rev-parse", "HEAD");
+  assert.deepEqual(await newer(ctx), { kind: "newer", changes: ["Say truly when job sites are read", "src.txt"], blocked: null });
+  assert.equal(git(install, "rev-parse", "HEAD"), before);
+  assert.deepEqual(ran, []);
+});
+
+test("what would stop an update is known before anything is stopped for it", async () => {
+  const { install, push } = repos();
+  const { ctx } = context(install);
+  push("src.txt", "new");
+  writeFileSync(join(install, "package.json"), '{"edited":true}');
+  assert.match((await newer(ctx)).blocked ?? "", /uncommitted/);
+  git(install, "commit", "-qam", "my own");
+  assert.match((await newer(ctx)).blocked ?? "", /not on origin/);
+  git(install, "switch", "-q", "-c", "mine");
+  assert.match((await newer(ctx)).blocked ?? "", /branch mine/);
+  git(install, "switch", "-q", "main");
+  git(install, "remote", "set-url", "origin", join(install, "gone.git"));
+  assert.deepEqual(await newer(ctx), { kind: "unknown", changes: [], blocked: null });
+});
+
+test("an update copies the database first, keeps the last three such copies, and is not made without one", async () => {
+  const { install, push } = repos();
+  const { ctx } = context(install);
+  const data = ctx.paths.dataDir;
+  mkdirSync(data, { recursive: true });
+  const db = new DatabaseSync(join(data, "otium.db"));
+  db.exec("CREATE TABLE t (n INTEGER); INSERT INTO t VALUES (7)");
+  db.close();
+  assert.equal(await runUpdate(ctx, () => {}), 0);
+  assert.equal(existsSync(join(data, "backup")), false, "nothing new, so nothing to protect from");
+  mkdirSync(join(data, "backup"));
+  writeFileSync(join(data, "backup", "otium-2020-01-01.db"), "the user's own");
+  for (let i = 0; i < 4; i++) {
+    push("src.txt", String(i));
+    assert.equal(await runUpdate(ctx, () => {}), 0);
+  }
+  const copies = readdirSync(join(data, "backup")).sort();
+  assert.equal(copies.filter((f) => f.startsWith("before-update-")).length, 3);
+  assert.ok(copies.includes("otium-2020-01-01.db"));
+  const last = new DatabaseSync(join(data, "backup", copies.filter((f) => f.startsWith("before-update-")).at(-1) as string), { readOnly: true });
+  assert.equal((last.prepare("SELECT n FROM t").get() as { n: number }).n, 7);
+  last.close();
+
+  push("src.txt", "again");
+  writeFileSync(join(data, "otium.db"), "not a database");
+  const head = git(install, "rev-parse", "HEAD");
+  const said: string[] = [];
+  assert.equal(await runUpdate(ctx, (l) => said.push(l)), 1);
+  assert.match(said.join(" "), /No backup was made/);
+  assert.equal(git(install, "rev-parse", "HEAD"), head);
 });

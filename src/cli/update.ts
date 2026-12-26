@@ -1,11 +1,14 @@
 // `otium update` and the doctor's "is this copy current" checks: whether the clone is behind
 // origin/main, whether the installed packages or the dashboard build are older than their
 // sources, and the update that fixes all three. Works on a git clone only; changes nothing
-// the user wrote (data, autopilot.env and runs/ are untracked).
+// the user wrote (data, autopilot.env and runs/ are untracked), and copies the database first.
 
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
+import type { Newer } from "../../app/src/updates.ts";
+import { backUpBeforeUpdate } from "../core/backup.ts";
+import { errorMessage } from "../util/error.ts";
 import type { Check } from "./checks.ts";
 import type { Context } from "./context.ts";
 import { refreshApp } from "./app.ts";
@@ -46,6 +49,29 @@ export async function position(ctx: Context, fetch: boolean): Promise<Position> 
   const shallow = (await git(ctx, "rev-parse", "--is-shallow-repository")).out === "true";
   const n = shallow ? null : Number((await git(ctx, "rev-list", "--count", `HEAD..${REMOTE}`)).out);
   return { kind: "behind", head: head.slice(0, 7), commits: n !== null && Number.isFinite(n) ? n : null };
+}
+
+/** Why this copy cannot be updated as it stands, in words for the user, or null. */
+async function blockedBy(ctx: Context, at: Position): Promise<string | null> {
+  if (at.kind === "no-git") return "This copy is not a git clone, so it cannot update itself. Install again with: npm create otium";
+  if (at.kind === "other-branch") return `You are on branch ${at.branch}; otium update follows ${BRANCH}. Switch with: git switch ${BRANCH}`;
+  if (at.kind !== "behind") return null;
+  if ((await git(ctx, "status", "--porcelain", "--untracked-files=no")).out !== "") {
+    return "You have uncommitted changes to files Otium ships. Commit or stash them, then run otium update again.";
+  }
+  return (await git(ctx, "merge-base", "--is-ancestor", "HEAD", REMOTE)).code === 0 ? null : `This copy has commits that are not on ${REMOTE}, so it cannot be updated by itself.`;
+}
+
+const MOST_CHANGES = 20;
+
+/** `otium update --check`, for the Mac app: whether a newer version is out, what it changes and what stands in the way. Changes nothing but what git knows of the remote. */
+export async function newer(ctx: Context): Promise<Newer> {
+  const at = await position(ctx, true);
+  const blocked = await blockedBy(ctx, at);
+  if (at.kind === "current") return { kind: "current", changes: [], blocked };
+  if (at.kind !== "behind") return { kind: "unknown", changes: [], blocked };
+  const log = await git(ctx, "log", "--no-merges", "--format=%s", `--max-count=${MOST_CHANGES}`, `HEAD..${REMOTE}`);
+  return { kind: "newer", changes: log.out.split("\n").filter(Boolean).map((s) => s.replace(/(?: \(#\d+\))+$/, "")), blocked };
 }
 
 function newest(path: string): number {
@@ -93,17 +119,11 @@ export async function updateChecks(ctx: Context, options: { online: boolean }): 
   return out;
 }
 
-/** `otium update`: fast-forward to origin/main, then reinstall packages and rebuild the dashboard where they are behind. Returns the exit code. */
+/** `otium update`: copy the database, fast-forward to origin/main, then reinstall packages and rebuild the dashboard where they are behind. Returns the exit code. */
 export async function runUpdate(ctx: Context, say: (line: string) => void): Promise<number> {
   const at = await position(ctx, true);
-  if (at.kind === "no-git") {
-    say("This copy is not a git clone, so it cannot update itself. Install again with: npm create otium");
-    return 1;
-  }
-  if (at.kind === "other-branch") {
-    say(`You are on branch ${at.branch}; otium update follows ${BRANCH}. Switch with: git switch ${BRANCH}`);
-    return 1;
-  }
+  const blocked = await blockedBy(ctx, at);
+  if (blocked !== null) return say(blocked), 1;
   if (at.kind === "unknown") {
     say(`Cannot update: ${at.reason}.`);
     return 1;
@@ -111,8 +131,10 @@ export async function runUpdate(ctx: Context, say: (line: string) => void): Prom
   const before = (await git(ctx, "rev-parse", "HEAD")).out;
   let changed: string[] = [];
   if (at.kind === "behind") {
-    if ((await git(ctx, "status", "--porcelain", "--untracked-files=no")).out !== "") {
-      say("You have uncommitted changes to files Otium ships. Commit or stash them, then run otium update again.");
+    try {
+      backUpBeforeUpdate(ctx.paths.dataDir, new Date().toISOString());
+    } catch (error) {
+      say(`${errorMessage(error)}. Nothing was updated.`);
       return 1;
     }
     const pull = await ctx.system.run("git", ["pull", "--ff-only", "--quiet", "origin", BRANCH], { cwd: ctx.root, env: GIT_ENV });
@@ -131,11 +153,11 @@ export async function runUpdate(ctx: Context, say: (line: string) => void): Prom
   const web = changed.some((f) => f.startsWith("web/"));
   if (lock || s.packages) {
     say("Installing the npm packages...");
-    if ((await ctx.system.interactive("npm", ["ci", "--no-audit", "--no-fund"], { cwd: ctx.root })) !== 0) return 1;
+    if ((await ctx.system.interactive("npm", ["ci", "--no-audit", "--no-fund"], { cwd: ctx.root })) !== 0) return say("The new version is there, but its packages could not be installed. Check your connection, then start Otium: it tries again."), 1;
   }
   if (web || s.web) {
     say("Building the dashboard...");
-    if ((await ctx.system.interactive("npm", ["run", "build:web"], { cwd: ctx.root })) !== 0) return 1;
+    if ((await ctx.system.interactive("npm", ["run", "build:web"], { cwd: ctx.root })) !== 0) return say("The new version is there, but its dashboard could not be built. Start Otium to try again."), 1;
   }
   if (await refreshApp(ctx, say)) say("Updated the Mac app.");
   if (await refreshMenubar(ctx)) say("Refreshed the menu bar item.");

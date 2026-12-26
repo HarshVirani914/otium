@@ -4,15 +4,28 @@
 import { useEffect, useState } from "react"
 
 export interface MacAppState {
-  phase: "starting" | "running" | "stopping" | "stopped" | "failed"
+  phase: "starting" | "updating" | "running" | "stopping" | "stopped" | "failed"
   openAtLogin: boolean
   menuBar: boolean
+  /** Missing in an app that was built before it could update Otium. */
+  update?: {
+    kind: "newer" | "current" | "unknown"
+    /** What the newer version changes, newest first. */
+    changes: string[]
+    /** Why an update would not go through. */
+    blocked: string | null
+    checkedAt: number | null
+    problem: string | null
+  }
 }
 
 interface MacApp {
   state: () => Promise<MacAppState>
   onState: (told: (state: MacAppState) => void) => () => void
   set: (change: Partial<Pick<MacAppState, "openAtLogin" | "menuBar">>) => Promise<MacAppState>
+  /** Looks for a newer version; false when that could not be found out. */
+  look: () => Promise<boolean>
+  update: () => Promise<void>
   open: (hash?: string) => Promise<void>
   showPdf: (name: string, content: string) => Promise<void>
   fit: (height: number) => Promise<void>
