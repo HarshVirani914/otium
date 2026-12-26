@@ -28,6 +28,8 @@ export const contentShape = z.strictObject({
   skill_groups: z.array(skillGroupShape).max(12).default([]),
   languages: z.array(z.strictObject({ name: text, level: text })).max(30).default([]),
   certificates: z.array(z.strictObject({ name: text, issuer: text, date: text })).max(50).default([]),
+  /** The German of the lines above, each by its English text, so that rewording the English leaves none that no longer fits. */
+  german: z.array(z.strictObject({ text: z.string().min(1).max(1200), german: z.string().trim().min(1).max(1200) })).max(300).default([]),
 });
 export type Content = z.output<typeof contentShape>;
 

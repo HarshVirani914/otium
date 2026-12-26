@@ -33,8 +33,9 @@ export function jsonIn<T extends z.ZodType>(answer: string, shape: T, who: strin
 
 const handle = (url: string): string => url.replace(/\/+$/, "").split("/").pop() ?? "";
 
-function contactOf(p: Profile, dataDir: string) {
-  const { name, email, phone, city, linkedin, github, website, photo } = p.about;
+function contactOf(p: Profile, dataDir: string, say: Say) {
+  const city = say(p.about.city);
+  const { name, email, phone, linkedin, github, website, photo } = p.about;
   const file = photo ? join(dataDir, photo) : "";
   return {
     name, email, phone, location: city, city: city.split(",")[0] ?? "",
@@ -46,10 +47,14 @@ function contactOf(p: Profile, dataDir: string) {
   };
 }
 
-const educationOf = (p: Profile) =>
-  p.education.map((e) => ({ degree: e.degree, institution: e.school, location: e.location, start_date: e.start, end_date: e.end, grade: e.grade || null, key_modules: [] }));
+const educationOf = (p: Profile, say: Say) =>
+  p.education.map((e) => ({ degree: say(e.degree), institution: e.school, location: say(e.location), start_date: e.start, end_date: e.end, grade: say(e.grade) || null, key_modules: [] }));
 
-const languagesOf = (p: Profile) => p.languages.map((l) => ({ language: l.name, display: l.level }));
+/** Says a text of the profile in the document's language. */
+type Say = (text: string) => string;
+const asItIs: Say = (t) => t;
+
+const languagesOf = (p: Profile, say: Say) => p.languages.map((l) => ({ language: say(l.name), display: say(l.level) }));
 
 /** "2025-10" as "Oct 2025"; free text such as "Summer semester 2025" stays. */
 const monthIn = (lang: Lang, date: string): string => {
@@ -60,8 +65,8 @@ const monthIn = (lang: Lang, date: string): string => {
 const period = (lang: Lang, start: string, end: string): string =>
   [start, end].filter((d, i, all) => d && all.indexOf(d) === i).map((d) => monthIn(lang, d)).join(" – ");
 
-/** The CV page: what the model chose and wrote, around the facts code copies from the profile. */
-export function cvView(p: Profile, a: Answer, company: string, lang: Lang, dataDir: string) {
+/** The CV page: what the model chose and wrote, around the facts code copies from the profile; `say` puts those into the page's language. */
+export function cvView(p: Profile, a: Answer, company: string, lang: Lang, dataDir: string, say: Say = asItIs) {
   const bulletsOf = new Map(a.entries.map((e) => [e.id, e.bullets]));
   const rank = new Map(a.entries.map((e, i) => [e.id, i]));
   const chosen = <T>(prefix: string, list: T[]): (T & { bullets: string[] })[] =>
@@ -74,22 +79,22 @@ export function cvView(p: Profile, a: Answer, company: string, lang: Lang, dataD
   const own = new Set([...p.skills, ...[...p.experience, ...p.projects].flatMap((e) => e.skills)].map((s) => s.toLowerCase()));
   return {
     meta: { lang, company },
-    contact: contactOf(p, dataDir),
+    contact: contactOf(p, dataDir, say),
     headline: a.headline,
     summary: a.summary,
     // Every job is shown, newest first as the profile lists them: a gap would raise a question.
     experience: p.experience
-      .map((e, i) => ({ title: e.title, company: e.company, location: e.location, start_date: e.start, end_date: e.end, bullets: bulletsOf.get(`job${i + 1}`) ?? [] }))
+      .map((e, i) => ({ title: say(e.title), company: e.company, location: say(e.location), start_date: e.start, end_date: e.end, bullets: bulletsOf.get(`job${i + 1}`) ?? [] }))
       .sort((x, y) => y.start_date.localeCompare(x.start_date)),
     projects: chosen("project", p.projects)
       .sort((x, y) => (rank.get(`project${p.projects.indexOf(x) + 1}`) ?? 0) - (rank.get(`project${p.projects.indexOf(y) + 1}`) ?? 0))
       .slice(0, 3)
-      .map((e) => ({ name: e.title, subtitle: period(lang, e.start, e.end), link: e.link, bullets: e.bullets, tech: e.skills.slice(0, 8).join(", ") })),
+      .map((e) => ({ name: say(e.title), subtitle: period(lang, e.start, e.end), link: e.link, bullets: e.bullets, tech: e.skills.slice(0, 8).join(", ") })),
     projects_heading: null,
     thesis: thesis ? { title: thesis.title, meta: period(lang, thesis.start, thesis.end), bullets: thesis.bullets } : null,
     research: research.filter((r) => r !== thesis).map((r) => r.title),
-    education: educationOf(p),
-    languages: languagesOf(p),
+    education: educationOf(p, say),
+    languages: languagesOf(p, say),
     sidebar: {
       show: ["research"],
       skills: a.skills.map((g) => ({ group: g.group, items: g.items.filter((s) => own.has(s.toLowerCase())) })).filter((g) => g.items.length > 0),
@@ -100,12 +105,12 @@ export function cvView(p: Profile, a: Answer, company: string, lang: Lang, dataD
   };
 }
 
-export function letterView(p: Profile, letter: NonNullable<Answer["letter"]>, company: string, lang: Lang, date: string, dataDir: string) {
+export function letterView(p: Profile, letter: NonNullable<Answer["letter"]>, company: string, lang: Lang, date: string, dataDir: string, say: Say = asItIs) {
   return {
     meta: { lang, company },
-    contact: contactOf(p, dataDir),
-    education: educationOf(p),
-    languages: languagesOf(p),
+    contact: contactOf(p, dataDir, say),
+    education: educationOf(p, say),
+    languages: languagesOf(p, say),
     recipient: { org: company, salutation_line: letter.salutation },
     date,
     subject: "",

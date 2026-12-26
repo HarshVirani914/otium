@@ -7,7 +7,7 @@ import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { coverageOf, detailOf, firstOpen, groupsToSave, headlineOf, periodOf, skillGroupsOf, wordOf, type Listed } from "../web/src/core/cv-words.ts";
+import { coverageOf, detailOf, firstOpen, germanLines, germanSaid, groupsToSave, headlineOf, periodOf, skillGroupsOf, wordOf, type Listed } from "../web/src/core/cv-words.ts";
 
 const NOW = new Date(2026, 11, 25, 15, 0);
 const at = (day: number, hour = 9): string => new Date(2026, 11, day, hour, 5).toISOString();
@@ -69,4 +69,18 @@ test("skills are shown under their groups, and those in none are not lost", () =
 test("an emptied group is left out when saving, and one without a name is asked about", () => {
   assert.deepEqual(groupsToSave([{ name: " Backend ", skills: ["FastAPI"] }, { name: "Cloud", skills: [] }, { name: "", skills: [] }]), { groups: [{ name: "Backend", skills: ["FastAPI"] }], problem: null });
   assert.match(groupsToSave([{ name: " ", skills: ["Docker"] }]).problem ?? "", /name/);
+});
+
+test("the page says what a German posting gets, and offers to write only what is missing", () => {
+  const cv = (german: number, missing: string[]) => ({ content: { german: Array.from({ length: german }, (_, i) => ({ text: `t${i}`, german: `d${i}` })) }, german_missing: missing });
+  assert.match(germanSaid(cv(0, ["a", "b"])).said, /in English/);
+  assert.equal(germanSaid(cv(0, ["a", "b"])).action, "Write it in German too");
+  assert.deepEqual(germanSaid(cv(2, ["a"])), { said: "One line has no German yet, so jobs posted in German get this CV in English.", action: "Write that line in German" });
+  assert.deepEqual(germanSaid(cv(2, [])), { said: "Jobs posted in German get this CV in German.", action: null });
+  assert.deepEqual(germanLines(cv(1, ["a"])), [{ text: "a", german: "" }, { text: "t0", german: "d0" }]);
+});
+
+test("the German page says its months and periods in German", () => {
+  assert.equal(periodOf("2025-03", "", "de"), "Seit März 2025");
+  assert.equal(periodOf("2024-07", "2025-03", "de"), "Juli 2024 bis März 2025");
 });

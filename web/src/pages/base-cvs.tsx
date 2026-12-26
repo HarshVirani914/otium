@@ -8,13 +8,15 @@ import { errorText } from "@/components/frame"
 import { Skeleton } from "@/components/ui/skeleton"
 import { core, type BaseCv, type ProfileAbout } from "@/core/api"
 import { CvEdit } from "@/core/cv-edit"
+import { CvGerman } from "@/core/cv-german"
 import { CvPaper } from "@/core/cv-paper"
-import { detailOf, firstOpen, wordOf, type Listed } from "@/core/cv-words"
+import { detailOf, firstOpen, germanSaid, wordOf, type Listed } from "@/core/cv-words"
 import { useWide } from "@/lib/use-wide"
 import { cn } from "@/lib/utils"
 import { Button } from "@/ui/button"
 import { TagField, TextField } from "@/ui/field"
 import { moveRows } from "@/ui/rows"
+import { Segments } from "@/ui/segments"
 
 export function BaseCvsPage({ bases, error, onChanged }: { bases: Listed[] | null; error: string | null; onChanged: () => Promise<void> }) {
   const [openId, setOpenId] = useState<string | null>(null)
@@ -23,6 +25,7 @@ export function BaseCvsPage({ bases, error, onChanged }: { bases: Listed[] | nul
   const [doing, setDoing] = useState<"draft" | "edit" | "stop" | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [notice, setNotice] = useState("")
+  const [lang, setLang] = useState<"en" | "de">("en")
   const wide = useWide()
   const sheet = useRef<HTMLDivElement>(null)
 
@@ -73,6 +76,7 @@ export function BaseCvsPage({ bases, error, onChanged }: { bases: Listed[] | nul
   // A yes is for the draft on the sheet, so there is none to give while a newer one loads.
   const readable = shown !== null && shown.version === version && shown.at === writtenAt
   const editing = doing === "edit" && shown !== null
+  const inGerman = shown !== null && lang === "de" && shown.content.german.length > 0
   return (
     <div className="grid min-w-0 items-start gap-x-10 gap-y-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <div className="flex min-w-0 flex-col gap-5">
@@ -114,12 +118,43 @@ export function BaseCvsPage({ bases, error, onChanged }: { bases: Listed[] | nul
         }} /> : null}
       </div>
       <div ref={sheet} className="min-w-0 scroll-mt-4">
-        {editing ? (
+        {shown && !editing && shown.status !== "retired" ? (
+          <German base={shown} readable={readable} lang={inGerman ? "de" : "en"} onLang={setLang} onWritten={(written) => act(async () => { setBase(written); setLang("de") }, written.german_missing.length > 0 ? "Otium could not put every line into German without changing a number. Word the rest yourself." : "Written in German. Read it through, then approve it.")} />
+        ) : null}
+        {editing && inGerman ? (
+          <CvGerman key={`${shown.id} ${shown.version}`} base={shown} onClose={() => setDoing(null)} onSaved={(saved) => act(async () => setBase(saved), "Saved. Read it through, then approve it.")} />
+        ) : editing ? (
           <CvEdit key={`${shown.id} ${shown.version}`} base={shown} onClose={() => setDoing(null)} onSaved={(saved) => act(async () => setBase(saved), "Saved. Read it through, then approve it.")} />
         ) : shown ? (
-          <CvPaper base={shown} about={about} />
+          <CvPaper base={shown} about={about} lang={inGerman ? "de" : "en"} />
         ) : id && !failed ? <Skeleton className="h-120" /> : null}
       </div>
+    </div>
+  )
+}
+
+function German({ base, readable, lang, onLang, onWritten }: { base: BaseCv; readable: boolean; lang: "en" | "de"; onLang: (lang: "en" | "de") => void; onWritten: (base: BaseCv) => Promise<void> }) {
+  const [writing, setWriting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const { said, action } = germanSaid(base)
+  const write = async () => {
+    setWriting(true)
+    setError(null)
+    try {
+      await onWritten(await core.translateBase(base.id, base.version))
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setWriting(false)
+    }
+  }
+  return (
+    <div className="mb-4 flex flex-col items-start gap-2.5 text-sm">
+      {base.content.german.length > 0 ? <Segments label="Language of the page" value={lang} options={[{ value: "en", label: "English" }, { value: "de", label: "German" }]} onChange={(v) => onLang(v === "de" ? "de" : "en")} /> : null}
+      <p className="max-w-[56ch] text-muted-foreground">{said}</p>
+      {action ? <Button className="min-h-12 px-6" disabled={writing || !readable} onClick={write}>{writing ? "Being written" : action}</Button> : null}
+      <div role="status" className="empty:hidden">{writing ? "Otium is writing. This can take a few minutes." : null}</div>
+      {error ? <p role="alert" className="break-words text-destructive">{error}</p> : null}
     </div>
   )
 }

@@ -42,7 +42,8 @@ A complete, true CV for one role family that the user approved once, kept in `ot
 stable id on every bullet. The agent drafts it from the profile (every employer, title and date is
 copied from there, every bullet names the profile entry it comes from) and the user edits and
 approves it. Only an approved version is tailored from; editing one makes a new draft and the
-approved version stays in use until the draft is approved.
+approved version stays in use until the draft is approved. It may also hold the German of its lines,
+approved with them; a CV for a German posting is German only when every line has one, else English.
 _Avoid_: master CV, template
 
 **Keyword coverage**:

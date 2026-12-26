@@ -1,5 +1,5 @@
-// The commands over base CVs: draft them with the writer role, list, read, edit, approve and
-// retire. Owns their inputs and who may give them: drafting and reading are anyone's, every
+// The commands over base CVs: draft them with the writer role, have their lines put into German,
+// list, read, edit, approve and retire. Owns their inputs and who may give them: drafting and reading are anyone's, every
 // change to what a base CV says is the user's.
 
 import { z } from "zod";
@@ -9,7 +9,9 @@ import { answerOf, askWriter } from "../core/ask-writer.ts";
 import { ModelCallError } from "../core/model-call.ts";
 import { Refusal } from "../core/refusal.ts";
 import { keptProfile } from "../profile/store.ts";
+import type { Profile } from "../profile/profile.ts";
 import { buildContent, draftPrompt, type Family } from "./draft.ts";
+import { germanMissing, translate, withGerman, wordedTexts } from "./german.ts";
 import { bulletShape, contentShape, entryOf, familyId, skillGroupShape, tidyGroups, type Content } from "./shape.ts";
 import { approve, approvedBase, changeBase, findBase, listBases, retire, saveDraft, type Base } from "./store.ts";
 
@@ -25,8 +27,9 @@ const baseAnswer = z.strictObject({
   content: contentShape,
   at: z.string().describe("When this version was last written."),
   approved_at: z.string().nullable(),
+  german_missing: z.array(z.string()).describe("The texts without a German version. A CV for a German posting is written in German only when there are none."),
 });
-const shown = (b: Base) => ({ id: b.id, version: b.version, family: b.family, titles: b.titles, status: b.status, content: b.content, at: b.at, approved_at: b.approvedAt });
+const shown = (b: Base, profile: Profile | null) => ({ id: b.id, version: b.version, family: b.family, titles: b.titles, status: b.status, content: b.content, at: b.at, approved_at: b.approvedAt, german_missing: germanMissing(b.content, profile) });
 
 export const BASE_CV_COMMANDS: readonly Command[] = [
   working({
@@ -87,7 +90,7 @@ export const BASE_CV_COMMANDS: readonly Command[] = [
     handle: (db, input) => {
       const base = input.approved ? approvedBase(db, input.id) : findBase(db, input.id, input.version);
       if (!base) throw new Refusal(input.approved ? `No version of "${input.id}" is approved.` : `There is no base CV "${input.id}"${input.version ? ` at version ${input.version}` : ""}.`);
-      return { base: shown(base) };
+      return { base: shown(base, keptProfile(db)?.profile ?? null) };
     },
   }),
   changing({
@@ -96,7 +99,7 @@ export const BASE_CV_COMMANDS: readonly Command[] = [
     idempotent: false,
     title: "Edit a base CV",
     description:
-      "Change the headline, summary, titles, skills or skill groups of a base CV, reword bullets by id, remove bullets, or add a bullet that names a profile entry. A draft is changed in place; editing an approved version makes a new draft and the approved one stays in use until the draft is approved. Employers, titles and dates belong to the profile.",
+      "Change the headline, summary, titles, skills or skill groups of a base CV, reword bullets by id, word their German, remove bullets (a project goes with its last one), or add a bullet that names a profile entry. A draft is changed in place; editing an approved version makes a new draft and the approved one stays in use until the draft is approved. Employers, titles and dates belong to the profile.",
     givenBy: "user",
     input: z.strictObject({
       id,
@@ -108,6 +111,7 @@ export const BASE_CV_COMMANDS: readonly Command[] = [
       skill_groups: z.array(skillGroupShape).max(12).optional().describe("All its skills under the headings they are printed under."),
       set_bullets: z.array(z.strictObject({ id: bulletShape.shape.id, text: bulletShape.shape.text })).max(60).optional(),
       remove_bullets: z.array(bulletShape.shape.id).max(60).optional(),
+      set_german: z.array(z.strictObject({ text: z.string().min(1).max(1200).describe("The English text it stands for, exactly."), german: z.string().trim().min(1).max(1200) })).max(300).optional().describe("The German of texts this base CV holds, after the other changes."),
       add_bullets: z.array(z.strictObject({ entry: z.string().describe("The profile entry's reference, such as experience:northwind_dev."), text: bulletShape.shape.text })).max(30).optional(),
     }),
     output: z.strictObject({ base: baseAnswer }),
@@ -137,6 +141,8 @@ export const BASE_CV_COMMANDS: readonly Command[] = [
           const gone = new Set(input.remove_bullets ?? []);
           for (const g of gone) if (!all.some((x) => x.id === g)) throw new Refusal(`This base CV has no bullet ${g}.`);
           for (const e of [...content.experience, ...content.projects]) e.bullets = e.bullets.filter((x) => !gone.has(x.id));
+          // A project without a line would print as a bare title. One is taken out by taking out its lines.
+          if (gone.size > 0) content.projects = content.projects.filter((p) => p.bullets.length > 0 || input.add_bullets?.some((x) => x.entry === p.ref));
           let next = Math.max(0, ...all.map((x) => Number(x.id.slice(1)))) + 1;
           for (const a of input.add_bullets ?? []) {
             if (!profile || !entryOf(profile, a.entry)) throw new Refusal(`The profile has no entry ${a.entry}, so a bullet cannot come from it.`);
@@ -144,10 +150,52 @@ export const BASE_CV_COMMANDS: readonly Command[] = [
             if (!target) throw new Refusal(`This base CV does not list ${a.entry}. Draft it again to include the entry.`);
             target.bullets.push({ id: `b${next++}`, text: a.text, from: a.entry });
           }
+          const texts = new Set(wordedTexts(content, profile));
+          const stray = input.set_german?.find((g) => !texts.has(g.text));
+          if (stray) throw new Refusal(`This base CV has no text “${stray.text}” to give a German version.`);
+          content.german = withGerman(content, profile, input.set_german ?? []);
           return { titles: input.titles, content };
         }),
+        profile,
       ),
     }),
+  }),
+  working({
+    name: "translate_base_cv",
+    destructive: false,
+    idempotent: false,
+    openWorld: true,
+    title: "Put a base CV into German",
+    description:
+      "Have the writer role put the lines of a base CV that have no German version into German, for CVs that answer German postings. Numbers are checked by code, and a line that changes one is left out and named in `german_missing`. A draft gets them in place, an approved version as a new draft; nothing is used until the user approves it.",
+    givenBy: "both",
+    input: z.strictObject({ id, based_on: z.number().int().min(1).describe("The newest version, as read; refused when it has changed.") }),
+    output: z.strictObject({ base: baseAnswer }),
+    start: (change, input) => {
+      const base = findBase(change.db, input.id);
+      if (!base) throw new Refusal(`There is no base CV "${input.id}".`);
+      if (base.version !== input.based_on) throw new Refusal(`The base CV "${input.id}" is at version ${base.version}, not ${input.based_on}. Read it again.`);
+      if (base.status === "retired") throw new Refusal(`The base CV "${input.id}" is retired. Draft it again to start a new version.`);
+      const missing = germanMissing(base.content, keptProfile(change.db)?.profile ?? null);
+      if (missing.length === 0) throw new Refusal(`Every line of "${input.id}" already has a German version.`);
+      return { missing, skills: base.content.skills };
+    },
+    work: async ({ missing, skills }, places) => {
+      try {
+        return await translate(missing, skills, async (prompt) => {
+          const answer = answerOf(await askWriter(places, prompt));
+          if (!answer) throw new Refusal("The writer's answer held no JSON object, so nothing was put into German.");
+          return answer;
+        });
+      } catch (error) {
+        if (error instanceof ModelCallError) throw new Refusal(`The writer could not put it into German: ${error.message}`);
+        throw error;
+      }
+    },
+    finish: (change, input, _found, german) => {
+      const profile = keptProfile(change.db)?.profile ?? null;
+      return { base: shown(changeBase(change, input.id, input.based_on, (b) => ({ content: { ...b.content, german: withGerman(b.content, profile, german) } })), profile) };
+    },
   }),
   changing({
     name: "approve_base_cv",
@@ -158,7 +206,7 @@ export const BASE_CV_COMMANDS: readonly Command[] = [
     givenBy: "user",
     input: z.strictObject({ id, version: z.number().int().min(1), read_at: z.string().optional().describe("The draft's `at` as you read it.") }),
     output: z.strictObject({ base: baseAnswer }),
-    handle: (change, input) => ({ base: shown(approve(change, input.id, input.version, input.read_at)) }),
+    handle: (change, input) => ({ base: shown(approve(change, input.id, input.version, input.read_at), keptProfile(change.db)?.profile ?? null) }),
   }),
   changing({
     name: "retire_base_cv",
