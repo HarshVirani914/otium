@@ -96,3 +96,25 @@ test("when no option is true the question stays the user's", async (t) => {
   const out = await on("resolve_questions", { questions: [{ question: Q, required: true, options: ["LinkedIn", "Friends or family"] }] });
   assert.equal(out["answers"][0].status, "unknown");
 });
+
+test("a question that asks for more, or for a consent, is not answered by this rule", async (t) => {
+  for (const q of [
+    "How did you hear about us, and why do you want to work here?",
+    "How did you hear about us? What do you know about our products?",
+    "How did you hear about us? I agree to the privacy policy.",
+    "How did you hear about us and may we share your data with partners?",
+  ]) assert.equal(asksWhereFound(q), false, q);
+  assert.equal(whereFound(Q, "company", ["Website, and I accept the terms and conditions", "LinkedIn"]), null);
+  const { on } = await applying(t);
+  const out = await on("record_form_value", { field: "How did you hear about us and do you accept our terms?", value: "yes", required: true, source: "rule", control: "checkbox" });
+  assert.ok(out["needsYou"], "a consent stays the user's");
+});
+
+test("without the form's options only the rule's own words are recorded, never other text of the agent", async (t) => {
+  const { on, waiting } = await applying(t);
+  const text = { field: Q, required: true, source: "rule", control: "text" };
+  await assert.rejects(on("record_form_value", { ...text, value: "On your website, and I have ten years of Kubernetes experience" }), /Company career page/);
+  await assert.rejects(on("record_form_value", { ...text, value: OPTIONS[0], control: "select" }), /options/);
+  assert.equal((await on("record_form_value", { ...text, value: "Company career page" }))["needsYou"], null);
+  assert.equal(await waiting(), 0);
+});

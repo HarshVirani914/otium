@@ -5,6 +5,7 @@
 import type { PostingSource } from "../jobs/posting.ts";
 import { SITES, type Site } from "../pacing/config.ts";
 import { normalise } from "./bank.ts";
+import { speaksOfConsent } from "./kinds.ts";
 
 /** The `ref` recorded for an answer given by this rule. */
 export const WHERE_FOUND_RULE = "where-found";
@@ -25,8 +26,14 @@ const ASKED = [
 ];
 const GERMAN = /\b(?:wo|wie|woher|wodurch|bewerbungsquelle|aufmerksam)\b/;
 
-/** Whether a question asks where the user found the job or heard of the company. */
-export const asksWhereFound = (question: string): boolean => ASKED.some((p) => p.test(normalise(question)));
+/** The longest question and option this rule takes: whatever is longer says more than where. */
+const LONGEST = 120;
+/** A second question in the same field. */
+const MORE = /\?.*\?|\b(?:why|what|warum|weshalb|was|motivation)\b/i;
+
+/** Whether a question asks where the user found the job or heard of the company, and nothing else: a second question or a consent in it is for the other rules. */
+export const asksWhereFound = (question: string): boolean =>
+  question.length <= LONGEST && !MORE.test(question) && !speaksOfConsent(question) && ASKED.some((p) => p.test(normalise(question)));
 
 const NAMED: Record<Exclude<FoundAt, "company">, { name: string; option: RegExp }> = {
   linkedin: { name: "LinkedIn", option: /linked ?in/ },
@@ -49,9 +56,10 @@ const ASSISTANT = /chatgpt|\bclaude\b|\bki\b|\bai (?:tool|assistant|search)/;
  * The true answer for a job found at `at`: an option in the page's own words, the closest first, or a short text
  * when the form offers none. Null when no option is true, which leaves the question to the user.
  */
-export function whereFound(question: string, at: FoundAt, options: string[] | undefined): string | null {
+export function whereFound(question: string, at: FoundAt, offered: string[] | undefined): string | null {
+  const options = offered?.filter((o) => o.length <= LONGEST && !speaksOfConsent(o));
   const own = at === "company" ? COMPANY_PAGE : NAMED[at].option;
-  if (!options || options.length === 0) return at === "company" ? (GERMAN.test(normalise(question)) ? "Karriereseite des Unternehmens" : "Company career page") : NAMED[at].name;
+  if (!options || !offered?.length) return at === "company" ? (GERMAN.test(normalise(question)) ? "Karriereseite des Unternehmens" : "Company career page") : NAMED[at].name;
   const names = Object.values(NAMED).map((n) => n.option);
   // "LinkedIn company page" is LinkedIn, and "career fair" no page: an option that names another place is not a general one.
   const general = (o: string): boolean => !NOT_THERE.test(o) && !names.some((n) => n.test(o));

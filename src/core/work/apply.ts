@@ -291,10 +291,11 @@ function recordValue(c: Change, task: Task, form: Form, value: WrittenValue, sho
   // Before the kinds: as a group of tick boxes this question would pass for a consent.
   const found = whereFoundAnswer(c, task, value.field, value.required, shown.options);
   if (found !== null) {
-    // An agent that did not pass the options may still have picked a true one.
-    const fits = normalise(value.value) === normalise(found) || (!shown.options?.length && whereFoundAnswer(c, task, value.field, value.required, [value.value]) !== null);
-    if (!fits) throw new Refusal(`“${value.field}” is answered by rule with where the job was found: write “${found}”, with source rule.`);
-    return keepValue(c, task, { field: value.field, value: value.value, required: value.required, source: "rule", ref: WHERE_FOUND_RULE, confidence: 1, resolved: found, matchesResolved: normalise(value.value) === normalise(found) });
+    if (normalise(value.value) !== normalise(found)) {
+      const listed = shown.options?.length ? "" : " When the page offers a list, pass its options and the answer is one of them.";
+      throw new Refusal(`“${value.field}” is answered by rule with where the job was found: write “${found}”, with source rule.${listed}`);
+    }
+    return keepValue(c, task, { field: value.field, value: value.value, required: value.required, source: "rule", ref: WHERE_FOUND_RULE, confidence: 1, resolved: found, matchesResolved: true });
   }
   const kind = kindOf(value.field, value.value, shown.control, shown.options);
   if (kind === "consent") return recordConsent(c, task, value);
