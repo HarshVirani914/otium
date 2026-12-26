@@ -12,7 +12,8 @@ import { Keeper, readServices, type Services } from "../app/src/keeper.ts";
 import { whereTo } from "../app/src/links.ts";
 import { forgetPdfs, keepPdf } from "../app/src/pdf.ts";
 import { listen, type Message } from "../app/src/socket.ts";
-import { barTitle, barWords, quitQuestion } from "../app/src/words.ts";
+import { Updates, type Newer } from "../app/src/updates.ts";
+import { barTitle, barWords, quitQuestion, updateQuestion } from "../app/src/words.ts";
 import { MacNotifier } from "../src/review/notify.ts";
 
 const UP: Services = { pipeline: "up", browser: "up", review: "up" };
@@ -20,14 +21,14 @@ const DOWN: Services = { pipeline: "none", browser: "none", review: "none" };
 
 /** A keeper over services the test sets, with every command it gave. */
 function kept(first: Services, fail?: () => string | null) {
-  const box = { services: first, at: 0, gave: [] as string[] };
+  const box = { services: first, at: 0, gave: [] as string[], updateFails: null as string | null };
   const keeper = new Keeper({
     look: () => box.services,
     now: () => box.at,
     otium: async (command) => {
       box.gave.push(command);
-      const problem = command === "start" ? (fail?.() ?? null) : null;
-      if (problem === null) box.services = command === "start" ? UP : DOWN;
+      const problem = command === "start" ? (fail?.() ?? null) : command === "update" ? box.updateFails : null;
+      if (problem === null && command !== "update") box.services = command === "start" ? UP : DOWN;
       return problem;
     },
   });
@@ -233,4 +234,77 @@ test("the app's socket takes only what it knows", async (t) => {
   assert.equal(await tell(join(dir, "app.sock"), { do: "relaunch" }), true);
   assert.deepEqual(got, [{ do: "relaunch" }]);
   assert.equal(await tell(join(dir, "none.sock"), { do: "relaunch" }), false);
+});
+
+const NEWER: Newer = { kind: "newer", changes: ["A better thing"], blocked: null };
+
+function updating(first: Services, found: Newer) {
+  const k = kept(first);
+  const box = { found, looks: 0 };
+  const updates = new Updates({ look: async () => (box.looks++, box.found), keeper: k.keeper, now: () => 1_000 });
+  return { ...k, updates, there: box };
+}
+
+test("an update stops the services, updates and starts them again", async () => {
+  const u = updating(UP, NEWER);
+  await u.keeper.open();
+  await u.updates.look();
+  assert.deepEqual(u.updates.state, { ...NEWER, checkedAt: 1_000, problem: null });
+  assert.deepEqual(u.box.gave, [], "looking changes nothing");
+  await u.updates.run();
+  assert.deepEqual(u.box.gave, ["stop", "update", "start"]);
+  assert.equal(u.keeper.state.phase, "running");
+  assert.equal(u.updates.state.kind, "current");
+});
+
+test("an update of a stopped Otium starts it, as opening it would", async () => {
+  const u = updating(DOWN, NEWER);
+  await u.updates.run();
+  assert.deepEqual(u.box.gave, ["update", "start"]);
+});
+
+test("an update that fails says why, and Otium runs again", async () => {
+  const u = updating(UP, NEWER);
+  await u.keeper.open();
+  u.box.updateFails = "No room on the disk";
+  await u.updates.run();
+  assert.deepEqual(u.box.gave, ["stop", "update", "start"]);
+  assert.equal(u.keeper.state.phase, "running");
+  assert.equal(u.updates.state.problem, "No room on the disk");
+  assert.equal(u.updates.state.kind, "newer", "it can be tried again");
+});
+
+test("nothing is stopped when there is nothing to update to, or an update could not go through", async () => {
+  for (const found of [{ kind: "current", changes: [], blocked: null }, { kind: "unknown", changes: [], blocked: null }, { ...NEWER, blocked: "You changed files." }] as Newer[]) {
+    const u = updating(UP, NEWER);
+    await u.keeper.open();
+    await u.updates.look();
+    u.there.found = found;
+    await u.updates.run();
+    assert.deepEqual(u.box.gave, [], found.kind);
+  }
+});
+
+test("a look that finds no connection keeps what was found before", async () => {
+  const u = updating(UP, NEWER);
+  await u.updates.look();
+  u.there.found = { kind: "unknown", changes: [], blocked: null };
+  await u.updates.look();
+  assert.deepEqual(u.updates.state.changes, NEWER.changes);
+});
+
+test("the services that are down for an update are not taken for dead", async () => {
+  const k = kept(UP);
+  await k.keeper.open();
+  const done = k.keeper.update();
+  assert.equal(k.keeper.state.phase, "updating");
+  await Promise.all([k.tick(3), done]);
+  assert.deepEqual(k.box.gave, ["stop", "update", "start"]);
+});
+
+test("updating asks first only when it would cut off a job", () => {
+  assert.equal(updateQuestion("running", autopilot), null, "Autopilot goes on by itself afterwards");
+  assert.match(updateQuestion("running", { ...autopilot, agents: [{}] }) ?? "", /cuts it off/);
+  assert.match(updateQuestion("running", null) ?? "", /does not answer/);
+  assert.equal(updateQuestion("stopped", null), null);
 });

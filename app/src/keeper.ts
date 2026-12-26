@@ -11,7 +11,7 @@ export type Seen = "up" | "died" | "none";
 export type Services = Record<(typeof NAMES)[number], Seen>;
 
 export interface KeeperState {
-  phase: "starting" | "running" | "stopping" | "stopped" | "failed";
+  phase: "starting" | "updating" | "running" | "stopping" | "stopped" | "failed";
   /** Why it failed, in words for the user. */
   problem: string | null;
 }
@@ -42,8 +42,8 @@ interface KeeperOptions {
   look: () => Services;
   /** Milliseconds, only ever compared. */
   now: () => number;
-  /** Gives `otium start` or `otium stop`; why it failed, or null. */
-  otium: (command: "start" | "stop") => Promise<string | null>;
+  /** Gives `otium start`, `otium stop` or `otium update`; why it failed, or null. */
+  otium: (command: "start" | "stop" | "update") => Promise<string | null>;
   changed?: (state: KeeperState) => void;
 }
 
@@ -87,6 +87,20 @@ export class Keeper {
       const problem = await this.#o.otium("stop");
       this.#set(problem === null ? "stopped" : "failed", problem);
     });
+  }
+
+  /** Puts a newer Otium in place with the services down, and starts them again whether that worked or not; why it did not, or null. */
+  async update(): Promise<string | null> {
+    let problem: string | null = "Otium was busy starting or stopping. Try again.";
+    await this.#once(async () => {
+      this.#set("updating");
+      this.#restarts = [];
+      const up = Object.values(this.#o.look()).some((s) => s !== "none");
+      const stuck = up ? await this.#o.otium("stop") : null;
+      problem = stuck ?? (await this.#o.otium("update"));
+      await this.#start(stuck !== null);
+    });
+    return problem;
   }
 
   /** One look at the services. Starts them again only when the one that applies is down, as nothing can be cut off then. */

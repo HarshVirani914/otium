@@ -55,6 +55,7 @@ export function SettingsPage({ state }: { state: State }) {
         <Part title="This Mac">
           <div className="flex flex-col gap-4">
             <InTheApp />
+            <Newest />
             <Named name="Light or dark"><LookField /></Named>
             <div className="border-b">
               <Fold title="Start Otium by itself"><SchedulePanel /></Fold>
@@ -110,6 +111,39 @@ function InTheApp() {
         </li>
       ))}
     </ul>
+  )
+}
+
+const SHOWN = 5
+
+/** Whether a newer Otium is out, what it changes, and the update. Only the Mac app can do it: it is there while Otium is down. */
+function Newest() {
+  const update = useMacApp()?.update
+  const [offline, setOffline] = useState(false)
+  if (!macApp || !update) return null
+  const newer = update.kind === "newer"
+  const more = update.changes.length - SHOWN
+  const look = async () => setOffline(!(await macApp?.look()))
+  return (
+    <section aria-labelledby="newest" className="flex flex-col items-start gap-3">
+      <div role="status">
+        <h3 id="newest" className="font-semibold">{newer ? "A new version of Otium is out" : update.kind === "current" ? "Otium is up to date" : "Updates"}</h3>
+        <p className="text-sm text-muted-foreground">
+          {newer ? "Otium stops for a minute or a few, copies your data, updates and starts again." : update.checkedAt ? `Checked ${new Date(update.checkedAt).toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" })}.` : "Otium has not found out yet whether there is a new version."}
+        </p>
+      </div>
+      {newer && update.changes.length > 0 ? (
+        <ul aria-label="What is new" className="list-disc pl-5 text-sm">
+          {update.changes.slice(0, SHOWN).map((change) => <li key={change} className="break-words">{change}</li>)}
+          {more > 0 ? <li>{more === 1 ? "One more change" : `${more} more changes`}</li> : null}
+        </ul>
+      ) : null}
+      {update.problem || update.blocked ? <p role="alert" className="break-words text-destructive">{update.problem ?? update.blocked}</p> : null}
+      {offline ? <p role="alert" className="text-destructive">Otium could not reach GitHub, where new versions come from.</p> : null}
+      {newer && !update.blocked
+        ? <Button look="primary" onClick={() => macApp?.update()}>Update now</Button>
+        : <Button onClick={look}>Look for a new version</Button>}
+    </section>
   )
 }
 

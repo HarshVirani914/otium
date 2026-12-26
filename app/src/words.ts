@@ -18,6 +18,7 @@ export const barTitle = (phase: Phase, a: AutopilotNow | null): string => (phase
 
 const PHASES: Record<Phase, string> = {
   starting: "Otium is starting.",
+  updating: "Otium is updating.",
   running: "Otium is running.",
   stopping: "Otium is stopping.",
   stopped: "Otium is stopped.",
@@ -43,4 +44,11 @@ export function quitQuestion(phase: Phase, a: AutopilotNow | null): string | nul
   if (a === null) return "Otium does not answer, so the app cannot tell whether it is working on a job.";
   if (a.agents.length > 0) return "Otium is working on a job right now. Stopping cuts it off.";
   return a.on ? "Autopilot is on. It finds jobs and applies only while Otium runs." : null;
+}
+
+/** What an update would cut off, or null. Autopilot by itself is no reason to ask: it goes on when Otium is back. */
+export function updateQuestion(phase: Phase, a: AutopilotNow | null): string | null {
+  if (phase !== "running") return null;
+  if (a === null) return "Otium does not answer, so the app cannot tell whether it is working on a job. An update restarts it.";
+  return a.agents.length > 0 ? "Otium is working on a job right now. An update restarts it and cuts it off." : null;
 }

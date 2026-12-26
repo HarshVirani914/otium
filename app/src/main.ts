@@ -12,12 +12,14 @@ import { pathToFileURL } from "node:url";
 import { readConfig } from "./config.ts";
 import { Keeper, readServices } from "./keeper.ts";
 import { whereTo } from "./links.ts";
-import { readNow, runOtium } from "./otium.ts";
+import { readNewer, readNow, runOtium } from "./otium.ts";
 import { forgetPdfs, keepPdf } from "./pdf.ts";
 import { listen, type Message } from "./socket.ts";
-import { barTitle, barWords, quitQuestion, type AutopilotNow } from "./words.ts";
+import { Updates } from "./updates.ts";
+import { barTitle, barWords, quitQuestion, updateQuestion, type AutopilotNow } from "./words.ts";
 
 const LOOK_MS = 5_000;
+const NEWER_MS = 6 * 60 * 60_000;
 const PANEL_WIDTH = 372;
 
 const config = readConfig(join(process.resourcesPath, "otium.json"));
@@ -36,6 +38,8 @@ let tray: Tray | null = null;
 let line: Server | null = null;
 /** Set once the user has answered what happens to the services, so that quitting goes through. */
 let leaving = false;
+/** Set when an update built this app anew: it starts again once the services are back. */
+let replaced = false;
 /** Where the user was, for when the dashboard comes back. */
 let place = "";
 const shown = new Map<string, Notification>();
@@ -52,6 +56,8 @@ const keeper = new Keeper({
     if (keeper.state.phase === "running") void look();
   },
 });
+
+const updates = new Updates({ look: () => readNewer(config), keeper, now: () => Date.now(), changed: () => tellPages() });
 
 function readMenuBar(): boolean {
   try {
@@ -148,6 +154,7 @@ function barMenu(): Menu {
     phase === "running"
       ? { label: "Stop Otium", click: () => void stopServices() }
       : { label: "Start Otium", enabled: phase === "stopped" || phase === "failed", click: () => void keeper.restart() },
+    ...(updates.state.kind === "newer" ? [{ label: "Update Otium", enabled: phase !== "updating", click: () => void update() }] : []),
     { label: "Open at login", type: "checkbox", checked: app.getLoginItemSettings().openAtLogin, click: (item) => change({ openAtLogin: item.checked }) },
     { type: "separator" },
     { label: "Quit Otium", click: () => app.quit() },
@@ -181,7 +188,7 @@ function placePanel(): void {
 
 // --- What pages and Otium ask of the app --------------------------------------------------
 
-const state = () => ({ ...keeper.state, openAtLogin: app.getLoginItemSettings().openAtLogin, menuBar });
+const state = () => ({ ...keeper.state, openAtLogin: app.getLoginItemSettings().openAtLogin, menuBar, version: app.getVersion(), update: updates.state });
 
 function tellPages(): void {
   for (const window of [main, panel]) window?.webContents.send("app:state", state());
@@ -218,6 +225,8 @@ handle("app:set", (_e, to) => {
   return state();
 });
 handle("app:start", () => void keeper.restart());
+handle("app:look", () => updates.look());
+handle("app:update", () => update());
 handle("app:open", (_e, hash) => openMain(typeof hash === "string" && hash.startsWith("#") ? hash : undefined));
 handle("app:pdf", (_e, given) => {
   const { name, content } = (given ?? {}) as { name?: unknown; content?: unknown };
@@ -233,13 +242,33 @@ handle("app:fit", (event, height) => {
 async function take(message: Message): Promise<boolean> {
   if (message.do === "open") return openMain(), true;
   if (message.do === "relaunch") {
-    // The services go on: only the app is replaced.
-    leaving = true;
-    app.relaunch();
-    setTimeout(() => app.quit(), 100);
+    if (keeper.state.phase === "updating") replaced = true;
+    else relaunch();
     return true;
   }
   return notify(message);
+}
+
+/** The app in its new version, in place of this one. The services go on. */
+function relaunch(): void {
+  leaving = true;
+  app.relaunch();
+  setTimeout(() => app.quit(), 100);
+}
+
+/** Updates Otium, asking first when that would cut off a job. */
+async function update(): Promise<void> {
+  if (keeper.state.phase === "updating") return;
+  await look();
+  const question = updateQuestion(keeper.state.phase, now?.autopilot ?? null);
+  if (question) {
+    const { response } = await dialog.showMessageBox({ type: "warning", message: "Update Otium now?", detail: question, buttons: ["Update", "Not now"], defaultId: 1, cancelId: 1 });
+    if (response !== 0) return;
+  }
+  await updates.run();
+  const { problem, blocked } = updates.state;
+  if (replaced) return relaunch();
+  if (problem ?? blocked) await dialog.showMessageBox({ type: "warning", message: "Otium was not updated", detail: problem ?? blocked ?? "" });
 }
 
 /** Shows a notification whose click opens its job; false when macOS does not let the app. */
@@ -280,6 +309,11 @@ async function stopServices(): Promise<boolean> {
 }
 
 async function leave(): Promise<void> {
+  if (keeper.state.phase === "updating") {
+    // Half an update would leave Otium without its packages.
+    await dialog.showMessageBox({ message: "Otium is updating", detail: "Quit it when it is done, in a minute or a few." });
+    return;
+  }
   await look();
   const { phase } = keeper.state;
   const question = quitQuestion(phase, now?.autopilot ?? null);
@@ -349,5 +383,7 @@ if (!app.requestSingleInstanceLock()) {
     else openMain();
     await keeper.open();
     setInterval(() => void look(), LOOK_MS);
+    void updates.look();
+    setInterval(() => void updates.look(), NEWER_MS);
   }, () => app.exit(1));
 }

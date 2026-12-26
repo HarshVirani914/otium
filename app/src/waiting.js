@@ -2,6 +2,7 @@
 
 const SAYS = {
   starting: ["Otium is starting", "This takes a few seconds, and longer after an update.", null],
+  updating: ["Otium is updating", "This takes a minute, and a few when the app itself changed. Your data was copied first.", null],
   running: ["Almost there", "Opening the dashboard.", null],
   stopping: ["Otium is stopping", "What it did is saved.", null],
   stopped: ["Otium is resting", "It finds no jobs and sends nothing until you start it. Everything is saved.", "Start Otium"],
@@ -15,7 +16,7 @@ button.addEventListener("click", () => window.otiumApp.start());
 
 function draw({ phase, problem }) {
   const [head, line, action] = SAYS[phase];
-  document.body.classList.toggle("starting", phase === "starting" || phase === "running");
+  document.body.classList.toggle("starting", ["starting", "updating", "running"].includes(phase));
   title.textContent = head;
   text.textContent = problem ?? line ?? "";
   button.hidden = action === null;
