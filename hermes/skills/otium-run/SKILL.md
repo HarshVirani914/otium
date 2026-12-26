@@ -100,6 +100,8 @@ enter; when the page requires one, `get_personal_field` with the reason hands it
    and every checkbox is a consent it classifies (data processing and the talent pool are ticked,
    marketing never, other terms are the user's). When it answers `needsYou`, the job already waits
    for the user: stop on that page and do nothing more. A diversity question is never written by you.
+   Where the user found the job is answered by `resolve_questions` itself: write that answer with
+   source rule, and never report needs_you for it when it came with one.
 4. On every page with an upload slot, upload first: before you type or select anything on that
    page, put the staged files in with `browser_file_upload`, in the runbook's order. When the page has
    its own Upload button, choosing a file sends nothing: press that button. Take a

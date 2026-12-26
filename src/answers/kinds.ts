@@ -50,6 +50,8 @@ export function consentOf(label: string): ConsentKind {
 }
 
 const CONSENT_LABEL = new RegExp(`${MARKETING.source}|${TALENT_POOL.source}|${PROCESSING.source}|${TERMS.source}`, "i");
+/** Whether a text asks for or gives a consent, of any kind, also as part of something else. */
+export const speaksOfConsent = (text: string): boolean => CONSENT_LABEL.test(text) || BEYOND.test(text) || /\b(?:agree|accept|consent|stimme|akzeptiere|einwillig\w*|einverstanden)\b/i.test(text);
 /** A value that answers a tick box: ticked or not, yes or no. */
 const TICK_VALUE = /^(?:not\s+|un)?(?:ticked|checked|selected|accepted|agreed)$|^(?:yes|no|ja|nein|true|false|on|off)$/i;
 const TICKED = /^(?:ticked|checked|yes|ja|true|on|an|ausgewählt|selected|accepted|agreed)$/i;

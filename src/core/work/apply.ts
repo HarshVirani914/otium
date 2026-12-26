@@ -17,6 +17,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
 import { isDiversityQuestion, lookupAnswer, normalise } from "../../answers/bank.ts";
+import { asksWhereFound, foundAt, WHERE_FOUND_RULE, whereFound } from "../../answers/where-found.ts";
 import { CONTROLS, consentOf, isMotivationQuestion, isTicked, kindOf, type Control } from "../../answers/kinds.ts";
 import { problemsOfWrittenText } from "./tailor.ts";
 import { fieldNamed, PERSONAL_FIELDS, type PersonalField } from "../../profile/personal-fields.ts";
@@ -274,10 +275,27 @@ function recordConsent(c: Change, task: Task, value: WrittenValue): Recorded {
   return keepValue(c, task, { field: value.field, value: ticked ? "ticked" : "not ticked", required: value.required, source: "rule", ref: `consent:${kind}`, confidence: 1, resolved: null, matchesResolved: null });
 }
 
+/** The answer to where the user found the job, from where Otium found it; null for another question, for one the user answered themself in words the form takes, and when no option is true. */
+function whereFoundAnswer(c: Change, task: Task, question: string, required: boolean, options: string[] | undefined): string | null {
+  if (!asksWhereFound(question)) return null;
+  const own = lookupAnswer(answersFor(c.db, task.jobId), question, required).answer;
+  if (own !== null && (!options?.length || options.some((o) => normalise(o) === normalise(own)))) return null;
+  return whereFound(question, foundAt(postingOfJob(c.db, task.jobId).posting.source), options);
+}
+
 /** Records one value written into the form; refused when its source does not back it, and the job goes to the user when only the user can answer. */
 function recordValue(c: Change, task: Task, form: Form, value: WrittenValue, shown: { control: Control | undefined; options: string[] | undefined }): Recorded {
   if (isDiversityQuestion(value.field) && value.source !== "answers" && value.source !== "rule") {
     throw new Refusal(`"${value.field}" is a diversity question, which only the user's answer bank or the rule answers; when it is required and the bank has nothing, report the task needs_you.`);
+  }
+  // Before the kinds: as a group of tick boxes this question would pass for a consent.
+  const found = whereFoundAnswer(c, task, value.field, value.required, shown.options);
+  if (found !== null) {
+    if (normalise(value.value) !== normalise(found)) {
+      const listed = shown.options?.length ? "" : " When the page offers a list, pass its options and the answer is one of them.";
+      throw new Refusal(`“${value.field}” is answered by rule with where the job was found: write “${found}”, with source rule.${listed}`);
+    }
+    return keepValue(c, task, { field: value.field, value: value.value, required: value.required, source: "rule", ref: WHERE_FOUND_RULE, confidence: 1, resolved: found, matchesResolved: true });
   }
   const kind = kindOf(value.field, value.value, shown.control, shown.options);
   if (kind === "consent") return recordConsent(c, task, value);
@@ -525,7 +543,9 @@ export const apply: AgentStage<Form> = {
       },
       (change, task, input) => {
         const bank = answersFor(change.db, task.jobId);
-        const answers = input.questions.map(({ question, required }) => {
+        const answers = input.questions.map(({ question, required, options }) => {
+          const where = whereFoundAnswer(change, task, question, required, options);
+          if (where !== null) return { question, required, status: "answered", answer: where, source: "rule" };
           const found = lookupAnswer(bank, question, required);
           return { question, required, status: found.status, answer: found.answer, source: found.source };
         });
@@ -553,7 +573,7 @@ export const apply: AgentStage<Form> = {
         destructive: false,
         idempotent: true,
         title: "Record a form value",
-        description: "Record every value you write into the form, with its source: answers (field is the question), profile (give profile_field), rule (an optional diversity question), document (give ref and confidence), written (your own words; give ref and confidence). Give control (what the page shows: text, textarea, select, radio, checkbox) and, for a list, options. The tool decides what you may write: yes/no, number, date and choice answers come only from the bank or the profile; free text only for a motivation question, checked like the letter; a checkbox is a consent (data processing and talent pool ticked, marketing never, other terms the user's; record a checkbox with source rule and value ticked or not ticked). needsYou set means the job now waits for the user: stop. A diversity question is only ever answers or rule.",
+        description: "Record every value you write into the form, with its source: answers (field is the question), profile (give profile_field), rule (an optional diversity question, or where the job was found, as resolve_questions answered it; for a group of tick boxes field is the question and value the option), document (give ref and confidence), written (your own words; give ref and confidence). Give control (what the page shows: text, textarea, select, radio, checkbox) and, for a list, options. The tool decides what you may write: yes/no, number, date and choice answers come only from the bank or the profile; free text only for a motivation question, checked like the letter; a checkbox is a consent (data processing and talent pool ticked, marketing never, other terms the user's; record a checkbox with source rule and value ticked or not ticked). needsYou set means the job now waits for the user: stop. A diversity question is only ever answers or rule.",
         input: {
           field: z.string().trim().min(1),
           value: z.string().min(1),
