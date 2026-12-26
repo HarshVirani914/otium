@@ -1,8 +1,10 @@
-# Using Otium from your own agent
+# Agents and models
 
-Otium does not need a particular agent. The pipeline server owns the work and its
-state; any agent that has the pipeline's tools and the browser tools can do it.
-So you can keep the agent, model and settings you already use.
+Otium does not need a particular agent. The service owns the work and its state, and an agent only does
+the steps that need judgement. So you can keep the agent and model you already use.
+
+A second choice is who writes and who checks your documents. Those models are set on the dashboard's
+**CVs** page and can differ from the agent.
 
 ## Which way fits
 
@@ -44,3 +46,43 @@ which agent works on which job.
 
 `otium doctor` has an Agent section that checks, with no model call, that the stack
 answers and the agent sees our servers.
+
+## A model on your own machine
+
+Otium can work with a model on your own machine (Ollama, llama.cpp), with no subscription and no quota.
+The supported way is Hermes with Otium's model proxy pointed at the local server.
+
+`otium init model` asks for the endpoint's base URL:
+
+- Ollama: `http://localhost:11434/v1`
+- llama.cpp: `http://localhost:8080/v1` (`llama-server`; tool calls need `--jinja`, which is
+  on by default)
+
+A server on this machine needs no key: init stores the placeholder `local` in the Keychain
+and goes on to list the server's models (`/v1/models`) and ping the one you pick.
+
+**Context.** Work in the browser sends whole pages, forms and the runbook, so the model needs a
+context of 64k tokens or more. Init and `otium doctor` read what the server runs the
+model with and warn when it is smaller:
+
+- Ollama: `num_ctx` is set per model in a Modelfile. Without it Ollama uses its small
+  default. Make one: `printf 'FROM qwen3\nPARAMETER num_ctx 65536\n' > Modelfile`, then
+  `ollama create qwen3-64k -f Modelfile`, and pick `qwen3-64k` in init.
+- llama.cpp: start the server with `-c 65536` (or more).
+
+**Reliability.** Applying needs tool calls that hold up over hundreds of steps. A local
+model is not on the verified list (`verified.json`) until the maintainers' acceptance run has
+passed with it; you can run the opt-in check on your own at no cost
+(`scripts/otium.sh acceptance --live`), and `doctor` says whether your model has passed.
+
+### Other agents on a local model
+
+These are possible but not wired into the dashboard; set them up in the agent itself.
+
+- Claude Code: Ollama and llama.cpp speak the Anthropic Messages API. Set
+  `ANTHROPIC_BASE_URL` to the server, `ANTHROPIC_AUTH_TOKEN=ollama` and
+  `ANTHROPIC_API_KEY=""`, then pick the model with the model field under Settings, The agents on this Mac.
+- Codex: `codex --oss --local-provider ollama`.
+- Antigravity CLI: local models are documented only for its Python SDK, not the CLI.
+
+These come from the agents' documentation, not from work we did with one.

@@ -6,6 +6,10 @@ Releases are tagged `vX.Y.Z` (the `create-otium` installer has its own `create-o
 
 ## [Unreleased]
 
+### Changed
+
+- **New documentation.** A short README, one tutorial ([Get started](docs/get-started.md)), guides for one task each, and reference pages checked against the code. Pages about the first pipeline are gone, and the credits moved to `CREDITS.md`. The setup step `otium init nights` is now `otium init notifications`.
+
 ### Added
 
 - **Search works by itself.** While Otium runs, it reads the Bundesagentur every 2 hours and company boards once a day into the job list, with no run, agent or model, and `otium search_now` reads them at once. A source that fails is tried again later and holds up no other. Switch it off with `search.reading.on`.

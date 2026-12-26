@@ -43,7 +43,7 @@ export interface MailSource {
 export type MailProvider = "imap" | "mailflare" | "none";
 
 /** The error every mail tool gives when no mailbox is configured. */
-export const NO_MAILBOX = "No mailbox is configured: set the IMAP or Mailflare settings (docs/setup/mail.md).";
+export const NO_MAILBOX = "No mailbox is configured: set the IMAP or Mailflare settings (docs/guides/mail.md).";
 
 /**
  * The mail source the environment names. AUTOPILOT_IMAP_HOST, AUTOPILOT_IMAP_USER and

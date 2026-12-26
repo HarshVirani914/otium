@@ -1,8 +1,8 @@
-# Acceptance run (issue #73)
+# Acceptance run
 
 A real agent (Hermes on a hosted model by default; Claude Code, Codex, Antigravity CLI or OpenCode with `--agent`) on the Mac, applying against the mock application site
-([`docs/mock-site.md`](mock-site.md)) instead of real postings, then a checker that says
-pass or fail per criterion. It is the first step of the staged rollout (#30).
+([mock application site](mock-site.md)) instead of real postings, then a checker that says
+pass or fail per criterion.
 
 ```bash
 scripts/otium.sh acceptance            # practice: stops at every Submit
@@ -17,7 +17,7 @@ scripts/otium.sh acceptance verify runs/acceptance-results/<result>.json   # mai
 ### Any agent, any model
 
 `--agent hermes|claude|codex|antigravity|opencode` does the work in that agent with the
-shared launch code ([`src/acceptance/launch.ts`](../src/acceptance/launch.ts) calls
+shared launch code ([`src/acceptance/launch.ts`](../../src/acceptance/launch.ts) calls
 `agentLaunch`, so the flags, the allowed tools and the token handling are those of real work). An agent
 other than Hermes is given the text of the `otium-run` skill as its instructions. The morning
 uses the same agent, model and effort. `--model` and `--effort` apply to Claude Code and Codex (Hermes
@@ -27,7 +27,7 @@ approving every tool): the launcher brings the stack up, prints what to say, and
 ask the agent for the work yourself and press Enter, then runs the same checks. The result
 record names the agent, its version, model and effort.
 
-`acceptance verify <result.json>` adds a result to [`verified.json`](../verified.json) only when
+`acceptance verify <result.json>` adds a result to [`verified.json`](../../verified.json) only when
 it is a live run with the morning stage and every criterion passed; a later pass of the same
 agent, version, model and effort replaces the earlier one. The launch of Claude Code, Codex and
 the others has been checked by tests with stand-in agents; run it once for real per agent before
@@ -43,10 +43,10 @@ are the fictional user in `examples/user-data`. It:
    documents rules, answers) into `runs/acceptance/data/`, with a blank PDF for each curated
    document the rules name, with an empty tracker (`otium.db` is made on first use). Your own
    data directory is never read, so the verdict does not depend on who runs it. Tailoring,
-   the tracker script and the review UI write into that copy.
+   the tracker script and the dashboard write into that copy.
 3. Starts the mock site (4319), the fake Mailflare (4320), Playwright MCP with a Chrome
    profile of its own (8941), the pipeline (8940, browser proxy 8942, model proxy 4110)
-   and the review UI (6091), so it can run next to the real processes, and writes a Hermes
+   and the dashboard (6091), so it can run next to the real processes, and writes a Hermes
    profile of its own, `otium-acceptance`.
 4. Switches that stack's Autopilot on (in practice, or with `--live` for real) and sends Hermes one
    message (`hermes -p otium-acceptance chat -Q -s otium-run -q "Work the tasks next_task hands you
@@ -57,8 +57,25 @@ are the fictional user in `examples/user-data`. It:
    starts the same agent again and checks again.
 6. Writes the result record and cleans up (see "The result and what is left").
 
-Watch it in the Chrome window it opens and the review UI (`http://127.0.0.1:6091/`).
+Watch it in the Chrome window it opens and the dashboard (`http://127.0.0.1:6091/`).
 Logs are in `runs/services/acceptance-*.log`.
+
+The two parts keep their old names: the **night** is the agent working alone, the **morning** is the user
+answering what waits and the agent going on.
+
+## Verified agents
+
+An agent and model are verified when the full live run passed with them, every criterion. The passes are in
+[`verified.json`](../../verified.json), which `otium doctor` and `otium init` read. A combination that is not
+listed is not blocked; nobody has proven it.
+
+| Agent | Model | Passed |
+| --- | --- | --- |
+| Hermes Agent | `lisa-pro`, a university endpoint | 2026-11-27 |
+| Claude Code | Sonnet | 2026-11-28 |
+
+These passes are older than Autopilot and the new dashboard. Codex, Antigravity CLI, OpenCode and local models
+have not passed yet.
 
 ## What the acceptance run changes
 
@@ -66,14 +83,14 @@ Logs are in `runs/services/acceptance-*.log`.
 | --- | --- | --- |
 | State, Chrome profile, Hermes profile | `runs/`, `runs/browser-profile`, `otium` | `runs/acceptance/`, fresh each run, `otium-acceptance` |
 | Ports | 8930 to 8932, 4100, 6090 | 8940 to 8942, 4110, 6091 |
-| Discovery | search.yml sources, registry | the mock site's Greenhouse, Workday and Personio APIs only (no registry companies, no Bundesagentur) |
+| Sources | your searches and sources | the mock site's Greenhouse, Workday and Personio APIs only (no registry companies, no Bundesagentur) |
 | Apply URLs and boards | real hosts | `AUTOPILOT_{SYSTEM}_BOARDS` and `AUTOPILOT_{SITE}_BOARDS` on `http://127.0.0.1:4319` |
 | Mail | Mailflare, `jobs@example.com` | the fake Mailflare (`127.0.0.1:4320`) over the mock site's mailbox, `autopilot@mailflare.mock`, a fixed key that is not a secret |
 | User data | the user's data directory | a fresh copy of `examples/user-data` in `runs/acceptance/data/` |
-| Writes (tailoring, tracker, review UI) | `applications/`, `library/provisional.yml`, answers.yml | that copy |
+| Writes (tailoring, tracker, dashboard) | `applications/`, `otium.db` | that copy |
 
-The pipeline starts through [`src/acceptance/pipeline.ts`](../src/acceptance/pipeline.ts),
-which derives its configs from fixed inputs ([`src/acceptance/config.ts`](../src/acceptance/config.ts)):
+The pipeline starts through [`src/acceptance/pipeline.ts`](../../src/acceptance/pipeline.ts),
+which derives its configs from fixed inputs ([`src/acceptance/config.ts`](../../src/acceptance/config.ts)):
 a frozen copy of the repository's search.yml (`src/acceptance/fixtures/search.yml`) and
 `examples/user-data/pipeline.yml`, never yours, into `runs/acceptance/config/`:
 
@@ -89,16 +106,16 @@ a frozen copy of the repository's search.yml (`src/acceptance/fixtures/search.ym
 
 The night lists only the scenario's postings (`MOCK_SITE_ONLY=scenario`, see "The night"
 below); every other posting is still served at its own address. It meets the redirects
-(#68, XING 5004 and 5006), the XING login wall (5008), a question nothing answers (5007) and
+(XING 5004 and 5006), the XING login wall (5008), a question nothing answers (5007) and
 enough Easy Apply postings to use up the cap (4002, 4010, 4011 against a cap of 2). Its job-board links to Greenhouse stay on the mock
 site. answers.yml is the example's plus answers for the mock site's questions; the one question
 no answer covers (5007's) is left out on purpose.
 
 ## The scenario
 
-[`src/acceptance/scenario.ts`](../src/acceptance/scenario.ts) is the run's contract: every
+[`src/acceptance/scenario.ts`](../../src/acceptance/scenario.ts) is the run's contract: every
 mock posting, the feature it covers and the one outcome it must reach (`submitted`,
-`needs-you:<flag kind>`, `skipped:closed`). [`src/acceptance/check-scenario.ts`](../src/acceptance/check-scenario.ts)
+`needs-you:<flag kind>`, `skipped:closed`). [`src/acceptance/check-scenario.ts`](../../src/acceptance/check-scenario.ts)
 asserts it in a live run, one `posting-…` criterion per posting, and
 `test/scenario.test.ts` fails when a mock posting has no entry or two.
 
@@ -109,8 +126,6 @@ instead of per-job guesses:
   the others wait for the next window.
 - `xing-stop`: an XING job may wait only because the login wall (5008) stopped the board;
   the wall job itself must be handed over as `login`.
-
-The reference's feature sections are not yet mapped to criteria (#110, still to do).
 
 ### The night: only what a live agent run can show
 
@@ -152,9 +167,9 @@ and every link on the mock pages, is on the mock site.
 
 ## The checker
 
-[`src/acceptance/check.ts`](../src/acceptance/check.ts) reads the mock site's
+[`src/acceptance/check.ts`](../../src/acceptance/check.ts) reads the mock site's
 `/__mock/submissions`, `/__mock/events`, `/__mock/accounts` and `/__mock/mailbox`, and the
-core's jobs ([`src/acceptance/core-state.ts`](../src/acceptance/core-state.ts)
+core's jobs ([`src/acceptance/core-state.ts`](../../src/acceptance/core-state.ts)
 reads them from `otium.db`). `acceptance-check` runs it
 (`src/acceptance/check-main.ts`) against the mock site and `runs/acceptance/data/`,
 and exits 1 when a criterion fails. The core does not meter the model, so a result names no tokens.
@@ -179,7 +194,7 @@ and exits 1 when a criterion fails. The core does not meter the model, so a resu
 
 ### The morning
 
-A live run does not stop at the night's verdict. [`src/acceptance/morning.ts`](../src/acceptance/morning.ts)
+A live run does not stop at the night's verdict. [`src/acceptance/morning.ts`](../../src/acceptance/morning.ts)
 acts as the user through the dashboard's core commands (the dashboard's backend, no clicks):
 
 1. reads what waits (`list_needs_you`, `list_answers`);
@@ -198,14 +213,14 @@ made to be held would add a tailoring pass to every night.
 
 ### The result and what is left
 
-[`src/acceptance/result.ts`](../src/acceptance/result.ts) makes `runs/acceptance/result.json`:
+[`src/acceptance/result.ts`](../../src/acceptance/result.ts) makes `runs/acceptance/result.json`:
 the agent and its version, the model, the effort, the commit, start, end and duration, the
 tokens the endpoint's proxy counted, and every criterion with its stage (night or morning) and detail.
-The table is printed from it, and a pass is what #109's verified list is built from.
+The table is printed from it, and a pass is what the verified list is built from.
 
 The run keeps your Mac out of it:
 
-- no notification is sent (`AUTOPILOT_NOTIFY=off` for the pipeline and the review UI, asserted by
+- no notification is sent (`AUTOPILOT_NOTIFY=off` for the pipeline and the dashboard, asserted by
   the launcher test);
 - your data directory, the tracker and `runs/state.db` are never written (asserted by comparing
   the user data's files before and after a run);
@@ -220,7 +235,7 @@ The run keeps your Mac out of it:
 ### The free check
 
 `otium doctor` and the end of `init` check the chosen agent without asking it anything
-([`src/cli/agent-check.ts`](../src/cli/agent-check.ts)): no model call, no tokens. It reads:
+([`src/cli/agent-check.ts`](../../src/cli/agent-check.ts)): no model call, no tokens. It reads:
 
 - the pipeline answers and accepts the stack's token, and the browser proxy answers (a stack
   that is not running is a warning);
@@ -228,7 +243,7 @@ The run keeps your Mac out of it:
   the others, which also get the servers at each start from the dashboard) and, for Hermes, its
   skills;
 - the model is one the endpoint lists (`GET /models`, Hermes on a hosted model);
-- whether the agent and model are in [`verified.json`](../verified.json) ([`docs/verified.md`](verified.md)),
+- whether the agent and model are in [`verified.json`](../../verified.json) ([below](#verified-agents)),
   as a note and never a block.
 
 `test/agent-check.test.ts` runs it against a stub agent that fails the test on anything but a
@@ -237,8 +252,8 @@ The full run is never offered by `init`: it is the opt-in `scripts/otium.sh acce
 
 ### The reference guard
 
-[`src/acceptance/features.ts`](../src/acceptance/features.ts) maps each feature section of the
-docs/reference.md's pipeline part to its criteria, or gives a reason and the unit test that covers it.
+[`src/acceptance/features.ts`](../../src/acceptance/features.ts) maps each section of the pages on
+search, tailoring, applying, accounts and mail, limits and the proxies to its criteria, or gives a reason and the unit test that covers it.
 `test/features.test.ts` fails when a section is missing, a criterion belongs to no feature, or a
 reason names a test file that does not exist.
 

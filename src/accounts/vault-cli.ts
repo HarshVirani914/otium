@@ -11,7 +11,7 @@
 // The password comes on stdin (the wrapper reads it without echo), never in argv, and is
 // never printed. The vault is read on every tool call, so a running pipeline uses the new
 // password from its next fill_password; nothing needs a restart.
-// Settings: see docs/reference.md.
+// Settings: see docs/reference/settings.md.
 
 import { readFileSync } from "node:fs";
 import { argv, env, exit, stderr, stdout } from "node:process";

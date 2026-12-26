@@ -13,12 +13,12 @@ check them (`otium cv`), and keep a tracker of your applications (`otium tracker
 
 This asks only for your data folder, your details, your CV and experience (an agent can interview
 you), and which agents get the skills. It installs Chromium (for the PDFs) and poppler (for the ATS
-check) if they are missing. Nothing is asked about mail, a model, the vault or nights. Run
-`otium init` later to add the overnight autopilot; the data folder is the same.
+check) if they are missing. Nothing is asked about mail, a model or the vault. Run
+`otium init` later to add the rest; the data folder is the same.
 
 ## The commands
 
-`write` needs a base CV you have approved, on the dashboard's CVs page (`./otium up`).
+`write` needs a base CV you have approved, on the dashboard's CVs page (`otium start`).
 
 | Command | What it does |
 | --- | --- |

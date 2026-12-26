@@ -28,7 +28,7 @@ One folder per case:
   - `frames`: each frame's `url` and `file`.
   - `expect`: what the page really is: `success`, `form`, `form_in_modal`, `form_in_iframe`, `easy_apply`, `landing`, `login` or `error`.
   - `proof`: for a success, the proof level it should get: `strong` (a known confirmation URL or page marker) or `medium` (confirmation wording, with the form gone).
-  - `known_failure`: when today's code gets the page wrong. It names the finding in `docs/research/system-review-2026-12-19.md`, the checks that fail (`proof`, `page`) and why. The test fails once such a check passes, so the fix also removes the marker.
+  - `known_failure`: when today's code gets the page wrong. It names the finding of the system review behind it, the checks that fail (`proof`, `page`) and why. The test fails once such a check passes, so the fix also removes the marker.
 
 ## Adding a case
 

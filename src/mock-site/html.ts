@@ -44,7 +44,7 @@ export interface Site {
   localLinks: boolean;
   /**
    * The postings (`{flow}:{job}`) the discovery APIs and the board search pages list; null
-   * lists them all. The acceptance run lists only its scenario's (docs/acceptance.md). A
+   * lists them all. The acceptance run lists only its scenario's (docs/contributing/acceptance.md). A
    * posting not listed is still served at its own address.
    */
   only: ReadonlySet<string> | null;

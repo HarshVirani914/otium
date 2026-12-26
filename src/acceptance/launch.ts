@@ -1,6 +1,6 @@
 // Starts the acceptance run in the agent the user chose, with the shared launch code
 // (src/review/agents.ts), so "this agent with this model works Otium's tasks" is what gets checked, not a launch of the acceptance run's own.
-// Usage, exit codes and environment: see docs/reference.md.
+// Usage, exit codes and environment: see docs/contributing/acceptance.md.
 
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";

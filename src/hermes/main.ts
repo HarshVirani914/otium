@@ -1,6 +1,6 @@
 // Writes the Hermes job profile into a Hermes home: config.yaml, SOUL.md and .env of one profile,
 // and nothing else, so the user's own default profile is left alone. scripts/otium.sh runs it at
-// every `up`, so the profile always matches this repository. Settings: see docs/reference.md.
+// every `up`, so the profile always matches this repository. Settings: see docs/reference/hermes.md.
 //
 //   node src/hermes/main.ts install [--home DIR] [--profile NAME]
 

@@ -1,5 +1,5 @@
 // Starts the mock application site: `npm run mock-site`. Where it listens and which postings
-// it lists are settings: see docs/reference.md.
+// it lists are settings: see docs/reference/settings.md.
 
 import { SCENARIO_RUN_KEYS } from "../acceptance/scenario.ts";
 import { FLOWS, startMockSite } from "./server.ts";

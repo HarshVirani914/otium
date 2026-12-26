@@ -5,7 +5,7 @@
 // fetch do not), or when its Host header is not the server's own address. A request that
 // passes marks the stack as in use (activity.ts).
 // Under the on-demand start launchd relays from other ports, so those count as the server's
-// own address too. Settings: see docs/reference.md.
+// own address too. Settings: see docs/reference/settings.md.
 
 import type { IncomingMessage } from "node:http";
 

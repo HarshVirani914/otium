@@ -1,7 +1,7 @@
 // Keeps the Mac awake while applications are worked on, by holding `caffeinate`.
 // `-w` ties it to this process so a crash lets the Mac sleep too; `-s` holds only on AC power.
 // Asks its caller whether there is such work; it starts and ends none.
-// Settings: see docs/reference.md.
+// Settings: see docs/reference/settings.md.
 
 import { spawn, type ChildProcess } from "node:child_process";
 

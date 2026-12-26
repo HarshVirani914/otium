@@ -9,10 +9,10 @@ as [SECURITY.md](SECURITY.md) says, not in a public issue.
 ## Before you start
 
 - **Search first.** Look at [open issues](https://github.com/HarshVirani914/otium/issues) and the
-  [documentation](docs/index.md). Bigger changes (a new phase, a new tool, a change to what the agent may
+  [documentation](docs/index.md). Bigger changes (a new tool, a change to what the agent may
   do) are worth an issue before the code, so the design is agreed.
-- **Read the vocabulary** in [CONTEXT.md](CONTEXT.md): run, job, posting, story card, library, provisional
-  item and the rest mean something exact here, and code and docs use those words.
+- **Read the vocabulary** in [CONTEXT.md](CONTEXT.md): job, posting, saved search, base CV, module
+  and the rest mean something exact here, and code and docs use those words.
 - **The invariants are not negotiable.** A change must not let the pipeline solve a CAPTCHA, log in to a job
   board, invent a fact, write a diversity answer, submit twice, or give the agent a tool beyond the pipeline and
   the browser proxy. See [SECURITY.md](SECURITY.md).
@@ -44,7 +44,7 @@ the built-in mock application site.
 - **Fail loudly at boundaries** (a file the user edits, a network response) with a message that names the file or
   field and what to do. Do not swallow errors.
 - **Plain language** in messages, docs and UI: say what happened and what to do next.
-- **Credit ported code** in the README's Credits section with its licence, when you bring in code from another project.
+- **Credit ported code** in [CREDITS.md](CREDITS.md) with its licence, when you bring in code from another project.
 - Comments say *why*, not what. Keep a change focused; do not reformat unrelated code.
 
 ## Running the tests
@@ -60,9 +60,9 @@ suite before a pull request that reaches many places. `npm run test:ci` runs eve
 
 There is no CI on GitHub: run the typecheck and the test files your change touches before a pull request.
 
-### Trying a whole night safely
+### Trying a whole application safely
 
-The [acceptance run](docs/acceptance.md) plays a night and the user's morning against the mock application site
+The [acceptance run](docs/contributing/acceptance.md) has a real agent apply against the mock application site
 and prints pass or fail per criterion. A change to applying, runbooks or the agent skills should keep it passing.
 It uses a model, so it costs time and tokens; run it for such changes, not for every one.
 
@@ -85,9 +85,10 @@ src/accounts/    portal accounts, vault, verification mail, the browser proxy
 src/review/      the dashboard's server
 src/agents/      detecting and installing Otium into the user's agents
 src/cli/         `otium init`, `doctor`, `login`
-src/acceptance/  the acceptance run's scenario, checker and morning
+src/acceptance/  the acceptance run's scenario and checker
 src/mock-site/   the mock application site and mailbox
-web/             the dashboard (React, shadcn/ui)
+web/             the dashboard (React, ui-sdk)
+app/             the Mac app around the dashboard (Electron)
 runbooks/        one YAML per application system
 hermes/skills/   the working and tailoring skills every agent reads
 ```
@@ -99,13 +100,13 @@ hermes/skills/   the working and tailoring skills every agent reads
    URL). Follow an existing one such as `lever.ts` or `recruitee.ts`; no API key, no login.
 2. Register it in `src/discovery/adapters.ts` and in the board systems the registry knows (`src/discovery/registry.ts`).
 3. Test it against recorded responses, as `test/adapters.test.ts` does. Never hit a live site from a test.
-4. Document how the board is addressed in the [reference](docs/reference/pipeline.md#discovery) and credit any seed list used.
+4. Document how the board is addressed in the [reference](docs/reference/search.md#company-boards) and credit any seed list used.
 
 ## Adding an application runbook
 
 A runbook is a YAML file in [`runbooks/`](runbooks) that tells the agent how one system's form works: the upload
-order, the submit button, how success is recognised (by URL or page state, never by wording), the step cap and the
-CAPTCHA wording. Start from `generic.yml`. Add a flow to the mock site ([`docs/mock-site.md`](docs/mock-site.md)) that
+order, the submit button, how success is recognised (by address or page state, which is strong proof; wording is judged by the code), the step cap and the
+CAPTCHA wording. Start from `generic.yml`. Add a flow to the mock site ([mock application site](docs/contributing/mock-site.md)) that
 exercises each rule, and a test that loads it (`test/runbooks.test.ts` loads every runbook, so a malformed one
 fails). **Careful with YAML:** a colon followed by a space inside a plain value turns it into a mapping.
 
@@ -117,8 +118,8 @@ Agents are driven through MCP, so most work is detection, install and the headle
   installs and removes them; `src/review/agents.ts` holds the headless launch for the dashboard.
 - An agent that cannot be started headless without approving every tool is **attended**: do not add
   `--dangerously-skip-permissions`-style flags to start one unattended.
-- Update [docs/setup/own-agent.md](docs/setup/own-agent.md), and note in [docs/verified.md](docs/verified.md) that it is
-  unverified until a maintainer has run the acceptance run with it (`scripts/otium.sh acceptance --agent <agent>`).
+- Update [Agents and models](docs/guides/agents.md), and note under
+  [verified agents](docs/contributing/acceptance.md#verified-agents) that it has not passed until a maintainer has run the acceptance run with it (`scripts/otium.sh acceptance --agent <agent>`).
 
 ## Commits and pull requests
 
@@ -131,5 +132,6 @@ Agents are driven through MCP, so most work is detection, install and the headle
 
 ## Docs
 
-User-facing docs live in [`docs/`](docs/index.md); the pipeline's tool-by-tool detail is in the
-[reference](docs/reference.md). Write for someone who just cloned the repository: say what a thing is for, then how to use it.
+The docs live in [`docs/`](docs/index.md): `get-started.md` teaches, `guides/` solve one task each, `reference/`
+states facts, `contributing/` is for people who change the code. `test/docs.test.ts` fails on a link or a named
+file that does not exist. Write for someone who just cloned the repository: say what a thing is for, then how to use it.

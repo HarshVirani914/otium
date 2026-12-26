@@ -14,7 +14,7 @@ Logs of each service are in `runs/services/` (`pipeline.log`, `browser.log`, `re
 | A port is in use | Another process holds 8930, 8931, 8932, 4100 or 6090. Stop it, or stop a leftover stack with `otium stop`. |
 | Jobs wait and no agent works | Pick the agent in Settings, The agents on this Mac (`agent.start`), or start it yourself: `otium work`, or your own agent. |
 | Claude Code, Codex or another agent "needs the pipeline's address and token" | Start the stack first (`otium start`). |
-| Antigravity CLI cannot be started from the dashboard | By design: headless it would approve every tool. Start the work in `agy` with the plugin installed ([own agent](setup/own-agent.md)). |
+| Antigravity CLI cannot be started from the dashboard | By design: headless it would approve every tool. Start the work in `agy` with the plugin installed ([own agent](agents.md)). |
 | Hermes answers `MCPError` or "a valid bearer token is required" after the token was rotated | Rotating the pipeline token (Settings, Keys and passwords, or `otium secrets rotate pipeline-token`) makes a new one, and the Hermes gateway keeps the one it first read. Restart the stack (`otium stop`, then `otium start`), then the Hermes gateway once. Agents you connected by hand need the new token too: `security find-generic-password -a "$USER" -s otium.pipeline-token -w`. |
 | The pipeline token "could not be made in the Keychain" | `otium secrets status` shows whether the Keychain answers. Unlock the login Keychain (Keychain Access) and run `otium start` again. An older `runs/services/pipeline.token` is moved into the Keychain on the first start and removed. |
 | On-demand start does nothing | The repository must be outside `~/Desktop`, `~/Documents` and `~/Downloads`: launchd cannot read them. |
@@ -43,7 +43,7 @@ Logs of each service are in `runs/services/` (`pipeline.log`, `browser.log`, `re
 
 | Symptom | Fix |
 | --- | --- |
-| Verification mails are not found | Check the mailbox in `doctor`. With IMAP, plus addressing must work ([mail setup](setup/mail.md)); with Mailflare the key must be limited to that mailbox. |
+| Verification mails are not found | Check the mailbox in `doctor`. With IMAP, plus addressing must work ([mail setup](mail.md)); with Mailflare the key must be limited to that mailbox. |
 | A portal asks for a password you do not know | Passwords are in the encrypted vault: `otium vault`. |
 | macOS asks for Keychain access repeatedly | Choose "Always Allow" for the launcher's `security` calls, or run `otium init passwords` again. |
 
@@ -52,7 +52,7 @@ Logs of each service are in `runs/services/` (`pipeline.log`, `browser.log`, `re
 | Symptom | Fix |
 | --- | --- |
 | "The dashboard server cannot be reached" | The services are down: `otium start`, or install the on-demand start (`otium on-demand install`). |
-| Notifications do not appear | `otium init nights` sends a test notification so macOS asks to allow them. |
+| Notifications do not appear | `otium init notifications` sends a test notification so macOS asks to allow them. |
 | The page looks stale | It polls while the tab is visible; reload. |
 
 ## Starting over
@@ -67,7 +67,7 @@ Logs of each service are in `runs/services/` (`pipeline.log`, `browser.log`, `re
 
 Open an issue with `otium doctor` output, the agent and model, what you expected and the
 relevant lines from `runs/services/*.log`. **Remove anything personal first.** For a security
-problem use the private route in [SECURITY.md](../SECURITY.md).
+problem use the private route in [SECURITY.md](../../SECURITY.md).
 
 ## Settings
 

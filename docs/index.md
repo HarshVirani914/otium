@@ -1,42 +1,50 @@
 # Documentation
 
-Start with the [README](../README.md) for what Otium is and a five-minute start.
-Everything else is here, grouped by what you are trying to do.
+New here? Read the [README](../README.md), then [Get started](get-started.md).
 
-## Using it
-
-| Guide | Read it when |
-| --- | --- |
-| [Your first practice](first-run.md) | You are new: set up, try it without sending anything, then go live |
-| [Prerequisites](setup/prerequisites.md) | You want the setup by hand, or `init` asked for something you do not have |
-| [Mail](setup/mail.md) | You are setting up the mailbox for portal accounts (IMAP or Mailflare) |
-| [CV tools only](setup/cv-tools.md) | You want to tailor and track applications by hand, with no pipeline, browser or model |
-| [Your own agent](setup/own-agent.md) | You want Claude Code, Codex, Antigravity CLI or OpenCode to do the work |
-| [Local models](setup/local-models.md) | You run a model on this machine (Ollama, llama.cpp) |
-| [The dashboard](dashboard.md) | You want to know what each page is for |
-| [Troubleshooting](troubleshooting.md) | Something does not work |
-| [FAQ](faq.md) | You have a question about safety, cost or how it decides |
-
-## Understanding it
+## Guides
 
 | Guide | Read it when |
 | --- | --- |
-| [Architecture](architecture.md) | You want the parts, the stages of a job and where state lives |
-| [Reference](reference.md) | You need the detail of one phase: discovery, tailoring, gate, applying, review, pacing, mail |
-| [Hermes adapter](hermes.md) | You want to know what the Hermes profile contains and why |
-| [Mock application site](mock-site.md) | You work on applying, or want to see it work without real postings |
-| [Acceptance run](acceptance.md) | You want to check an agent and model, or understand the checker |
-| [Verified agents and models](verified.md) | You want to know what has passed the full run |
-| [Moving to the settings store](migrating-settings.md) | You used `search.yml`, `pipeline.yml` or `autopilot.env` before 0.7.0 |
-| [Decision records](adr) | You want to know why a structural choice was made |
-| [Domain vocabulary](../CONTEXT.md) | You want the exact meaning of job, posting, base CV and the rest |
+| [Get started](get-started.md) | You want to set Otium up and practise without sending anything |
+| [The dashboard](guides/dashboard.md) | You want to know what each page is for |
+| [Running Otium](guides/running.md) | You want the Mac app, a schedule, updates or silent mode |
+| [Agents and models](guides/agents.md) | You want another agent to do the work, or a model on your own machine |
+| [The account mailbox](guides/mail.md) | You are connecting the mailbox for portal accounts |
+| [CV tools only](guides/cv-tools.md) | You want tailored CVs and a tracker, and send applications yourself |
+| [Setup by hand](guides/manual-setup.md) | You want to do what `otium init` does yourself |
+| [Troubleshooting](guides/troubleshooting.md) | Something does not work |
+| [FAQ](guides/faq.md) | You have a question about safety, cost or how Otium decides |
+
+## Reference
+
+| Page | What it holds |
+| --- | --- |
+| [Commands](reference/commands.md) | Every command of the dashboard, the agents and the terminal |
+| [Settings](reference/settings.md) | Every setting, secret and environment variable |
+| [Search](reference/search.md) | Which sources are read and how, filters, the score |
+| [Tailoring](reference/tailoring.md) | How a CV and letter are written and checked |
+| [Applying](reference/applying.md) | Runbooks, answers, sending, proof |
+| [Accounts and mail](reference/accounts-and-mail.md) | Portal accounts, the vault, verification mail, employer replies |
+| [Limits and retention](reference/limits.md) | Caps, pauses and what is deleted when |
+| [Browser and model proxy](reference/proxies.md) | What stands between the agent, Chrome and the model |
+| [Hermes profile](reference/hermes.md) | What Otium sets in Hermes Agent and why |
+
+## How it is built
+
+| Page | What it holds |
+| --- | --- |
+| [Architecture](architecture.md) | The processes, the stages of a job, where things live |
+| [Vocabulary](../CONTEXT.md) | The exact meaning of job, posting, base CV and the rest |
+| [Decision records](adr) | Why a structural choice was made |
 
 ## Contributing
 
-| Guide | |
+| Page | What it holds |
 | --- | --- |
-| [CONTRIBUTING](../CONTRIBUTING.md) | Setup, conventions, tests, how to add an adapter, a runbook or an agent |
-| [SECURITY](../SECURITY.md) | Trust model and how to report a vulnerability |
-| [Brand kit](brand/otium/README.md) | Otium logo files, colours, favicon set and the GitHub social preview |
-| [Code of Conduct](../CODE_OF_CONDUCT.md) | How we work together |
-| [CHANGELOG](../CHANGELOG.md) | What changed |
+| [CONTRIBUTING](../CONTRIBUTING.md) | Setup, conventions, tests, adding a source, a runbook or an agent |
+| [Mock application site](contributing/mock-site.md) | Application forms to test against |
+| [Acceptance run](contributing/acceptance.md) | The full test with a real agent, and which agents passed it |
+| [Tailoring eval](contributing/tailoring-eval.md) | Measuring cover letters before and after a change |
+| [SECURITY](../SECURITY.md) | The trust model, and how to report a vulnerability |
+| [Brand kit](brand/otium/README.md) | Logo files and colours |

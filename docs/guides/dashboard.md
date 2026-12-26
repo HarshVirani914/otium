@@ -1,6 +1,6 @@
 # The dashboard
 
-The review UI at `http://127.0.0.1:6090` (`otium open`). It is local: nothing in it is reachable
+The dashboard is at `http://127.0.0.1:6090` (`otium open`). It is local: nothing in it is reachable
 from another site.
 
 ## Pages
@@ -167,7 +167,7 @@ The pace, and what each job site allows, are folded below the limits.
 
 ## In the menu bar
 
-The [Mac app](reference/running.md#the-mac-app) shows this small page (`#menu-bar`) under its sun: how the
+The [Mac app](running.md#the-mac-app) shows this small page (`#menu-bar`) under its sun: how the
 day stands, the first job that needs you, how many jobs are in line, and **Pause**. **Go on** asks once
 more when real applications would go out again. Settings, This Mac, has the app's two switches, starting
 at login and showing the sun; a browser does not show them.
@@ -191,4 +191,4 @@ follow up under Applications, the models under CVs, accounts and mail under Prof
 A change is checked before it is saved, and a refused change saves nothing. A setting the services
 read only at start says that it needs a restart.
 
-The same settings are in the terminal as `otium settings` ([reference](reference/settings.md#settings)).
+The same settings are in the terminal as `otium settings` ([reference](../reference/settings.md#settings)).

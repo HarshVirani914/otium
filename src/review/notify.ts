@@ -7,7 +7,7 @@
 // <platform[:chat]>`, which delivers to a messaging platform Hermes is configured for (message on
 // stdin). It cannot post into a Hermes.app chat; only a Hermes plugin could, by queueing a prompt in
 // the session (PluginContext.inject_message), which this stack does not install.
-// Settings and their order of precedence: see docs/reference.md.
+// Settings and their order of precedence: see docs/reference/settings.md.
 
 import { spawn } from "node:child_process";
 

@@ -1,7 +1,7 @@
 // Starts the Otium service, the process that stays up: the core with its orchestrator, its tools
 // for agents over Streamable HTTP, the model proxy and the redacting browser proxy. It reads the
 // settings, builds those shared parts and wires them together; it owns no pipeline logic.
-// Settings: see docs/reference.md.
+// Settings: see docs/reference/settings.md.
 
 import { dirname, join } from "node:path";
 

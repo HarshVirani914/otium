@@ -4,33 +4,34 @@
 
 It is built so the agent cannot do much on its own. Every CV line comes from a base CV you approved, and every claim is checked against your facts;
 an application that fails a check waits for you and is not sent; it never
-solves a CAPTCHA, never logs in to a job board for you and never writes a diversity answer. The
+solves a CAPTCHA, never logs in to a job board for you and answers
+questions about origin, gender or disability only with an answer you approved. The
 agent has no shell, file or web tool, reaches Chrome only through a redacting proxy and holds none of
-your secrets. Still, let Autopilot **practise** first and read what it writes. See [SECURITY.md](../SECURITY.md).
+your secrets. Still, let Autopilot **practise** first and read what it writes. See [SECURITY.md](../../SECURITY.md).
 
 ## Does it break job boards' terms of service?
 
 Automated applying can. LinkedIn, XING, StepStone and Indeed limit automation. The pipeline keeps
-low volume (daily caps, random gaps, a window, stops on any warning) and uses your own logged-in
+low volume (daily caps, random gaps, stops on any warning) and uses your own logged-in
 browser, but you are responsible for how you use it and for the accounts you put at risk.
 
 ## What does it cost?
 
 The software is free (MIT). Applying uses an agent: Hermes on a model endpoint you choose (a local
 model costs nothing but electricity), or your own Claude, OpenAI or Google subscription with the other agents. A
-full [acceptance run](acceptance.md) takes about an hour of model calls; nothing prompts you to run it.
+full [acceptance run](../contributing/acceptance.md) takes about an hour of model calls; nothing prompts you to run it.
 
 ## Which agent and model should I use?
 
-Hermes Agent on a hosted model is the only combination that has passed the full acceptance run
-([verified list](verified.md)). Claude Code and Codex are supported with a model and effort of your choice; Antigravity CLI
-and OpenCode are attended. A combination that is not verified works as far as anyone knows: the
+Hermes Agent on a hosted model and Claude Code with Sonnet have passed the full acceptance run
+([verified agents](../contributing/acceptance.md#verified-agents)). Codex is supported too; Antigravity CLI and OpenCode work
+only while you are at the keyboard. A combination that is not verified works as far as anyone knows: the
 doctor says so in one line, and nothing is blocked.
 
 ## Can I use a local model?
 
 Yes, any OpenAI-compatible endpoint, if it runs with a **64k context or more**.
-See [local models](setup/local-models.md).
+See [a model on your own machine](agents.md#a-model-on-your-own-machine).
 
 ## Does it work on Linux or Windows?
 
@@ -41,7 +42,7 @@ Linux and Windows layouts, but Otium itself is macOS only.
 
 In your **user data directory** (`AUTOPILOT_DATA`, default `user/`, git-ignored): profile, base CVs,
 answers, applications and tracker. Proof and logs are in `runs/`; secrets in the macOS Keychain.
-Nothing is sent anywhere except to the job boards, the model endpoint and your mailbox.
+It leaves your Mac only to the employers and job boards, the AI model you chose, and your mailbox.
 
 ## What does it do with my CV?
 
@@ -60,9 +61,9 @@ applied to by itself or skipped; a job whose checks fail waits in Needs you.
 The pipeline keeps the state: each job goes on from where it stopped and is never sent twice. The Mac is kept awake
 while applications are worked on (on power), but closing the lid still sleeps it.
 
-## Can it run in the day, or all the time?
+## When does it run?
 
-Yes. It works whenever its services run, sends on the days you choose, and a schedule can start it.
+It works whenever it is started, sends on the days you choose, and a schedule can start it.
 
 ## How do I stop it?
 
@@ -70,5 +71,5 @@ Switch it off on the **Autopilot** page (or `otium set_autopilot --on false`), o
 
 ## How do I add a company or a job board?
 
-Add a source under Jobs, Edit searches, Where Otium looks for a system it already reads (see the
-[reference](reference/pipeline.md#discovery)). A new system needs an adapter: see [CONTRIBUTING.md](../CONTRIBUTING.md).
+Paste the address of its career page under Jobs, Edit searches, Where Otium looks. The systems it can read are in
+the [reference](../reference/search.md#company-boards). A new system needs an adapter: see [CONTRIBUTING.md](../../CONTRIBUTING.md).

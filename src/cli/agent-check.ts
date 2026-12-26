@@ -41,7 +41,7 @@ export async function agentChecks(ctx: Context, options: { online: boolean }): P
 
   // The agent's program.
   const installed = ctx.system.which(command) !== null;
-  add(installed ? { label, status: "ok", detail: `${command} found` } : { label, status: "fail", detail: `${command} is not on PATH`, fix: kind === "hermes" ? "see docs/setup/prerequisites.md" : `install ${label}, or set AUTOPILOT_AGENT_COMMAND` });
+  add(installed ? { label, status: "ok", detail: `${command} found` } : { label, status: "fail", detail: `${command} is not on PATH`, fix: kind === "hermes" ? "see docs/guides/manual-setup.md" : `install ${label}, or set AUTOPILOT_AGENT_COMMAND` });
 
   // The stack answers, and the token is accepted.
   const pipelineUrl = ctx.env["AUTOPILOT_PIPELINE_MCP_URL"] ?? DEFAULT_PIPELINE;

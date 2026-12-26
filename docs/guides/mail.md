@@ -30,13 +30,13 @@ providers. The agent never learns which one you use.
 
 1. Pick the account address. A plus address works with Gmail, Outlook, Fastmail and
    iCloud: mail to `you+jobs@gmail.com` arrives in the `you@gmail.com` inbox, and portals
-   see an address of their own. Set it in the dashboard (Profile, Accounts and mail, or `otium settings set pipeline.accounts.address you+jobs@gmail.com`):
+   see an address of their own. Set it on the dashboard (Profile, Accounts and mail) or in the terminal:
 
-   ```yaml
-   accounts:
-     address: you+jobs@gmail.com
-     reserve: null   # a second plus address, such as you+jobs2@gmail.com, once a portal blocks the first
+   ```bash
+   otium settings set pipeline.accounts.address you+jobs@gmail.com
    ```
+
+   A second one (`pipeline.accounts.reserve`) is needed only once a portal blocks the first.
 
 2. Get a password for IMAP.
    - **Gmail:** turn on 2-Step Verification, then create an app password at
@@ -52,13 +52,14 @@ providers. The agent never learns which one you use.
    bash scripts/keychain-setup.sh imap
    ```
 
-4. Add the server in the dashboard (Profile, Accounts and mail) or with `otium settings set mail.mailflare_url https://…/mcp`:
+4. Add the server on the dashboard (Profile, Accounts and mail) or in the terminal:
 
+   ```bash
+   otium settings set mail.imap_host imap.gmail.com
+   otium settings set mail.imap_user you@gmail.com
    ```
-   AUTOPILOT_IMAP_HOST=imap.gmail.com
-   AUTOPILOT_IMAP_USER=you@gmail.com
-   # AUTOPILOT_IMAP_PORT=993   (the default; 143 connects without TLS)
-   ```
+
+   The port (`mail.imap_port`) is 993 unless you change it; 143 connects without TLS. Restart Otium afterwards.
 
    | Mailbox | Host |
    | --- | --- |
@@ -78,14 +79,14 @@ The pipeline reads the inbox and, when the server marks them, the junk and trash
 
 ## Mailflare
 
-The setup is in [prerequisites.md](prerequisites.md), steps 2 and 3. Set
+The setup is in [setup by hand](manual-setup.md#2-account-mailbox-on-mailflare), steps 2 and 3. Set
 `mail.mailflare_url` (`MAILFLARE_MCP_URL`) in the settings and store the key with
 `bash scripts/keychain-setup.sh mailflare`.
 
 ## None
 
-Leave the IMAP and Mailflare settings out, and set `accounts.address: ""` in
-`pipeline.yml`. The agent then makes no portal accounts: a job that needs one is
+Leave the IMAP and Mailflare settings out, and empty the account address
+(`pipeline.accounts.address`). The agent then makes no portal accounts: a job that needs one is
 flagged for you (kind `login`). Replies and confirmation mails are not read, so a
 submission without a confirmation page stays in Needs you until you check it.
 

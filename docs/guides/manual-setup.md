@@ -1,7 +1,6 @@
-# Prerequisites
+# Setup by hand
 
-The setup only you can do before the pipeline runs for real. `./otium init` walks
-through all of it and checks each part as it goes; this page is the same setup by hand.
+`otium init` walks through all of this and checks each part as it goes. This page is for doing it yourself.
 `otium doctor` checks it either way, never prints a secret, and names the fix for
 each problem.
 
@@ -23,12 +22,11 @@ cp -R examples/user-data user
 ```
 
 Then replace the example person with yourself: `otium init` asks for your details and keeps them as your profile, which you change afterwards on the dashboard's Profile page.
-Its `application_details` block holds the values the autopilot types into forms
-unchanged, so check each one:
+What every form asks is typed exactly as it stands there, so check each one:
 
 - Address: as on your official registration.
 - Nationality: as on your passport.
-- Salary: a single figure per role type, with currency and period. An empty string
+- Salary: a single figure per role type, with currency and period. Leaving it empty
   means "leave this job for me".
 - Date of birth: `YYYY-MM-DD`. It is entered only when a form requires it.
 
@@ -123,7 +121,7 @@ removes it (close other terminals first, open a new one afterwards).
 
 The pipeline server proxies the agent's model calls to an OpenAI-compatible endpoint and
 watches it (the code calls it the model proxy). There is no built-in
-endpoint or model: `otium init model` asks for yours, or set it in Settings, or with
+endpoint or model: `otium init model` asks for yours, or set it on the CVs page, or with
 `otium settings set model.api …` and `model.models …` (`doctor` fails until you do):
 
 ```
@@ -131,9 +129,6 @@ AUTOPILOT_MODEL_API=https://llm.example.com/api
 AUTOPILOT_MODEL_MODELS=main-model,fast-model
 AUTOPILOT_MODEL_VISION_MODELS=vision-model
 ```
-
-The earlier names `AUTOPILOT_LISA_API`, `AUTOPILOT_LISA_MODELS` and
-`AUTOPILOT_LISA_VISION_MODELS` still work.
 
 The key is the `model` Keychain entry from step 4. Check it works:
 
@@ -158,33 +153,33 @@ personal cookies, saved passwords or extensions.
   when last checked, or not checked, is not read, so the agent does not open it just to meet
   a login wall. Run it again after a session expires. `login --check` only looks.
   Company portal accounts are created by the agent later, so do not pre-create them.
-- To reset: `scripts/otium.sh down`, delete `runs/browser-profile`, sign in again.
+- To reset: `otium stop`, delete `runs/browser-profile`, sign in again.
 
 ## 7. Notifications
 
-While the [Mac app](../reference/running.md#the-mac-app) is open it shows them itself, and macOS asks once whether Otium may.
+While the [Mac app](running.md#the-mac-app) is open it shows them itself, and macOS asks once whether Otium may.
 Without the app:
 
 ```bash
 brew install terminal-notifier
 ```
 
-The autopilot pokes you with a macOS notification when a job needs you and when an application is confirmed (unless silent mode is on). Clicking one opens
-the review UI on that job. Without `terminal-notifier` the notification still shows
-(through osascript) but does not open anything; `scripts/otium.sh up` warns about it.
+Otium tells you with a macOS notification when a job needs you and when an application is confirmed (unless silent mode is on). Clicking one opens
+the dashboard on that job. Without `terminal-notifier` the notification still shows
+(through osascript) but does not open anything; `otium start` warns about it.
 Allow notifications for terminal-notifier in System Settings, Notifications.
 
 ## 8. On-demand start (optional)
 
 ```bash
-scripts/otium.sh on-demand install
+otium on-demand install
 ```
 
-After this, a chat in Hermes.app (profile otium) or opening the review UI starts
+After this, a chat in Hermes.app (profile otium) or opening the dashboard starts
 everything; it stops itself after an idle hour. Keep the repository and the user data
 directory outside `~/Desktop`, `~/Documents` and `~/Downloads` (for example under
 `~/Code`), since macOS does not let launchd jobs read those folders.
-`scripts/otium.sh on-demand uninstall` undoes it.
+`otium on-demand uninstall` undoes it.
 
 ## Check
 
@@ -196,5 +191,5 @@ It checks the tools, that the profile is no longer the example person, the Keych
 entries, the account address in the settings, a sign-in to the mailbox (no mail is
 opened), that a Mailflare key sees only the account mailbox (and the profile's own
 address) and is refused for everything but reading, and one call to the first model.
-`--offline` skips the sign-in and the model call. Empty `application_details` fields are
+`--offline` skips the sign-in and the model call. Empty answers under What every form asks are
 listed as a warning: the agent leaves those form fields for you.

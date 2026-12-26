@@ -67,7 +67,7 @@ after(() => rmSync(home, { recursive: true, force: true }));
 
 // Every Hermes Agent 0.23.1 toolset that drives a browser, the desktop or the Hermes.app
 // window, runs commands or code, reads or writes files, reaches the web, keeps memory
-// across runs, schedules work or talks to other services (docs/hermes.md lists them with
+// across runs, schedules work or talks to other services (docs/reference/hermes.md lists them with
 // their tools).
 const HOST_ACTING = [
   "browser", "computer_use", "desktop_ui", "project", "catalog", "terminal", "file", "code_execution",

@@ -61,7 +61,7 @@ export function splash(o: SplashOptions): string {
   const rule = "─".repeat(46);
   const right: string[] = [
     paint("Otium", BOLD, ORANGE),
-    "Finds jobs, tailors your CV, applies overnight.",
+    "Finds jobs, tailors your CV, applies for you.",
     "",
     paint(`v${o.version}`, DIM),
     paint(rule, DIM),

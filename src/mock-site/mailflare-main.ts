@@ -1,5 +1,5 @@
 // Starts the fake Mailflare MCP server for the acceptance stack, over the mock site's mailbox read
-// through its inspection API. Settings: see docs/reference.md.
+// through its inspection API. Settings: see docs/reference/settings.md.
 
 import { FakeMailflare, HttpMailbox } from "./mailflare.ts";
 

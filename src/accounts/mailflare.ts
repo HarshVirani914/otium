@@ -1,5 +1,5 @@
 // Reads the dedicated mailbox through Mailflare's MCP server, with a key limited to that
-// mailbox and to reading (docs/setup/prerequisites.md, steps 2 and 3). Only the
+// mailbox and to reading (docs/guides/manual-setup.md, steps 2 and 3). Only the
 // metadata of recent mail is listed; a body is read only for mail from the expected
 // sender to the account address inside the window, so no other mail is ever opened.
 

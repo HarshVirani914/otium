@@ -33,7 +33,7 @@ upload_order:
 submit_button:
   - Click only the visible submit button of the application form ("Bewerbung absenden", "Bewerbung senden", "Submit application").
   - Ignore hidden or aria-hidden duplicates.
-  - Call ready_to_submit right before clicking, and click at most once. It counts the application against the board's nightly cap; when it is refused, report nothing more and go on with your next task.
+  - Call ready_to_submit right before clicking, and click at most once. It counts the application against the board's cap over 24 hours; when it is refused, report nothing more and go on with your next task.
 
 demographics:
   - An optional question about gender, disability or origin is looked up with resolve_questions like any other; one the answer bank does not cover is answered "Prefer not to say" by rule.

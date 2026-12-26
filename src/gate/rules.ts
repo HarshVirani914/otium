@@ -1,4 +1,4 @@
-// The overnight submit rules: a tailored application may be applied to unattended only when
+// The automatic submit rules: a tailored application may be applied to unattended only when
 // its fit verdict is apply with no must-have missing, its ATS check passed, and what the writer
 // model wrote passed its checks and the judge. Pure rules over what tailoring recorded; the callers decide what happens to a job that fails them.
 
@@ -14,7 +14,7 @@ export interface Gated {
   written?: { by: string; checks?: LetterCheck[] } | null;
 }
 
-/** The overnight rule for one tailored application: the reasons it fails, none when it passes. */
+/** The rule for one tailored application: the reasons it fails, none when it passes. */
 export function ruleReasons(draft: Gated): string[] {
   const reasons: string[] = [];
   const fit = draft.fit;

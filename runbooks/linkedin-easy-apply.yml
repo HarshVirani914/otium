@@ -31,7 +31,7 @@ upload_order:
 
 submit_button:
   - Click only the visible "Submit application" button inside the Easy Apply modal; ignore hidden or aria-hidden duplicates.
-  - Call ready_to_submit on the review step right before clicking, and click at most once. It reads the review step and is refused unless it shows the job's tailored CV; it counts the application against LinkedIn's nightly cap and pacing. When it is refused as too soon, wait the seconds it names and call it again; at the cap or after a stop, report nothing more and go on with your next task.
+  - Call ready_to_submit on the review step right before clicking, and click at most once. It reads the review step and is refused unless it shows the job's tailored CV; it counts the application against LinkedIn's cap over 24 hours and pacing. When it is refused as too soon, wait the seconds it names and call it again; at the cap or after a stop, report nothing more and go on with your next task.
 
 demographics:
   - An optional question about gender, disability or origin is looked up with resolve_questions like any other; one the answer bank does not cover is answered "Prefer not to say" by rule.

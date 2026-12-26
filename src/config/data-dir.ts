@@ -2,7 +2,7 @@
 // personal. Its layout is that of the author's earlier Resumes repository, so such a
 // repository works as it is; examples/user-data is a complete one to start from.
 // Owns path resolution only; it never reads the files.
-// Settings: see docs/reference.md.
+// Settings: see docs/reference/settings.md.
 
 import { join, resolve } from "node:path";
 

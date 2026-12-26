@@ -1,7 +1,7 @@
 // Command line of the acceptance checker, run by `scripts/otium.sh acceptance-check`.
 // Gathers the mock site, state, dashboard and morning record, prints one line per
 // criterion and exits 1 when any fails. Owns no criteria itself.
-// Options and defaults: see docs/reference.md.
+// Options and defaults: see docs/contributing/acceptance.md.
 
 import { copyFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
