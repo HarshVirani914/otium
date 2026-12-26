@@ -150,6 +150,28 @@ test("a shallow copy of a release updates to the next one", async () => {
   assert.equal(JSON.parse(readFileSync(join(shallow, "package.json"), "utf8")).version, "1.1.0");
 });
 
+test("a version that is not on main, or whose tag was moved, is not taken", async () => {
+  const { install, dir, release } = repos();
+  const { ctx } = context(install);
+  const seed = join(dir, "seed");
+  git(seed, "switch", "-q", "-c", "side");
+  git(seed, "commit", "-q", "--allow-empty", "-m", "never merged");
+  git(seed, "tag", "v1.1.0");
+  git(seed, "push", "-q", "origin", "v1.1.0");
+  assert.equal((await newer(ctx)).kind, "unknown");
+  const before = git(install, "rev-parse", "HEAD");
+  assert.equal(await runUpdate(ctx, () => {}), 1);
+  assert.equal(git(install, "rev-parse", "HEAD"), before);
+
+  git(seed, "switch", "-q", "main");
+  release("1.2.0");
+  assert.equal((await newer(ctx)).version, "1.2.0");
+  git(seed, "commit", "-q", "--allow-empty", "-m", "other");
+  git(seed, "tag", "-f", "v1.2.0");
+  git(seed, "push", "-qf", "origin", "main", "v1.2.0");
+  assert.equal((await newer(ctx)).kind, "unknown");
+});
+
 test("update rebuilds the dashboard only when it changed", async () => {
   const { install, push, release } = repos();
   const { ctx, ran } = context(install);

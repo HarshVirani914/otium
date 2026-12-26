@@ -50,7 +50,12 @@ export async function position(ctx: Context, ask: boolean): Promise<Position> {
   const version = versionHere(ctx);
   if (newest === undefined || compareVersions(newest, version) <= 0) return { kind: "current", version };
   const tag = `refs/tags/v${newest}`;
-  if (ask && (await git(ctx, "fetch", "--quiet", "--no-tags", "origin", `+${tag}:${tag}`)).code !== 0) return { kind: "unknown", reason: "could not fetch the new version" };
+  if (ask) {
+    // No force on the tag: a release that was moved after this copy saw it is refused.
+    if ((await git(ctx, "fetch", "--quiet", "--no-tags", "origin", `${tag}:${tag}`, `+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}`)).code !== 0) return { kind: "unknown", reason: "could not fetch the new version" };
+    // As the Release workflow does, so a tag alone cannot bring in code that never reached main.
+    if ((await git(ctx, "merge-base", "--is-ancestor", tag, `refs/remotes/origin/${BRANCH}`)).code !== 0) return { kind: "unknown", reason: `version ${newest} is not on ${BRANCH}, so it is not trusted` };
+  }
   return { kind: "behind", version, newest };
 }
 
@@ -62,7 +67,7 @@ async function blockedBy(ctx: Context, at: Position): Promise<string | null> {
   if ((await git(ctx, "status", "--porcelain", "--untracked-files=no")).out !== "") {
     return "You have uncommitted changes to files Otium ships. Commit or stash them, then run otium update again.";
   }
-  return (await git(ctx, "merge-base", "--is-ancestor", "HEAD", `v${at.newest}`)).code === 0 ? null : `This copy has commits that are not in ${at.newest}, so it cannot be updated by itself.`;
+  return (await git(ctx, "merge-base", "--is-ancestor", "HEAD", `refs/tags/v${at.newest}`)).code === 0 ? null : `This copy has commits that are not in ${at.newest}, so it cannot be updated by itself.`;
 }
 
 /** `otium update --check`, for the Mac app: the newer version that is out, its notes and what stands in the way. Changes nothing but the tags git knows. */
@@ -71,7 +76,7 @@ export async function newer(ctx: Context): Promise<Newer> {
   const blocked = await blockedBy(ctx, at);
   if (at.kind === "current") return { kind: "current", version: at.version, changes: [], blocked };
   if (at.kind !== "behind") return { kind: "unknown", version: null, changes: [], blocked };
-  const changelog = await git(ctx, "show", `v${at.newest}:CHANGELOG.md`);
+  const changelog = await git(ctx, "show", `refs/tags/v${at.newest}:CHANGELOG.md`);
   return { kind: "newer", version: at.newest, changes: highlights(changelog.out, at.version, at.newest), blocked };
 }
 
@@ -138,7 +143,7 @@ export async function runUpdate(ctx: Context, say: (line: string) => void): Prom
       say(`${errorMessage(error)}. Nothing was updated.`);
       return 1;
     }
-    const merge = await ctx.system.run("git", ["merge", "--ff-only", "--quiet", `v${at.newest}`], { cwd: ctx.root, env: GIT_ENV });
+    const merge = await ctx.system.run("git", ["merge", "--ff-only", "--quiet", `refs/tags/v${at.newest}`], { cwd: ctx.root, env: GIT_ENV });
     if (merge.code !== 0) {
       say(`git could not move this copy to ${at.newest}: ${merge.stderr.trim()}`);
       return 1;
