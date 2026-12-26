@@ -2,6 +2,7 @@ name: Release
 
 # Creates the GitHub release for an Otium tag `v<version>`, with that version's section of CHANGELOG.md as its
 # notes, and only for a commit that is on main. The job fails when the changelog has no notes for the version,
+# or when package.json holds another version,
 # so a release cannot go out without them. The create-otium installer has its own workflow
 # (publish-create-otium.yml) and its own tags.
 on:
@@ -24,6 +25,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
+      - name: The tag matches the package version
+        run: test "v$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME}"
       - name: Notes from CHANGELOG.md
         run: node scripts/release-notes.ts CHANGELOG.md "${GITHUB_REF_NAME#v}" > notes.md
       - name: Create the release

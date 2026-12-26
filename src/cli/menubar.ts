@@ -27,12 +27,14 @@ function writePlugin(ctx: Context, file: string): void {
   chmodSync(file, 0o755);
 }
 
-/** Rewrites the menu bar plugin from the current template when one is installed; does nothing otherwise, so an update never adds it. */
+/** Rewrites this copy's menu bar plugin from the current template. Does nothing when there is none or it belongs to another copy of Otium, so an update never adds or takes over one. */
 export async function refreshMenubar(ctx: Context): Promise<boolean> {
   if (!swiftbarInstalled(ctx)) return false;
   const folder = await pluginFolder(ctx);
-  if (folder === null || !existsSync(join(folder, PLUGIN_NAME))) return false;
-  writePlugin(ctx, join(folder, PLUGIN_NAME));
+  if (folder === null) return false;
+  const file = join(folder, PLUGIN_NAME);
+  if (!existsSync(file) || !readFileSync(file, "utf8").includes(`ROOT="${ctx.root}"\n`)) return false;
+  writePlugin(ctx, file);
   return true;
 }
 

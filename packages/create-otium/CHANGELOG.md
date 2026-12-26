@@ -3,6 +3,13 @@
 Changes to the `create-otium` installer (`npm create otium`). Otium itself has its own [CHANGELOG](../../CHANGELOG.md).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are tagged `create-otium-vX.Y.Z`.
 
+## [0.1.3] - 2026-12-26
+
+### Changed
+
+- Installs the newest release of Otium instead of whatever was merged last.
+- The npm page describes Otium as it is now.
+
 ## [0.1.2] - 2026-11-29
 
 ### Changed

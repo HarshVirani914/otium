@@ -49,7 +49,7 @@ Setup
   init [step]          guided setup; run again to change anything
                        steps: ${STEPS.join(", ")}
   doctor [--offline]   check the setup (--offline: no sign-in or model call)
-  update               pull the newest Otium, reinstall packages, rebuild the dashboard
+  update               get the newest release, reinstall packages, rebuild the dashboard
   login [board ...]    sign in to LinkedIn, XING, StepStone and Indeed in the agent's
                        Chrome once, and check that each session still works
                        (--check: only look, wait for nobody).
